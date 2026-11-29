@@ -17,6 +17,7 @@ test('server.json describes the npm package', async () => {
     'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json'
   )
   assert.equal(server.name, 'io.github.microlinkhq/mcp')
+  assert.equal(server.title, 'Microlink')
   assert.equal(server.repository.source, 'github')
   assert.equal(server.websiteUrl, 'https://microlink.io/integrations/mcp')
   assert.equal(server.name, pkg.mcpName)

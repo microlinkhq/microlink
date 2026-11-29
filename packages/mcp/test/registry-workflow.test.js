@@ -66,4 +66,5 @@ test('the registry workflow verifies mcp-publisher before it runs it', () => {
 test('the registry workflow stops at the first failed step', () => {
   assert.doesNotMatch(workflow, /\|\||continue-on-error|set \+/)
   assert.equal([...workflow.matchAll(/\bif:/g)].length, 1)
+  assert.doesNotMatch(workflow, /curl (?!--fail )/)
 })
