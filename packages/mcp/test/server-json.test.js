@@ -12,10 +12,14 @@ test('server.json describes the npm package', async () => {
   const server = await readJson('../server.json')
   const [npmPackage] = server.packages
 
+  assert.equal(server.name, 'io.github.microlinkhq/mcp')
   assert.equal(server.name, pkg.mcpName)
   assert.equal(server.repository.subfolder, pkg.repository.directory)
   assert.equal(pkg.repository.url, `git+${server.repository.url}.git`)
   assert.equal(npmPackage.identifier, pkg.name)
+  assert.equal(npmPackage.registryType, 'npm')
+  assert.equal(npmPackage.transport.type, 'stdio')
+  assert.match(server.version, /^\d+\.\d+\.\d+$/)
   assert.equal(npmPackage.version, server.version)
   assert.ok(server.description.length <= REGISTRY_DESCRIPTION_MAX_LENGTH)
 })
