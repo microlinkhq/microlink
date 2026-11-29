@@ -9,6 +9,7 @@ const withPublishedVersion = (server, { version, mcpName }) => {
       `The latest @microlink/mcp on npm must have mcpName ${server.name}. Release it, then run this workflow again.`
     )
   }
+  if (!version) throw new Error(`${LATEST_RELEASE_URL} has no version.`)
   return {
     ...server,
     version,

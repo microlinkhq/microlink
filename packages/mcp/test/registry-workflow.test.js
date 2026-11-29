@@ -1,22 +1,51 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { delimiter, join } from 'node:path'
 
 const workflow = await readFile(
   new URL('../../../.github/workflows/mcp-registry.yml', import.meta.url),
   'utf8'
 )
 
-const assertInOrder = fragments => {
-  const positions = fragments.map(fragment => {
-    const position = workflow.indexOf(fragment)
-    assert.notEqual(position, -1, `missing: ${fragment}`)
-    return position
+const ARCHIVE = 'mcp-publisher_linux_amd64.tar.gz'
+const REGISTRY_URL = 'https://github.com/modelcontextprotocol/registry'
+const VERSION = 'v1.2.3'
+const DOWNLOAD_URL = `${REGISTRY_URL}/releases/download/${VERSION}/${ARCHIVE}`
+const CURL = 'curl --fail --location --silent --show-error --output'
+
+const INSTALL_COMMANDS = [
+  `${CURL} ${ARCHIVE} ${DOWNLOAD_URL}`,
+  `${CURL} ${ARCHIVE}.sigstore.json ${DOWNLOAD_URL}.sigstore.json`,
+  `cosign verify-blob --bundle ${ARCHIVE}.sigstore.json --certificate-identity ${REGISTRY_URL}/.github/workflows/release.yml@refs/tags/${VERSION} --certificate-oidc-issuer https://token.actions.githubusercontent.com ${ARCHIVE}`,
+  `tar xzf ${ARCHIVE} mcp-publisher`
+]
+
+const STUB = `#!/bin/bash
+echo "$(basename "$0") $*" >> commands.log
+[ "$(wc -l < commands.log)" -ne "$FAILED_COMMAND" ]
+`
+
+const runInstallStep = async (t, failedCommand) => {
+  const cwd = await mkdtemp(join(tmpdir(), 'registry-workflow-'))
+  t.after(() => rm(cwd, { recursive: true }))
+  for (const command of ['curl', 'cosign', 'tar']) {
+    await writeFile(join(cwd, command), STUB, { mode: 0o755 })
+  }
+
+  const [, script] = workflow.match(/run: \|\n((?: {10}.*\n)+)/)
+  const { status } = spawnSync('bash', ['-e', '-c', script], {
+    cwd,
+    env: {
+      FAILED_COMMAND: String(failedCommand),
+      MCP_PUBLISHER_VERSION: VERSION,
+      PATH: [cwd, process.env.PATH].join(delimiter)
+    }
   })
-  assert.deepEqual(
-    positions,
-    positions.toSorted((a, b) => a - b)
-  )
+  const log = await readFile(join(cwd, 'commands.log'), 'utf8')
+  return { status, commands: log.trimEnd().split('\n') }
 }
 
 test('the registry workflow only runs by hand and publishes master', () => {
@@ -33,38 +62,47 @@ test('the registry workflow can only read the repository and request an OIDC tok
   )
 })
 
-test('the registry workflow pins every action to a commit', () => {
-  const actions = [...workflow.matchAll(/uses: (.+)/g)].map(match => match[1])
+test('the registry workflow pins its actions and mcp-publisher', () => {
+  const actions = [...workflow.matchAll(/uses: (.+)@(.+)/g)]
 
-  assert.ok(actions.length > 0)
-  for (const action of actions) assert.match(action, /@[0-9a-f]{40}$/)
+  assert.deepEqual(
+    actions.map(([, name]) => name),
+    ['actions/checkout', 'sigstore/cosign-installer']
+  )
+  for (const [, , ref] of actions) assert.match(ref, /^[0-9a-f]{40}$/)
+  assert.match(workflow, /^ {6}MCP_PUBLISHER_VERSION: v\d+\.\d+\.\d+$/m)
 })
 
-test('the registry workflow verifies mcp-publisher before it runs it', () => {
-  assertInOrder([
-    'node ../../.github/workflows/set-registry-version.mjs',
-    'set -euo pipefail',
-    'cosign verify-blob',
-    '--certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/',
-    '--certificate-oidc-issuer "https://token.actions.githubusercontent.com"',
-    'tar xzf "$archive" mcp-publisher',
-    './mcp-publisher validate',
-    './mcp-publisher login github-oidc',
-    './mcp-publisher publish'
-  ])
-  assert.match(workflow, /MCP_PUBLISHER_VERSION: v\d+\.\d+\.\d+$/m)
-  assert.match(
-    workflow,
-    /base_url=".*\/releases\/download\/\$\{MCP_PUBLISHER_VERSION\}"$/m
+test('the registry workflow runs its commands in order and stops at the first failed step', () => {
+  assert.match(workflow, /^ {8}working-directory: packages\/mcp$/m)
+  assert.deepEqual(
+    [...workflow.matchAll(/ run: (.+)/g)].map(([, command]) => command),
+    [
+      'node ../../.github/workflows/set-registry-version.mjs',
+      '|',
+      './mcp-publisher validate',
+      './mcp-publisher login github-oidc',
+      './mcp-publisher publish'
+    ]
   )
-  assert.match(
-    workflow,
-    /release\.yml@refs\/tags\/\$\{MCP_PUBLISHER_VERSION\}" \\$/m
-  )
-})
-
-test('the registry workflow stops at the first failed step', () => {
-  assert.doesNotMatch(workflow, /\|\||continue-on-error|set \+/)
+  assert.doesNotMatch(workflow, /continue-on-error/)
   assert.equal([...workflow.matchAll(/\bif:/g)].length, 1)
-  assert.doesNotMatch(workflow, /curl (?!--fail )/)
 })
+
+test('the registry workflow verifies mcp-publisher before it extracts it', async t => {
+  const { status, commands } = await runInstallStep(t, 0)
+
+  assert.equal(status, 0)
+  assert.deepEqual(commands, INSTALL_COMMANDS)
+})
+
+for (const [index, command] of INSTALL_COMMANDS.entries()) {
+  test(`the registry workflow stops when command ${
+    index + 1
+  } of the install fails: ${command.split(' ')[0]}`, async t => {
+    const { status, commands } = await runInstallStep(t, index + 1)
+
+    assert.notEqual(status, 0)
+    assert.deepEqual(commands, INSTALL_COMMANDS.slice(0, index + 1))
+  })
+}

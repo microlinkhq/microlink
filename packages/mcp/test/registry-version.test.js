@@ -75,6 +75,11 @@ for (const [name, response, message] of [
     /^::error::.*must have mcpName io\.github\.microlinkhq\/mcp/
   ],
   [
+    'a release without a version',
+    { body: { mcpName: server.name } },
+    /^::error::.*has no version/
+  ],
+  [
     'an error response',
     { status: 404, body: release },
     /^::error::.*returned 404/
