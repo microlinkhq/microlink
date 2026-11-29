@@ -22,18 +22,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
       - name: Use the latest npm version
-        run: |
-          set -euo pipefail
-          name="$(jq -r .name server.json)"
-          latest="$(curl --fail --location --silent --show-error https://registry.npmjs.org/@microlink/mcp/latest)"
-          published_name="$(jq -r '.mcpName // empty' <<< "$latest")"
-          if [ "$published_name" != "$name" ]; then
-            echo "::error::The latest @microlink/mcp on npm must have mcpName $name. Release it, then run this workflow again."
-            exit 1
-          fi
-          version="$(jq -r .version <<< "$latest")"
-          jq --arg version "$version" '.version = $version | .packages[0].version = $version' server.json > server.tmp
-          mv server.tmp server.json
+        run: node ../../.github/workflows/set-registry-version.mjs
       - name: Install cosign
         uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6
       - name: Install mcp-publisher
