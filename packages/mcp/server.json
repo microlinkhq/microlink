@@ -1,0 +1,31 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.microlinkhq/mcp",
+  "title": "Microlink",
+  "description": "Screenshots, PDFs, Markdown, metadata and structured data from any public URL.",
+  "websiteUrl": "https://microlink.io/integrations/mcp",
+  "repository": {
+    "url": "https://github.com/microlinkhq/microlink",
+    "source": "github",
+    "subfolder": "packages/mcp"
+  },
+  "version": "2.8.20",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@microlink/mcp",
+      "version": "2.8.20",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "MICROLINK_API_KEY",
+          "description": "Microlink API key. Required for search. Optional for other tools.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
