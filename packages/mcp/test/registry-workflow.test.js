@@ -28,24 +28,28 @@ echo "$(basename "$0") $*" >> commands.log
 [ "$(wc -l < commands.log)" -ne "$FAILED_COMMAND" ]
 `
 
-const runInstallStep = async (t, failedCommand) => {
+const runInstallStep = async (
+  t,
+  { failedCommand = 0, env = { MCP_PUBLISHER_VERSION: VERSION } } = {}
+) => {
   const cwd = await mkdtemp(join(tmpdir(), 'registry-workflow-'))
   t.after(() => rm(cwd, { recursive: true }))
+  await writeFile(join(cwd, 'commands.log'), '')
   for (const command of ['curl', 'cosign', 'tar']) {
     await writeFile(join(cwd, command), STUB, { mode: 0o755 })
   }
 
   const [, script] = workflow.match(/run: \|\n((?: {10}.*\n)+)/)
-  const { status } = spawnSync('bash', ['-e', '-c', script], {
+  const { status } = spawnSync('bash', ['-c', script], {
     cwd,
     env: {
       FAILED_COMMAND: String(failedCommand),
-      MCP_PUBLISHER_VERSION: VERSION,
+      ...env,
       PATH: [cwd, process.env.PATH].join(delimiter)
     }
   })
   const log = await readFile(join(cwd, 'commands.log'), 'utf8')
-  return { status, commands: log.trimEnd().split('\n') }
+  return { status, commands: log.split('\n').filter(Boolean) }
 }
 
 test('the registry workflow only runs by hand and publishes master', () => {
@@ -90,7 +94,7 @@ test('the registry workflow runs its commands in order and stops at the first fa
 })
 
 test('the registry workflow verifies mcp-publisher before it extracts it', async t => {
-  const { status, commands } = await runInstallStep(t, 0)
+  const { status, commands } = await runInstallStep(t)
 
   assert.equal(status, 0)
   assert.deepEqual(commands, INSTALL_COMMANDS)
@@ -100,9 +104,18 @@ for (const [index, command] of INSTALL_COMMANDS.entries()) {
   test(`the registry workflow stops when command ${
     index + 1
   } of the install fails: ${command.split(' ')[0]}`, async t => {
-    const { status, commands } = await runInstallStep(t, index + 1)
+    const { status, commands } = await runInstallStep(t, {
+      failedCommand: index + 1
+    })
 
     assert.notEqual(status, 0)
     assert.deepEqual(commands, INSTALL_COMMANDS.slice(0, index + 1))
   })
 }
+
+test('the registry workflow downloads nothing without a version', async t => {
+  const { status, commands } = await runInstallStep(t, { env: {} })
+
+  assert.notEqual(status, 0)
+  assert.deepEqual(commands, [])
+})
