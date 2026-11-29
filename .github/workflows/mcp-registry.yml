@@ -25,7 +25,7 @@ jobs:
         run: |
           set -euo pipefail
           name="$(jq -r .name server.json)"
-          latest="$(npm view @microlink/mcp@latest --json)"
+          latest="$(curl --fail --location --silent --show-error https://registry.npmjs.org/@microlink/mcp/latest)"
           published_name="$(jq -r '.mcpName // empty' <<< "$latest")"
           if [ "$published_name" != "$name" ]; then
             echo "::error::The latest @microlink/mcp on npm must have mcpName $name. Release it, then run this workflow again."
