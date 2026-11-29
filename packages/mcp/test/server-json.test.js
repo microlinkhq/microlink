@@ -12,7 +12,13 @@ test('server.json describes the npm package', async () => {
   const server = await readJson('../server.json')
   const [npmPackage] = server.packages
 
+  assert.equal(
+    server.$schema,
+    'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json'
+  )
   assert.equal(server.name, 'io.github.microlinkhq/mcp')
+  assert.equal(server.repository.source, 'github')
+  assert.equal(server.websiteUrl, 'https://microlink.io/integrations/mcp')
   assert.equal(server.name, pkg.mcpName)
   assert.equal(server.repository.subfolder, pkg.repository.directory)
   assert.equal(pkg.repository.url, `git+${server.repository.url}.git`)

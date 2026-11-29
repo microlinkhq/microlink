@@ -62,3 +62,8 @@ test('the registry workflow verifies mcp-publisher before it runs it', () => {
     /release\.yml@refs\/tags\/\$\{MCP_PUBLISHER_VERSION\}" \\$/m
   )
 })
+
+test('the registry workflow stops at the first failed step', () => {
+  assert.doesNotMatch(workflow, /\|\||continue-on-error|set \+/)
+  assert.equal([...workflow.matchAll(/\bif:/g)].length, 1)
+})
