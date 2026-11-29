@@ -545,6 +545,12 @@ If an API key is present, requests are sent to `https://pro.microlink.io`; other
 
 When the free endpoint returns `429`, this MCP adds a clear hint in the tool error message: free daily quota reached, plus upgrade/API key guidance at [microlink.io/#pricing](https://microlink.io/#pricing). With an API key, the hint points at the quota on that key instead: wait a second and retry once (too many concurrent requests), and if it fails again, wait for the reset or upgrade.
 
+## Development
+
+### Publish to the MCP Registry
+
+After you release a version with the correct `mcpName`, run the `mcp-registry` workflow from `master`. The workflow publishes `server.json` with the latest npm version. It doesn't run when you merge to `master`.
+
 ## License
 
 **microlink** © [Microlink](https://microlink.io), released under the [MIT](https://github.com/microlinkhq/microlink/blob/master/packages/mcp/LICENSE.md) License.<br>
