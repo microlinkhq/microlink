@@ -30,7 +30,11 @@ echo "$(basename "$0") $*" >> commands.log
 
 const runInstallStep = async (
   t,
-  { failedCommand = 0, env = { MCP_PUBLISHER_VERSION: VERSION } } = {}
+  {
+    failedCommand = 0,
+    env = { MCP_PUBLISHER_VERSION: VERSION },
+    extraCommand = ''
+  } = {}
 ) => {
   const cwd = await mkdtemp(join(tmpdir(), 'registry-workflow-'))
   t.after(() => rm(cwd, { recursive: true }))
@@ -40,7 +44,7 @@ const runInstallStep = async (
   }
 
   const [, script] = workflow.match(/run: \|\n((?: {10}.*\n)+)/)
-  const { status } = spawnSync('bash', ['-c', script], {
+  const { status } = spawnSync('bash', ['-c', script + extraCommand], {
     cwd,
     env: {
       FAILED_COMMAND: String(failedCommand),
@@ -116,4 +120,13 @@ test('the registry workflow downloads nothing without a version', async t => {
 
   assert.notEqual(status, 0)
   assert.deepEqual(commands, [])
+})
+
+test('the install step fails when any command in a pipe fails', async t => {
+  const { status, commands } = await runInstallStep(t, {
+    extraCommand: 'false | true'
+  })
+
+  assert.notEqual(status, 0)
+  assert.deepEqual(commands, INSTALL_COMMANDS)
 })
