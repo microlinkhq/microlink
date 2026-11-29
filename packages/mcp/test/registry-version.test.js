@@ -33,17 +33,21 @@ const stubFetch = ({ status, body }) =>
     }
   `)}`
 
+const linkScript = async cwd => {
+  const linkedPath = join(cwd, 'set-registry-version.mjs')
+  await symlink(SCRIPT_PATH, linkedPath)
+  return linkedPath
+}
+
 const run = async (t, { status = 200, body, link = false }) => {
   const cwd = await mkdtemp(join(tmpdir(), 'registry-version-'))
   t.after(() => rm(cwd, { recursive: true }))
   await writeFile(join(cwd, 'server.json'), JSON.stringify(server))
 
-  const linkedPath = join(cwd, 'set-registry-version.mjs')
-  if (link) await symlink(SCRIPT_PATH, linkedPath)
-
+  const scriptPath = link ? await linkScript(cwd) : SCRIPT_PATH
   const { status: exitCode, stderr } = spawnSync(
     process.execPath,
-    ['--import', stubFetch({ status, body }), link ? linkedPath : SCRIPT_PATH],
+    ['--import', stubFetch({ status, body }), scriptPath],
     { cwd, encoding: 'utf8' }
   )
   const updated = JSON.parse(await readFile(join(cwd, 'server.json'), 'utf8'))

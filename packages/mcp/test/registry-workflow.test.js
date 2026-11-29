@@ -100,10 +100,8 @@ test('the registry workflow verifies mcp-publisher before it extracts it', async
   assert.deepEqual(commands, INSTALL_COMMANDS)
 })
 
-for (const [index, command] of INSTALL_COMMANDS.entries()) {
-  test(`the registry workflow stops when command ${
-    index + 1
-  } of the install fails: ${command.split(' ')[0]}`, async t => {
+for (const index of INSTALL_COMMANDS.keys()) {
+  test(`the install step stops when command ${index + 1} fails`, async t => {
     const { status, commands } = await runInstallStep(t, {
       failedCommand: index + 1
     })
