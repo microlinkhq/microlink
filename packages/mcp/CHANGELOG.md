@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.9.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.8.20...%40microlink%2Fmcp%402.9.0) (2026-11-30)
+
+### Features
+
+* **mcp:** prepare to publish to the MCP Registry ([#92](https://github.com/microlinkhq/microlink/issues/92)) ([3d52148](https://github.com/microlinkhq/microlink/commit/3d52148c85ce2b80e0fbbdb758f0a63a56868e95))
+
 ## [2.8.20](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.8.19...%40microlink%2Fmcp%402.8.20) (2026-11-18)
 
 ### Bug Fixes
