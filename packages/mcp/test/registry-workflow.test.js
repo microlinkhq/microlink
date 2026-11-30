@@ -56,18 +56,29 @@ const runInstallStep = async (
   return { status, commands: log.split('\n').filter(Boolean) }
 }
 
-test('the registry workflow only runs by hand and publishes master', () => {
+test('the registry workflow only runs by hand and publishes the approved master commit', () => {
   assert.match(workflow, /^on:\n {2}workflow_dispatch:\n\n/m)
   assert.match(workflow, /^ {4}if: github\.ref == 'refs\/heads\/master'$/m)
-  assert.match(workflow, /^ {10}ref: refs\/heads\/master$/m)
+  assert.doesNotMatch(workflow, /\bref:/)
 })
 
-test('the registry workflow can only read the repository and request an OIDC token', () => {
+test('the registry workflow can only read the repository', () => {
   assert.match(workflow, /^permissions:\n {2}contents: read\n\n/m)
+  assert.equal([...workflow.matchAll(/permissions:/g)].length, 1)
+})
+
+test('the registry workflow runs in the protected environment', () => {
+  assert.match(workflow, /^ {4}environment: mcp-registry$/m)
+})
+
+test('only the login step can read the private key', () => {
+  const [, loginStep] = workflow.match(/( {6}- name: Log in\n(?: {8}.*\n)+)/)
+
   assert.match(
-    workflow,
-    /^ {4}permissions:\n {6}contents: read\n {6}id-token: write\n {4}\S/m
+    loginStep,
+    /^ {8}env:\n {10}MCP_PRIVATE_KEY: \$\{\{ secrets\.MCP_PRIVATE_KEY \}\}$/m
   )
+  assert.equal([...workflow.matchAll(/\bsecrets\b/gi)].length, 1)
 })
 
 test('the registry workflow pins its actions and mcp-publisher', () => {
@@ -89,7 +100,7 @@ test('the registry workflow runs its commands in order and stops at the first fa
       'node ../../.github/workflows/set-registry-version.mjs',
       '|',
       './mcp-publisher validate',
-      './mcp-publisher login github-oidc',
+      './mcp-publisher login http --domain microlink.io',
       './mcp-publisher publish'
     ]
   )

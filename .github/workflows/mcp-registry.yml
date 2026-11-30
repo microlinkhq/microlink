@@ -10,19 +10,15 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
+    environment: mcp-registry
     defaults:
       run:
         working-directory: packages/mcp
     env:
-      MCP_PUBLISHER_VERSION: v1.8.1
+      MCP_PUBLISHER_VERSION: v1.8.21
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: refs/heads/master
       - name: Use the latest npm version
         run: node ../../.github/workflows/set-registry-version.mjs
       - name: Install cosign
@@ -43,6 +39,8 @@ jobs:
       - name: Validate
         run: ./mcp-publisher validate
       - name: Log in
-        run: ./mcp-publisher login github-oidc
+        env:
+          MCP_PRIVATE_KEY: ${{ secrets.MCP_PRIVATE_KEY }}
+        run: ./mcp-publisher login http --domain microlink.io
       - name: Publish
         run: ./mcp-publisher publish
