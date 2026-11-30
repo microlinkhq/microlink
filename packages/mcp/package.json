@@ -63,6 +63,7 @@
     "test:live": "LIVE=1 node --test test/live.test.js"
   },
   "license": "MIT",
+  "mcpName": "io.github.microlinkhq/mcp",
   "publishConfig": {
     "access": "public"
   },
