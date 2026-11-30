@@ -15,7 +15,7 @@ const SCRIPT_PATH = fileURLToPath(
 )
 
 const server = {
-  name: 'io.github.microlinkhq/mcp',
+  name: 'io.microlink/mcp',
   title: 'Microlink',
   version: '1.0.0',
   packages: [{ identifier: '@microlink/mcp', version: '1.0.0' }]
@@ -71,12 +71,12 @@ for (const [name, response, message] of [
   [
     'a release without mcpName',
     { body: { version: '2.0.0' } },
-    /^::error::.*must have mcpName io\.github\.microlinkhq\/mcp/
+    /^::error::.*must have mcpName io\.microlink\/mcp/
   ],
   [
     'a release with another mcpName',
     { body: { ...release, mcpName: 'io.github.someone/mcp' } },
-    /^::error::.*must have mcpName io\.github\.microlinkhq\/mcp/
+    /^::error::.*must have mcpName io\.microlink\/mcp/
   ],
   [
     'a release without a version',

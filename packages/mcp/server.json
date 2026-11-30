@@ -1,6 +1,6 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.microlinkhq/mcp",
+  "name": "io.microlink/mcp",
   "title": "Microlink",
   "description": "Screenshots, PDFs, Markdown, metadata and structured data from any public URL.",
   "websiteUrl": "https://microlink.io/integrations/mcp",

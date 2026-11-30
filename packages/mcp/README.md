@@ -549,7 +549,14 @@ When the free endpoint returns `429`, this MCP adds a clear hint in the tool err
 
 ### Publish to the MCP Registry
 
-After you release a version with the correct `mcpName`, run the `mcp-registry` workflow from `master`. The workflow publishes `server.json` with the latest npm version. It doesn't run when you merge to `master`.
+The server is listed as `io.microlink/mcp`. To use that name, the workflow proves that we control `microlink.io`. This setup is needed once:
+
+1. Create a GitHub environment named `mcp-registry`. Require a reviewer, allow only the `master` branch, and don't let administrators bypass the rules. Do this before you add the key.
+2. Outside this repository, create an Ed25519 key pair with OpenSSL 3 or later. Follow the [HTTP authentication steps](https://github.com/modelcontextprotocol/registry/blob/v1.8.21/docs/modelcontextprotocol-io/authentication.mdx#http-authentication). Never commit the private key.
+3. Add the private key to the environment as the `MCP_PRIVATE_KEY` secret. Use its 64-character hex value, not the PEM file. Don't add it as a repository or organization secret.
+4. Serve the public key at `https://microlink.io/.well-known/mcp-registry-auth`. The file must contain `v=MCPv1; k=ed25519; p=<base64 public key>`. The URL must return `200` without a redirect.
+
+To publish, first release a version to npm with `mcpName` set to `io.microlink/mcp`. Then run the `mcp-registry` workflow from `master`. Check the commit and workflow before you approve the run. The workflow publishes `server.json` with the latest npm version. It doesn't run when you merge to `master`.
 
 ## License
 
