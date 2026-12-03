@@ -157,6 +157,11 @@ declare function mql(
 ): Promise<mql.HTTPResponseRaw>
 declare function mql(
   url: string,
+  opts: mql.MqlOptions & { detach: true },
+  gotOpts?: object
+): Promise<mql.MqlResponse | mql.MqlPendingResponse>
+declare function mql(
+  url: string,
   opts?: mql.MqlOptions,
   gotOpts?: object
 ): Promise<mql.MqlResponse>
@@ -172,6 +177,7 @@ declare namespace mql {
     click?: string | string[]
     colorScheme?: ColorScheme
     data?: MqlQuery
+    detach?: boolean
     device?: string
     embed?: string
     filename?: string
@@ -235,6 +241,11 @@ declare namespace mql {
 
   type MqlResponse = MqlPayload & { response: HTTPResponseWithBody }
 
+  type MqlPendingResponse = {
+    status: 'pending'
+    response: HTTPResponse
+  }
+
   type MqlOptions = MqlClientOptions & MicrolinkApiOptions
 
   type MqlErrorProps = {
@@ -274,6 +285,8 @@ declare namespace mql {
   ) => Promise<HTTPResponseRaw>
 
   const buffer: typeof arrayBuffer
+
+  const detached: MqlClient
 
   function extend(gotOpts?: object): MqlClient
 

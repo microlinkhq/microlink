@@ -38,6 +38,11 @@ async function assertions (): Promise<void> {
   })
   expectType<string>(screenshot.url)
 
+  const detached = await client.screenshot('https://example.com', {
+    detach: true
+  })
+  expectType<string>(detached.url)
+
   const pdf = await client.pdf('https://example.com', { format: 'A4' })
   expectType<string>(pdf.url)
 

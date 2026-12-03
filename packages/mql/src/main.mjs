@@ -2,6 +2,7 @@ import mql from '../dist/index.js'
 
 export const arrayBuffer = mql.arrayBuffer
 export const buffer = mql.buffer
+export const detached = mql.detached
 export const extend = mql.extend
 export const fetchFromApi = mql.fetchFromApi
 export const getApiUrl = mql.getApiUrl

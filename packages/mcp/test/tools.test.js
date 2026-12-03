@@ -353,3 +353,135 @@ test('invalid input returns an MCP error without success-only structuredContent'
   assert.equal(error.message, 'Input validation failed.')
   assert.ok(Array.isArray(error.issues))
 })
+
+function withDetachedApi (t, answers) {
+  const originalFetch = globalThis.fetch
+  const originalEnvKey = process.env.MICROLINK_API_KEY
+  t.after(() => {
+    globalThis.fetch = originalFetch
+    if (originalEnvKey === undefined) delete process.env.MICROLINK_API_KEY
+    else process.env.MICROLINK_API_KEY = originalEnvKey
+  })
+  delete process.env.MICROLINK_API_KEY
+
+  const requests = []
+  globalThis.fetch = async input => {
+    requests.push(new URL(input instanceof Request ? input.url : input))
+    const [status, body] =
+      answers[Math.min(requests.length, answers.length) - 1]
+    return new Response(JSON.stringify(body), {
+      status,
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        'retry-after': '0.01'
+      }
+    })
+  }
+  return requests
+}
+
+const PENDING = [202, { status: 'pending' }]
+
+test('every API tool accepts detach', () => {
+  const schemas = {}
+  tools({
+    registerTool: (name, config) => {
+      schemas[name] = config.inputSchema
+    }
+  })
+  const input = { url: 'https://example.com', detach: true }
+  const acceptsDetach = schema =>
+    schema.safeParse(input).success ||
+    schema.safeParse({ ...input, code: '() => 42' }).success
+  const apiTools = Object.keys(schemas).filter(name =>
+    acceptsDetach(schemas[name])
+  )
+  assert.deepEqual(apiTools.sort(), [
+    'microlink_audio',
+    'microlink_audios',
+    'microlink_emails',
+    'microlink_embed',
+    'microlink_extract',
+    'microlink_function',
+    'microlink_html',
+    'microlink_images',
+    'microlink_lighthouse',
+    'microlink_links',
+    'microlink_logo',
+    'microlink_markdown',
+    'microlink_metadata',
+    'microlink_pdf',
+    'microlink_screenshot',
+    'microlink_technologies',
+    'microlink_text',
+    'microlink_video',
+    'microlink_videos'
+  ])
+})
+
+test('microlink_screenshot with detach waits for the result', async t => {
+  const handlers = captureTool(screenshot)
+  const shot = { url: 'https://example.com/shot.png' }
+  const requests = withDetachedApi(t, [
+    PENDING,
+    PENDING,
+    [200, { status: 'success', data: { screenshot: shot } }]
+  ])
+  const res = await handlers.microlink_screenshot(
+    { url: 'https://example.com', detach: 'true' },
+    {}
+  )
+  assert.ok(!res.isError)
+  assert.deepEqual(res.structuredContent.data, shot)
+  assert.equal(requests.length, 3)
+  for (const url of requests) {
+    assert.equal(url.searchParams.get('detach'), 'true')
+  }
+})
+
+test('microlink_function with detach waits for the result', async t => {
+  const handlers = captureTool(fn)
+  const requests = withDetachedApi(t, [
+    PENDING,
+    [
+      200,
+      {
+        status: 'success',
+        data: { function: { isFulfilled: true, value: 42 } }
+      }
+    ]
+  ])
+  const res = await handlers.microlink_function(
+    { url: 'https://example.com', code: '() => 42', detach: true },
+    {}
+  )
+  assert.equal(res.structuredContent.data.value, 42)
+  assert.equal(requests.length, 2)
+})
+
+test('a detached request that fails returns its error', async t => {
+  const handlers = captureTool(screenshot)
+  withDetachedApi(t, [
+    PENDING,
+    [424, { status: 'fail', code: 'EUNREACHABLE', message: 'unreachable' }]
+  ])
+  const res = await handlers.microlink_screenshot(
+    { url: 'https://example.com', detach: true },
+    {}
+  )
+  assert.ok(res.isError)
+  assert.equal(JSON.parse(res.content[0].text).code, 'EUNREACHABLE')
+})
+
+test('a detached wait stops when the MCP request is cancelled', async t => {
+  const handlers = captureTool(screenshot)
+  const requests = withDetachedApi(t, [[202, { status: 'pending' }]])
+  const controller = new AbortController()
+  setTimeout(() => controller.abort(new Error('cancelled')), 100)
+  const res = await handlers.microlink_screenshot(
+    { url: 'https://example.com', detach: true },
+    { signal: controller.signal }
+  )
+  assert.ok(res.isError)
+  assert.ok(requests.length < 20, `${requests.length}`)
+})

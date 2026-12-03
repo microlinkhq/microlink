@@ -230,6 +230,20 @@ const result = await fn('https://microlink.io', {
 console.log(result.value) // jQuery version string
 ```
 
+### Run in the background
+
+Pass `detach: true` to queue the run instead of holding the connection open. The call resolves with the same result once the run is done: the client sends the same request again, after the `Retry-After` the API sends, until it is no longer pending. Every try counts as a request.
+
+```js
+const microlink = require('@microlink/function')
+
+const fn = microlink(() => 40 + 2)
+
+const result = await fn('https://microlink.io', { detach: true })
+```
+
+The request gets up to 5 minutes, which helps a slow page load. Your function code keeps its own limit, so it does not get more time to run.
+
 ## Profiling and performance
 
 Every function response includes profiling data:

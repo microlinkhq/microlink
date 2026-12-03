@@ -37,6 +37,7 @@ const BROWSER = [
   ['--cacheKey', 'Custom cache key'],
   ['--click', 'CSS selector(s) to click before capture'],
   ['--colorScheme', 'Color scheme: no-preference, light, dark'],
+  ['--detach', 'Run in the background and wait for the result'],
   ['--device', "Emulate a device (e.g. 'iPhone 11')"],
   ['--filename', 'Suggested download filename'],
   ['--filter', 'Pick response fields'],

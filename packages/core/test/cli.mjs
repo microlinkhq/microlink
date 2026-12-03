@@ -867,3 +867,70 @@ test('run unsubscribes interrupt after the request finishes', async t => {
   t.is(await run(['https://example.com', '--endpoint', endpoint], host), 0)
   t.is(listeners, 0)
 })
+
+test('--detach waits for the result of a detached request', async t => {
+  const seen = []
+  const server = http.createServer((req, res) => {
+    seen.push(new URL(req.url, 'http://localhost').searchParams.get('detach'))
+    res.setHeader('content-type', 'application/json')
+    if (seen.length < 3) {
+      res.statusCode = 202
+      res.setHeader('retry-after', '0.01')
+      return res.end(JSON.stringify({ status: 'pending' }))
+    }
+    res.statusCode = 200
+    res.end(
+      JSON.stringify({
+        status: 'success',
+        data: { screenshot: { url: 'https://example.com/shot.png' } }
+      })
+    )
+  })
+  t.teardown(() => new Promise(resolve => server.close(resolve)))
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const endpoint = `http://127.0.0.1:${server.address().port}`
+
+  const { stdout } = await $('node', [
+    bin,
+    'screenshot',
+    'https://example.com',
+    '--detach',
+    '--endpoint',
+    endpoint
+  ])
+  t.deepEqual(JSON.parse(stdout), {
+    status: 'success',
+    data: { url: 'https://example.com/shot.png' }
+  })
+  t.deepEqual(seen, ['true', 'true', 'true'])
+})
+
+test('--detach is a flag: it never takes the url, and --detach=false is off', async t => {
+  const { endpoint } = await listenSuccess(t)
+  const before = await $('node', [
+    bin,
+    'metadata',
+    '--detach',
+    'https://example.com',
+    '--endpoint',
+    endpoint,
+    '--trace'
+  ])
+  const on = new URL(JSON.parse(before.stdout).request.url)
+  t.is(on.searchParams.get('url'), 'https://example.com')
+  t.is(on.searchParams.get('detach'), 'true')
+
+  const off = await $('node', [
+    bin,
+    'metadata',
+    'https://example.com',
+    '--detach=false',
+    '--endpoint',
+    endpoint,
+    '--trace'
+  ])
+  t.is(
+    new URL(JSON.parse(off.stdout).request.url).searchParams.get('detach'),
+    'false'
+  )
+})

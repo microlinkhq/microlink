@@ -16,6 +16,12 @@ const ENDPOINT = {
 
 const STREAM_RESPONSE_TYPE = 'arrayBuffer'
 
+const DETACH_PENDING_STATUS = 202
+const DETACH_DEFAULT_RETRY_AFTER_SECONDS = 5
+const DETACH_BACKOFF = 1.5
+const DETACH_MAX_WAIT_MS = 30_000
+const DETACH_DEADLINE_MS = 60 * 60_000
+
 let kyInstance
 
 const getKy = async () => {
@@ -196,6 +202,102 @@ const createMql = defaultOpts => async (url, opts, gotOpts) => {
   return fetchFromApi(apiUrl, fetchOpts)
 }
 
+const retryAfterMs = headers => {
+  const raw =
+    typeof headers?.get === 'function'
+      ? headers.get('retry-after')
+      : headers?.['retry-after']
+  const seconds = Number(raw)
+  if (
+    typeof raw === 'string' &&
+    raw.trim() !== '' &&
+    Number.isFinite(seconds) &&
+    seconds >= 0
+  ) {
+    return seconds * 1000
+  }
+  const date = Date.parse(raw)
+  if (Number.isFinite(date)) return Math.max(0, date - Date.now())
+  return DETACH_DEFAULT_RETRY_AFTER_SECONDS * 1000
+}
+
+const sleep = (ms, signal) =>
+  new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason)
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(signal.reason)
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+
+const throwIfAborted = signal => {
+  if (signal?.aborted) throw signal.reason
+}
+
+const detachPendingError = url =>
+  new MicrolinkError({
+    status: 'fail',
+    code: 'EDETACHPENDING',
+    message: `The request was still pending after ${
+      DETACH_DEADLINE_MS / 60_000
+    } minutes. Sending the same request later collects its answer.`,
+    url
+  })
+
+const sendDetached = async (send, url, opts, gotOpts, deadline) => {
+  const signal = gotOpts?.signal
+  const remaining = deadline - Date.now()
+  const requested = gotOpts?.timeout
+  const budget = Math.max(remaining, DETACH_DEFAULT_RETRY_AFTER_SECONDS * 1000)
+  const shorter =
+    typeof requested === 'number' && requested > 0 && requested < budget
+  try {
+    const result = await send(
+      url,
+      { ...opts, detach: true },
+      { ...gotOpts, retry: 0, timeout: shorter ? requested : budget }
+    )
+    const response = result.response ?? result
+    return response.statusCode === DETACH_PENDING_STATUS
+      ? { pendingHeaders: response.headers }
+      : { result }
+  } catch (error) {
+    throwIfAborted(signal)
+    if (!shorter && error.cause?.name === 'TimeoutError') {
+      throw detachPendingError(url)
+    }
+    if (error.code !== 'EDETACHQUEUE') throw error
+    return { pendingHeaders: error.headers }
+  }
+}
+
+const createDetached = send => async (url, opts, gotOpts) => {
+  const deadline = Date.now() + DETACH_DEADLINE_MS
+  const signal = gotOpts?.signal
+  let wait = 0
+  while (true) {
+    const { result, pendingHeaders } = await sendDetached(
+      send,
+      url,
+      opts,
+      gotOpts,
+      deadline
+    )
+    if (result) return result
+    const left = deadline - Date.now()
+    if (left <= 0) throw detachPendingError(url)
+    const grown = Math.max(retryAfterMs(pendingHeaders), wait * DETACH_BACKOFF)
+    const slept = Math.min(grown, DETACH_MAX_WAIT_MS, left)
+    wait = grown === 0 ? DETACH_DEFAULT_RETRY_AFTER_SECONDS * 1000 : slept
+    await sleep(slept, signal)
+  }
+}
+
 const mql = createMql()
 
 mql.extend = createMql
@@ -204,6 +306,7 @@ mql.getApiUrl = getApiUrl
 mql.fetchFromApi = fetchFromApi
 mql.mapRules = mapRules
 mql.version = VERSION
+mql.detached = createDetached(mql)
 mql.stream = async (...args) => {
   const ky = await getKy()
   return ky(...args).then(res => res.body)
@@ -212,6 +315,7 @@ mql.stream = async (...args) => {
 module.exports = mql
 module.exports.arrayBuffer = mql.extend({ responseType: STREAM_RESPONSE_TYPE })
 module.exports.buffer = module.exports.arrayBuffer
+module.exports.detached = mql.detached
 module.exports.extend = mql.extend
 module.exports.fetchFromApi = mql.fetchFromApi
 module.exports.getApiUrl = mql.getApiUrl

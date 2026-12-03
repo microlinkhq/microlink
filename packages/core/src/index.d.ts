@@ -12,12 +12,14 @@ interface Options {
   apiKey?: string
   endpoint?: string
   headers?: Record<string, string>
+  signal?: AbortSignal
   adblock?: boolean
   animations?: boolean
   audio?: boolean
   cacheKey?: string
   click?: string | string[]
   colorScheme?: 'light' | 'dark' | 'no-preference'
+  detach?: boolean
   device?: string
   filename?: string
   filter?: string

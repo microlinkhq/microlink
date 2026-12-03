@@ -20,6 +20,7 @@ test('esm', async t => {
       'arrayBuffer',
       'buffer',
       'default',
+      'detached',
       'extend',
       'fetchFromApi',
       'getApiUrl',
@@ -61,6 +62,7 @@ test('cjs', async t => {
     [
       'arrayBuffer',
       'buffer',
+      'detached',
       'extend',
       'fetchFromApi',
       'getApiUrl',

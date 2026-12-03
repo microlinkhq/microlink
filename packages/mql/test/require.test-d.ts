@@ -8,6 +8,7 @@ import type {
   MqlErrorProps,
   MqlOptions,
   MqlPayload,
+  MqlPendingResponse,
   MqlResponse,
   MqlResponseData
 } from '@microlink/mql'
@@ -22,6 +23,14 @@ const gotOpts = { timeout: false }
 async function request (): Promise<void> {
   const response = await mql('https://example.com', opts, gotOpts)
   expectType<MqlResponse>(response)
+  const detached = await mql('https://example.com', { detach: true })
+  if (detached.status === 'pending') {
+    expectType<MqlPendingResponse>(detached)
+    expectError(detached.data)
+  } else {
+    expectType<MqlResponse>(detached)
+    expectType<MqlResponseData>(detached.data)
+  }
   expectAssignable<MqlPayload>(response)
   expectType<MqlResponseData>(response.data)
   expectType<HTTPResponseRaw>(await mql('https://example.com', { embed: 'screenshot.url' }))

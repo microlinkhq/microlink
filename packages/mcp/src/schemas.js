@@ -311,6 +311,11 @@ const browserSchema = {
     .enum(['no-preference', 'light', 'dark'])
     .optional()
     .describe('Preferred color scheme.'),
+  detach: booleanSchema
+    .optional()
+    .describe(
+      'Run the request in the background and wait for its result: it gets 5 minutes on every plan instead of the usual limit, and waits in a queue instead of timing out. The API is asked again every 5 to 30 seconds, and each ask counts as a request.'
+    ),
   device: z
     .string()
     .min(1)
