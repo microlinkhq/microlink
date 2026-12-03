@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { once } from 'node:events'
+import { getEventListeners, once } from 'node:events'
 import test from 'ava'
 
 import mql from '@microlink/mql'
@@ -201,4 +201,12 @@ test('waits at most 30 seconds between tries', async t => {
   await mql.detached(URL, { endpoint })
   const gap = requests[1].at - requests[0].at
   t.true(gap >= 29_990 && gap < 31_000, `${gap}`)
+})
+
+test('leaves no abort listener behind on the signal', async t => {
+  const { endpoint, requests } = await serve(t, [PENDING, PENDING, PENDING, DONE])
+  const controller = new AbortController()
+  await mql.detached(URL, { endpoint }, { signal: controller.signal })
+  t.is(requests.length, 4)
+  t.is(getEventListeners(controller.signal, 'abort').length, 0)
 })
