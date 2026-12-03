@@ -434,3 +434,21 @@ test('function with detach passes it to the function client', async t => {
   await create().function(URL, () => 1, { detach: true })
   t.true(fnCalls[0].mqlOpts.detach)
 })
+
+test('search drops detach, which it does not support', async t => {
+  const { create, googleCalls } = setup()
+  await create({ detach: true }).search('hello', { type: 'news' })
+  t.false('detach' in googleCalls[0].opts)
+  t.is(googleCalls[0].opts.type, 'news')
+})
+
+test('signal is routed to the HTTP layer, never the query string', async t => {
+  const { create, calls, fnCalls } = setup()
+  const { signal } = new AbortController()
+  await create().screenshot(URL, { detach: true, signal })
+  await create({ signal }).function(URL, () => 1)
+  t.is(calls[0].gotOpts.signal, signal)
+  t.false('signal' in calls[0].mqlOpts)
+  t.is(fnCalls[0].gotOpts.signal, signal)
+  t.false('signal' in fnCalls[0].mqlOpts)
+})

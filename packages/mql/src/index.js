@@ -227,7 +227,11 @@ const sleep = (ms, signal) =>
 
 const sendDetached = async (send, url, opts, gotOpts) => {
   try {
-    const result = await send(url, { ...opts, detach: true }, gotOpts)
+    const result = await send(
+      url,
+      { ...opts, detach: true },
+      { ...gotOpts, retry: 0 }
+    )
     const response = result.response ?? result
     return response.statusCode === DETACH_PENDING_STATUS
       ? { pendingHeaders: response.headers }

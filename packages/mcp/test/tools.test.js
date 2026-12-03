@@ -434,7 +434,9 @@ test('microlink_screenshot with detach waits for the result', async t => {
   assert.ok(!res.isError)
   assert.deepEqual(res.structuredContent.data, shot)
   assert.equal(requests.length, 3)
-  for (const url of requests) { assert.equal(url.searchParams.get('detach'), 'true') }
+  for (const url of requests) {
+    assert.equal(url.searchParams.get('detach'), 'true')
+  }
 })
 
 test('microlink_function with detach waits for the result', async t => {
@@ -469,4 +471,17 @@ test('a detached request that fails returns its error', async t => {
   )
   assert.ok(res.isError)
   assert.equal(JSON.parse(res.content[0].text).code, 'EUNREACHABLE')
+})
+
+test('a detached wait stops when the MCP request is cancelled', async t => {
+  const handlers = captureTool(screenshot)
+  const requests = withDetachedApi(t, [[202, { status: 'pending' }]])
+  const controller = new AbortController()
+  setTimeout(() => controller.abort(new Error('cancelled')), 100)
+  const res = await handlers.microlink_screenshot(
+    { url: 'https://example.com', detach: true },
+    { signal: controller.signal }
+  )
+  assert.ok(res.isError)
+  assert.ok(requests.length < 20, `${requests.length}`)
 })

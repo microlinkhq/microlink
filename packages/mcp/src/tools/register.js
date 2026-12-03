@@ -137,7 +137,11 @@ export function register (
           extra?.requestInfo?.headers
         )
         apiKey = resolveApiKey(parsed.data.apiKey, headerApiKey)
-        const params = apiKey ? { ...parsed.data, apiKey } : parsed.data
+        const params = {
+          ...parsed.data,
+          ...(apiKey && { apiKey }),
+          ...(extra?.signal && { signal: extra.signal })
+        }
 
         const value = await invoke(client, params)
         return asToolResult(value)

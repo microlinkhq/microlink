@@ -56,7 +56,7 @@ const create = (ctx = {}) => {
 
   /**
    * Split the single options bag into the three destinations mql has:
-   * `got.headers` (HTTP layer, 3rd arg), `sub` (capability nested keys)
+   * `headers` and `signal` (HTTP layer, 3rd arg), `sub` (capability nested keys)
    * and `top` (top-level query params, 2nd arg). Client context is
    * merged first so per-call options can override it.
    */
@@ -65,7 +65,7 @@ const create = (ctx = {}) => {
     const sub = {}
     let got
     for (const [key, value] of Object.entries({ ...ctx, ...opts })) {
-      if (key === 'headers') got = { headers: value }
+      if (key === 'headers' || key === 'signal') got = { ...got, [key]: value }
       else if (nested.includes(key)) sub[key] = value
       else top[key] = value
     }
@@ -191,7 +191,8 @@ const create = (ctx = {}) => {
     },
     search: (query, options) => {
       const { top } = route(options)
-      return googleClient(query, top)
+      const { detach, ...searchOptions } = top
+      return googleClient(query, searchOptions)
     },
     function: (url, code, options) => {
       const { top, got } = route(options)

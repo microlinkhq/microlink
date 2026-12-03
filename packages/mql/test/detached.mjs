@@ -76,7 +76,7 @@ test('sends the request again after EDETACHQUEUE', async t => {
 })
 
 test('throws any other 503', async t => {
-  const { endpoint } = await serve(t, [
+  const { endpoint, requests } = await serve(t, [
     res =>
       json(
         res,
@@ -87,7 +87,31 @@ test('throws any other 503', async t => {
   ])
   const error = await t.throwsAsync(mql.detached(URL, { endpoint }))
   t.is(error.code, 'EGOOGLELINK')
+  t.is(requests.length, 1)
 })
+
+for (const [statusCode, code] of [
+  [408, 'ETIMEOUT'],
+  [500, 'EFATAL'],
+  [502, 'EBADGATEWAY'],
+  [504, 'EGATEWAYTIMEOUT']
+]) {
+  test(`sends a final ${statusCode} once`, async t => {
+    const { endpoint, requests } = await serve(t, [
+      PENDING,
+      res =>
+        json(
+          res,
+          statusCode,
+          { status: 'fail', code, message: 'final' },
+          { 'retry-after': '0.01' }
+        )
+    ])
+    const error = await t.throwsAsync(mql.detached(URL, { endpoint }))
+    t.is(error.code, code)
+    t.is(requests.length, 2)
+  })
+}
 
 test('throws the error the request ended with, even with its own Retry-After', async t => {
   const { endpoint, requests } = await serve(t, [

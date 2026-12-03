@@ -904,3 +904,33 @@ test('--detach waits for the result of a detached request', async t => {
   })
   t.deepEqual(seen, ['true', 'true', 'true'])
 })
+
+test('--detach is a flag: it never takes the url, and --detach=false is off', async t => {
+  const { endpoint } = await listenSuccess(t)
+  const before = await $('node', [
+    bin,
+    'metadata',
+    '--detach',
+    'https://example.com',
+    '--endpoint',
+    endpoint,
+    '--trace'
+  ])
+  const on = new URL(JSON.parse(before.stdout).request.url)
+  t.is(on.searchParams.get('url'), 'https://example.com')
+  t.is(on.searchParams.get('detach'), 'true')
+
+  const off = await $('node', [
+    bin,
+    'metadata',
+    'https://example.com',
+    '--detach=false',
+    '--endpoint',
+    endpoint,
+    '--trace'
+  ])
+  t.is(
+    new URL(JSON.parse(off.stdout).request.url).searchParams.get('detach'),
+    'false'
+  )
+})
