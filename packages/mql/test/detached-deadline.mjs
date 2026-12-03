@@ -72,8 +72,19 @@ test.serial('a failed response after the deadline is that failure', async t => {
 })
 
 test.serial('collects the answer after the last wait', async t => {
-  mock.timers.reset()
-  mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 0 })
+  const delays = []
+  const original = setTimeout
+  global.setTimeout = (fn, ms, ...args) => {
+    if (ms === 10) {
+      delays.push(ms)
+      mock.timers.tick(ms)
+      return original(fn, 0, ...args)
+    }
+    return original(fn, ms, ...args)
+  }
+  t.teardown(() => {
+    global.setTimeout = original
+  })
   const { endpoint, requests } = await serve(t, (count, res) => {
     if (count === 1) {
       mock.timers.tick(HOUR - 10)
@@ -82,17 +93,10 @@ test.serial('collects the answer after the last wait', async t => {
     res.writeHead(200, { 'content-type': 'application/json' })
     res.end(JSON.stringify({ status: 'success', data: { title: 'done' } }))
   })
-  const pendingCall = mql.detached(URL, { endpoint })
-  for (let i = 0; i < 30 && requests.length === 0; i++) {
-    await new Promise(resolve => setImmediate(resolve))
-  }
-  for (let i = 0; i < 10; i++) {
-    await new Promise(resolve => setImmediate(resolve))
-  }
-  mock.timers.tick(10)
-  const result = await pendingCall
+  const result = await mql.detached(URL, { endpoint })
   t.is(result.status, 'success')
   t.is(result.data.title, 'done')
+  t.deepEqual(delays, [10])
   t.is(requests.length, 2)
 })
 
