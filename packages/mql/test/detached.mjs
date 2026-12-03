@@ -192,3 +192,13 @@ test('does not wait when the signal aborted while the answer was read', async t 
   t.is(requests.length, 1)
   t.true(Date.now() - started < 5000)
 })
+
+test('waits at most 30 seconds between tries', async t => {
+  const { endpoint, requests } = await serve(t, [
+    res => json(res, 202, { status: 'pending' }, { 'retry-after': '45' }),
+    DONE
+  ])
+  await mql.detached(URL, { endpoint })
+  const gap = requests[1].at - requests[0].at
+  t.true(gap >= 29_990 && gap < 31_000, `${gap}`)
+})
