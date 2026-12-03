@@ -140,6 +140,52 @@ test('waits the Retry-After the API sends', async t => {
   t.true(gap >= 290 && gap < 2000)
 })
 
+test('waits until the Retry-After date', async t => {
+  const { endpoint, requests } = await serve(t, [
+    res =>
+      json(res, 202, { status: 'pending' }, {
+        'retry-after': new Date(Date.now() + 3000).toUTCString()
+      }),
+    DONE
+  ])
+  await mql.detached(URL, { endpoint })
+  const gap = requests[1].at - requests[0].at
+  t.true(gap >= 1500 && gap < 4000, `${gap}`)
+})
+
+test('retries immediately when the Retry-After date has passed', async t => {
+  const { endpoint, requests } = await serve(t, [
+    res =>
+      json(res, 202, { status: 'pending' }, {
+        'retry-after': new Date(Date.now() - 1000).toUTCString()
+      }),
+    DONE
+  ])
+  await mql.detached(URL, { endpoint })
+  const gap = requests[1].at - requests[0].at
+  t.true(gap < 1000, `${gap}`)
+})
+
+test('waits the Retry-After of a full queue', async t => {
+  const { endpoint, requests } = await serve(t, [
+    res =>
+      json(
+        res,
+        503,
+        {
+          status: 'fail',
+          code: 'EDETACHQUEUE',
+          message: 'The request could not be queued.'
+        },
+        { 'retry-after': '0.3' }
+      ),
+    DONE
+  ])
+  await mql.detached(URL, { endpoint })
+  const gap = requests[1].at - requests[0].at
+  t.true(gap >= 290 && gap < 2000, `${gap}`)
+})
+
 test('waits longer each time the request is still pending', async t => {
   const pending = res =>
     json(res, 202, { status: 'pending' }, { 'retry-after': '0.1' })
@@ -170,6 +216,36 @@ test('returns the raw final response with stream', async t => {
   t.is(response.statusCode, 200)
   t.true(response.body instanceof ArrayBuffer)
   t.is(requests.length, 2)
+})
+
+test('stops the request when the signal aborts while it is in flight', async t => {
+  const { endpoint, requests } = await serve(t, [
+    res => {
+      const timer = setTimeout(() => {
+        if (!res.destroyed) DONE(res)
+      }, 5000)
+      res.on('close', () => clearTimeout(timer))
+    }
+  ])
+  const controller = new AbortController()
+  setTimeout(() => controller.abort(new Error('gave up')), 100)
+  const error = await t.throwsAsync(
+    mql.detached(URL, { endpoint }, { signal: controller.signal })
+  )
+  t.is(error.message, 'gave up')
+  t.is(error.code, undefined)
+  t.is(requests.length, 1)
+})
+
+test('rejects before sending when the signal is already aborted', async t => {
+  const { endpoint, requests } = await serve(t, [DONE])
+  const controller = new AbortController()
+  controller.abort(new Error('gave up'))
+  const error = await t.throwsAsync(
+    mql.detached(URL, { endpoint }, { signal: controller.signal })
+  )
+  t.is(error.message, 'gave up')
+  t.is(requests.length, 0)
 })
 
 test('stops waiting when the signal aborts', async t => {

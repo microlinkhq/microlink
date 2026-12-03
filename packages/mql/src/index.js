@@ -203,12 +203,15 @@ const createMql = defaultOpts => async (url, opts, gotOpts) => {
 }
 
 const retryAfterMs = headers => {
-  const value = Number(
+  const raw =
     typeof headers?.get === 'function'
       ? headers.get('retry-after')
       : headers?.['retry-after']
-  )
-  return (value > 0 ? value : DETACH_DEFAULT_RETRY_AFTER_SECONDS) * 1000
+  const seconds = Number(raw)
+  if (seconds > 0) return seconds * 1000
+  const date = Date.parse(raw)
+  if (Number.isFinite(date)) return Math.max(0, date - Date.now())
+  return DETACH_DEFAULT_RETRY_AFTER_SECONDS * 1000
 }
 
 const sleep = (ms, signal) =>
@@ -225,7 +228,13 @@ const sleep = (ms, signal) =>
     signal?.addEventListener('abort', onAbort, { once: true })
   })
 
+const throwIfAborted = signal => {
+  if (signal?.aborted) throw signal.reason
+}
+
 const sendDetached = async (send, url, opts, gotOpts) => {
+  const signal = gotOpts?.signal
+  throwIfAborted(signal)
   try {
     const result = await send(
       url,
@@ -237,6 +246,7 @@ const sendDetached = async (send, url, opts, gotOpts) => {
       ? { pendingHeaders: response.headers }
       : { result }
   } catch (error) {
+    throwIfAborted(signal)
     if (error.code !== 'EDETACHQUEUE') throw error
     return { pendingHeaders: error.headers }
   }

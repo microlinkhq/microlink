@@ -452,3 +452,14 @@ test('signal is routed to the HTTP layer, never the query string', async t => {
   t.is(fnCalls[0].gotOpts.signal, signal)
   t.false('signal' in fnCalls[0].mqlOpts)
 })
+
+test('headers and signal both reach the HTTP layer', async t => {
+  const { create, calls } = setup()
+  const headers = { 'x-api-header-cookie': 'auth=1' }
+  const { signal } = new AbortController()
+  await create().screenshot(URL, { headers, signal })
+  t.deepEqual(calls[0].gotOpts.headers, headers)
+  t.is(calls[0].gotOpts.signal, signal)
+  t.false('headers' in calls[0].mqlOpts)
+  t.false('signal' in calls[0].mqlOpts)
+})

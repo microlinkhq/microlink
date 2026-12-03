@@ -41,6 +41,24 @@ test('detach waits until the function has run', async t => {
   }
 })
 
+test('a call without detach is sent once', async t => {
+  const { endpoint, requests } = await serve(t, [DONE])
+  const myFn = microlink(() => 40 + 2, { endpoint })
+  const result = await myFn('https://example.com')
+  t.is(result.value, 42)
+  t.is(requests.length, 1)
+  t.is(requests[0].searchParams.get('detach'), null)
+})
+
+test('detach: false does not queue the run', async t => {
+  const { endpoint, requests } = await serve(t, [DONE])
+  const myFn = microlink(() => 40 + 2, { endpoint, detach: true })
+  const result = await myFn('https://example.com', { detach: false })
+  t.is(result.value, 42)
+  t.is(requests.length, 1)
+  t.is(requests[0].searchParams.get('detach'), 'false')
+})
+
 test('detach set with the function options applies to every run', async t => {
   const { endpoint, requests } = await serve(t, [PENDING, DONE])
   const myFn = microlink(() => 40 + 2, { endpoint, detach: true })
