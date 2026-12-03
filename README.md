@@ -335,7 +335,7 @@ With `embed` or `stream`, the API answers with the asset itself as binary conten
 
 ## Background requests
 
-Add `detach: true` to any call to run it in the background, with up to 5 minutes for the request instead of the usual limit. The method resolves with the same value as without it: the API answers `202` while the request is queued or running, and the method sends the same request again until the result is ready.
+Add `detach: true` to any call but `search` to run it in the background, with up to 5 minutes for the request instead of the usual limit. The method resolves with the same value as without it: the API answers `202` while the request is queued or running, and the method sends the same request again until the result is ready.
 
 ```mjs
 import createClient from 'microlink.io'
@@ -348,7 +348,7 @@ const { url } = await microlink.screenshot('https://example.com', {
 })
 ```
 
-The wait follows the `Retry-After` the API sends, growing up to 30 seconds between tries, and every try counts as a request. A request the API could not queue (`EDETACHQUEUE`) is sent again; any other error rejects as usual. After an hour the call rejects with `EDETACHPENDING`. The request keeps running, and the same call made later picks up its result. Pass `detach` to the factory to use it on every call. See [background requests](https://microlink.io/docs/guides/common/background-requests).
+The wait follows the `Retry-After` the API sends, growing up to 30 seconds between tries, and every try counts as a request. A request the API could not queue (`EDETACHQUEUE`) is sent again; any other error rejects as usual. After an hour the call rejects with `EDETACHPENDING`. The request keeps running, and the same call made later picks up its result. Pass an AbortSignal as `signal` to stop waiting sooner, and `detach` to the factory to use it on every call. See [background requests](https://microlink.io/docs/guides/common/background-requests).
 
 ## Authenticated requests
 

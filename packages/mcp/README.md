@@ -161,7 +161,7 @@ URL-processing tools are thin wrappers over a [`microlink.io`](https://github.co
 - `microlink_search`: Google as structured data (requires an API key).
 - `microlink_function`: run a JavaScript function in Microlink's server-side browser sandbox.
 - `microlink_extract`: custom scraping rules (`data`) + multi-capability composition in one call.
-- Cross-cutting request capabilities: device/viewport emulation, click/scroll actions, JS/CSS injection, modules, wait conditions, cache controls (`ttl`, `staleTtl`, `force`), background requests (`detach`), retries/timeouts, media mode, headers/proxy, and endpoint/auth routing.
+- Cross-cutting request capabilities: device/viewport emulation, click/scroll actions, JS/CSS injection, modules, wait conditions, cache controls (`ttl`, `staleTtl`, `force`), background requests (`detach`, stopped when the client cancels the call), retries/timeouts, media mode, headers/proxy, and endpoint/auth routing.
 
 ### Response shape
 
