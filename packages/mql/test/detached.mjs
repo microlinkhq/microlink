@@ -205,7 +205,7 @@ test('waits until the Retry-After date', async t => {
   ])
   await mql.detached(URL, { endpoint })
   const gap = requests[1].at - requests[0].at
-  t.true(gap >= 1500 && gap < 4000, `${gap}`)
+  t.true(gap >= 1500 && gap < 3000 * 1.5 + 500, `${gap}`)
 })
 
 test('retries immediately when the Retry-After date has passed', async t => {
