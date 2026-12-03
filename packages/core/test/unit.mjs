@@ -39,6 +39,10 @@ const setup = () => {
       { responseType: 'json', headers: gotOpts.headers ?? {} }
     ]
   }
+  mqlStub.detached = (url, mqlOpts, gotOpts) => {
+    calls.push({ url, mqlOpts, gotOpts, detached: true })
+    return Promise.resolve({ status: 'success', data: DATA })
+  }
   mqlStub.MicrolinkError = class MicrolinkError extends Error {}
 
   const fnCalls = []
@@ -364,4 +368,69 @@ test('request and apiUrl are not products', t => {
 test('MicrolinkError is re-exported', async t => {
   const { create } = setup()
   t.is(typeof create.MicrolinkError, 'function')
+})
+
+const PRODUCT_CALLS = {
+  metadata: client => client.metadata(URL, { detach: true }),
+  logo: client => client.logo(URL, { detach: true }),
+  markdown: client => client.markdown(URL, { detach: true }),
+  html: client => client.html(URL, { detach: true }),
+  text: client => client.text(URL, { detach: true }),
+  video: client => client.video(URL, { detach: true }),
+  audio: client => client.audio(URL, { detach: true }),
+  links: client => client.links(URL, { detach: true }),
+  images: client => client.images(URL, { detach: true }),
+  videos: client => client.videos(URL, { detach: true }),
+  audios: client => client.audios(URL, { detach: true }),
+  emails: client => client.emails(URL, { detach: true }),
+  extract: client =>
+    client.extract(URL, { title: { selector: 'title' } }, { detach: true }),
+  screenshot: client => client.screenshot(URL, { detach: true }),
+  pdf: client => client.pdf(URL, { detach: true }),
+  embed: client => client.embed(URL, { detach: true }),
+  technologies: client => client.technologies(URL, { detach: true }),
+  lighthouse: client => client.lighthouse(URL, { detach: true }),
+  request: client => client.request(URL, { detach: true })
+}
+
+test('every product that calls the API covers detach', t => {
+  const { create } = setup()
+  const client = create()
+  const products = Object.keys(client).filter(
+    name => name !== 'search' && name !== 'function'
+  )
+  t.deepEqual(
+    [...products, 'request'].sort(),
+    Object.keys(PRODUCT_CALLS).sort()
+  )
+})
+
+for (const [name, call] of Object.entries(PRODUCT_CALLS)) {
+  test(`${name} with detach waits for the detached result`, async t => {
+    const { create, calls } = setup()
+    await call(create())
+    t.is(calls.length, 1)
+    t.true(calls[0].detached)
+    t.true(calls[0].mqlOpts.detach)
+  })
+}
+
+test('detach set on the client applies to every call', async t => {
+  const { create, calls } = setup()
+  await create({ detach: true }).screenshot(URL)
+  t.true(calls[0].detached)
+})
+
+test('a call without detach is sent once', async t => {
+  const { create, calls } = setup()
+  await create().screenshot(URL)
+  await create().screenshot(URL, { detach: false })
+  t.is(calls[0].detached, undefined)
+  t.is(calls[1].detached, undefined)
+})
+
+test('function with detach passes it to the function client', async t => {
+  const { create, fnCalls } = setup()
+  await create().function(URL, () => 1, { detach: true })
+  t.true(fnCalls[0].mqlOpts.detach)
 })

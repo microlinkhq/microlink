@@ -13,7 +13,9 @@ const format = (() => {
 })()
 
 const toBase64url = bytes => {
-  if (typeof Buffer === 'function') { return Buffer.from(bytes).toString('base64url') }
+  if (typeof Buffer === 'function') {
+    return Buffer.from(bytes).toString('base64url')
+  }
   let binary = ''
   for (const byte of bytes) binary += String.fromCharCode(byte)
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -32,16 +34,14 @@ const fn = (code, mqlOpts, gotOpts) => {
   const compressed = toCompress(code)
 
   return async (url, opts) => {
-    const { data } = await mql(
-      url,
-      {
-        function: await compressed,
-        meta: false,
-        ...mqlOpts,
-        ...opts
-      },
-      gotOpts
-    )
+    const query = {
+      function: await compressed,
+      meta: false,
+      ...mqlOpts,
+      ...opts
+    }
+    const send = query.detach ? mql.detached : mql
+    const { data } = await send(url, query, gotOpts)
 
     return data.function
   }

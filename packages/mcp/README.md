@@ -161,7 +161,7 @@ URL-processing tools are thin wrappers over a [`microlink.io`](https://github.co
 - `microlink_search`: Google as structured data (requires an API key).
 - `microlink_function`: run a JavaScript function in Microlink's server-side browser sandbox.
 - `microlink_extract`: custom scraping rules (`data`) + multi-capability composition in one call.
-- Cross-cutting request capabilities: device/viewport emulation, click/scroll actions, JS/CSS injection, modules, wait conditions, cache controls (`ttl`, `staleTtl`, `force`), retries/timeouts, media mode, headers/proxy, and endpoint/auth routing.
+- Cross-cutting request capabilities: device/viewport emulation, click/scroll actions, JS/CSS injection, modules, wait conditions, cache controls (`ttl`, `staleTtl`, `force`), background requests (`detach`), retries/timeouts, media mode, headers/proxy, and endpoint/auth routing.
 
 ### Response shape
 
@@ -233,6 +233,7 @@ For `screenshot`, `pdf`, and `insights`, use `true` for defaults or an object fo
 | `cacheKey` | `string` | Custom cache key for the request *(PRO)* |
 | `staleTtl` | `string \| number \| boolean` | Stale cache TTL policy *(PRO)* |
 | `force` | `boolean` | Bypass cache |
+| `detach` | `boolean` | Run in the background (up to 5 minutes) and wait for the result; each try counts as a request |
 | `timeout` | `string \| number` | Request timeout |
 | `headers` | `object` | Custom HTTP headers *(PRO)* |
 | `filename` | `string` | Preferred output filename *(PRO)* |
@@ -271,6 +272,7 @@ Set `screenshot` to `true` for defaults, or pass `screenshot: { ... }` for optio
 | `proxy` | `string \| object` | Proxy configuration *(PRO)* |
 | `headers` | `object` | Custom HTTP headers *(PRO)* |
 | `force` | `boolean` | Bypass cache |
+| `detach` | `boolean` | Run in the background (up to 5 minutes) and wait for the result; each try counts as a request |
 | `ttl` | `string \| number` | Cache TTL |
 | `cacheKey` | `string` | Custom cache key for the request *(PRO)* |
 | `staleTtl` | `string \| number \| boolean` | Stale cache TTL policy *(PRO)* |
@@ -312,6 +314,7 @@ Set `pdf` to `true` for defaults, or pass `pdf: { ... }` for options. `pdf: {}` 
 | `proxy` | `string \| object` | Proxy configuration *(PRO)* |
 | `headers` | `object` | Custom HTTP headers *(PRO)* |
 | `force` | `boolean` | Bypass cache |
+| `detach` | `boolean` | Run in the background (up to 5 minutes) and wait for the result; each try counts as a request |
 | `ttl` | `string \| number` | Cache TTL |
 | `cacheKey` | `string` | Custom cache key for the request *(PRO)* |
 | `staleTtl` | `string \| number \| boolean` | Stale cache TTL policy *(PRO)* |

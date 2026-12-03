@@ -47,7 +47,8 @@ const create = (ctx = {}) => {
     const [requestUrl, requestOptions] = mql.getApiUrl(...args)
     last.requestUrl = requestUrl
     last.requestOptions = requestOptions
-    return mql(...args).then(result => {
+    const send = args[1]?.detach ? mql.detached : mql
+    return send(...args).then(result => {
       last.response = result.response
       return result
     })

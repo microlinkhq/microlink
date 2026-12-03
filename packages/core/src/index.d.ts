@@ -18,6 +18,7 @@ interface Options {
   cacheKey?: string
   click?: string | string[]
   colorScheme?: 'light' | 'dark' | 'no-preference'
+  detach?: boolean
   device?: string
   filename?: string
   filter?: string
