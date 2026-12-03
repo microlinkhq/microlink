@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.21.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmql%400.20.1...%40microlink%2Fmql%400.21.0) (2026-12-03)
+
+### Features
+
+* support detach in mql, the SDK, function, CLI and MCP ([#94](https://github.com/microlinkhq/microlink/issues/94)) ([1af0994](https://github.com/microlinkhq/microlink/commit/1af0994747dff6eb10cf9ca81765c7b4e959781c))
+
 ## [0.20.1](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmql%400.20.0...%40microlink%2Fmql%400.20.1) (2026-10-29)
 
 ### Bug Fixes

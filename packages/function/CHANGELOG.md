@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.5.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Ffunction%400.4.10...%40microlink%2Ffunction%400.5.0) (2026-12-03)
+
+### Features
+
+* support detach in mql, the SDK, function, CLI and MCP ([#94](https://github.com/microlinkhq/microlink/issues/94)) ([1af0994](https://github.com/microlinkhq/microlink/commit/1af0994747dff6eb10cf9ca81765c7b4e959781c))
+
 ## [0.4.10](https://github.com/microlinkhq/microlink/compare/%40microlink%2Ffunction%400.4.9...%40microlink%2Ffunction%400.4.10) (2026-11-16)
 
 **Note:** Version bump only for package @microlink/function
