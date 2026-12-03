@@ -1,0 +1,146 @@
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import test from 'ava'
+
+import mql from '@microlink/mql'
+
+const URL = 'https://example.com'
+
+const json = (res, statusCode, body, headers = {}) => {
+  res.writeHead(statusCode, { 'content-type': 'application/json', ...headers })
+  res.end(JSON.stringify(body))
+}
+
+const PENDING = res =>
+  json(res, 202, { status: 'pending' }, { 'retry-after': '0.01' })
+
+const QUEUE_FULL = res =>
+  json(
+    res,
+    503,
+    {
+      status: 'fail',
+      code: 'EDETACHQUEUE',
+      message: 'The request could not be queued.'
+    },
+    { 'retry-after': '0.01' }
+  )
+
+const DONE = res =>
+  json(res, 200, { status: 'success', data: { title: 'Example Domain' } })
+
+const serve = async (t, answers) => {
+  const requests = []
+  const server = createServer((req, res) => {
+    requests.push({ url: new globalThis.URL(req.url, 'http://localhost'), at: Date.now() })
+    const answer = answers[Math.min(requests.length, answers.length) - 1]
+    answer(res)
+  })
+  server.listen(0)
+  await once(server, 'listening')
+  t.teardown(() => server.close())
+  return { endpoint: `http://localhost:${server.address().port}/`, requests }
+}
+
+test('sends the same request until it is no longer pending', async t => {
+  const { endpoint, requests } = await serve(t, [PENDING, PENDING, DONE])
+  const result = await mql.detached(URL, { endpoint, meta: false })
+  t.is(result.status, 'success')
+  t.is(result.data.title, 'Example Domain')
+  t.is(requests.length, 3)
+  for (const { url } of requests) {
+    t.is(url.searchParams.get('detach'), 'true')
+    t.is(url.searchParams.get('meta'), 'false')
+    t.is(url.searchParams.get('url'), URL)
+  }
+})
+
+test('answers at once when the first response is final', async t => {
+  const { endpoint, requests } = await serve(t, [DONE])
+  const result = await mql.detached(URL, { endpoint })
+  t.is(result.status, 'success')
+  t.is(requests.length, 1)
+})
+
+test('sends the request again after EDETACHQUEUE', async t => {
+  const { endpoint, requests } = await serve(t, [
+    QUEUE_FULL,
+    QUEUE_FULL,
+    QUEUE_FULL,
+    PENDING,
+    DONE
+  ])
+  const result = await mql.detached(URL, { endpoint })
+  t.is(result.status, 'success')
+  t.is(requests.length, 5)
+})
+
+test('throws any other 503', async t => {
+  const { endpoint } = await serve(t, [
+    res =>
+      json(
+        res,
+        503,
+        { status: 'fail', code: 'EGOOGLELINK', message: 'held' },
+        { 'retry-after': '0.01' }
+      )
+  ])
+  const error = await t.throwsAsync(mql.detached(URL, { endpoint }))
+  t.is(error.code, 'EGOOGLELINK')
+})
+
+test('throws the error the request ended with, even with its own Retry-After', async t => {
+  const { endpoint, requests } = await serve(t, [
+    PENDING,
+    res =>
+      json(
+        res,
+        424,
+        { status: 'fail', code: 'EUNREACHABLE', message: 'unreachable' },
+        { 'retry-after': '60' }
+      )
+  ])
+  const error = await t.throwsAsync(mql.detached(URL, { endpoint }))
+  t.is(error.code, 'EUNREACHABLE')
+  t.is(error.statusCode, 424)
+  t.is(requests.length, 2)
+})
+
+test('waits the Retry-After the API sends', async t => {
+  const { endpoint, requests } = await serve(t, [
+    res => json(res, 202, { status: 'pending' }, { 'retry-after': '0.3' }),
+    DONE
+  ])
+  await mql.detached(URL, { endpoint })
+  t.true(requests[1].at - requests[0].at >= 290)
+})
+
+test('waits 5 seconds when Retry-After is missing', async t => {
+  const { endpoint, requests } = await serve(t, [
+    res => json(res, 202, { status: 'pending' }),
+    DONE
+  ])
+  await mql.detached(URL, { endpoint })
+  t.true(requests[1].at - requests[0].at >= 4990)
+})
+
+test('returns the raw final response with stream', async t => {
+  const { endpoint, requests } = await serve(t, [PENDING, DONE])
+  const response = await mql.detached(URL, { endpoint, stream: 'screenshot' })
+  t.is(response.statusCode, 200)
+  t.true(response.body instanceof ArrayBuffer)
+  t.is(requests.length, 2)
+})
+
+test('stops waiting when the signal aborts', async t => {
+  const { endpoint, requests } = await serve(t, [
+    res => json(res, 202, { status: 'pending' }, { 'retry-after': '60' })
+  ])
+  const controller = new AbortController()
+  setTimeout(() => controller.abort(new Error('gave up')), 100)
+  const error = await t.throwsAsync(
+    mql.detached(URL, { endpoint }, { signal: controller.signal })
+  )
+  t.is(error.message, 'gave up')
+  t.is(requests.length, 1)
+})

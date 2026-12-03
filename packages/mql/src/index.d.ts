@@ -117,7 +117,7 @@ type MqlFunctionResult = {
   value: any
 }
 
-type MqlStatus = 'success' | 'fail' | 'error'
+type MqlStatus = 'success' | 'fail' | 'error' | 'pending'
 
 type HTTPResponse = {
   url: string
@@ -172,6 +172,7 @@ declare namespace mql {
     click?: string | string[]
     colorScheme?: ColorScheme
     data?: MqlQuery
+    detach?: boolean
     device?: string
     embed?: string
     filename?: string
@@ -274,6 +275,8 @@ declare namespace mql {
   ) => Promise<HTTPResponseRaw>
 
   const buffer: typeof arrayBuffer
+
+  const detached: MqlClient
 
   function extend(gotOpts?: object): MqlClient
 

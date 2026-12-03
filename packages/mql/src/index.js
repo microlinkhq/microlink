@@ -16,6 +16,12 @@ const ENDPOINT = {
 
 const STREAM_RESPONSE_TYPE = 'arrayBuffer'
 
+const DETACH_PENDING_STATUS = 202
+const DETACH_DEFAULT_RETRY_AFTER_SECONDS = 5
+const DETACH_BACKOFF = 1.5
+const DETACH_MAX_WAIT_MS = 30_000
+const DETACH_DEADLINE_MS = 60 * 60_000
+
 let kyInstance
 
 const getKy = async () => {
@@ -196,6 +202,74 @@ const createMql = defaultOpts => async (url, opts, gotOpts) => {
   return fetchFromApi(apiUrl, fetchOpts)
 }
 
+const retryAfterMs = headers => {
+  const value = Number(
+    typeof headers?.get === 'function'
+      ? headers.get('retry-after')
+      : headers?.['retry-after']
+  )
+  return (value > 0 ? value : DETACH_DEFAULT_RETRY_AFTER_SECONDS) * 1000
+}
+
+const sleep = (ms, signal) =>
+  new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason)
+    const timer = setTimeout(resolve, ms)
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer)
+        reject(signal.reason)
+      },
+      { once: true }
+    )
+  })
+
+const sendDetached = async (send, url, opts, gotOpts) => {
+  try {
+    const result = await send(url, { ...opts, detach: true }, gotOpts)
+    const response = result.response ?? result
+    return response.statusCode === DETACH_PENDING_STATUS
+      ? { pendingHeaders: response.headers }
+      : { result }
+  } catch (error) {
+    if (error.code !== 'EDETACHQUEUE') throw error
+    return { pendingHeaders: error.headers }
+  }
+}
+
+const createDetached = send => async (url, opts, gotOpts) => {
+  const deadline = Date.now() + DETACH_DEADLINE_MS
+  const signal = gotOpts?.signal
+  let wait = 0
+  while (true) {
+    const { result, pendingHeaders } = await sendDetached(
+      send,
+      url,
+      opts,
+      gotOpts
+    )
+    if (result) return result
+    const left = deadline - Date.now()
+    if (left <= 0) {
+      throw new MicrolinkError({
+        status: 'fail',
+        code: 'EDETACHPENDING',
+        message: `The request was still pending after ${
+          DETACH_DEADLINE_MS / 60_000
+        } minutes. Sending the same request later collects its answer.`,
+        url
+      })
+    }
+    wait = Math.min(
+      Math.max(retryAfterMs(pendingHeaders), wait * DETACH_BACKOFF),
+      DETACH_MAX_WAIT_MS,
+      left
+    )
+    await sleep(wait, signal)
+  }
+}
+
 const mql = createMql()
 
 mql.extend = createMql
@@ -204,6 +278,7 @@ mql.getApiUrl = getApiUrl
 mql.fetchFromApi = fetchFromApi
 mql.mapRules = mapRules
 mql.version = VERSION
+mql.detached = createDetached(mql)
 mql.stream = async (...args) => {
   const ky = await getKy()
   return ky(...args).then(res => res.body)
@@ -212,6 +287,7 @@ mql.stream = async (...args) => {
 module.exports = mql
 module.exports.arrayBuffer = mql.extend({ responseType: STREAM_RESPONSE_TYPE })
 module.exports.buffer = module.exports.arrayBuffer
+module.exports.detached = mql.detached
 module.exports.extend = mql.extend
 module.exports.fetchFromApi = mql.fetchFromApi
 module.exports.getApiUrl = mql.getApiUrl

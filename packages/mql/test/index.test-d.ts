@@ -238,3 +238,15 @@ await mql.stream('https://example.com', { headers: { 'user-agent': 'foo' } })
   const response = await mql('https://example.com', { meta: false })
   console.log(response.redirects)
 }
+
+/* detached */
+
+{
+  const result = await mql.detached('https://example.com', {
+    screenshot: true,
+    detach: true
+  })
+  const response: mql.MqlResponse = result
+  console.log(response.data)
+  if (result.status === 'pending') console.log(result.response.headers)
+}
