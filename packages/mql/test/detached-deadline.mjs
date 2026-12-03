@@ -28,8 +28,16 @@ const serve = async (t, onRequest) => {
   return { endpoint: `http://localhost:${server.address().port}/`, requests }
 }
 
-test.beforeEach(() => mock.timers.enable({ apis: ['Date'], now: 0 }))
-test.afterEach.always(() => mock.timers.reset())
+const random = Math.random
+
+test.beforeEach(() => {
+  Math.random = () => 0
+  mock.timers.enable({ apis: ['Date'], now: 0 })
+})
+test.afterEach.always(() => {
+  Math.random = random
+  mock.timers.reset()
+})
 
 test.serial('gives up after an hour with EDETACHPENDING', async t => {
   const { endpoint, requests } = await serve(t, (count, res) => {
@@ -165,4 +173,31 @@ test.serial('never waits past the deadline', async t => {
   const result = await mql.detached(URL, { endpoint })
   t.is(result.status, 'success')
   t.true(performance.now() - started < 5000)
+})
+
+test.serial('adds up to half of the wait at random', async t => {
+  Math.random = () => 0.5
+  const delays = []
+  const original = setTimeout
+  global.setTimeout = (fn, ms, ...args) => {
+    if (ms >= 100 && ms < 60_000) {
+      delays.push(ms)
+      return original(fn, 0, ...args)
+    }
+    return original(fn, ms, ...args)
+  }
+  t.teardown(() => {
+    global.setTimeout = original
+  })
+  const { endpoint } = await serve(t, (count, res) => {
+    if (count < 3) return pending(res, '0.4')
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ status: 'success', data: {} }))
+  })
+  const result = await mql.detached(URL, { endpoint })
+  t.is(result.status, 'success')
+  t.deepEqual(
+    delays.filter(ms => ms === 500 || ms === 937.5),
+    [500, 937.5]
+  )
 })
