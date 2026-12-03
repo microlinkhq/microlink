@@ -60,14 +60,14 @@ test.serial('gives up when the response never arrives', async t => {
   t.is(error.url, URL)
 })
 
-test.serial('a failed response after the deadline is still pending', async t => {
+test.serial('a failed response after the deadline is that failure', async t => {
   const { endpoint, requests } = await serve(t, (count, res) => {
     if (count === 1) mock.timers.tick(HOUR)
     res.writeHead(500, { 'content-type': 'application/json' })
     res.end(JSON.stringify({ status: 'fail', code: 'EFAKE', message: 'nope' }))
   })
   const error = await t.throwsAsync(mql.detached(URL, { endpoint }))
-  t.is(error.code, 'EDETACHPENDING')
+  t.is(error.code, 'EFAKE')
   t.is(requests.length, 1)
 })
 

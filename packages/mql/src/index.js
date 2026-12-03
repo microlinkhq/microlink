@@ -262,10 +262,7 @@ const sendDetached = async (send, url, opts, gotOpts, deadline) => {
       : { result }
   } catch (error) {
     throwIfAborted(signal)
-    if (
-      deadline - Date.now() <= 0 ||
-      (!shorter && error.cause?.name === 'TimeoutError')
-    ) {
+    if (!shorter && error.cause?.name === 'TimeoutError') {
       throw detachPendingError(url)
     }
     if (error.code !== 'EDETACHQUEUE') throw error
