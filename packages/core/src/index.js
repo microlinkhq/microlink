@@ -6,6 +6,8 @@ const mql = require('@microlink/mql')
 
 const CONTENT_KEYS = ['selector', 'selectorAll', 'type']
 
+const MARKDOWN_KEYS = [...CONTENT_KEYS, 'exclude', 'toc', 'images', 'links']
+
 const COLLECTION_KEYS = ['selector', 'selectorAll', 'attr', 'type']
 
 const SCREENSHOT_KEYS = [
@@ -72,14 +74,16 @@ const create = (ctx = {}) => {
     return { top, sub, got }
   }
 
-  const content = field => (url, options) => {
-    const { top, sub, got } = route(options, CONTENT_KEYS)
-    return request(
-      url,
-      { ...top, meta: false, data: { [field]: { attr: field, ...sub } } },
-      got
-    ).then(({ data }) => data[field])
-  }
+  const content =
+    (field, keys = CONTENT_KEYS) =>
+      (url, options) => {
+        const { top, sub, got } = route(options, keys)
+        return request(
+          url,
+          { ...top, meta: false, data: { [field]: { attr: field, ...sub } } },
+          got
+        ).then(({ data }) => data[field])
+      }
 
   const collection = (field, rule) => (url, options) => {
     const { top, sub, got } = route(options, COLLECTION_KEYS)
@@ -120,7 +124,7 @@ const create = (ctx = {}) => {
         got
       ).then(({ data }) => data.logo)
     },
-    markdown: content('markdown'),
+    markdown: content('markdown', MARKDOWN_KEYS),
     html: content('html'),
     text: content('text'),
     video: media('video'),

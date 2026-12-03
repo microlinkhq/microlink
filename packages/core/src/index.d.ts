@@ -51,6 +51,17 @@ interface ContentOptions extends Options {
   type?: string
 }
 
+interface MarkdownOptions extends ContentOptions {
+  /** CSS selector(s), up to 50, of elements to remove before conversion. */
+  exclude?: string | string[]
+  /** `false` skips the table of contents. */
+  toc?: boolean
+  /** `false` removes images. */
+  images?: boolean
+  /** `false` keeps each link's text and drops its URL. */
+  links?: boolean
+}
+
 interface CollectionOptions extends Options {
   selector?: string
   selectorAll?: string | string[]
@@ -182,7 +193,7 @@ interface MicrolinkClient {
   apiUrl (url: string, options?: Options): string
   metadata (url: string, options?: Options): Promise<Metadata>
   logo (url: string, options?: LogoOptions): Promise<Asset | null>
-  markdown (url: string, options?: ContentOptions): Promise<string | null>
+  markdown (url: string, options?: MarkdownOptions): Promise<string | null>
   html (url: string, options?: ContentOptions): Promise<string | null>
   text (url: string, options?: ContentOptions): Promise<string | null>
   video (url: string, options?: Options): Promise<Asset | null>

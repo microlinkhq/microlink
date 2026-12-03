@@ -92,6 +92,26 @@ const markdown = await microlink.markdown('https://example.com', { selector: 'ar
 console.log(markdown)
 ```
 
+`markdown` also takes four options to trim the output, for example before it goes to an LLM:
+
+- `exclude`: CSS selector(s), up to 50, of elements to remove before conversion.
+- `toc`: `false` skips the table of contents.
+- `images`: `false` removes images.
+- `links`: `false` keeps each link's text and drops its URL.
+
+```mjs
+const markdown = await microlink.markdown('https://docs.stripe.com/api', {
+  selector: 'main',
+  exclude: ['nav', 'footer'],
+  toc: false,
+  links: false
+})
+```
+
+```bash
+npx microlink.io markdown https://docs.stripe.com/api --selector=main --exclude=nav,footer --no-toc --no-links
+```
+
 ### screenshot(url, options)
 
 Takes a screenshot and returns the asset object (`url`, `type`, `width`, `height`, `size`, ...):

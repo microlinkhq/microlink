@@ -67,8 +67,16 @@ type MqlQuery = {
 type MqlQueryOptions = {
   attr?: string | string[] | MqlQuery
   evaluate?: string
+  /** With `attr: 'markdown'`: CSS selector(s), up to 50, removed before conversion. */
+  exclude?: string | string[]
+  /** With `attr: 'markdown'`: `false` removes images. */
+  images?: boolean
+  /** With `attr: 'markdown'`: `false` keeps each link's text and drops its URL. */
+  links?: boolean
   selector?: string | string[]
   selectorAll?: string | string[]
+  /** With `attr: 'markdown'`: `false` skips the table of contents. */
+  toc?: boolean
   type?:
     | 'audio'
     | 'author'

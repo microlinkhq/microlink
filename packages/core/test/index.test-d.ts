@@ -20,6 +20,19 @@ expectType<Promise<string | null>>(client.markdown('https://example.com'))
 expectType<Promise<string | null>>(
   client.markdown('https://example.com', { selector: 'article' })
 )
+expectType<Promise<string | null>>(
+  client.markdown('https://example.com', {
+    selector: 'main',
+    exclude: ['nav', 'footer'],
+    toc: false,
+    images: false,
+    links: false
+  })
+)
+expectType<Promise<string | null>>(
+  client.markdown('https://example.com', { exclude: 'nav' })
+)
+expectError(client.markdown('https://example.com', { toc: 'no' }))
 expectType<Promise<string | null>>(client.html('https://example.com'))
 expectType<Promise<string | null>>(client.text('https://example.com'))
 

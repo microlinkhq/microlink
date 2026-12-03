@@ -203,6 +203,43 @@ test('http.header flags go to the HTTP layer', async t => {
   t.false(payload.request.url.includes('authorization'))
 })
 
+test('markdown flags reach the markdown rule', async t => {
+  let requestUrl
+  const server = http.createServer((req, res) => {
+    requestUrl = new URL(req.url, 'http://localhost')
+    res.setHeader('content-type', 'application/json')
+    res.end(JSON.stringify({ status: 'success', data: { markdown: '# Hi' } }))
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.teardown(() => server.close())
+  const { stdout } = await $('node', [
+    bin,
+    'markdown',
+    'https://example.com',
+    '--endpoint',
+    `http://127.0.0.1:${server.address().port}`,
+    '--exclude=nav,footer',
+    '--no-toc',
+    '--no-images',
+    '--no-links'
+  ])
+  t.true(stdout.includes('# Hi'))
+  const params = requestUrl.searchParams
+  t.is(params.get('data.markdown.attr'), 'markdown')
+  t.is(params.get('data.markdown.exclude'), 'nav,footer')
+  t.is(params.get('data.markdown.toc'), 'false')
+  t.is(params.get('data.markdown.images'), 'false')
+  t.is(params.get('data.markdown.links'), 'false')
+  t.is(params.get('toc'), null)
+})
+
+test('markdown help lists the trim flags', async t => {
+  const { stdout } = await $('node', [bin, 'markdown', '--help'])
+  for (const flag of ['--exclude', '--no-toc', '--no-images', '--no-links']) {
+    t.true(stdout.includes(flag), flag)
+  }
+})
+
 test('endpoint is used for the request', async t => {
   const error = await t.throwsAsync(() =>
     $('node', [bin, 'https://example.com', '--endpoint', 'https://127.0.0.1:1'])

@@ -436,6 +436,11 @@ Convert any public URL to Markdown. Returns the page content as a Markdown strin
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `url` | `string` | The URL to convert *(required)* |
+| `selector` | `string \| string[]` | CSS selector to scope the content |
+| `exclude` | `string \| string[]` | CSS selector(s), up to 50, removed before conversion |
+| `toc` | `boolean` | `false` skips the table of contents |
+| `images` | `boolean` | `false` removes images |
+| `links` | `boolean` | `false` keeps link text and drops the URLs |
 | `apiKey` | `string` | Microlink API key *(optional)* |
 
 ---

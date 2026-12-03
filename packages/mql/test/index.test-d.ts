@@ -97,6 +97,24 @@ mql('https://github.com/microlinkhq', {
   }
 })
 
+mql('https://docs.stripe.com/api', {
+  meta: false,
+  data: {
+    markdown: {
+      selector: 'main',
+      attr: 'markdown',
+      exclude: ['nav', 'footer'],
+      toc: false,
+      images: false,
+      links: false
+    }
+  }
+})
+
+mql('https://example.com', {
+  data: { markdown: { attr: 'markdown', exclude: 'nav' } }
+})
+
 /** meta */
 
 mql('https://example.com')

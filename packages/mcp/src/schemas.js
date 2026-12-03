@@ -484,7 +484,30 @@ const collectionSchema = baseSchema
   })
   .strict()
 
+const MAX_EXCLUDE_SELECTORS = 50
+
 export const markdownInputSchema = contentSchema
+  .extend({
+    exclude: z
+      .union([
+        z.string().min(1),
+        z.array(z.string().min(1)).min(1).max(MAX_EXCLUDE_SELECTORS)
+      ])
+      .optional()
+      .describe(
+        'CSS selector(s), up to 50, of elements to remove before conversion (cookie banners, nav, footer).'
+      ),
+    toc: booleanSchema
+      .optional()
+      .describe(
+        'false skips the table of contents; it repeats every heading, so turn it off for LLMs.'
+      ),
+    images: booleanSchema.optional().describe('false removes images.'),
+    links: booleanSchema
+      .optional()
+      .describe("false keeps each link's text and drops its URL.")
+  })
+  .strict()
 
 export const htmlInputSchema = contentSchema
 

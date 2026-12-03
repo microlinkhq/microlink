@@ -14,6 +14,7 @@ import {
   screenshotInputSchema,
   searchInputSchema,
   textInputSchema,
+  htmlInputSchema,
   videoInputSchema
 } from '../src/schemas.js'
 
@@ -519,6 +520,36 @@ test('markdown schema accepts shared browser query parameters', () => {
   assert.equal(result.success, true)
   assert.equal(result.data.waitUntil, 'networkidle0')
   assert.equal(result.data.cacheKey, 'docs-markdown')
+})
+
+test('markdown schema accepts the trim options', () => {
+  const result = markdownInputSchema.safeParse({
+    url: 'https://microlink.io',
+    exclude: ['nav', 'footer'],
+    toc: 'false',
+    images: false,
+    links: false
+  })
+
+  assert.equal(result.success, true)
+  assert.deepEqual(result.data.exclude, ['nav', 'footer'])
+  assert.equal(result.data.toc, false)
+})
+
+test('markdown schema refuses more than 50 exclude selectors', () => {
+  const result = markdownInputSchema.safeParse({
+    url: 'https://microlink.io',
+    exclude: Array.from({ length: 51 }, (_, index) => `.x${index}`)
+  })
+
+  assert.equal(result.success, false)
+})
+
+test('html and text schemas refuse markdown trim options', () => {
+  for (const schema of [htmlInputSchema, textInputSchema]) {
+    const result = schema.safeParse({ url: 'https://microlink.io', toc: false })
+    assert.equal(result.success, false)
+  }
 })
 
 test('markdown schema rejects top-level data (content helpers overwrite it)', () => {
