@@ -208,7 +208,14 @@ const retryAfterMs = headers => {
       ? headers.get('retry-after')
       : headers?.['retry-after']
   const seconds = Number(raw)
-  if (seconds > 0) return seconds * 1000
+  if (
+    typeof raw === 'string' &&
+    raw.trim() !== '' &&
+    Number.isFinite(seconds) &&
+    seconds >= 0
+  ) {
+    return seconds * 1000
+  }
   const date = Date.parse(raw)
   if (Number.isFinite(date)) return Math.max(0, date - Date.now())
   return DETACH_DEFAULT_RETRY_AFTER_SECONDS * 1000
@@ -245,15 +252,15 @@ const detachPendingError = url =>
 const sendDetached = async (send, url, opts, gotOpts, deadline) => {
   const signal = gotOpts?.signal
   const remaining = deadline - Date.now()
-  if (remaining <= 0) throw detachPendingError(url)
   const requested = gotOpts?.timeout
+  const budget = Math.max(remaining, DETACH_DEFAULT_RETRY_AFTER_SECONDS * 1000)
   const shorter =
-    typeof requested === 'number' && requested > 0 && requested < remaining
+    typeof requested === 'number' && requested > 0 && requested < budget
   try {
     const result = await send(
       url,
       { ...opts, detach: true },
-      { ...gotOpts, retry: 0, timeout: shorter ? requested : remaining }
+      { ...gotOpts, retry: 0, timeout: shorter ? requested : budget }
     )
     const response = result.response ?? result
     return response.statusCode === DETACH_PENDING_STATUS
@@ -284,12 +291,10 @@ const createDetached = send => async (url, opts, gotOpts) => {
     if (result) return result
     const left = deadline - Date.now()
     if (left <= 0) throw detachPendingError(url)
-    wait = Math.min(
-      Math.max(retryAfterMs(pendingHeaders), wait * DETACH_BACKOFF),
-      DETACH_MAX_WAIT_MS,
-      left
-    )
-    await sleep(wait, signal)
+    const grown = Math.max(retryAfterMs(pendingHeaders), wait * DETACH_BACKOFF)
+    const slept = Math.min(grown, DETACH_MAX_WAIT_MS, left)
+    wait = grown === 0 ? DETACH_DEFAULT_RETRY_AFTER_SECONDS * 1000 : slept
+    await sleep(slept, signal)
   }
 }
 

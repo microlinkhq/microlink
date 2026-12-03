@@ -71,25 +71,55 @@ test.serial('a failed response after the deadline is that failure', async t => {
   t.is(requests.length, 1)
 })
 
-test.serial('does not send again once the deadline passed while waiting', async t => {
+test.serial('collects the answer after the last wait', async t => {
   mock.timers.reset()
   mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 0 })
   const { endpoint, requests } = await serve(t, (count, res) => {
-    if (count === 1) mock.timers.tick(HOUR - 10)
-    pending(res, '60')
+    if (count === 1) {
+      mock.timers.tick(HOUR - 10)
+      return pending(res, '60')
+    }
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ status: 'success', data: { title: 'done' } }))
   })
   const pendingCall = mql.detached(URL, { endpoint })
   for (let i = 0; i < 30 && requests.length === 0; i++) {
     await new Promise(resolve => setImmediate(resolve))
   }
-  t.is(requests.length, 1)
   for (let i = 0; i < 10; i++) {
     await new Promise(resolve => setImmediate(resolve))
   }
   mock.timers.tick(10)
-  const error = await t.throwsAsync(pendingCall)
-  t.is(error.code, 'EDETACHPENDING')
-  t.is(requests.length, 1)
+  const result = await pendingCall
+  t.is(result.status, 'success')
+  t.is(result.data.title, 'done')
+  t.is(requests.length, 2)
+})
+
+test.serial('a Retry-After of zero does not spin', async t => {
+  const delays = []
+  const original = setTimeout
+  global.setTimeout = (fn, ms, ...args) => {
+    if (ms >= 100 && ms < 60_000) {
+      delays.push(ms)
+      return original(fn, 0, ...args)
+    }
+    return original(fn, ms, ...args)
+  }
+  t.teardown(() => {
+    global.setTimeout = original
+  })
+  const { endpoint } = await serve(t, (count, res) => {
+    if (count < 4) return pending(res, '0')
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ status: 'success', data: {} }))
+  })
+  const result = await mql.detached(URL, { endpoint })
+  t.is(result.status, 'success')
+  t.deepEqual(
+    delays.filter(ms => ms === 7500 || ms === 11250 || ms === 30_000),
+    [7500, 11250]
+  )
 })
 
 test.serial('the wait grows each time the request is still pending', async t => {
