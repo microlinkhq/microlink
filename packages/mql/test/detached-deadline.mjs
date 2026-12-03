@@ -92,6 +92,32 @@ test.serial('does not send again once the deadline passed while waiting', async 
   t.is(requests.length, 1)
 })
 
+test.serial('the wait grows each time the request is still pending', async t => {
+  const delays = []
+  const original = setTimeout
+  global.setTimeout = (fn, ms, ...args) => {
+    if (ms >= 100 && ms < 60_000) {
+      delays.push(ms)
+      return original(fn, 0, ...args)
+    }
+    return original(fn, ms, ...args)
+  }
+  t.teardown(() => {
+    global.setTimeout = original
+  })
+  const { endpoint } = await serve(t, (count, res) => {
+    if (count < 4) return pending(res, '0.4')
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ status: 'success', data: {} }))
+  })
+  const result = await mql.detached(URL, { endpoint })
+  t.is(result.status, 'success')
+  t.deepEqual(
+    delays.filter(ms => ms === 400 || ms === 600 || ms === 900),
+    [400, 600, 900]
+  )
+})
+
 test.serial('never waits past the deadline', async t => {
   const { endpoint } = await serve(t, (count, res) => {
     if (count === 1) {

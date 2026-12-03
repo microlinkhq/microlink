@@ -244,7 +244,6 @@ const detachPendingError = url =>
 
 const sendDetached = async (send, url, opts, gotOpts, deadline) => {
   const signal = gotOpts?.signal
-  throwIfAborted(signal)
   const remaining = deadline - Date.now()
   if (remaining <= 0) throw detachPendingError(url)
   const requested = gotOpts?.timeout

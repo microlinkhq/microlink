@@ -196,21 +196,6 @@ test('waits the Retry-After of a full queue', async t => {
   t.true(gap >= 290 && gap < 2000, `${gap}`)
 })
 
-test('waits longer each time the request is still pending', async t => {
-  const pending = res =>
-    json(res, 202, { status: 'pending' }, { 'retry-after': '0.1' })
-  const { endpoint, requests } = await serve(t, [
-    pending,
-    pending,
-    pending,
-    DONE
-  ])
-  await mql.detached(URL, { endpoint })
-  const gaps = requests.slice(1).map(({ at }, i) => at - requests[i].at)
-  t.true(gaps[1] >= 140, `${gaps}`)
-  t.true(gaps[2] >= 215, `${gaps}`)
-})
-
 test('waits 5 seconds when Retry-After is missing', async t => {
   const { endpoint, requests } = await serve(t, [
     res => json(res, 202, { status: 'pending' }),
