@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.21.1](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmql%400.21.0...%40microlink%2Fmql%400.21.1) (2026-12-03)
+
+### Bug Fixes
+
+* **mql:** send a detached request again when it is throttled ([#97](https://github.com/microlinkhq/microlink/issues/97)) ([8d6867c](https://github.com/microlinkhq/microlink/commit/8d6867c0daef34ede4513fc82a7ea25afbcb74c6)), references [#94](https://github.com/microlinkhq/microlink/issues/94)
+
 ## [0.21.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmql%400.20.1...%40microlink%2Fmql%400.21.0) (2026-12-03)
 
 ### Features

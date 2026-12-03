@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.2.1](https://github.com/microlinkhq/microlink/compare/microlink.io%401.2.0...microlink.io%401.2.1) (2026-12-03)
+
+**Note:** Version bump only for package microlink.io
+
 ## [1.2.0](https://github.com/microlinkhq/microlink/compare/microlink.io%401.1.7...microlink.io%401.2.0) (2026-12-03)
 
 ### Features
