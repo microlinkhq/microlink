@@ -112,7 +112,23 @@ test('waits the Retry-After the API sends', async t => {
     DONE
   ])
   await mql.detached(URL, { endpoint })
-  t.true(requests[1].at - requests[0].at >= 290)
+  const gap = requests[1].at - requests[0].at
+  t.true(gap >= 290 && gap < 2000)
+})
+
+test('waits longer each time the request is still pending', async t => {
+  const pending = res =>
+    json(res, 202, { status: 'pending' }, { 'retry-after': '0.1' })
+  const { endpoint, requests } = await serve(t, [
+    pending,
+    pending,
+    pending,
+    DONE
+  ])
+  await mql.detached(URL, { endpoint })
+  const gaps = requests.slice(1).map(({ at }, i) => at - requests[i].at)
+  t.true(gaps[1] >= 140, `${gaps}`)
+  t.true(gaps[2] >= 215, `${gaps}`)
 })
 
 test('waits 5 seconds when Retry-After is missing', async t => {
@@ -143,4 +159,36 @@ test('stops waiting when the signal aborts', async t => {
   )
   t.is(error.message, 'gave up')
   t.is(requests.length, 1)
+})
+
+test('does not wait when the signal aborted while the answer was read', async t => {
+  const { endpoint, requests } = await serve(t, [PENDING])
+  const controller = new AbortController()
+  const started = Date.now()
+  const error = await t.throwsAsync(
+    mql.detached(
+      URL,
+      { endpoint },
+      {
+        signal: controller.signal,
+        hooks: {
+          afterResponse: [
+            () => {
+              controller.abort(new Error('gave up'))
+              return new Response(JSON.stringify({ status: 'pending' }), {
+                status: 202,
+                headers: {
+                  'content-type': 'application/json',
+                  'retry-after': '60'
+                }
+              })
+            }
+          ]
+        }
+      }
+    )
+  )
+  t.is(error.message, 'gave up')
+  t.is(requests.length, 1)
+  t.true(Date.now() - started < 5000)
 })
