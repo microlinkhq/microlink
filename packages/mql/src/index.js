@@ -20,6 +20,7 @@ const DETACH_PENDING_STATUS = 202
 const DETACH_DEFAULT_RETRY_AFTER_SECONDS = 5
 const DETACH_BACKOFF = 1.5
 const DETACH_MAX_WAIT_MS = 30_000
+const DETACH_JITTER = 0.5
 const DETACH_DEADLINE_MS = 60 * 60_000
 
 let kyInstance
@@ -249,6 +250,13 @@ const detachPendingError = url =>
     url
   })
 
+const isThrottled = error =>
+  error.code === 'ECONCURRENCY' && error.data?.function === undefined
+
+const isSendAgain = error => error.code === 'EDETACHQUEUE' || isThrottled(error)
+
+const withJitter = ms => ms * (1 + DETACH_JITTER * Math.random())
+
 const sendDetached = async (send, url, opts, gotOpts, deadline) => {
   const signal = gotOpts?.signal
   const remaining = deadline - Date.now()
@@ -271,7 +279,7 @@ const sendDetached = async (send, url, opts, gotOpts, deadline) => {
     if (!shorter && error.cause?.name === 'TimeoutError') {
       throw detachPendingError(url)
     }
-    if (error.code !== 'EDETACHQUEUE') throw error
+    if (!isSendAgain(error)) throw error
     return { pendingHeaders: error.headers }
   }
 }
@@ -292,7 +300,7 @@ const createDetached = send => async (url, opts, gotOpts) => {
     const left = deadline - Date.now()
     if (left <= 0) throw detachPendingError(url)
     const grown = Math.max(retryAfterMs(pendingHeaders), wait * DETACH_BACKOFF)
-    const slept = Math.min(grown, DETACH_MAX_WAIT_MS, left)
+    const slept = Math.min(withJitter(grown), DETACH_MAX_WAIT_MS, left)
     wait = grown === 0 ? DETACH_DEFAULT_RETRY_AFTER_SECONDS * 1000 : slept
     await sleep(slept, signal)
   }

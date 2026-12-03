@@ -26,6 +26,20 @@ const QUEUE_FULL = res =>
     { 'retry-after': '0.01' }
   )
 
+const THROTTLED = res =>
+  json(
+    res,
+    429,
+    {
+      status: 'fail',
+      code: 'ECONCURRENCY',
+      more: 'https://microlink.io/econcurrency',
+      message:
+        'Too many concurrent requests. Wait for one to finish or upgrade your plan.'
+    },
+    { 'retry-after': '0.01' }
+  )
+
 const DONE = res =>
   json(res, 200, { status: 'success', data: { title: 'Example Domain' } })
 
@@ -73,6 +87,37 @@ test('sends the request again after EDETACHQUEUE', async t => {
   const result = await mql.detached(URL, { endpoint })
   t.is(result.status, 'success')
   t.is(requests.length, 5)
+})
+
+test('sends the request again when it is throttled', async t => {
+  const { endpoint, requests } = await serve(t, [
+    THROTTLED,
+    PENDING,
+    THROTTLED,
+    DONE
+  ])
+  const result = await mql.detached(URL, { endpoint })
+  t.is(result.status, 'success')
+  t.is(requests.length, 4)
+})
+
+test('throws the ECONCURRENCY a function ended with', async t => {
+  const { endpoint, requests } = await serve(t, [
+    res =>
+      json(
+        res,
+        429,
+        {
+          status: 'fail',
+          code: 'ECONCURRENCY',
+          data: { function: 'Too many concurrent function executions (limit: 1).' }
+        },
+        { 'retry-after': '0.01' }
+      )
+  ])
+  const error = await t.throwsAsync(mql.detached(URL, { endpoint }))
+  t.is(error.code, 'ECONCURRENCY')
+  t.is(requests.length, 1)
 })
 
 test('keeps a shorter caller timeout', async t => {
