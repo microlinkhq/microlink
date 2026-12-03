@@ -6,6 +6,7 @@ import mql from '@microlink/mql'
 
 test('pass headers', async t => {
   const stream = await mql.stream('https://cdn.microlink.io/logo/logo.png', {
+    apiKey: process.env.MICROLINK_API_KEY,
     headers: {
       accept: 'image/webp'
     }

@@ -6,6 +6,8 @@ import test from 'ava'
 
 import mql from '@microlink/mql'
 
+const apiKey = process.env.MICROLINK_API_KEY
+
 test('server side unexpected', async t => {
   const server = http.createServer((req, res) => {
     res.statusCode = 503
@@ -36,7 +38,7 @@ test('server side unexpected', async t => {
 
 test('server side generic error', async t => {
   const error = await t.throwsAsync(
-    mql('https://microlink.io', { ttl: 100, retry: 0 }),
+    mql('https://microlink.io', { apiKey, ttl: 100, retry: 0 }),
     {
       instanceOf: mql.MicrolinkError
     }
@@ -55,6 +57,7 @@ test('server side generic error', async t => {
 test('server side timeout', async t => {
   const error = await t.throwsAsync(
     mql('https://kikobeats.com', {
+      apiKey,
       timeout: 50,
       force: true,
       screenshot: true
@@ -73,7 +76,7 @@ test('server side timeout', async t => {
 })
 
 test('EINVALURL', async t => {
-  const error = await t.throwsAsync(mql('https://invalid-link', {}), {
+  const error = await t.throwsAsync(mql('https://invalid-link', { apiKey }), {
     instanceOf: mql.MicrolinkError
   })
 
