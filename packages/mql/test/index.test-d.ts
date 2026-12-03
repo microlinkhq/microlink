@@ -253,4 +253,5 @@ await mql.stream('https://example.com', { headers: { 'user-agent': 'foo' } })
 {
   const result = await mql('https://example.com', { detach: true })
   if (result.status === 'pending') console.log(result.response.headers)
+  else console.log(result.data)
 }

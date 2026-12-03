@@ -75,6 +75,16 @@ test('sends the request again after EDETACHQUEUE', async t => {
   t.is(requests.length, 5)
 })
 
+test('keeps a shorter caller timeout', async t => {
+  t.timeout(4000)
+  const { endpoint, requests } = await serve(t, [() => {}])
+  const error = await t.throwsAsync(
+    mql.detached(URL, { endpoint }, { timeout: 200 })
+  )
+  t.is(error.code, 'EFATALCLIENT')
+  t.is(requests.length, 1)
+})
+
 test('throws any other 503', async t => {
   const { endpoint, requests } = await serve(t, [
     res =>

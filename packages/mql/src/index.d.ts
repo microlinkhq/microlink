@@ -117,7 +117,7 @@ type MqlFunctionResult = {
   value: any
 }
 
-type MqlStatus = 'success' | 'fail' | 'error' | 'pending'
+type MqlStatus = 'success' | 'fail' | 'error'
 
 type HTTPResponse = {
   url: string
@@ -155,6 +155,11 @@ declare function mql(
   opts: RawBodyOpts,
   gotOpts?: object
 ): Promise<mql.HTTPResponseRaw>
+declare function mql(
+  url: string,
+  opts: mql.MqlOptions & { detach: true },
+  gotOpts?: object
+): Promise<mql.MqlResponse | mql.MqlPendingResponse>
 declare function mql(
   url: string,
   opts?: mql.MqlOptions,
@@ -235,6 +240,11 @@ declare namespace mql {
   type HTTPResponseRaw = HTTPResponse & { body: ArrayBuffer }
 
   type MqlResponse = MqlPayload & { response: HTTPResponseWithBody }
+
+  type MqlPendingResponse = {
+    status: 'pending'
+    response: HTTPResponse
+  }
 
   type MqlOptions = MqlClientOptions & MicrolinkApiOptions
 

@@ -44,10 +44,58 @@ test.serial('gives up after an hour with EDETACHPENDING', async t => {
   t.is(requests.length, 2)
 })
 
+test.serial('gives up when the response never arrives', async t => {
+  mock.timers.reset()
+  mock.timers.enable({ apis: ['setTimeout'] })
+  const { endpoint, requests } = await serve(t, () => {})
+  const pending = mql.detached(URL, { endpoint })
+  for (let i = 0; i < 30 && requests.length === 0; i++) {
+    await new Promise(resolve => setImmediate(resolve))
+  }
+  t.true(requests.length >= 1)
+  mock.timers.tick(HOUR)
+  const error = await t.throwsAsync(pending)
+  t.is(error.code, 'EDETACHPENDING')
+  t.is(error.status, 'fail')
+  t.is(error.url, URL)
+})
+
+test.serial('a failed response after the deadline is still pending', async t => {
+  const { endpoint, requests } = await serve(t, (count, res) => {
+    if (count === 1) mock.timers.tick(HOUR)
+    res.writeHead(500, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ status: 'fail', code: 'EFAKE', message: 'nope' }))
+  })
+  const error = await t.throwsAsync(mql.detached(URL, { endpoint }))
+  t.is(error.code, 'EDETACHPENDING')
+  t.is(requests.length, 1)
+})
+
+test.serial('does not send again once the deadline passed while waiting', async t => {
+  mock.timers.reset()
+  mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 0 })
+  const { endpoint, requests } = await serve(t, (count, res) => {
+    if (count === 1) mock.timers.tick(HOUR - 10)
+    pending(res, '60')
+  })
+  const pendingCall = mql.detached(URL, { endpoint })
+  for (let i = 0; i < 30 && requests.length === 0; i++) {
+    await new Promise(resolve => setImmediate(resolve))
+  }
+  t.is(requests.length, 1)
+  for (let i = 0; i < 10; i++) {
+    await new Promise(resolve => setImmediate(resolve))
+  }
+  mock.timers.tick(10)
+  const error = await t.throwsAsync(pendingCall)
+  t.is(error.code, 'EDETACHPENDING')
+  t.is(requests.length, 1)
+})
+
 test.serial('never waits past the deadline', async t => {
   const { endpoint } = await serve(t, (count, res) => {
     if (count === 1) {
-      mock.timers.tick(HOUR - 50)
+      mock.timers.tick(HOUR - 2000)
       return pending(res, '60')
     }
     res.writeHead(200, { 'content-type': 'application/json' })

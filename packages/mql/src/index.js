@@ -232,14 +232,29 @@ const throwIfAborted = signal => {
   if (signal?.aborted) throw signal.reason
 }
 
-const sendDetached = async (send, url, opts, gotOpts) => {
+const detachPendingError = url =>
+  new MicrolinkError({
+    status: 'fail',
+    code: 'EDETACHPENDING',
+    message: `The request was still pending after ${
+      DETACH_DEADLINE_MS / 60_000
+    } minutes. Sending the same request later collects its answer.`,
+    url
+  })
+
+const sendDetached = async (send, url, opts, gotOpts, deadline) => {
   const signal = gotOpts?.signal
   throwIfAborted(signal)
+  const remaining = deadline - Date.now()
+  if (remaining <= 0) throw detachPendingError(url)
+  const requested = gotOpts?.timeout
+  const shorter =
+    typeof requested === 'number' && requested > 0 && requested < remaining
   try {
     const result = await send(
       url,
       { ...opts, detach: true },
-      { ...gotOpts, retry: 0 }
+      { ...gotOpts, retry: 0, timeout: shorter ? requested : remaining }
     )
     const response = result.response ?? result
     return response.statusCode === DETACH_PENDING_STATUS
@@ -247,6 +262,12 @@ const sendDetached = async (send, url, opts, gotOpts) => {
       : { result }
   } catch (error) {
     throwIfAborted(signal)
+    if (
+      deadline - Date.now() <= 0 ||
+      (!shorter && error.cause?.name === 'TimeoutError')
+    ) {
+      throw detachPendingError(url)
+    }
     if (error.code !== 'EDETACHQUEUE') throw error
     return { pendingHeaders: error.headers }
   }
@@ -261,20 +282,12 @@ const createDetached = send => async (url, opts, gotOpts) => {
       send,
       url,
       opts,
-      gotOpts
+      gotOpts,
+      deadline
     )
     if (result) return result
     const left = deadline - Date.now()
-    if (left <= 0) {
-      throw new MicrolinkError({
-        status: 'fail',
-        code: 'EDETACHPENDING',
-        message: `The request was still pending after ${
-          DETACH_DEADLINE_MS / 60_000
-        } minutes. Sending the same request later collects its answer.`,
-        url
-      })
-    }
+    if (left <= 0) throw detachPendingError(url)
     wait = Math.min(
       Math.max(retryAfterMs(pendingHeaders), wait * DETACH_BACKOFF),
       DETACH_MAX_WAIT_MS,
