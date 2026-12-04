@@ -66,3 +66,22 @@ test('detach set with the function options applies to every run', async t => {
   t.is(result.value, 42)
   t.is(requests.length, 2)
 })
+
+test('with a webhook, a queued run resolves undefined after one request', async t => {
+  const { endpoint, requests } = await serve(t, [PENDING, DONE])
+  const myFn = microlink(() => 40 + 2, { endpoint })
+  const webhook = 'https://example.com/microlink'
+  const result = await myFn('https://example.com', { detach: { webhook } })
+  t.is(result, undefined)
+  t.is(requests.length, 1)
+  t.is(requests[0].searchParams.get('detach.webhook'), webhook)
+})
+
+test('with a webhook, a run answered at once resolves with its result', async t => {
+  const { endpoint } = await serve(t, [DONE])
+  const myFn = microlink(() => 40 + 2, { endpoint })
+  const result = await myFn('https://example.com', {
+    detach: { webhook: 'https://example.com/microlink' }
+  })
+  t.deepEqual(result, { isFulfilled: true, value: 42 })
+})

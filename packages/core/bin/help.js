@@ -38,6 +38,10 @@ const BROWSER = [
   ['--click', 'CSS selector(s) to click before capture'],
   ['--colorScheme', 'Color scheme: no-preference, light, dark'],
   ['--detach', 'Run in the background and wait for the result'],
+  [
+    '--detach.webhook <url>',
+    'Run in the background and post the result to <url>'
+  ],
   ['--device', "Emulate a device (e.g. 'iPhone 11')"],
   ['--filename', 'Suggested download filename'],
   ['--filter', 'Pick response fields'],

@@ -2,7 +2,13 @@ import { expectAssignable, expectError, expectType } from 'tsd'
 import create, { MicrolinkError } from '../src/index.js'
 import type { Page } from '../src/index.js'
 
-type Asset = Awaited<ReturnType<ReturnType<typeof create>['screenshot']>>
+type FunctionResult = NonNullable<
+  Awaited<ReturnType<ReturnType<typeof create>['function']>>
+>
+
+type Asset = NonNullable<
+  Awaited<ReturnType<ReturnType<typeof create>['screenshot']>>
+>
 
 const client = create({ apiKey: 'MyApiToken' })
 
@@ -159,3 +165,79 @@ void assertions()
 
 expectAssignable<Error>(new MicrolinkError({ code: 'EFAKE' }))
 expectType<typeof MicrolinkError>(create.MicrolinkError)
+
+/* detach with a webhook */
+
+;(async () => {
+  const webhook = 'https://example.com/microlink'
+
+  expectType<Asset | undefined>(
+    await client.screenshot('https://example.com', { detach: { webhook } })
+  )
+  expectType<string | null | undefined>(
+    await client.markdown('https://example.com', { detach: { webhook }, toc: false })
+  )
+  const queued = await client.function<number>('https://example.com', () => 42, {
+    detach: { webhook }
+  })
+  expectAssignable<typeof queued>(undefined)
+  expectType<Asset>(await client.screenshot('https://example.com'))
+  expectType<Asset>(
+    await client.screenshot('https://example.com', { detach: true, fullPage: true })
+  )
+  expectType<string | null>(await client.markdown('https://example.com', { toc: false }))
+
+  const dynamic: Parameters<typeof client.screenshot>[1] = {}
+  expectType<Asset | undefined>(await client.screenshot('https://example.com', dynamic))
+
+  expectType<create.MicrolinkResponse | create.MicrolinkPendingResponse>(
+    await client.request('https://example.com', { detach: { webhook } })
+  )
+  expectType<create.MicrolinkResponse>(
+    await client.request('https://example.com', { detach: true })
+  )
+
+  const literal = { detach: { webhook: 'https://example.com/microlink' } } as const
+  expectType<Asset | undefined>(await client.screenshot('https://example.com', literal))
+  expectType<Asset | undefined>(
+    await create(literal).screenshot('https://example.com')
+  )
+
+  const functionOptions: Parameters<typeof client.function>[2] = {}
+  expectType<FunctionResult | undefined>(
+    await client.function('https://example.com', () => 1, functionOptions)
+  )
+  expectType<FunctionResult>(
+    await client.function('https://example.com', () => 1, { detach: false })
+  )
+  expectType<FunctionResult>(await client.function('https://example.com', '() => 1'))
+
+  const requestOptions: { detach?: boolean | { webhook: string } } = {}
+  expectType<create.MicrolinkResponse | create.MicrolinkPendingResponse>(
+    await client.request('https://example.com', requestOptions)
+  )
+
+  const queuing = create({ detach: { webhook } })
+  expectType<FunctionResult>(
+    await queuing.function('https://example.com', () => 1, { detach: false })
+  )
+  expectType<create.MicrolinkResponse>(
+    await queuing.request('https://example.com', { detach: true })
+  )
+  expectType<create.MicrolinkResponse | create.MicrolinkPendingResponse>(
+    await queuing.request('https://example.com')
+  )
+  expectType<Asset | undefined>(await queuing.screenshot('https://example.com'))
+  expectType<Asset>(
+    await queuing.screenshot('https://example.com', { detach: false })
+  )
+  expectType<FunctionResult | undefined>(
+    await queuing.function('https://example.com', () => 1)
+  )
+  expectType<Asset>(
+    await create({ detach: true }).screenshot('https://example.com')
+  )
+  expectType<FunctionResult>(
+    await create({ detach: true }).function('https://example.com', () => 1)
+  )
+})()

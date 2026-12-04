@@ -1,3 +1,4 @@
+import { expectType } from 'tsd'
 import mql, { MicrolinkError, version } from '@microlink/mql'
 import type { MqlError } from '@microlink/mql'
 
@@ -270,6 +271,30 @@ await mql.stream('https://example.com', { headers: { 'user-agent': 'foo' } })
   })
   const response: mql.MqlResponse = result
   console.log(response.data)
+}
+
+{
+  const result = await mql.detached('https://example.com', {
+    screenshot: true,
+    detach: { webhook: 'https://example.com/microlink' }
+  })
+  const answer: mql.MqlResponse | mql.MqlPendingResponse = result
+  if (answer.status === 'pending') console.log(answer.response.statusCode)
+
+  const opts: mql.MqlOptions = {}
+  expectType<mql.MqlResponse | mql.MqlPendingResponse>(
+    await mql.detached('https://example.com', opts)
+  )
+  expectType<mql.MqlResponse>(
+    await mql.detached('https://example.com', { detach: true })
+  )
+}
+
+{
+  const result = await mql('https://example.com', {
+    detach: { webhook: 'https://example.com/microlink' }
+  })
+  expectType<mql.MqlResponse | mql.MqlPendingResponse>(result)
 }
 
 {

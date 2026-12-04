@@ -350,3 +350,45 @@ test('leaves no abort listener behind on the signal', async t => {
   t.is(requests.length, 4)
   t.is(getEventListeners(controller.signal, 'abort').length, 0)
 })
+
+const WEBHOOK = 'https://example.com/microlink'
+
+test('with a webhook, a queued request resolves at once with its pending answer', async t => {
+  const { endpoint, requests } = await serve(t, [PENDING, DONE])
+  const result = await mql.detached(URL, { endpoint, detach: { webhook: WEBHOOK } })
+  t.is(requests.length, 1)
+  t.is(result.status, 'pending')
+  t.is(result.response.statusCode, 202)
+  t.is(requests[0].url.searchParams.get('detach.webhook'), WEBHOOK)
+  t.false(requests[0].url.searchParams.has('detach'))
+})
+
+test('with a webhook, an answer that is ready resolves with it, since no webhook follows', async t => {
+  const { endpoint, requests } = await serve(t, [DONE])
+  const result = await mql.detached(URL, { endpoint, detach: { webhook: WEBHOOK } })
+  t.is(requests.length, 1)
+  t.deepEqual(result.data, { title: 'Example Domain' })
+})
+
+test('with a webhook, a request that could not be queued yet is sent again until it is', async t => {
+  const { endpoint, requests } = await serve(t, [QUEUE_FULL, THROTTLED, PENDING, DONE])
+  const result = await mql.detached(URL, { endpoint, detach: { webhook: WEBHOOK } })
+  t.is(requests.length, 3)
+  t.is(result.status, 'pending')
+})
+
+test('with a webhook that is empty, the request is sent as given, never turned into a wait', async t => {
+  const { endpoint, requests } = await serve(t, [PENDING, DONE])
+  const result = await mql.detached(URL, { endpoint, detach: { webhook: '' } })
+  t.is(requests.length, 1)
+  t.is(result.status, 'pending')
+  t.is(requests[0].url.searchParams.get('detach.webhook'), '')
+  t.false(requests[0].url.searchParams.has('detach'))
+})
+
+test('plain mql sends a webhook as `detach.webhook`', async t => {
+  const { endpoint, requests } = await serve(t, [PENDING])
+  const result = await mql(URL, { endpoint, detach: { webhook: WEBHOOK } })
+  t.is(result.status, 'pending')
+  t.is(requests[0].url.searchParams.get('detach.webhook'), WEBHOOK)
+})

@@ -7,6 +7,8 @@ type WaitUntilEvent =
 
 type PixelUnit = string | number
 
+type WebhookDetach = { webhook: string }
+
 type ScreenshotOverlay = {
   background?: string
   browser?: 'dark' | 'light'
@@ -157,6 +159,26 @@ interface MqlClient {
   (url: string, opts?: mql.MqlOptions, gotOpts?: object): Promise<mql.MqlResponse>
 }
 
+interface DetachedClient {
+  (url: string, opts: EmptyBodyOpts, gotOpts?: object): Promise<mql.MqlResponse>
+  (url: string, opts: RawBodyOpts, gotOpts?: object): Promise<mql.HTTPResponseRaw>
+  (
+    url: string,
+    opts: mql.MqlOptions & { detach: WebhookDetach },
+    gotOpts?: object
+  ): Promise<mql.MqlResponse | mql.MqlPendingResponse>
+  (
+    url: string,
+    opts?: mql.MqlOptions & { detach?: boolean },
+    gotOpts?: object
+  ): Promise<mql.MqlResponse>
+  (
+    url: string,
+    opts: mql.MqlOptions,
+    gotOpts?: object
+  ): Promise<mql.MqlResponse | mql.MqlPendingResponse>
+}
+
 declare function mql(
   url: string,
   opts: EmptyBodyOpts,
@@ -169,7 +191,7 @@ declare function mql(
 ): Promise<mql.HTTPResponseRaw>
 declare function mql(
   url: string,
-  opts: mql.MqlOptions & { detach: true },
+  opts: mql.MqlOptions & { detach: true | WebhookDetach },
   gotOpts?: object
 ): Promise<mql.MqlResponse | mql.MqlPendingResponse>
 declare function mql(
@@ -189,7 +211,11 @@ declare namespace mql {
     click?: string | string[]
     colorScheme?: ColorScheme
     data?: MqlQuery
-    detach?: boolean
+    /**
+     * `{ webhook }` posts the outcome to that https URL, signed with the API
+     * key, instead of waiting for it.
+     */
+    detach?: boolean | WebhookDetach
     device?: string
     embed?: string
     filename?: string
@@ -298,7 +324,7 @@ declare namespace mql {
 
   const buffer: typeof arrayBuffer
 
-  const detached: MqlClient
+  const detached: DetachedClient
 
   function extend(gotOpts?: object): MqlClient
 

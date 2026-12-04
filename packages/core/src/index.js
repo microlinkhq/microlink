@@ -49,14 +49,15 @@ const isEmpty = obj => Object.keys(obj).length === 0
 const create = (ctx = {}) => {
   const googleClient = createGoogleClient()
   const last = googleClient.last ?? {}
-  const request = (...args) => {
-    const [requestUrl, requestOptions] = mql.getApiUrl(...args)
+  const request = (url, options, got, pick) => {
+    const [requestUrl, requestOptions] = mql.getApiUrl(url, options, got)
     last.requestUrl = requestUrl
     last.requestOptions = requestOptions
-    const send = args[1]?.detach ? mql.detached : mql
-    return send(...args).then(result => {
+    const send = options?.detach ? mql.detached : mql
+    return send(url, options, got).then(result => {
       last.response = result.response
-      return result
+      if (!pick) return result
+      return result.status === 'pending' ? undefined : pick(result)
     })
   }
 
@@ -85,8 +86,9 @@ const create = (ctx = {}) => {
         return request(
           url,
           { ...top, meta: false, data: { [field]: { attr: field, ...sub } } },
-          got
-        ).then(({ data }) => data[field])
+          got,
+          ({ data }) => data[field]
+        )
       }
 
   const collection = (field, rule) => (url, options) => {
@@ -94,8 +96,9 @@ const create = (ctx = {}) => {
     return request(
       url,
       { ...top, meta: false, data: { [field]: { ...rule, ...sub } } },
-      got
-    ).then(({ data }) => data[field] ?? [])
+      got,
+      ({ data }) => data[field] ?? []
+    )
   }
 
   const capability = (field, nested) => (url, options) => {
@@ -103,14 +106,18 @@ const create = (ctx = {}) => {
     return request(
       url,
       { ...top, meta: false, [field]: isEmpty(sub) ? true : sub },
-      got
-    ).then(({ data }) => data[field])
+      got,
+      ({ data }) => data[field]
+    )
   }
 
   /* Primary media detection (`data.video` / `data.audio`). */
   const media = field => (url, options) => {
     const { top, got } = route(options)
-    return request(url, { ...top, meta: false, [field]: true }, got).then(
+    return request(
+      url,
+      { ...top, meta: false, [field]: true },
+      got,
       ({ data }) => data[field]
     )
   }
@@ -118,15 +125,16 @@ const create = (ctx = {}) => {
   const client = {
     metadata: (url, options) => {
       const { top, got } = route(options)
-      return request(url, top, got).then(({ data }) => data)
+      return request(url, top, got, ({ data }) => data)
     },
     logo: (url, options) => {
       const { top, sub, got } = route(options, LOGO_KEYS)
       return request(
         url,
         { ...top, meta: isEmpty(sub) ? true : { logo: sub } },
-        got
-      ).then(({ data }) => data.logo)
+        got,
+        ({ data }) => data.logo
+      )
     },
     markdown: content('markdown', MARKDOWN_KEYS),
     html: content('html'),
@@ -156,7 +164,10 @@ const create = (ctx = {}) => {
     }),
     extract: (url, rules, options) => {
       const { top, got } = route(options)
-      return request(url, { meta: false, ...top, data: rules }, got).then(
+      return request(
+        url,
+        { meta: false, ...top, data: rules },
+        got,
         ({ data }) => data
       )
     },
@@ -167,8 +178,9 @@ const create = (ctx = {}) => {
       return request(
         url,
         { ...top, meta: false, iframe: isEmpty(sub) ? true : sub },
-        got
-      ).then(({ data }) => data.iframe)
+        got,
+        ({ data }) => data.iframe
+      )
     },
     technologies: (url, options) => {
       const { top, got } = route(options)
@@ -179,8 +191,9 @@ const create = (ctx = {}) => {
           meta: false,
           insights: { technologies: true, lighthouse: false }
         },
-        got
-      ).then(({ data }) => data.insights.technologies)
+        got,
+        ({ data }) => data.insights.technologies
+      )
     },
     lighthouse: (url, options) => {
       const { top, sub, got } = route(options, LIGHTHOUSE_KEYS)
@@ -194,17 +207,23 @@ const create = (ctx = {}) => {
             lighthouse: isEmpty(sub) ? true : sub
           }
         },
-        got
-      ).then(({ data }) => data.insights.lighthouse)
+        got,
+        ({ data }) => data.insights.lighthouse
+      )
     },
     search: (query, options) => {
       const { top } = route(options)
       const { detach, ...searchOptions } = top
       return googleClient(query, searchOptions)
     },
-    function: (url, code, options) => {
+    function: async (url, code, options) => {
       const { top, got } = route(options)
-      return fn(code, top, got)(url)
+      return request(
+        url,
+        { function: await fn.compress(code), meta: false, ...top },
+        got,
+        ({ data }) => data.function
+      )
     }
   }
 

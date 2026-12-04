@@ -42,3 +42,34 @@ microlinkFn(({ response }) => response.ok())
 microlinkFn(({ headers }) => headers['user-agent'])
 microlinkFn(({ url }) => url)
 microlinkFn(({ name }) => `Greetings, ${name}`)
+
+{
+  const queued = await microlinkFn(() => 1)('https://example.com', {
+    detach: { webhook: 'https://example.com/microlink' }
+  })
+  expectType<microlinkFn.FunctionResponse | undefined>(queued)
+}
+
+{
+  const webhook = 'https://example.com/microlink'
+  const queuing = microlinkFn(() => 1, { detach: { webhook } })
+  expectType<microlinkFn.FunctionResponse | undefined>(
+    await queuing('https://example.com')
+  )
+  expectType<microlinkFn.FunctionResponse>(
+    await microlinkFn(() => 1, { detach: true })('https://example.com')
+  )
+  expectType<microlinkFn.FunctionResponse | undefined>(
+    await microlinkFn(() => 1, { detach: { webhook } } as const)('https://example.com')
+  )
+  expectType<microlinkFn.FunctionResponse>(
+    await queuing('https://example.com', { detach: false })
+  )
+  const runOptions: Parameters<typeof queuing>[1] = {}
+  expectType<microlinkFn.FunctionResponse | undefined>(
+    await microlinkFn(() => 1)('https://example.com', runOptions)
+  )
+  expectType<microlinkFn.FunctionResponse>(
+    await microlinkFn(() => 1)('https://example.com', { detach: false })
+  )
+}

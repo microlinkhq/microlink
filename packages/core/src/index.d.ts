@@ -4,6 +4,8 @@ import createGoogleClient = require('@microlink/google')
 
 type GoogleClient = ReturnType<typeof createGoogleClient>
 
+type WebhookDetach = { webhook: string }
+
 /**
  * Transport & top-level API query params. Unknown keys fall through
  * to the API query string, so an index signature is provided.
@@ -19,7 +21,7 @@ interface Options {
   cacheKey?: string
   click?: string | string[]
   colorScheme?: 'light' | 'dark' | 'no-preference'
-  detach?: boolean
+  detach?: boolean | WebhookDetach
   device?: string
   filename?: string
   filter?: string
@@ -181,59 +183,97 @@ interface FunctionResult<T = unknown> {
   logging: Record<string, unknown>
 }
 
+type DetachOf<C, O> = 'detach' extends keyof O
+  ? O['detach']
+  : 'detach' extends keyof C
+    ? C['detach']
+    : never
+
+type CanQueue<D> = [Extract<D, object>] extends [never] ? false : true
+
+type PendingBy<C> = CanQueue<DetachOf<C, {}>> extends true
+  ? create.MicrolinkPendingResponse
+  : never
+
+type Answer<C, O, T> = Promise<
+  CanQueue<DetachOf<C, O>> extends true ? T | undefined : T
+>
+
 type BinaryOptions = Options & ({ embed: string } | { stream: string })
 
 type JsonOptions = Options & { embed?: never; stream?: never }
 
-interface MicrolinkClient {
+interface MicrolinkClient<C extends Options = {}> {
   request (
     url: string,
     options: BinaryOptions
   ): Promise<create.MicrolinkHTTPResponse<ArrayBuffer>>
   request<T = Record<string, unknown>> (
     url: string,
-    options?: JsonOptions
+    options: JsonOptions & { detach: WebhookDetach }
+  ): Promise<create.MicrolinkResponse<T> | create.MicrolinkPendingResponse>
+  request<T = Record<string, unknown>> (
+    url: string,
+    options: JsonOptions & { detach: boolean }
   ): Promise<create.MicrolinkResponse<T>>
+  request<T = Record<string, unknown>> (
+    url: string,
+    options?: JsonOptions & { detach?: boolean }
+  ): Promise<create.MicrolinkResponse<T> | PendingBy<C>>
+  request<T = Record<string, unknown>> (
+    url: string,
+    options: JsonOptions
+  ): Promise<create.MicrolinkResponse<T> | create.MicrolinkPendingResponse>
   apiUrl (url: string, options?: Options): string
-  metadata (url: string, options?: Options): Promise<Metadata>
-  logo (url: string, options?: LogoOptions): Promise<Asset | null>
-  markdown (url: string, options?: MarkdownOptions): Promise<string | null>
-  html (url: string, options?: ContentOptions): Promise<string | null>
-  text (url: string, options?: ContentOptions): Promise<string | null>
-  video (url: string, options?: Options): Promise<Asset | null>
-  audio (url: string, options?: Options): Promise<Asset | null>
-  emails (url: string, options?: Options): Promise<string[]>
-  links (url: string, options?: CollectionOptions): Promise<string[]>
-  images (url: string, options?: CollectionOptions): Promise<string[]>
-  videos (url: string, options?: CollectionOptions): Promise<string[]>
-  audios (url: string, options?: CollectionOptions): Promise<string[]>
-  extract (
+  metadata<O extends Options = {}> (url: string, options?: O): Answer<C, O, Metadata>
+  logo<O extends LogoOptions = {}> (url: string, options?: O): Answer<C, O, Asset | null>
+  markdown<O extends MarkdownOptions = {}> (url: string, options?: O): Answer<C, O, string | null>
+  html<O extends ContentOptions = {}> (url: string, options?: O): Answer<C, O, string | null>
+  text<O extends ContentOptions = {}> (url: string, options?: O): Answer<C, O, string | null>
+  video<O extends Options = {}> (url: string, options?: O): Answer<C, O, Asset | null>
+  audio<O extends Options = {}> (url: string, options?: O): Answer<C, O, Asset | null>
+  emails<O extends Options = {}> (url: string, options?: O): Answer<C, O, string[]>
+  links<O extends CollectionOptions = {}> (url: string, options?: O): Answer<C, O, string[]>
+  images<O extends CollectionOptions = {}> (url: string, options?: O): Answer<C, O, string[]>
+  videos<O extends CollectionOptions = {}> (url: string, options?: O): Answer<C, O, string[]>
+  audios<O extends CollectionOptions = {}> (url: string, options?: O): Answer<C, O, string[]>
+  extract<O extends Options = {}> (
     url: string,
     rules: ExtractRules,
-    options?: Options
-  ): Promise<Record<string, unknown>>
-  screenshot (url: string, options?: ScreenshotOptions): Promise<Asset>
-  pdf (url: string, options?: PdfOptions): Promise<Asset>
-  embed (url: string, options?: EmbedOptions): Promise<Embed>
-  technologies (url: string, options?: Options): Promise<unknown[]>
-  lighthouse (
+    options?: O
+  ): Answer<C, O, Record<string, unknown>>
+  screenshot<O extends ScreenshotOptions = {}> (url: string, options?: O): Answer<C, O, Asset>
+  pdf<O extends PdfOptions = {}> (url: string, options?: O): Answer<C, O, Asset>
+  embed<O extends EmbedOptions = {}> (url: string, options?: O): Answer<C, O, Embed>
+  technologies<O extends Options = {}> (url: string, options?: O): Answer<C, O, unknown[]>
+  lighthouse<O extends LighthouseOptions = {}> (
     url: string,
-    options?: LighthouseOptions
-  ): Promise<Record<string, unknown>>
+    options?: O
+  ): Answer<C, O, Record<string, unknown>>
   search: GoogleClient
   function<T = unknown> (
     url: string,
-    code: create.FunctionInput,
-    options?: Options
+    code: create.FunctionInput | string,
+    options: Options & { detach: WebhookDetach }
+  ): Promise<FunctionResult<T> | undefined>
+  function<T = unknown> (
+    url: string,
+    code: create.FunctionInput | string,
+    options: Options & { detach: boolean }
   ): Promise<FunctionResult<T>>
   function<T = unknown> (
     url: string,
-    code: string,
-    options?: Options
-  ): Promise<FunctionResult<T>>
+    code: create.FunctionInput | string,
+    options?: Options & { detach?: boolean }
+  ): Answer<C, {}, FunctionResult<T>>
+  function<T = unknown> (
+    url: string,
+    code: create.FunctionInput | string,
+    options: Options
+  ): Promise<FunctionResult<T> | undefined>
 }
 
-declare function create (options?: Options): MicrolinkClient
+declare function create<C extends Options = {}> (options?: C): MicrolinkClient<C>
 
 declare namespace create {
   type HTTPResponse = PuppeteerHTTPResponse
@@ -277,6 +317,12 @@ declare namespace create {
     redirects?: Array<{ statusCode: number; url: string }>
     headers?: Record<string, string>
     response: MicrolinkHTTPResponse<Omit<MicrolinkResponse<T>, 'response'>>
+  }
+
+  /** The `202` answer of a request queued with `detach: { webhook }`. */
+  interface MicrolinkPendingResponse {
+    status: 'pending'
+    response: MicrolinkHTTPResponse<{ status: 'pending' }>
   }
 }
 
