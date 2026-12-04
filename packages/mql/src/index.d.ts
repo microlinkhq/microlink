@@ -7,6 +7,8 @@ type WaitUntilEvent =
 
 type PixelUnit = string | number
 
+type WebhookDetach = { webhook: string }
+
 type ScreenshotOverlay = {
   background?: string
   browser?: 'dark' | 'light'
@@ -160,7 +162,7 @@ interface MqlClient {
 interface DetachedClient extends MqlClient {
   (
     url: string,
-    opts: mql.MqlOptions & { detach: { webhook: string } },
+    opts: mql.MqlOptions & { detach: WebhookDetach },
     gotOpts?: object
   ): Promise<mql.MqlResponse | mql.MqlPendingResponse>
 }
@@ -177,7 +179,7 @@ declare function mql(
 ): Promise<mql.HTTPResponseRaw>
 declare function mql(
   url: string,
-  opts: mql.MqlOptions & { detach: true | { webhook: string } },
+  opts: mql.MqlOptions & { detach: true | WebhookDetach },
   gotOpts?: object
 ): Promise<mql.MqlResponse | mql.MqlPendingResponse>
 declare function mql(
@@ -201,7 +203,7 @@ declare namespace mql {
      * `{ webhook }` posts the outcome to that https URL, signed with the API
      * key, instead of waiting for it.
      */
-    detach?: boolean | { webhook: string }
+    detach?: boolean | WebhookDetach
     device?: string
     embed?: string
     filename?: string

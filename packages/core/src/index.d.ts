@@ -4,6 +4,8 @@ import createGoogleClient = require('@microlink/google')
 
 type GoogleClient = ReturnType<typeof createGoogleClient>
 
+type WebhookDetach = { webhook: string }
+
 /**
  * Transport & top-level API query params. Unknown keys fall through
  * to the API query string, so an index signature is provided.
@@ -19,7 +21,7 @@ interface Options {
   cacheKey?: string
   click?: string | string[]
   colorScheme?: 'light' | 'dark' | 'no-preference'
-  detach?: boolean | { webhook: string }
+  detach?: boolean | WebhookDetach
   device?: string
   filename?: string
   filter?: string
@@ -180,8 +182,6 @@ interface FunctionResult<T = unknown> {
   profiling: Record<string, unknown>
   logging: Record<string, unknown>
 }
-
-type WebhookDetach = { webhook: string }
 
 type DetachOf<C, O> = 'detach' extends keyof O
   ? O['detach']

@@ -200,7 +200,9 @@ const run = async (argvInput, host) => {
     else if (queued) printJson({ status: 'pending' })
     else if (typeof result === 'string') writeLine(stdout, result)
     else printJson({ status: 'success', data: result })
-    if (!isTrace) { printFooter({ duration, response: client.last.response, queued }) }
+    if (!isTrace) {
+      printFooter({ duration, response: client.last.response, queued })
+    }
     return finish(0)
   } catch (error) {
     if (aborted) return 130
