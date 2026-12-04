@@ -189,12 +189,14 @@ type DetachOf<C, O> = 'detach' extends keyof O
     ? C['detach']
     : never
 
-type PendingBy<C> = WebhookDetach extends DetachOf<C, {}>
+type CanQueue<D> = [Extract<D, object>] extends [never] ? false : true
+
+type PendingBy<C> = CanQueue<DetachOf<C, {}>> extends true
   ? create.MicrolinkPendingResponse
   : never
 
 type Answer<C, O, T> = Promise<
-  WebhookDetach extends DetachOf<C, O> ? T | undefined : T
+  CanQueue<DetachOf<C, O>> extends true ? T | undefined : T
 >
 
 type BinaryOptions = Options & ({ embed: string } | { stream: string })
@@ -212,8 +214,12 @@ interface MicrolinkClient<C extends Options = {}> {
   ): Promise<create.MicrolinkResponse<T> | create.MicrolinkPendingResponse>
   request<T = Record<string, unknown>> (
     url: string,
-    options?: JsonOptions
+    options?: JsonOptions & { detach?: boolean }
   ): Promise<create.MicrolinkResponse<T> | PendingBy<C>>
+  request<T = Record<string, unknown>> (
+    url: string,
+    options: JsonOptions
+  ): Promise<create.MicrolinkResponse<T> | create.MicrolinkPendingResponse>
   apiUrl (url: string, options?: Options): string
   metadata<O extends Options = {}> (url: string, options?: O): Answer<C, O, Metadata>
   logo<O extends LogoOptions = {}> (url: string, options?: O): Answer<C, O, Asset | null>
@@ -248,14 +254,14 @@ interface MicrolinkClient<C extends Options = {}> {
   ): Promise<FunctionResult<T> | undefined>
   function<T = unknown> (
     url: string,
-    code: create.FunctionInput,
-    options?: Options
+    code: create.FunctionInput | string,
+    options?: Options & { detach?: boolean }
   ): Answer<C, {}, FunctionResult<T>>
   function<T = unknown> (
     url: string,
-    code: string,
-    options?: Options
-  ): Answer<C, {}, FunctionResult<T>>
+    code: create.FunctionInput | string,
+    options: Options
+  ): Promise<FunctionResult<T> | undefined>
 }
 
 declare function create<C extends Options = {}> (options?: C): MicrolinkClient<C>

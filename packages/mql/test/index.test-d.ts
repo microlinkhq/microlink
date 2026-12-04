@@ -280,6 +280,14 @@ await mql.stream('https://example.com', { headers: { 'user-agent': 'foo' } })
   })
   const answer: mql.MqlResponse | mql.MqlPendingResponse = result
   if (answer.status === 'pending') console.log(answer.response.statusCode)
+
+  const opts: mql.MqlOptions = {}
+  expectType<mql.MqlResponse | mql.MqlPendingResponse>(
+    await mql.detached('https://example.com', opts)
+  )
+  expectType<mql.MqlResponse>(
+    await mql.detached('https://example.com', { detach: true })
+  )
 }
 
 {

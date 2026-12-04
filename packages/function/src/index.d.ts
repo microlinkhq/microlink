@@ -5,7 +5,7 @@ import type { HTTPResponse, Page } from 'puppeteer-core' with { 'resolution-mode
 type WebhookDetach = { webhook: string }
 
 type QueuedBy<M> = 'detach' extends keyof M
-  ? WebhookDetach extends M['detach'] ? undefined : never
+  ? [Extract<M['detach'], object>] extends [never] ? never : undefined
   : never
 
 declare function microlinkFunction<M extends microlinkMql.MqlOptions = {}>(
@@ -24,9 +24,14 @@ declare namespace microlinkFunction {
     ): Promise<FunctionResponse | undefined>
     (
       url: string,
-      mqlOpts?: microlinkMql.MqlOptions,
+      mqlOpts?: microlinkMql.MqlOptions & { detach?: boolean },
       gotOpts?: object
     ): Promise<FunctionResponse | QueuedBy<M>>
+    (
+      url: string,
+      mqlOpts: microlinkMql.MqlOptions,
+      gotOpts?: object
+    ): Promise<FunctionResponse | undefined>
   }
 
   type FunctionProfiling = {

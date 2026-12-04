@@ -197,6 +197,26 @@ expectType<typeof MicrolinkError>(create.MicrolinkError)
     await client.request('https://example.com', { detach: true })
   )
 
+  const literal = { detach: { webhook: 'https://example.com/microlink' } } as const
+  expectType<Asset | undefined>(await client.screenshot('https://example.com', literal))
+  expectType<Asset | undefined>(
+    await create(literal).screenshot('https://example.com')
+  )
+
+  const functionOptions: Parameters<typeof client.function>[2] = {}
+  expectType<FunctionResult | undefined>(
+    await client.function('https://example.com', () => 1, functionOptions)
+  )
+  expectType<FunctionResult>(
+    await client.function('https://example.com', () => 1, { detach: false })
+  )
+  expectType<FunctionResult>(await client.function('https://example.com', '() => 1'))
+
+  const requestOptions: { detach?: boolean | { webhook: string } } = {}
+  expectType<create.MicrolinkResponse | create.MicrolinkPendingResponse>(
+    await client.request('https://example.com', requestOptions)
+  )
+
   const queuing = create({ detach: { webhook } })
   expectType<create.MicrolinkResponse | create.MicrolinkPendingResponse>(
     await queuing.request('https://example.com')

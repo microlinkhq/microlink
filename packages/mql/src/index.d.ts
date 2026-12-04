@@ -159,10 +159,22 @@ interface MqlClient {
   (url: string, opts?: mql.MqlOptions, gotOpts?: object): Promise<mql.MqlResponse>
 }
 
-interface DetachedClient extends MqlClient {
+interface DetachedClient {
+  (url: string, opts: EmptyBodyOpts, gotOpts?: object): Promise<mql.MqlResponse>
+  (url: string, opts: RawBodyOpts, gotOpts?: object): Promise<mql.HTTPResponseRaw>
   (
     url: string,
     opts: mql.MqlOptions & { detach: WebhookDetach },
+    gotOpts?: object
+  ): Promise<mql.MqlResponse | mql.MqlPendingResponse>
+  (
+    url: string,
+    opts?: mql.MqlOptions & { detach?: boolean },
+    gotOpts?: object
+  ): Promise<mql.MqlResponse>
+  (
+    url: string,
+    opts: mql.MqlOptions,
     gotOpts?: object
   ): Promise<mql.MqlResponse | mql.MqlPendingResponse>
 }
