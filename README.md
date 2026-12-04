@@ -368,7 +368,7 @@ const { url } = await microlink.screenshot('https://example.com', {
 })
 ```
 
-The wait follows the `Retry-After` the API sends, growing up to 30 seconds between tries, and every try counts as a request. A request the API could not queue (`EDETACHQUEUE`) is sent again; any other error rejects as usual. After an hour the call rejects with `EDETACHPENDING`. The request keeps running, and the same call made later picks up its result. Pass an AbortSignal as `signal` to stop waiting sooner, and `detach` to the factory to use it on every call. See [background requests](https://microlink.io/docs/guides/common/background-requests).
+The wait follows the `Retry-After` the API sends, growing up to 30 seconds between tries, and only the first try and the one that gets the result count as requests: the tries in between are answered at the edge and are free. A request the API could not queue (`EDETACHQUEUE`) is sent again; any other error rejects as usual. After an hour the call rejects with `EDETACHPENDING`. The request keeps running, and the same call made later picks up its result. Pass an AbortSignal as `signal` to stop waiting sooner, and `detach` to the factory to use it on every call. See [background requests](https://microlink.io/docs/guides/common/background-requests).
 
 ## Authenticated requests
 

@@ -232,7 +232,7 @@ console.log(result.value) // jQuery version string
 
 ### Run in the background
 
-Pass `detach: true` to queue the run instead of holding the connection open. The call resolves with the same result once the run is done: the client sends the same request again, after the `Retry-After` the API sends, until it is no longer pending. Every try counts as a request.
+Pass `detach: true` to queue the run instead of holding the connection open. The call resolves with the same result once the run is done: the client sends the same request again, after the `Retry-After` the API sends, until it is no longer pending. Only the first try and the one that gets the result count as requests: the tries in between are answered at the edge and are free.
 
 ```js
 const microlink = require('@microlink/function')

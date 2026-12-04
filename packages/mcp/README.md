@@ -233,7 +233,7 @@ For `screenshot`, `pdf`, and `insights`, use `true` for defaults or an object fo
 | `cacheKey` | `string` | Custom cache key for the request *(PRO)* |
 | `staleTtl` | `string \| number \| boolean` | Stale cache TTL policy *(PRO)* |
 | `force` | `boolean` | Bypass cache |
-| `detach` | `boolean` | Run in the background (up to 5 minutes) and wait for the result; each try counts as a request |
+| `detach` | `boolean` | Run in the background (up to 5 minutes) and wait for the result; only the first try and the one that gets the result count as requests |
 | `timeout` | `string \| number` | Request timeout |
 | `headers` | `object` | Custom HTTP headers *(PRO)* |
 | `filename` | `string` | Preferred output filename *(PRO)* |
@@ -272,7 +272,7 @@ Set `screenshot` to `true` for defaults, or pass `screenshot: { ... }` for optio
 | `proxy` | `string \| object` | Proxy configuration *(PRO)* |
 | `headers` | `object` | Custom HTTP headers *(PRO)* |
 | `force` | `boolean` | Bypass cache |
-| `detach` | `boolean` | Run in the background (up to 5 minutes) and wait for the result; each try counts as a request |
+| `detach` | `boolean` | Run in the background (up to 5 minutes) and wait for the result; only the first try and the one that gets the result count as requests |
 | `ttl` | `string \| number` | Cache TTL |
 | `cacheKey` | `string` | Custom cache key for the request *(PRO)* |
 | `staleTtl` | `string \| number \| boolean` | Stale cache TTL policy *(PRO)* |
@@ -318,7 +318,7 @@ Set `pdf` to `true` for defaults, or pass `pdf: { ... }` for options. `pdf: {}` 
 | `proxy` | `string \| object` | Proxy configuration *(PRO)* |
 | `headers` | `object` | Custom HTTP headers *(PRO)* |
 | `force` | `boolean` | Bypass cache |
-| `detach` | `boolean` | Run in the background (up to 5 minutes) and wait for the result; each try counts as a request |
+| `detach` | `boolean` | Run in the background (up to 5 minutes) and wait for the result; only the first try and the one that gets the result count as requests |
 | `ttl` | `string \| number` | Cache TTL |
 | `cacheKey` | `string` | Custom cache key for the request *(PRO)* |
 | `staleTtl` | `string \| number \| boolean` | Stale cache TTL policy *(PRO)* |
