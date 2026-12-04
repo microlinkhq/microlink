@@ -19,7 +19,7 @@ interface Options {
   cacheKey?: string
   click?: string | string[]
   colorScheme?: 'light' | 'dark' | 'no-preference'
-  detach?: boolean
+  detach?: boolean | { webhook: string }
   device?: string
   filename?: string
   filter?: string
@@ -181,6 +181,12 @@ interface FunctionResult<T = unknown> {
   logging: Record<string, unknown>
 }
 
+type WebhookDetach = { webhook: string }
+
+type Answer<O, T> = Promise<
+  'detach' extends keyof O ? (WebhookDetach extends O['detach'] ? T | undefined : T) : T
+>
+
 type BinaryOptions = Options & ({ embed: string } | { stream: string })
 
 type JsonOptions = Options & { embed?: never; stream?: never }
@@ -195,32 +201,37 @@ interface MicrolinkClient {
     options?: JsonOptions
   ): Promise<create.MicrolinkResponse<T>>
   apiUrl (url: string, options?: Options): string
-  metadata (url: string, options?: Options): Promise<Metadata>
-  logo (url: string, options?: LogoOptions): Promise<Asset | null>
-  markdown (url: string, options?: MarkdownOptions): Promise<string | null>
-  html (url: string, options?: ContentOptions): Promise<string | null>
-  text (url: string, options?: ContentOptions): Promise<string | null>
-  video (url: string, options?: Options): Promise<Asset | null>
-  audio (url: string, options?: Options): Promise<Asset | null>
-  emails (url: string, options?: Options): Promise<string[]>
-  links (url: string, options?: CollectionOptions): Promise<string[]>
-  images (url: string, options?: CollectionOptions): Promise<string[]>
-  videos (url: string, options?: CollectionOptions): Promise<string[]>
-  audios (url: string, options?: CollectionOptions): Promise<string[]>
-  extract (
+  metadata<O extends Options = {}> (url: string, options?: O): Answer<O, Metadata>
+  logo<O extends LogoOptions = {}> (url: string, options?: O): Answer<O, Asset | null>
+  markdown<O extends MarkdownOptions = {}> (url: string, options?: O): Answer<O, string | null>
+  html<O extends ContentOptions = {}> (url: string, options?: O): Answer<O, string | null>
+  text<O extends ContentOptions = {}> (url: string, options?: O): Answer<O, string | null>
+  video<O extends Options = {}> (url: string, options?: O): Answer<O, Asset | null>
+  audio<O extends Options = {}> (url: string, options?: O): Answer<O, Asset | null>
+  emails<O extends Options = {}> (url: string, options?: O): Answer<O, string[]>
+  links<O extends CollectionOptions = {}> (url: string, options?: O): Answer<O, string[]>
+  images<O extends CollectionOptions = {}> (url: string, options?: O): Answer<O, string[]>
+  videos<O extends CollectionOptions = {}> (url: string, options?: O): Answer<O, string[]>
+  audios<O extends CollectionOptions = {}> (url: string, options?: O): Answer<O, string[]>
+  extract<O extends Options = {}> (
     url: string,
     rules: ExtractRules,
-    options?: Options
-  ): Promise<Record<string, unknown>>
-  screenshot (url: string, options?: ScreenshotOptions): Promise<Asset>
-  pdf (url: string, options?: PdfOptions): Promise<Asset>
-  embed (url: string, options?: EmbedOptions): Promise<Embed>
-  technologies (url: string, options?: Options): Promise<unknown[]>
-  lighthouse (
+    options?: O
+  ): Answer<O, Record<string, unknown>>
+  screenshot<O extends ScreenshotOptions = {}> (url: string, options?: O): Answer<O, Asset>
+  pdf<O extends PdfOptions = {}> (url: string, options?: O): Answer<O, Asset>
+  embed<O extends EmbedOptions = {}> (url: string, options?: O): Answer<O, Embed>
+  technologies<O extends Options = {}> (url: string, options?: O): Answer<O, unknown[]>
+  lighthouse<O extends LighthouseOptions = {}> (
     url: string,
-    options?: LighthouseOptions
-  ): Promise<Record<string, unknown>>
+    options?: O
+  ): Answer<O, Record<string, unknown>>
   search: GoogleClient
+  function<T = unknown> (
+    url: string,
+    code: create.FunctionInput | string,
+    options: Options & { detach: WebhookDetach }
+  ): Promise<FunctionResult<T> | undefined>
   function<T = unknown> (
     url: string,
     code: create.FunctionInput,

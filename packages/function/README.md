@@ -244,6 +244,15 @@ const result = await fn('https://microlink.io', { detach: true })
 
 The request gets up to 5 minutes, which helps a slow page load. Your function code keeps its own limit, so it does not get more time to run.
 
+To have the result sent to you instead of waiting for it, pass `detach: { webhook }` with an `https` URL and an API key. The call resolves `undefined` once the run is queued, and the API posts its outcome to the webhook, signed with your API key. If the result is already cached, the call resolves with it and no webhook follows. See [detach](https://microlink.io/docs/api/parameters/detach#webhook) for the payload and how to verify it.
+
+```js
+const result = await fn('https://microlink.io', {
+  apiKey: process.env.MICROLINK_API_KEY,
+  detach: { webhook: 'https://example.com/microlink' }
+})
+```
+
 ## Profiling and performance
 
 Every function response includes profiling data:

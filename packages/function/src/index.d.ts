@@ -6,13 +6,23 @@ declare function microlinkFunction(
   fn: microlinkFunction.FunctionInput,
   mqlOpts?: microlinkMql.MqlOptions,
   gotOpts?: object
-): (
-  url: string,
-  mqlOpts?: microlinkMql.MqlOptions,
-  gotOpts?: object
-) => Promise<microlinkFunction.FunctionResponse>
+): microlinkFunction.FunctionRunner
 
 declare namespace microlinkFunction {
+  interface FunctionRunner {
+    /** Resolves `undefined` once the run is queued: its result goes to the webhook. */
+    (
+      url: string,
+      mqlOpts: microlinkMql.MqlOptions & { detach: { webhook: string } },
+      gotOpts?: object
+    ): Promise<FunctionResponse | undefined>
+    (
+      url: string,
+      mqlOpts?: microlinkMql.MqlOptions,
+      gotOpts?: object
+    ): Promise<FunctionResponse>
+  }
+
   type FunctionProfiling = {
     phases?: {
       install?: number

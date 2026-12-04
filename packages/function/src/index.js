@@ -41,9 +41,9 @@ const fn = (code, mqlOpts, gotOpts) => {
       ...opts
     }
     const send = query.detach ? mql.detached : mql
-    const { data } = await send(url, query, gotOpts)
+    const result = await send(url, query, gotOpts)
 
-    return data.function
+    return result.data?.function
   }
 }
 

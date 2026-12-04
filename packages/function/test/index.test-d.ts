@@ -42,3 +42,10 @@ microlinkFn(({ response }) => response.ok())
 microlinkFn(({ headers }) => headers['user-agent'])
 microlinkFn(({ url }) => url)
 microlinkFn(({ name }) => `Greetings, ${name}`)
+
+{
+  const queued = await microlinkFn(() => 1)('https://example.com', {
+    detach: { webhook: 'https://example.com/microlink' }
+  })
+  expectType<microlinkFn.FunctionResponse | undefined>(queued)
+}

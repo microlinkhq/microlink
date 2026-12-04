@@ -370,6 +370,18 @@ const { url } = await microlink.screenshot('https://example.com', {
 
 The wait follows the `Retry-After` the API sends, growing up to 30 seconds between tries, and only the first try and the one that gets the result count as requests: the tries in between are answered at the edge and are free. A request the API could not queue (`EDETACHQUEUE`) is sent again; any other error rejects as usual. After an hour the call rejects with `EDETACHPENDING`. The request keeps running, and the same call made later picks up its result. Pass an AbortSignal as `signal` to stop waiting sooner, and `detach` to the factory to use it on every call. See [background requests](https://microlink.io/docs/guides/common/background-requests).
 
+To have the result sent to you instead of waiting for it, pass `detach: { webhook }` with an `https` URL. The call sends one request and resolves `undefined` once it is queued (`request` resolves the `202` answer itself), and the API posts the outcome to the webhook, signed with your API key. A result that is already cached resolves as usual, and no webhook follows. Only that one request counts. On the CLI, the flag is `--detach.webhook=<url>`, and a queued request prints `{ "status": "pending" }`.
+
+```mjs
+const shot = await microlink.screenshot('https://example.com', {
+  detach: { webhook: 'https://example.com/microlink' }
+})
+
+if (shot === undefined) console.log('queued: the result goes to the webhook')
+```
+
+See [detach](https://microlink.io/docs/api/parameters/detach#webhook) for the payload and how to verify its signature.
+
 ## Authenticated requests
 
 Secrets stay out of URLs: `apiKey` is sent as the `x-api-key` header, and `headers` travel as real request headers:

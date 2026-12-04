@@ -84,7 +84,7 @@ const createPrint = host => {
     )
   }
 
-  const printFooter = ({ duration, response }) => {
+  const printFooter = ({ duration, response, queued = false }) => {
     const headers = toPlainHeaders(response?.headers)
     const time = prettyMs(duration)
     const size =
@@ -111,7 +111,7 @@ const createPrint = host => {
     if (host.isTTY) writeLine(stderr)
     writeLine(
       stderr,
-      label('success', green),
+      queued ? label('pending', orange) : label('success', green),
       gray(`${prettyBytes(size)} in ${time}`)
     )
     writeLine(stderr)

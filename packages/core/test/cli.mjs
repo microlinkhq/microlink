@@ -942,6 +942,35 @@ test('--detach waits for the result of a detached request', async t => {
   t.deepEqual(seen, ['true', 'true', 'true'])
 })
 
+test('--detach.webhook queues the request once and prints it as pending', async t => {
+  const seen = []
+  const server = http.createServer((req, res) => {
+    seen.push(new URL(req.url, 'http://localhost').searchParams)
+    res.setHeader('content-type', 'application/json')
+    res.statusCode = 202
+    res.setHeader('retry-after', '0.01')
+    res.end(JSON.stringify({ status: 'pending' }))
+  })
+  t.teardown(() => new Promise(resolve => server.close(resolve)))
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const endpoint = `http://127.0.0.1:${server.address().port}`
+  const webhook = 'https://example.com/microlink'
+
+  const { stdout, stderr } = await $('node', [
+    bin,
+    'screenshot',
+    'https://example.com',
+    `--detach.webhook=${webhook}`,
+    '--endpoint',
+    endpoint
+  ])
+  t.deepEqual(JSON.parse(stdout), { status: 'pending' })
+  t.regex(stderr, /PENDING/)
+  t.is(seen.length, 1)
+  t.is(seen[0].get('detach.webhook'), webhook)
+  t.false(seen[0].has('detach'))
+})
+
 test('--detach is a flag: it never takes the url, and --detach=false is off', async t => {
   const { endpoint } = await listenSuccess(t)
   const before = await $('node', [

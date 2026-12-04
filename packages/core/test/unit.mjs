@@ -24,7 +24,7 @@ const DATA = {
   avatar: { url: 'https://example.com/avatar.png' }
 }
 
-const setup = () => {
+const setup = ({ detachedAnswer = { status: 'success', data: DATA } } = {}) => {
   const calls = []
   const mqlStub = (url, mqlOpts, gotOpts) => {
     calls.push({ url, mqlOpts, gotOpts })
@@ -41,7 +41,7 @@ const setup = () => {
   }
   mqlStub.detached = (url, mqlOpts, gotOpts) => {
     calls.push({ url, mqlOpts, gotOpts, detached: true })
-    return Promise.resolve({ status: 'success', data: DATA })
+    return Promise.resolve(detachedAnswer)
   }
   mqlStub.MicrolinkError = class MicrolinkError extends Error {}
 
@@ -469,6 +469,35 @@ for (const [name, call] of Object.entries(PRODUCT_CALLS)) {
     t.true(calls[0].mqlOpts.detach)
   })
 }
+
+const WEBHOOK = { webhook: 'https://example.com/microlink' }
+
+const QUEUED = { status: 'pending', response: { statusCode: 202 } }
+
+for (const name of Object.keys(PRODUCT_CALLS).filter(name => name !== 'request')) {
+  test(`${name} with a webhook resolves undefined once queued, the outcome goes to the webhook`, async t => {
+    const { create, calls } = setup({ detachedAnswer: QUEUED })
+    const client = create()
+    const result =
+      name === 'extract'
+        ? await client.extract(URL, { title: { selector: 'title' } }, { detach: WEBHOOK })
+        : await client[name](URL, { detach: WEBHOOK })
+    t.is(result, undefined)
+    t.true(calls[0].detached)
+    t.deepEqual(calls[0].mqlOpts.detach, WEBHOOK)
+  })
+}
+
+test('request with a webhook resolves with the queued answer itself', async t => {
+  const { create } = setup({ detachedAnswer: QUEUED })
+  t.is(await create().request(URL, { detach: WEBHOOK }), QUEUED)
+})
+
+test('a webhook request answered at once resolves with the value, since no webhook follows', async t => {
+  const { create } = setup()
+  t.deepEqual(await create().screenshot(URL, { detach: WEBHOOK }), DATA.screenshot)
+  t.deepEqual(await create().links(URL, { detach: WEBHOOK }), DATA.links)
+})
 
 test('detach set on the client applies to every call', async t => {
   const { create, calls } = setup()

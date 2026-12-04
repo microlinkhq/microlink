@@ -157,6 +157,14 @@ interface MqlClient {
   (url: string, opts?: mql.MqlOptions, gotOpts?: object): Promise<mql.MqlResponse>
 }
 
+interface DetachedClient extends MqlClient {
+  (
+    url: string,
+    opts: mql.MqlOptions & { detach: { webhook: string } },
+    gotOpts?: object
+  ): Promise<mql.MqlResponse | mql.MqlPendingResponse>
+}
+
 declare function mql(
   url: string,
   opts: EmptyBodyOpts,
@@ -169,7 +177,7 @@ declare function mql(
 ): Promise<mql.HTTPResponseRaw>
 declare function mql(
   url: string,
-  opts: mql.MqlOptions & { detach: true },
+  opts: mql.MqlOptions & { detach: true | { webhook: string } },
   gotOpts?: object
 ): Promise<mql.MqlResponse | mql.MqlPendingResponse>
 declare function mql(
@@ -189,7 +197,11 @@ declare namespace mql {
     click?: string | string[]
     colorScheme?: ColorScheme
     data?: MqlQuery
-    detach?: boolean
+    /**
+     * `{ webhook }` posts the outcome to that https URL, signed with the API
+     * key, instead of waiting for it.
+     */
+    detach?: boolean | { webhook: string }
     device?: string
     embed?: string
     filename?: string
@@ -298,7 +310,7 @@ declare namespace mql {
 
   const buffer: typeof arrayBuffer
 
-  const detached: MqlClient
+  const detached: DetachedClient
 
   function extend(gotOpts?: object): MqlClient
 

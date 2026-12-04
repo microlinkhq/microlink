@@ -2,7 +2,9 @@ import { expectAssignable, expectError, expectType } from 'tsd'
 import create, { MicrolinkError } from '../src/index.js'
 import type { Page } from '../src/index.js'
 
-type Asset = Awaited<ReturnType<ReturnType<typeof create>['screenshot']>>
+type Asset = NonNullable<
+  Awaited<ReturnType<ReturnType<typeof create>['screenshot']>>
+>
 
 const client = create({ apiKey: 'MyApiToken' })
 
@@ -159,3 +161,28 @@ void assertions()
 
 expectAssignable<Error>(new MicrolinkError({ code: 'EFAKE' }))
 expectType<typeof MicrolinkError>(create.MicrolinkError)
+
+/* detach with a webhook */
+
+;(async () => {
+  const webhook = 'https://example.com/microlink'
+
+  expectType<Asset | undefined>(
+    await client.screenshot('https://example.com', { detach: { webhook } })
+  )
+  expectType<string | null | undefined>(
+    await client.markdown('https://example.com', { detach: { webhook }, toc: false })
+  )
+  const queued = await client.function<number>('https://example.com', () => 42, {
+    detach: { webhook }
+  })
+  expectAssignable<typeof queued>(undefined)
+  expectType<Asset>(await client.screenshot('https://example.com'))
+  expectType<Asset>(
+    await client.screenshot('https://example.com', { detach: true, fullPage: true })
+  )
+  expectType<string | null>(await client.markdown('https://example.com', { toc: false }))
+
+  const dynamic: Parameters<typeof client.screenshot>[1] = {}
+  expectType<Asset | undefined>(await client.screenshot('https://example.com', dynamic))
+})()

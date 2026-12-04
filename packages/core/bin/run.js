@@ -10,6 +10,8 @@ const docs = require('./docs')
 const setup = require('./setup')
 const create = require('../src')
 
+const QUEUED_STATUS = 202
+
 const run = async (argvInput, host) => {
   const { stdout, stderr } = host
   const env = host.env ?? {}
@@ -193,10 +195,12 @@ const run = async (argvInput, host) => {
     if (aborted) return 130
     const duration = Date.now() - started
     spin?.stop()
+    const queued = client.last.response?.statusCode === QUEUED_STATUS
     if (isTrace) printJson(tracePayload({ ...client.last, full: traceFull }))
+    else if (queued) printJson({ status: 'pending' })
     else if (typeof result === 'string') writeLine(stdout, result)
     else printJson({ status: 'success', data: result })
-    if (!isTrace) printFooter({ duration, response: client.last.response })
+    if (!isTrace) { printFooter({ duration, response: client.last.response, queued }) }
     return finish(0)
   } catch (error) {
     if (aborted) return 130
