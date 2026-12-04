@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.12.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.11.0...%40microlink%2Fmcp%402.12.0) (2026-12-04)
+
+### Features
+
+* pass Chromium PDF header and footer options through ([#99](https://github.com/microlinkhq/microlink/issues/99)) ([571388f](https://github.com/microlinkhq/microlink/commit/571388f9da6c4adf1ff172c94db40b4f7e0df397))
+
 ## [2.11.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.10.1...%40microlink%2Fmcp%402.11.0) (2026-12-04)
 
 ### Features
