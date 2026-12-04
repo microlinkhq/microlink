@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.6.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Ffunction%400.5.4...%40microlink%2Ffunction%400.6.0) (2026-12-04)
+
+### Features
+
+* support `detach.webhook` ([#101](https://github.com/microlinkhq/microlink/issues/101)) ([da5acb1](https://github.com/microlinkhq/microlink/commit/da5acb14200bcfffe9e15c25c77e1e26c6cd2bf3))
+
 ## [0.5.4](https://github.com/microlinkhq/microlink/compare/%40microlink%2Ffunction%400.5.3...%40microlink%2Ffunction%400.5.4) (2026-12-04)
 
 **Note:** Version bump only for package @microlink/function
