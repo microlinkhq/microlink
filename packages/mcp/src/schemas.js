@@ -214,7 +214,23 @@ export const pdfConfigSchema = objectLikeSchema(
         .optional()
         .describe('Pages to print, for example 1-3.'),
       scale: z.number().min(0.1).max(2).optional().describe('Scale (0.1–2).'),
-      width: z.string().min(1).optional().describe('Page width (CSS length).')
+      width: z.string().min(1).optional().describe('Page width (CSS length).'),
+      displayHeaderFooter: booleanSchema
+        .optional()
+        .describe('Print headerTemplate and footerTemplate.'),
+      headerTemplate: z
+        .string()
+        .min(1)
+        .optional()
+        .describe('HTML for the page header.'),
+      footerTemplate: z
+        .string()
+        .min(1)
+        .optional()
+        .describe('HTML for the page footer.'),
+      preferCSSPageSize: booleanSchema
+        .optional()
+        .describe('Use the CSS @page size instead of format, width and height.')
     })
     .strict()
 )

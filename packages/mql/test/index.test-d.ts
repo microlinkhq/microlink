@@ -130,6 +130,10 @@ mql('https://example.com', {
   pdf: {
     format: 'A4',
     width: '480px',
+    displayHeaderFooter: true,
+    headerTemplate: '<span class="title"></span>',
+    footerTemplate: '<span class="pageNumber"></span>',
+    preferCSSPageSize: true,
     margin: {
       top: '4mm',
       bottom: '4mm',

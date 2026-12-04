@@ -180,6 +180,27 @@ test('pdf nests its capability keys', async t => {
   })
 })
 
+test('pdf nests header and footer templates', async t => {
+  const { create, calls } = setup()
+  await create().pdf(URL, {
+    displayHeaderFooter: true,
+    headerTemplate: '<span class="title"></span>',
+    footerTemplate: '<span class="pageNumber"></span>',
+    preferCSSPageSize: true,
+    device: 'iPhone 11'
+  })
+  t.deepEqual(calls[0].mqlOpts, {
+    meta: false,
+    device: 'iPhone 11',
+    pdf: {
+      displayHeaderFooter: true,
+      headerTemplate: '<span class="title"></span>',
+      footerTemplate: '<span class="pageNumber"></span>',
+      preferCSSPageSize: true
+    }
+  })
+})
+
 test('metadata returns the full data object', async t => {
   const { create, calls } = setup()
   const result = await create().metadata(URL)

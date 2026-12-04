@@ -20,11 +20,15 @@ type PdfMargin = {
 }
 
 type PdfOptions = {
+  displayHeaderFooter?: boolean
+  footerTemplate?: string
   format?: string
+  headerTemplate?: string
   height?: PixelUnit
   landscape?: string
   margin?: string | PdfMargin
   pageRanges?: string
+  preferCSSPageSize?: boolean
   scale?: number
   width?: PixelUnit
 }

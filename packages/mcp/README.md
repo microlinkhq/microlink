@@ -308,6 +308,10 @@ Set `pdf` to `true` for defaults, or pass `pdf: { ... }` for options. `pdf: {}` 
 | `pdf.scale` | `number` | Page scale factor (0.1–2.0) |
 | `pdf.pageRanges` | `string` | Page range (e.g. `"1-5"`) |
 | `pdf.width` / `pdf.height` | `string` | Custom dimensions (overrides `format`) |
+| `pdf.displayHeaderFooter` | `boolean` | Print `headerTemplate` and `footerTemplate` |
+| `pdf.headerTemplate` | `string` | HTML for the page header |
+| `pdf.footerTemplate` | `string` | HTML for the page footer |
+| `pdf.preferCSSPageSize` | `boolean` | Use the CSS `@page` size instead of `format`, `width` and `height` |
 | `scripts` | `string \| string[]` | JavaScript to inject before rendering |
 | `styles` | `string \| string[]` | CSS to inject before rendering |
 | `modules` | `string \| string[]` | Browser module(s) to inject |

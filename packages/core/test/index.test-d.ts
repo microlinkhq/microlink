@@ -56,7 +56,13 @@ async function assertions (): Promise<void> {
   })
   expectType<string>(detached.url)
 
-  const pdf = await client.pdf('https://example.com', { format: 'A4' })
+  const pdf = await client.pdf('https://example.com', {
+    format: 'A4',
+    displayHeaderFooter: true,
+    headerTemplate: '<span class="title"></span>',
+    footerTemplate: '<span class="pageNumber"></span>',
+    preferCSSPageSize: true
+  })
   expectType<string>(pdf.url)
 
   const logo = await client.logo('https://example.com', { square: true })
