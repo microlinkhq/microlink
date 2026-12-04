@@ -214,6 +214,10 @@ interface MicrolinkClient<C extends Options = {}> {
   ): Promise<create.MicrolinkResponse<T> | create.MicrolinkPendingResponse>
   request<T = Record<string, unknown>> (
     url: string,
+    options: JsonOptions & { detach: boolean }
+  ): Promise<create.MicrolinkResponse<T>>
+  request<T = Record<string, unknown>> (
+    url: string,
     options?: JsonOptions & { detach?: boolean }
   ): Promise<create.MicrolinkResponse<T> | PendingBy<C>>
   request<T = Record<string, unknown>> (
@@ -252,6 +256,11 @@ interface MicrolinkClient<C extends Options = {}> {
     code: create.FunctionInput | string,
     options: Options & { detach: WebhookDetach }
   ): Promise<FunctionResult<T> | undefined>
+  function<T = unknown> (
+    url: string,
+    code: create.FunctionInput | string,
+    options: Options & { detach: boolean }
+  ): Promise<FunctionResult<T>>
   function<T = unknown> (
     url: string,
     code: create.FunctionInput | string,

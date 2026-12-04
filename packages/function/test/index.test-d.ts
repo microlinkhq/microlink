@@ -62,6 +62,9 @@ microlinkFn(({ name }) => `Greetings, ${name}`)
   expectType<microlinkFn.FunctionResponse | undefined>(
     await microlinkFn(() => 1, { detach: { webhook } } as const)('https://example.com')
   )
+  expectType<microlinkFn.FunctionResponse>(
+    await queuing('https://example.com', { detach: false })
+  )
   const runOptions: Parameters<typeof queuing>[1] = {}
   expectType<microlinkFn.FunctionResponse | undefined>(
     await microlinkFn(() => 1)('https://example.com', runOptions)

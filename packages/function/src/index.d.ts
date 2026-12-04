@@ -24,6 +24,11 @@ declare namespace microlinkFunction {
     ): Promise<FunctionResponse | undefined>
     (
       url: string,
+      mqlOpts: microlinkMql.MqlOptions & { detach: boolean },
+      gotOpts?: object
+    ): Promise<FunctionResponse>
+    (
+      url: string,
       mqlOpts?: microlinkMql.MqlOptions & { detach?: boolean },
       gotOpts?: object
     ): Promise<FunctionResponse | QueuedBy<M>>

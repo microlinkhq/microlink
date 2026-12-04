@@ -218,6 +218,12 @@ expectType<typeof MicrolinkError>(create.MicrolinkError)
   )
 
   const queuing = create({ detach: { webhook } })
+  expectType<FunctionResult>(
+    await queuing.function('https://example.com', () => 1, { detach: false })
+  )
+  expectType<create.MicrolinkResponse>(
+    await queuing.request('https://example.com', { detach: true })
+  )
   expectType<create.MicrolinkResponse | create.MicrolinkPendingResponse>(
     await queuing.request('https://example.com')
   )
