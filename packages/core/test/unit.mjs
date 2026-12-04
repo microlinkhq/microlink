@@ -21,7 +21,8 @@ const DATA = {
   audio: { url: 'https://example.com/audio.mp3', type: 'mp3' },
   videos: ['https://example.com/video.mp4'],
   audios: ['https://example.com/audio.mp3'],
-  avatar: { url: 'https://example.com/avatar.png' }
+  avatar: { url: 'https://example.com/avatar.png' },
+  function: { isFulfilled: true, value: 1 }
 }
 
 const setup = ({ detachedAnswer = { status: 'success', data: DATA } } = {}) => {
@@ -45,11 +46,7 @@ const setup = ({ detachedAnswer = { status: 'success', data: DATA } } = {}) => {
   }
   mqlStub.MicrolinkError = class MicrolinkError extends Error {}
 
-  const fnCalls = []
-  const fnStub = (code, mqlOpts, gotOpts) => {
-    fnCalls.push({ code, mqlOpts, gotOpts })
-    return url => Promise.resolve({ isFulfilled: true, value: url })
-  }
+  const fnStub = { compress: code => Promise.resolve(`compressed:${code}`) }
 
   const googleCalls = []
   const googleStub = ctx => {
@@ -75,7 +72,7 @@ const setup = ({ detachedAnswer = { status: 'success', data: DATA } } = {}) => {
     '@microlink/google': googleStub
   })
 
-  return { create, calls, fnCalls, googleCalls, apiUrlCalls }
+  return { create, calls, googleCalls, apiUrlCalls }
 }
 
 const URL = 'https://example.com'
@@ -347,16 +344,25 @@ test('per-call options override the factory context', async t => {
 })
 
 test('function runs remote code with routed options', async t => {
-  const { create, fnCalls } = setup()
+  const { create, calls } = setup()
   const client = create({ apiKey: 'secret' })
   const code = '({ page }) => page.title()'
   const result = await client.function(URL, code, {
     headers: { 'x-foo': 'bar' }
   })
-  t.deepEqual(result, { isFulfilled: true, value: URL })
-  t.is(fnCalls[0].code, code)
-  t.deepEqual(fnCalls[0].mqlOpts, { apiKey: 'secret' })
-  t.deepEqual(fnCalls[0].gotOpts, { headers: { 'x-foo': 'bar' } })
+  t.deepEqual(result, DATA.function)
+  t.deepEqual(calls[0].mqlOpts, {
+    function: `compressed:${code}`,
+    meta: false,
+    apiKey: 'secret'
+  })
+  t.deepEqual(calls[0].gotOpts, { headers: { 'x-foo': 'bar' } })
+})
+
+test('function sends meta: false unless the call asks for metadata', async t => {
+  const { create, calls } = setup()
+  await create().function(URL, () => 1, { meta: true })
+  t.true(calls[0].mqlOpts.meta)
 })
 
 test('search delegates to @microlink/google with the routed options', async t => {
@@ -426,34 +432,33 @@ test('MicrolinkError is re-exported', async t => {
 })
 
 const PRODUCT_CALLS = {
-  metadata: client => client.metadata(URL, { detach: true }),
-  logo: client => client.logo(URL, { detach: true }),
-  markdown: client => client.markdown(URL, { detach: true }),
-  html: client => client.html(URL, { detach: true }),
-  text: client => client.text(URL, { detach: true }),
-  video: client => client.video(URL, { detach: true }),
-  audio: client => client.audio(URL, { detach: true }),
-  links: client => client.links(URL, { detach: true }),
-  images: client => client.images(URL, { detach: true }),
-  videos: client => client.videos(URL, { detach: true }),
-  audios: client => client.audios(URL, { detach: true }),
-  emails: client => client.emails(URL, { detach: true }),
-  extract: client =>
-    client.extract(URL, { title: { selector: 'title' } }, { detach: true }),
-  screenshot: client => client.screenshot(URL, { detach: true }),
-  pdf: client => client.pdf(URL, { detach: true }),
-  embed: client => client.embed(URL, { detach: true }),
-  technologies: client => client.technologies(URL, { detach: true }),
-  lighthouse: client => client.lighthouse(URL, { detach: true }),
-  request: client => client.request(URL, { detach: true })
+  metadata: (client, options) => client.metadata(URL, options),
+  logo: (client, options) => client.logo(URL, options),
+  markdown: (client, options) => client.markdown(URL, options),
+  html: (client, options) => client.html(URL, options),
+  text: (client, options) => client.text(URL, options),
+  video: (client, options) => client.video(URL, options),
+  audio: (client, options) => client.audio(URL, options),
+  links: (client, options) => client.links(URL, options),
+  images: (client, options) => client.images(URL, options),
+  videos: (client, options) => client.videos(URL, options),
+  audios: (client, options) => client.audios(URL, options),
+  emails: (client, options) => client.emails(URL, options),
+  extract: (client, options) =>
+    client.extract(URL, { title: { selector: 'title' } }, options),
+  screenshot: (client, options) => client.screenshot(URL, options),
+  pdf: (client, options) => client.pdf(URL, options),
+  embed: (client, options) => client.embed(URL, options),
+  technologies: (client, options) => client.technologies(URL, options),
+  lighthouse: (client, options) => client.lighthouse(URL, options),
+  function: (client, options) => client.function(URL, () => 1, options),
+  request: (client, options) => client.request(URL, options)
 }
 
 test('every product that calls the API covers detach', t => {
   const { create } = setup()
   const client = create()
-  const products = Object.keys(client).filter(
-    name => name !== 'search' && name !== 'function'
-  )
+  const products = Object.keys(client).filter(name => name !== 'search')
   t.deepEqual(
     [...products, 'request'].sort(),
     Object.keys(PRODUCT_CALLS).sort()
@@ -463,7 +468,7 @@ test('every product that calls the API covers detach', t => {
 for (const [name, call] of Object.entries(PRODUCT_CALLS)) {
   test(`${name} with detach waits for the detached result`, async t => {
     const { create, calls } = setup()
-    await call(create())
+    await call(create(), { detach: true })
     t.is(calls.length, 1)
     t.true(calls[0].detached)
     t.true(calls[0].mqlOpts.detach)
@@ -474,15 +479,11 @@ const WEBHOOK = { webhook: 'https://example.com/microlink' }
 
 const QUEUED = { status: 'pending', response: { statusCode: 202 } }
 
-for (const name of Object.keys(PRODUCT_CALLS).filter(name => name !== 'request')) {
+for (const [name, call] of Object.entries(PRODUCT_CALLS)) {
+  if (name === 'request') continue
   test(`${name} with a webhook resolves undefined once queued, the outcome goes to the webhook`, async t => {
     const { create, calls } = setup({ detachedAnswer: QUEUED })
-    const client = create()
-    const result =
-      name === 'extract'
-        ? await client.extract(URL, { title: { selector: 'title' } }, { detach: WEBHOOK })
-        : await client[name](URL, { detach: WEBHOOK })
-    t.is(result, undefined)
+    t.is(await call(create(), { detach: WEBHOOK }), undefined)
     t.true(calls[0].detached)
     t.deepEqual(calls[0].mqlOpts.detach, WEBHOOK)
   })
@@ -513,12 +514,6 @@ test('a call without detach is sent once', async t => {
   t.is(calls[1].detached, undefined)
 })
 
-test('function with detach passes it to the function client', async t => {
-  const { create, fnCalls } = setup()
-  await create().function(URL, () => 1, { detach: true })
-  t.true(fnCalls[0].mqlOpts.detach)
-})
-
 test('search drops detach, which it does not support', async t => {
   const { create, googleCalls } = setup()
   await create({ detach: true }).search('hello', { type: 'news' })
@@ -527,14 +522,14 @@ test('search drops detach, which it does not support', async t => {
 })
 
 test('signal is routed to the HTTP layer, never the query string', async t => {
-  const { create, calls, fnCalls } = setup()
+  const { create, calls } = setup()
   const { signal } = new AbortController()
   await create().screenshot(URL, { detach: true, signal })
   await create({ signal }).function(URL, () => 1)
   t.is(calls[0].gotOpts.signal, signal)
   t.false('signal' in calls[0].mqlOpts)
-  t.is(fnCalls[0].gotOpts.signal, signal)
-  t.false('signal' in fnCalls[0].mqlOpts)
+  t.is(calls[1].gotOpts.signal, signal)
+  t.false('signal' in calls[1].mqlOpts)
 })
 
 test('headers and signal both reach the HTTP layer', async t => {

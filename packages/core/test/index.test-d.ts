@@ -2,6 +2,10 @@ import { expectAssignable, expectError, expectType } from 'tsd'
 import create, { MicrolinkError } from '../src/index.js'
 import type { Page } from '../src/index.js'
 
+type FunctionResult = NonNullable<
+  Awaited<ReturnType<ReturnType<typeof create>['function']>>
+>
+
 type Asset = NonNullable<
   Awaited<ReturnType<ReturnType<typeof create>['screenshot']>>
 >
@@ -185,4 +189,19 @@ expectType<typeof MicrolinkError>(create.MicrolinkError)
 
   const dynamic: Parameters<typeof client.screenshot>[1] = {}
   expectType<Asset | undefined>(await client.screenshot('https://example.com', dynamic))
+
+  const queuing = create({ detach: { webhook } })
+  expectType<Asset | undefined>(await queuing.screenshot('https://example.com'))
+  expectType<Asset>(
+    await queuing.screenshot('https://example.com', { detach: false })
+  )
+  expectType<FunctionResult | undefined>(
+    await queuing.function('https://example.com', () => 1)
+  )
+  expectType<Asset>(
+    await create({ detach: true }).screenshot('https://example.com')
+  )
+  expectType<FunctionResult>(
+    await create({ detach: true }).function('https://example.com', () => 1)
+  )
 })()

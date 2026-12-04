@@ -216,9 +216,14 @@ const create = (ctx = {}) => {
       const { detach, ...searchOptions } = top
       return googleClient(query, searchOptions)
     },
-    function: (url, code, options) => {
+    function: async (url, code, options) => {
       const { top, got } = route(options)
-      return fn(code, top, got)(url)
+      return request(
+        url,
+        { function: await fn.compress(code), meta: false, ...top },
+        got,
+        ({ data }) => data.function
+      )
     }
   }
 

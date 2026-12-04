@@ -2,25 +2,31 @@ import microlinkMql = require('@microlink/mql')
 // @ts-ignore puppeteer-core is an optional peer dependency: without it, Page and HTTPResponse are any
 import type { HTTPResponse, Page } from 'puppeteer-core' with { 'resolution-mode': 'import' }
 
-declare function microlinkFunction(
+type WebhookDetach = { webhook: string }
+
+type QueuedBy<M> = 'detach' extends keyof M
+  ? WebhookDetach extends M['detach'] ? undefined : never
+  : never
+
+declare function microlinkFunction<M extends microlinkMql.MqlOptions = {}>(
   fn: microlinkFunction.FunctionInput,
-  mqlOpts?: microlinkMql.MqlOptions,
+  mqlOpts?: M,
   gotOpts?: object
-): microlinkFunction.FunctionRunner
+): microlinkFunction.FunctionRunner<M>
 
 declare namespace microlinkFunction {
-  interface FunctionRunner {
+  interface FunctionRunner<M extends microlinkMql.MqlOptions = {}> {
     /** Resolves `undefined` once the run is queued: its result goes to the webhook. */
     (
       url: string,
-      mqlOpts: microlinkMql.MqlOptions & { detach: { webhook: string } },
+      mqlOpts: microlinkMql.MqlOptions & { detach: WebhookDetach },
       gotOpts?: object
     ): Promise<FunctionResponse | undefined>
     (
       url: string,
       mqlOpts?: microlinkMql.MqlOptions,
       gotOpts?: object
-    ): Promise<FunctionResponse>
+    ): Promise<FunctionResponse | QueuedBy<M>>
   }
 
   type FunctionProfiling = {

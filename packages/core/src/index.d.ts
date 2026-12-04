@@ -183,15 +183,21 @@ interface FunctionResult<T = unknown> {
 
 type WebhookDetach = { webhook: string }
 
-type Answer<O, T> = Promise<
-  'detach' extends keyof O ? (WebhookDetach extends O['detach'] ? T | undefined : T) : T
+type DetachOf<C, O> = 'detach' extends keyof O
+  ? O['detach']
+  : 'detach' extends keyof C
+    ? C['detach']
+    : never
+
+type Answer<C, O, T> = Promise<
+  WebhookDetach extends DetachOf<C, O> ? T | undefined : T
 >
 
 type BinaryOptions = Options & ({ embed: string } | { stream: string })
 
 type JsonOptions = Options & { embed?: never; stream?: never }
 
-interface MicrolinkClient {
+interface MicrolinkClient<C extends Options = {}> {
   request (
     url: string,
     options: BinaryOptions
@@ -201,31 +207,31 @@ interface MicrolinkClient {
     options?: JsonOptions
   ): Promise<create.MicrolinkResponse<T>>
   apiUrl (url: string, options?: Options): string
-  metadata<O extends Options = {}> (url: string, options?: O): Answer<O, Metadata>
-  logo<O extends LogoOptions = {}> (url: string, options?: O): Answer<O, Asset | null>
-  markdown<O extends MarkdownOptions = {}> (url: string, options?: O): Answer<O, string | null>
-  html<O extends ContentOptions = {}> (url: string, options?: O): Answer<O, string | null>
-  text<O extends ContentOptions = {}> (url: string, options?: O): Answer<O, string | null>
-  video<O extends Options = {}> (url: string, options?: O): Answer<O, Asset | null>
-  audio<O extends Options = {}> (url: string, options?: O): Answer<O, Asset | null>
-  emails<O extends Options = {}> (url: string, options?: O): Answer<O, string[]>
-  links<O extends CollectionOptions = {}> (url: string, options?: O): Answer<O, string[]>
-  images<O extends CollectionOptions = {}> (url: string, options?: O): Answer<O, string[]>
-  videos<O extends CollectionOptions = {}> (url: string, options?: O): Answer<O, string[]>
-  audios<O extends CollectionOptions = {}> (url: string, options?: O): Answer<O, string[]>
+  metadata<O extends Options = {}> (url: string, options?: O): Answer<C, O, Metadata>
+  logo<O extends LogoOptions = {}> (url: string, options?: O): Answer<C, O, Asset | null>
+  markdown<O extends MarkdownOptions = {}> (url: string, options?: O): Answer<C, O, string | null>
+  html<O extends ContentOptions = {}> (url: string, options?: O): Answer<C, O, string | null>
+  text<O extends ContentOptions = {}> (url: string, options?: O): Answer<C, O, string | null>
+  video<O extends Options = {}> (url: string, options?: O): Answer<C, O, Asset | null>
+  audio<O extends Options = {}> (url: string, options?: O): Answer<C, O, Asset | null>
+  emails<O extends Options = {}> (url: string, options?: O): Answer<C, O, string[]>
+  links<O extends CollectionOptions = {}> (url: string, options?: O): Answer<C, O, string[]>
+  images<O extends CollectionOptions = {}> (url: string, options?: O): Answer<C, O, string[]>
+  videos<O extends CollectionOptions = {}> (url: string, options?: O): Answer<C, O, string[]>
+  audios<O extends CollectionOptions = {}> (url: string, options?: O): Answer<C, O, string[]>
   extract<O extends Options = {}> (
     url: string,
     rules: ExtractRules,
     options?: O
-  ): Answer<O, Record<string, unknown>>
-  screenshot<O extends ScreenshotOptions = {}> (url: string, options?: O): Answer<O, Asset>
-  pdf<O extends PdfOptions = {}> (url: string, options?: O): Answer<O, Asset>
-  embed<O extends EmbedOptions = {}> (url: string, options?: O): Answer<O, Embed>
-  technologies<O extends Options = {}> (url: string, options?: O): Answer<O, unknown[]>
+  ): Answer<C, O, Record<string, unknown>>
+  screenshot<O extends ScreenshotOptions = {}> (url: string, options?: O): Answer<C, O, Asset>
+  pdf<O extends PdfOptions = {}> (url: string, options?: O): Answer<C, O, Asset>
+  embed<O extends EmbedOptions = {}> (url: string, options?: O): Answer<C, O, Embed>
+  technologies<O extends Options = {}> (url: string, options?: O): Answer<C, O, unknown[]>
   lighthouse<O extends LighthouseOptions = {}> (
     url: string,
     options?: O
-  ): Answer<O, Record<string, unknown>>
+  ): Answer<C, O, Record<string, unknown>>
   search: GoogleClient
   function<T = unknown> (
     url: string,
@@ -236,15 +242,15 @@ interface MicrolinkClient {
     url: string,
     code: create.FunctionInput,
     options?: Options
-  ): Promise<FunctionResult<T>>
+  ): Answer<C, {}, FunctionResult<T>>
   function<T = unknown> (
     url: string,
     code: string,
     options?: Options
-  ): Promise<FunctionResult<T>>
+  ): Answer<C, {}, FunctionResult<T>>
 }
 
-declare function create (options?: Options): MicrolinkClient
+declare function create<C extends Options = {}> (options?: C): MicrolinkClient<C>
 
 declare namespace create {
   type HTTPResponse = PuppeteerHTTPResponse

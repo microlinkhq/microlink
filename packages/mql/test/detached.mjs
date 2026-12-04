@@ -377,6 +377,15 @@ test('with a webhook, a request that could not be queued yet is sent again until
   t.is(result.status, 'pending')
 })
 
+test('with a webhook that is empty, the request is sent as given, never turned into a wait', async t => {
+  const { endpoint, requests } = await serve(t, [PENDING, DONE])
+  const result = await mql.detached(URL, { endpoint, detach: { webhook: '' } })
+  t.is(requests.length, 1)
+  t.is(result.status, 'pending')
+  t.is(requests[0].url.searchParams.get('detach.webhook'), '')
+  t.false(requests[0].url.searchParams.has('detach'))
+})
+
 test('plain mql sends a webhook as `detach.webhook`', async t => {
   const { endpoint, requests } = await serve(t, [PENDING])
   const result = await mql(URL, { endpoint, detach: { webhook: WEBHOOK } })

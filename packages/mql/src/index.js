@@ -257,8 +257,7 @@ const isSendAgain = error => error.code === 'EDETACHQUEUE' || isThrottled(error)
 
 const withJitter = ms => ms * (1 + DETACH_JITTER * Math.random())
 
-const webhookOf = opts =>
-  isObject(opts?.detach) ? opts.detach.webhook : undefined
+const isWebhook = opts => isObject(opts?.detach)
 
 const sendDetached = async (send, url, opts, gotOpts, deadline) => {
   const signal = gotOpts?.signal
@@ -270,7 +269,7 @@ const sendDetached = async (send, url, opts, gotOpts, deadline) => {
   try {
     const result = await send(
       url,
-      { ...opts, detach: webhookOf(opts) ? opts.detach : true },
+      { ...opts, detach: isWebhook(opts) ? opts.detach : true },
       { ...gotOpts, retry: 0, timeout: shorter ? requested : budget }
     )
     const response = result.response ?? result
@@ -300,7 +299,7 @@ const createDetached = send => async (url, opts, gotOpts) => {
       deadline
     )
     if (result) return result
-    if (queued && webhookOf(opts)) return queued
+    if (queued && isWebhook(opts)) return queued
     const left = deadline - Date.now()
     if (left <= 0) throw detachPendingError(url)
     const grown = Math.max(retryAfterMs(pendingHeaders), wait * DETACH_BACKOFF)
