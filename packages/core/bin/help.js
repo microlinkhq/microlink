@@ -66,6 +66,14 @@ const CONTENT = [
   ['--type', 'Cast the extracted value (url, image, ...)']
 ]
 
+const MARKDOWN = [
+  ...CONTENT,
+  ['--exclude', 'CSS selector(s), up to 50, to remove before conversion'],
+  ['--no-toc', 'Skip the table of contents'],
+  ['--no-images', 'Remove images'],
+  ['--no-links', 'Keep link text, drop the URLs']
+]
+
 const COLLECTION = [
   ['--selector', 'CSS selector (single node)'],
   ['--selectorAll', 'CSS selector(s) matching many nodes'],
@@ -162,7 +170,17 @@ const PRODUCTS = {
     browser: true,
     examples: [['logo https://github.com --square', 'square brand logo']]
   },
-  markdown: content('markdown', 'Page content as Markdown'),
+  markdown: {
+    ...content('markdown', 'Page content as Markdown'),
+    flags: MARKDOWN,
+    examples: [
+      ['markdown https://example.com', 'Page content as Markdown'],
+      [
+        'markdown https://example.com --exclude=nav,footer --no-toc --no-links',
+        'trimmed Markdown for an LLM'
+      ]
+    ]
+  },
   html: content('html', 'Page content as HTML'),
   text: content('text', 'Page content as plain text'),
   video: {

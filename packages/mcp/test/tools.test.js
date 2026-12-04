@@ -105,6 +105,33 @@ test('microlink_markdown scopes to `selector` and returns a string', async t => 
   )
 })
 
+test('microlink_markdown sends the trim options on the markdown rule', async t => {
+  const handlers = captureTool(markdown)
+  await withStubbedRequest(
+    t,
+    async getUrl => {
+      await handlers.microlink_markdown(
+        {
+          url: 'https://example.com',
+          exclude: 'nav',
+          toc: false,
+          images: false,
+          links: false
+        },
+        {}
+      )
+      const q = getUrl().searchParams
+      assert.equal(q.get('data.markdown.exclude'), 'nav')
+      assert.equal(q.get('data.markdown.toc'), 'false')
+      assert.equal(q.get('data.markdown.images'), 'false')
+      assert.equal(q.get('data.markdown.links'), 'false')
+      assert.equal(q.get('toc'), null)
+      assert.equal(q.get('images'), null)
+    },
+    { data: { markdown: '# Hello' } }
+  )
+})
+
 test('microlink_markdown forwards waitUntil and javascript', async t => {
   const handlers = captureTool(markdown)
   await withStubbedRequest(

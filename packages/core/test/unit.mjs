@@ -108,6 +108,40 @@ test('content sub-options nest into the rule', async t => {
   })
 })
 
+test('markdown options nest into the rule, not the query', async t => {
+  const { create, calls } = setup()
+  await create().markdown(URL, {
+    selector: 'main',
+    exclude: ['nav', 'footer'],
+    toc: false,
+    images: false,
+    links: false
+  })
+  t.deepEqual(calls[0].mqlOpts, {
+    meta: false,
+    data: {
+      markdown: {
+        attr: 'markdown',
+        selector: 'main',
+        exclude: ['nav', 'footer'],
+        toc: false,
+        images: false,
+        links: false
+      }
+    }
+  })
+})
+
+test('html/text keep markdown option names at the top level', async t => {
+  const { create, calls } = setup()
+  await create().html(URL, { toc: false })
+  t.deepEqual(calls[0].mqlOpts, {
+    toc: false,
+    meta: false,
+    data: { html: { attr: 'html' } }
+  })
+})
+
 test('headers are routed to the HTTP layer, never the query string', async t => {
   const { create, calls } = setup()
   const headers = { 'x-api-header-cookie': 'auth=1' }
