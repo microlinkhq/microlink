@@ -189,6 +189,10 @@ type DetachOf<C, O> = 'detach' extends keyof O
     ? C['detach']
     : never
 
+type PendingBy<C> = WebhookDetach extends DetachOf<C, {}>
+  ? create.MicrolinkPendingResponse
+  : never
+
 type Answer<C, O, T> = Promise<
   WebhookDetach extends DetachOf<C, O> ? T | undefined : T
 >
@@ -204,8 +208,12 @@ interface MicrolinkClient<C extends Options = {}> {
   ): Promise<create.MicrolinkHTTPResponse<ArrayBuffer>>
   request<T = Record<string, unknown>> (
     url: string,
+    options: JsonOptions & { detach: WebhookDetach }
+  ): Promise<create.MicrolinkResponse<T> | create.MicrolinkPendingResponse>
+  request<T = Record<string, unknown>> (
+    url: string,
     options?: JsonOptions
-  ): Promise<create.MicrolinkResponse<T>>
+  ): Promise<create.MicrolinkResponse<T> | PendingBy<C>>
   apiUrl (url: string, options?: Options): string
   metadata<O extends Options = {}> (url: string, options?: O): Answer<C, O, Metadata>
   logo<O extends LogoOptions = {}> (url: string, options?: O): Answer<C, O, Asset | null>
@@ -294,6 +302,12 @@ declare namespace create {
     redirects?: Array<{ statusCode: number; url: string }>
     headers?: Record<string, string>
     response: MicrolinkHTTPResponse<Omit<MicrolinkResponse<T>, 'response'>>
+  }
+
+  /** The `202` answer of a request queued with `detach: { webhook }`. */
+  interface MicrolinkPendingResponse {
+    status: 'pending'
+    response: MicrolinkHTTPResponse<{ status: 'pending' }>
   }
 }
 

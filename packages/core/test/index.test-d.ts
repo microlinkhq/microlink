@@ -190,7 +190,17 @@ expectType<typeof MicrolinkError>(create.MicrolinkError)
   const dynamic: Parameters<typeof client.screenshot>[1] = {}
   expectType<Asset | undefined>(await client.screenshot('https://example.com', dynamic))
 
+  expectType<create.MicrolinkResponse | create.MicrolinkPendingResponse>(
+    await client.request('https://example.com', { detach: { webhook } })
+  )
+  expectType<create.MicrolinkResponse>(
+    await client.request('https://example.com', { detach: true })
+  )
+
   const queuing = create({ detach: { webhook } })
+  expectType<create.MicrolinkResponse | create.MicrolinkPendingResponse>(
+    await queuing.request('https://example.com')
+  )
   expectType<Asset | undefined>(await queuing.screenshot('https://example.com'))
   expectType<Asset>(
     await queuing.screenshot('https://example.com', { detach: false })
