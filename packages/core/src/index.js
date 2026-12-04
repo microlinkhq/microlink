@@ -31,7 +31,11 @@ const PDF_KEYS = [
   'pageRanges',
   'width',
   'height',
-  'printBackground'
+  'printBackground',
+  'displayHeaderFooter',
+  'headerTemplate',
+  'footerTemplate',
+  'preferCSSPageSize'
 ]
 
 const EMBED_KEYS = ['maxWidth', 'maxHeight']

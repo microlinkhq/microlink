@@ -245,7 +245,11 @@ const PRODUCTS = {
       ['--pageRanges', "Pages to print (e.g. '1-3')"],
       ['--width', 'Page width'],
       ['--height', 'Page height'],
-      ['--printBackground', 'Print background graphics']
+      ['--printBackground', 'Print background graphics'],
+      ['--displayHeaderFooter', 'Print the header and footer templates'],
+      ['--headerTemplate', 'HTML for the page header'],
+      ['--footerTemplate', 'HTML for the page footer'],
+      ['--preferCSSPageSize', 'Use the CSS @page size']
     ],
     browser: true,
     examples: [['pdf https://example.com --format A4', 'A4 PDF']]

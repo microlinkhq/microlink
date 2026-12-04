@@ -90,6 +90,10 @@ interface PdfOptions extends Options {
   width?: string | number
   height?: string | number
   printBackground?: boolean
+  displayHeaderFooter?: boolean
+  headerTemplate?: string
+  footerTemplate?: string
+  preferCSSPageSize?: boolean
 }
 
 interface EmbedOptions extends Options {

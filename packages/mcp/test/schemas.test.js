@@ -172,6 +172,38 @@ test('pdf schema coerces string toggle value', () => {
   assert.equal(result.data.pdf, true)
 })
 
+test('pdf schema accepts header and footer templates', () => {
+  const result = pdfInputSchema.safeParse({
+    url: 'https://microlink.io',
+    pdf: {
+      displayHeaderFooter: 'true',
+      headerTemplate: '<span class="title"></span>',
+      footerTemplate: '<span class="pageNumber"></span>',
+      preferCSSPageSize: 'false'
+    }
+  })
+
+  assert.equal(result.success, true)
+  assert.equal(result.data.pdf.displayHeaderFooter, true)
+  assert.equal(result.data.pdf.headerTemplate, '<span class="title"></span>')
+  assert.equal(
+    result.data.pdf.footerTemplate,
+    '<span class="pageNumber"></span>'
+  )
+  assert.equal(result.data.pdf.preferCSSPageSize, false)
+})
+
+test('pdf schema rejects an unknown option', () => {
+  const result = pdfInputSchema.safeParse({
+    url: 'https://microlink.io',
+    pdf: {
+      header: '<span></span>'
+    }
+  })
+
+  assert.equal(result.success, false)
+})
+
 test('pdf schema parses stringified object config', () => {
   const result = pdfInputSchema.safeParse({
     url: 'https://microlink.io',
