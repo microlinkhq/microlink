@@ -1,6 +1,6 @@
-import { expectType } from 'tsd'
+import { expectError, expectType } from 'tsd'
 import mql, { MicrolinkError, version } from '@microlink/mql'
-import type { MqlError } from '@microlink/mql'
+import type { MarkdownOptions, MqlError, MqlRule } from '@microlink/mql'
 
 /** version */
 
@@ -116,11 +116,26 @@ mql('https://example.com', {
   data: { markdown: { attr: 'markdown', exclude: 'nav' } }
 })
 
+/** markdown options belong to markdown rules only */
+
+expectError(mql('https://example.com', { data: { title: { attr: 'text', toc: false } } }))
+expectError(mql('https://example.com', { data: { title: { selector: 'h1', images: false } } }))
+expectError(mql('https://example.com', { data: { markdown: { attr: 'markdown', toc: 'no' } } }))
+expectError(mql('https://example.com', { data: { markdown: { attr: 'markdown', tocs: false } } }))
+
+const markdownRule: MqlRule = { attr: 'markdown', toc: false, exclude: ['nav'] }
+const textRule: MqlRule = { attr: 'text', selector: 'h1', type: 'title' }
+const nestedRule: MqlRule = { selectorAll: 'li', attr: { name: { attr: 'text' } } }
+const options: MarkdownOptions = { images: false, links: false }
+mql('https://example.com', { data: { markdownRule, textRule, nestedRule } })
+expectType<boolean | undefined>(options.images)
+
 /** meta */
 
 mql('https://example.com')
 mql('https://example.com', { meta: true })
 mql('https://example.com', { meta: { logo: { square: true } } })
+mql('https://example.com', { meta: { logo: {} } })
 mql('https://example.com', { meta: { author: true, title: true, image: false } })
 mql('https://example.com', { cacheKey: 'variant-a' })
 

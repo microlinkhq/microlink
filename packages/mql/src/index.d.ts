@@ -54,7 +54,7 @@ type MetaOptions = {
   description?: boolean
   image?: boolean
   lang?: boolean
-  logo?: boolean | { square: boolean }
+  logo?: boolean | { square?: boolean }
   publisher?: boolean
   title?: boolean
   url?: boolean
@@ -67,22 +67,26 @@ type MqlClientOptions = {
 }
 
 type MqlQuery = {
-  [field: string]: MqlQueryOptions
+  [field: string]: Rule
 }
 
-type MqlQueryOptions = {
-  attr?: string | string[] | MqlQuery
-  evaluate?: string
-  /** With `attr: 'markdown'`: CSS selector(s), up to 50, removed before conversion. */
+type MarkdownRuleOptions = {
+  /** CSS selector(s), up to 50, removed before conversion. */
   exclude?: string | string[]
-  /** With `attr: 'markdown'`: `false` removes images. */
+  /** `false` removes images. */
   images?: boolean
-  /** With `attr: 'markdown'`: `false` keeps each link's text and drops its URL. */
+  /** `false` keeps each link's text and drops its URL. */
   links?: boolean
+  /** `false` skips the table of contents. */
+  toc?: boolean
+}
+
+type NoMarkdownOptions = { [K in keyof MarkdownRuleOptions]?: never }
+
+type MqlRuleBase = {
+  evaluate?: string
   selector?: string | string[]
   selectorAll?: string | string[]
-  /** With `attr: 'markdown'`: `false` skips the table of contents. */
-  toc?: boolean
   type?:
     | 'audio'
     | 'author'
@@ -104,6 +108,10 @@ type MqlQueryOptions = {
     | 'url'
     | 'video'
 }
+
+type Rule =
+  | (MqlRuleBase & { attr: 'markdown' } & MarkdownRuleOptions)
+  | (MqlRuleBase & { attr?: string | string[] | MqlQuery } & NoMarkdownOptions)
 
 type IframeInfo = {
   html: string
@@ -299,6 +307,8 @@ declare namespace mql {
   }
 
   type MqlError = MqlErrorProps & MqlErrorGeneratedProps
+  type MqlRule = Rule
+  type MarkdownOptions = MarkdownRuleOptions
 
   class MicrolinkError extends Error {
     constructor(props: MqlErrorProps)
