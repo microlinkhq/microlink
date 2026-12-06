@@ -70,6 +70,10 @@ type MqlQuery = {
   [field: string]: Rule
 }
 
+type NestedQuery = {
+  [field: string]: PlainRule
+}
+
 type MarkdownRuleOptions = {
   /** CSS selector(s), up to 50, removed before conversion. */
   exclude?: string | string[]
@@ -84,7 +88,6 @@ type MarkdownRuleOptions = {
 type NoMarkdownOptions = { [K in keyof MarkdownRuleOptions]?: never }
 
 type MqlRuleBase = {
-  evaluate?: string
   selector?: string | string[]
   selectorAll?: string | string[]
   type?:
@@ -109,9 +112,19 @@ type MqlRuleBase = {
     | 'video'
 }
 
-type Rule =
-  | (MqlRuleBase & { attr: 'markdown' } & MarkdownRuleOptions)
-  | (MqlRuleBase & { attr?: string | string[] | MqlQuery } & NoMarkdownOptions)
+type MarkdownRule = MqlRuleBase &
+  MarkdownRuleOptions & {
+    attr: 'markdown' | ['markdown', ...string[]]
+    evaluate?: never
+  }
+
+type PlainRule = MqlRuleBase &
+  NoMarkdownOptions & {
+    attr?: string | string[] | NestedQuery
+    evaluate?: string
+  }
+
+type Rule = MarkdownRule | PlainRule
 
 type IframeInfo = {
   html: string

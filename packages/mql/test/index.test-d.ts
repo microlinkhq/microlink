@@ -120,14 +120,30 @@ mql('https://example.com', {
 
 expectError(mql('https://example.com', { data: { title: { attr: 'text', toc: false } } }))
 expectError(mql('https://example.com', { data: { title: { selector: 'h1', images: false } } }))
+expectError(mql('https://example.com', { data: { title: { attr: 'html', exclude: 'nav' } } }))
+expectError(mql('https://example.com', { data: { title: { attr: 'text', links: false } } }))
+expectError(mql('https://example.com', { data: { title: { attr: ['text', 'markdown'], toc: false } } }))
+expectError(
+  mql('https://example.com', { data: { markdown: { attr: 'markdown', evaluate: 'x', toc: false } } })
+)
+expectError(
+  mql('https://example.com', {
+    data: { posts: { selectorAll: 'article', attr: { body: { attr: 'markdown', toc: false } } } }
+  })
+)
 expectError(mql('https://example.com', { data: { markdown: { attr: 'markdown', toc: 'no' } } }))
 expectError(mql('https://example.com', { data: { markdown: { attr: 'markdown', tocs: false } } }))
 
 const markdownRule: MqlRule = { attr: 'markdown', toc: false, exclude: ['nav'] }
+const fallbackMarkdownRule: MqlRule = { attr: ['markdown', 'text'], links: false }
+const itemsRule: MqlRule = { selectorAll: 'h2, p', attr: 'markdown', type: 'string', images: false }
+const evaluatedMarkdownRule: MqlRule = { attr: 'markdown', evaluate: 'document.body' }
 const textRule: MqlRule = { attr: 'text', selector: 'h1', type: 'title' }
 const nestedRule: MqlRule = { selectorAll: 'li', attr: { name: { attr: 'text' } } }
 const options: MarkdownOptions = { images: false, links: false }
-mql('https://example.com', { data: { markdownRule, textRule, nestedRule } })
+mql('https://example.com', {
+  data: { markdownRule, fallbackMarkdownRule, itemsRule, evaluatedMarkdownRule, textRule, nestedRule }
+})
 expectType<boolean | undefined>(options.images)
 
 /** meta */
