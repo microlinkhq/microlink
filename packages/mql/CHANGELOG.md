@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.25.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmql%400.24.0...%40microlink%2Fmql%400.25.0) (2026-12-06)
+
+### ⚠ BREAKING CHANGES
+
+* **mql:** a rule that sets toc, images, links or exclude without
+
+### Features
+
+* **mql:** type markdown options as markdown rules only ([#102](https://github.com/microlinkhq/microlink/issues/102)) ([1438a7f](https://github.com/microlinkhq/microlink/commit/1438a7f7ea436b6b6f3d38c7bff6deae7991f1be))
+
 ## [0.24.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmql%400.23.0...%40microlink%2Fmql%400.24.0) (2026-12-04)
 
 ### Features
