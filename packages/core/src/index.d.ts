@@ -73,7 +73,7 @@ interface CollectionOptions extends Options {
 
 interface ScreenshotOptions extends Options {
   fullPage?: boolean
-  type?: 'jpeg' | 'png'
+  type?: 'jpeg' | 'png' | 'webp'
   overlay?: Record<string, unknown>
   element?: string
   omitBackground?: boolean

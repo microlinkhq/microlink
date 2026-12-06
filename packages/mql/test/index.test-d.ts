@@ -191,6 +191,8 @@ mql('https://example.com', {
     }
   }
 })
+mql('https://example.com', { screenshot: { type: 'webp', quality: 80, omitBackground: true } })
+expectError(mql('https://example.com', { screenshot: { type: 'avif' } }))
 
 /** others */
 
