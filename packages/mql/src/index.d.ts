@@ -54,7 +54,7 @@ type MetaOptions = {
   description?: boolean
   image?: boolean
   lang?: boolean
-  logo?: boolean | { square?: boolean }
+  logo?: boolean | { square: boolean }
   publisher?: boolean
   title?: boolean
   url?: boolean
