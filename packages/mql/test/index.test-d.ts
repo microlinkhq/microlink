@@ -139,10 +139,11 @@ const fallbackMarkdownRule: MqlRule = { attr: ['markdown', 'text'], links: false
 const itemsRule: MqlRule = { selectorAll: 'h2, p', attr: 'markdown', type: 'string', images: false }
 const evaluatedMarkdownRule: MqlRule = { attr: 'markdown', evaluate: 'document.body' }
 const textRule: MqlRule = { attr: 'text', selector: 'h1', type: 'title' }
+const fallbackRule: MqlRule = { selector: 'img', attr: ['src', 'data-src'], type: 'image' }
 const nestedRule: MqlRule = { selectorAll: 'li', attr: { name: { attr: 'text' } } }
 const options: MarkdownOptions = { images: false, links: false }
 mql('https://example.com', {
-  data: { markdownRule, fallbackMarkdownRule, itemsRule, evaluatedMarkdownRule, textRule, nestedRule }
+  data: { markdownRule, fallbackMarkdownRule, itemsRule, evaluatedMarkdownRule, textRule, fallbackRule, nestedRule }
 })
 expectType<boolean | undefined>(options.images)
 
