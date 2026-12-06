@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.13.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.12.3...%40microlink%2Fmcp%402.13.0) (2026-12-06)
+
+### Features
+
+* accept webp as screenshot.type ([#103](https://github.com/microlinkhq/microlink/issues/103)) ([eaa5380](https://github.com/microlinkhq/microlink/commit/eaa5380342d936b754feb3a85970788343e54cbb))
+
 ## [2.12.3](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.12.2...%40microlink%2Fmcp%402.12.3) (2026-12-06)
 
 **Note:** Version bump only for package @microlink/mcp

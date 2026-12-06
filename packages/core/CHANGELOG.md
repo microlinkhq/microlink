@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.6.0](https://github.com/microlinkhq/microlink/compare/microlink.io%401.5.1...microlink.io%401.6.0) (2026-12-06)
+
+### Features
+
+* accept webp as screenshot.type ([#103](https://github.com/microlinkhq/microlink/issues/103)) ([eaa5380](https://github.com/microlinkhq/microlink/commit/eaa5380342d936b754feb3a85970788343e54cbb))
+
 ## [1.5.1](https://github.com/microlinkhq/microlink/compare/microlink.io%401.5.0...microlink.io%401.5.1) (2026-12-06)
 
 **Note:** Version bump only for package microlink.io

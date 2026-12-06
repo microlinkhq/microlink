@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.26.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmql%400.25.0...%40microlink%2Fmql%400.26.0) (2026-12-06)
+
+### Features
+
+* accept webp as screenshot.type ([#103](https://github.com/microlinkhq/microlink/issues/103)) ([eaa5380](https://github.com/microlinkhq/microlink/commit/eaa5380342d936b754feb3a85970788343e54cbb))
+
 ## [0.25.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmql%400.24.0...%40microlink%2Fmql%400.25.0) (2026-12-06)
 
 ### ⚠ BREAKING CHANGES
