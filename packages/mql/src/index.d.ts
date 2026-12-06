@@ -45,7 +45,7 @@ type ScreenshotOptions = {
   overlay?: ScreenshotOverlay
   palette?: boolean
   quality?: number
-  type?: 'jpeg' | 'png'
+  type?: 'jpeg' | 'png' | 'webp'
 }
 
 type MetaOptions = {

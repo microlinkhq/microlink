@@ -142,7 +142,7 @@ export const screenshotConfigSchema = objectLikeSchema(
         .describe('Capture the full scrollable page.'),
       omitBackground: booleanSchema
         .optional()
-        .describe('Transparent background (png).'),
+        .describe('Transparent background (png, webp).'),
       optimizeForSpeed: booleanSchema
         .optional()
         .describe('Faster encode, larger file.'),
@@ -157,11 +157,11 @@ export const screenshotConfigSchema = objectLikeSchema(
         .min(0)
         .max(100)
         .optional()
-        .describe('JPEG quality (0–100).'),
+        .describe('JPEG or WebP quality (0–100).'),
       type: z
-        .enum(['jpeg', 'png'])
+        .enum(['jpeg', 'png', 'webp'])
         .optional()
-        .describe('Image format. Default png.')
+        .describe('Image format: png, jpeg or webp. Default png.')
     })
     .strict()
 )

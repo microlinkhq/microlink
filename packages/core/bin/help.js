@@ -223,15 +223,15 @@ const PRODUCTS = {
     desc: 'Take a screenshot (returns the asset object)',
     flags: [
       ['--fullPage', 'Capture the full scrollable page'],
-      ['--type', 'Image format: png, jpeg'],
+      ['--type', 'Image format: png, jpeg, webp'],
       ['--element', 'CSS selector of the element to capture'],
-      ['--omitBackground', 'Transparent background (png)'],
+      ['--omitBackground', 'Transparent background (png, webp)'],
       ['--optimizeForSpeed', 'Faster encode, larger file'],
       ['--overlay', 'Browser chrome overlay as JSON'],
       ['--codeScheme', 'Syntax theme for code pages'],
       ['--animated', 'Capture a short video (MP4/WebM) instead of a still'],
       ['--palette', 'Also extract dominant colors'],
-      ['--quality', 'JPEG quality (0–100)']
+      ['--quality', 'JPEG or WebP quality (0–100)']
     ],
     browser: true,
     examples: [

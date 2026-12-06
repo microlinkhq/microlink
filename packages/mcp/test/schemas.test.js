@@ -43,7 +43,7 @@ test('screenshot schema rejects invalid screenshot type', () => {
   const result = screenshotInputSchema.safeParse({
     url: 'https://microlink.io',
     screenshot: {
-      type: 'webp'
+      type: 'avif'
     }
   })
 
@@ -82,6 +82,19 @@ test('screenshot schema accepts jpeg quality', () => {
 
   assert.equal(result.success, true)
   assert.equal(result.data.screenshot.quality, 50)
+})
+
+test('screenshot schema accepts webp', () => {
+  const result = screenshotInputSchema.safeParse({
+    url: 'https://microlink.io',
+    screenshot: {
+      type: 'webp',
+      quality: 80
+    }
+  })
+
+  assert.equal(result.success, true)
+  assert.equal(result.data.screenshot.type, 'webp')
 })
 
 test('screenshot schema rejects quality outside 0-100', () => {

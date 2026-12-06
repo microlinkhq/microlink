@@ -57,6 +57,10 @@ async function assertions (): Promise<void> {
   })
   expectType<string>(screenshot.url)
 
+  const webp = await client.screenshot('https://example.com', { type: 'webp' })
+  expectType<string>(webp.url)
+  expectError(client.screenshot('https://example.com', { type: 'avif' }))
+
   const detached = await client.screenshot('https://example.com', {
     detach: true
   })

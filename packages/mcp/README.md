@@ -257,7 +257,7 @@ Set `screenshot` to `true` for defaults, or pass `screenshot: { ... }` for optio
 | `screenshot` | `boolean \| object` | Enable screenshot with defaults (`true`) or provide screenshot options (`{...}`); `{}` behaves as `true` |
 | `screenshot.fullPage` | `boolean` | Capture the full scrollable page |
 | `screenshot.element` | `string` | CSS selector to capture a specific element |
-| `screenshot.type` | `"jpeg" \| "png"` | Output format (default: `"png"`) |
+| `screenshot.type` | `"jpeg" \| "png" \| "webp"` | Output format (default: `"png"`) |
 | `screenshot.omitBackground` | `boolean` | Transparent background |
 | `screenshot.overlay` | `object` | Browser chrome overlay (`browser`: `"light"\|"dark"`, `background`: CSS color) |
 | `screenshot.codeScheme` | `string` | Syntax-highlight theme for code pages (e.g. `"dracula"`) |
