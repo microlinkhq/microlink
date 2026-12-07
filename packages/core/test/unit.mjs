@@ -260,6 +260,38 @@ test('dotted keys and client objects merge into any nested option', async t => {
   })
 })
 
+test('client markdown defaults stay off every other product', async t => {
+  const { create, calls } = setup()
+  const client = create({
+    chunk: true,
+    'chunk.tokens': 1024,
+    toc: false,
+    exclude: 'nav',
+    images: false,
+    links: false,
+    selector: 'main'
+  })
+  await client.html(URL)
+  await client.screenshot(URL)
+  await client.metadata(URL)
+  await client.markdown(URL)
+  const [html, screenshot, metadata, markdown] = calls.map(({ mqlOpts }) => mqlOpts)
+  t.deepEqual(html, { meta: false, data: { html: { attr: 'html', selector: 'main' } } })
+  t.deepEqual(screenshot, { selector: 'main', meta: false, screenshot: true })
+  t.is(metadata.chunk, undefined)
+  t.is(metadata['chunk.tokens'], undefined)
+  t.is(metadata.toc, undefined)
+  t.deepEqual(markdown.data.markdown, {
+    attr: 'markdown',
+    chunk: { tokens: 1024 },
+    toc: false,
+    exclude: 'nav',
+    images: false,
+    links: false,
+    selector: 'main'
+  })
+})
+
 test('a dotted key for an option the product does not nest stays in the query', async t => {
   const { create, calls } = setup()
   await create().html(URL, { 'chunk.tokens': 1024 })

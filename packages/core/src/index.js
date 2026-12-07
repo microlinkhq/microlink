@@ -15,6 +15,10 @@ const MARKDOWN_KEYS = [
   'chunk'
 ]
 
+const MARKDOWN_ONLY_KEYS = MARKDOWN_KEYS.filter(
+  key => !CONTENT_KEYS.includes(key)
+)
+
 const COLLECTION_KEYS = ['selector', 'selectorAll', 'attr', 'type']
 
 const SCREENSHOT_KEYS = [
@@ -106,6 +110,11 @@ const create = (ctx = {}) => {
     for (const source of [ctx, opts]) {
       for (const [key, value] of Object.entries(source ?? {})) {
         const path = key.split('.')
+        const isMarkdownDefault =
+          source === ctx &&
+          !nested.includes(path[0]) &&
+          MARKDOWN_ONLY_KEYS.includes(path[0])
+        if (isMarkdownDefault) continue
         if (key === 'headers' || key === 'signal') {
           got = { ...got, [key]: value }
         } else if (!nested.includes(path[0])) {
