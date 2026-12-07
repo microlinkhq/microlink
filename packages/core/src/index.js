@@ -73,6 +73,11 @@ const combine = (base, override) => {
 const nestPath = (path, value) =>
   path.reduceRight((nested, key) => ({ [key]: nested }), value)
 
+const keepEmptyChunk = rule =>
+  isPlainObject(rule.chunk) && isEmpty(rule.chunk)
+    ? { ...rule, chunk: true }
+    : rule
+
 const create = (ctx = {}) => {
   const googleClient = createGoogleClient()
   const last = googleClient.last ?? {}
@@ -101,7 +106,9 @@ const create = (ctx = {}) => {
     for (const source of [ctx, opts]) {
       for (const [key, value] of Object.entries(source ?? {})) {
         const path = key.split('.')
-        if (key === 'headers' || key === 'signal') { got = { ...got, [key]: value } } else if (!nested.includes(path[0])) top[key] = value
+        if (key === 'headers' || key === 'signal') {
+          got = { ...got, [key]: value }
+        } else if (!nested.includes(path[0])) top[key] = value
         else if (!path.some(segment => UNSAFE_KEYS.has(segment))) {
           sub = combine(sub, nestPath(path, value))
         }
@@ -111,12 +118,16 @@ const create = (ctx = {}) => {
   }
 
   const content =
-    (field, keys = CONTENT_KEYS) =>
+    (field, keys = CONTENT_KEYS, toRule = rule => rule) =>
       (url, options) => {
         const { top, sub, got } = route(options, keys)
         return request(
           url,
-          { ...top, meta: false, data: { [field]: { attr: field, ...sub } } },
+          {
+            ...top,
+            meta: false,
+            data: { [field]: toRule({ attr: field, ...sub }) }
+          },
           got,
           ({ data }) => data[field]
         )
@@ -167,7 +178,7 @@ const create = (ctx = {}) => {
         ({ data }) => data.logo
       )
     },
-    markdown: content('markdown', MARKDOWN_KEYS),
+    markdown: content('markdown', MARKDOWN_KEYS, keepEmptyChunk),
     html: content('html'),
     text: content('text'),
     video: media('video'),

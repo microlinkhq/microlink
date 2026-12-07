@@ -195,6 +195,18 @@ test('a call overrides the client chunk settings without changing them', async t
   )
 })
 
+test('an empty chunk object asks for the default chunks', async t => {
+  const { create, calls } = setup()
+  await create().markdown(URL, { chunk: {} })
+  await create({ chunk: {} }).markdown(URL)
+  await create({ chunk: {} }).markdown(URL, { chunk: true })
+  await create().markdown(URL, { chunk: { tokens: 1024 } })
+  t.deepEqual(
+    calls.map(({ mqlOpts }) => mqlOpts.data.markdown.chunk),
+    [true, true, true, { tokens: 1024 }]
+  )
+})
+
 test('the request never holds the caller chunk object', async t => {
   const { create, calls } = setup()
   const chunk = { tokens: 1024 }

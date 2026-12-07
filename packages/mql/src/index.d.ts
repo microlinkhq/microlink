@@ -74,12 +74,15 @@ type NestedQuery = {
   [field: string]: PlainRule
 }
 
-type ChunkOptions = {
+type ChunkSizes = {
   /** The most tokens a chunk can have, from 256 to 8192. Defaults to 512. */
   tokens?: number
   /** Tokens repeated from the end of a chunk at the start of the next, from 0 to 1024 and at most half of `tokens`. Defaults to 64. */
   overlap?: number
 }
+
+/** The query string drops an empty object, so `{}` would not chunk: use `chunk: true` for the defaults. */
+type ChunkOptions = ChunkSizes & ({ tokens: number } | { overlap: number })
 
 type Chunk = {
   /** A piece of the Markdown. */

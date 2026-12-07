@@ -168,6 +168,21 @@ test('microlink_markdown sends `chunk: true` as is', async t => {
   )
 })
 
+test('microlink_markdown sends an empty chunk object as `chunk: true`', async t => {
+  const handlers = captureTool(markdown)
+  await withStubbedRequest(
+    t,
+    async getUrl => {
+      await handlers.microlink_markdown(
+        { url: 'https://example.com', chunk: {} },
+        {}
+      )
+      assert.equal(getUrl().searchParams.get('data.markdown.chunk'), 'true')
+    },
+    { data: { markdown: [] } }
+  )
+})
+
 test('microlink_markdown refuses `toc: true` with chunk before any request', async t => {
   const handlers = captureTool(markdown)
   await withStubbedRequest(t, async getUrl => {
