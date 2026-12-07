@@ -103,7 +103,7 @@ expectType<Promise<MarkdownChunk[] | null>>(
 )
 expectError(client.markdown('https://example.com', { chunk: 512 }))
 expectError(client.markdown('https://example.com', { chunk: {} }))
-expectError(client.markdown('https://example.com', { chunk: { tokens: '512' } }))
+expectError(client.markdown('https://example.com', { chunk: { tokens: '512', overlap: 64 } }))
 expectType<Promise<string | null>>(client.html('https://example.com'))
 expectType<Promise<string | null>>(client.text('https://example.com'))
 
