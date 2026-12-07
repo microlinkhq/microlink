@@ -103,7 +103,7 @@ type ChunkKeySetting<O> = 'chunk' extends keyof O
         : 'either'
   : 'unset'
 
-type DottedChunkSetting<O> = O extends { chunk: false }
+type DottedChunkSetting<O> = false extends O['chunk' & keyof O]
   ? 'either'
   : {} extends Pick<O, Extract<keyof O, DottedChunkKey>>
     ? O extends { chunk: true | mql.MarkdownChunkOptions }

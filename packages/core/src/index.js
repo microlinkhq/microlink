@@ -77,10 +77,12 @@ const combine = (base, override) => {
 const nestPath = (path, value) =>
   path.reduceRight((nested, key) => ({ [key]: nested }), value)
 
+const hasNoChunkSize = chunk =>
+  isPlainObject(chunk) &&
+  Object.values(chunk).every(value => value === undefined)
+
 const emptyChunkAsTrue = rule =>
-  isPlainObject(rule.chunk) && isEmpty(rule.chunk)
-    ? { ...rule, chunk: true }
-    : rule
+  hasNoChunkSize(rule.chunk) ? { ...rule, chunk: true } : rule
 
 const create = (ctx = {}) => {
   const googleClient = createGoogleClient()
