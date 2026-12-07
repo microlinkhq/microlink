@@ -168,13 +168,16 @@ test('microlink_markdown sends `chunk: true` as is', async t => {
   )
 })
 
-test('microlink_markdown refuses `toc: true` with chunk before any request', async () => {
+test('microlink_markdown refuses `toc: true` with chunk before any request', async t => {
   const handlers = captureTool(markdown)
-  const res = await handlers.microlink_markdown(
-    { url: 'https://example.com', chunk: true, toc: true },
-    {}
-  )
-  assert.equal(res.isError, true)
+  await withStubbedRequest(t, async getUrl => {
+    const res = await handlers.microlink_markdown(
+      { url: 'https://example.com', chunk: true, toc: true },
+      {}
+    )
+    assert.equal(res.isError, true)
+    assert.equal(getUrl(), undefined)
+  })
 })
 
 test('microlink_markdown forwards waitUntil and javascript', async t => {

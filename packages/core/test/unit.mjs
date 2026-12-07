@@ -165,6 +165,50 @@ test('dotted chunk keys build the chunk object, whatever their order', async t =
   )
 })
 
+test('chunk settings from an object and dotted keys merge, whatever their order', async t => {
+  const { create, calls } = setup()
+  await create().markdown(URL, { 'chunk.tokens': 2048, chunk: { overlap: 512 } })
+  await create().markdown(URL, { chunk: { overlap: 512 }, 'chunk.tokens': 2048 })
+  t.deepEqual(
+    calls.map(({ mqlOpts }) => mqlOpts.data.markdown.chunk),
+    [{ tokens: 2048, overlap: 512 }, { tokens: 2048, overlap: 512 }]
+  )
+})
+
+test('a call overrides the client chunk settings without changing them', async t => {
+  const { create, calls } = setup()
+  const defaults = { tokens: 1024, overlap: 128 }
+  const client = create({ chunk: defaults })
+  await client.markdown(URL, { 'chunk.overlap': 0 })
+  await client.markdown(URL, { chunk: { overlap: 64 } })
+  await client.markdown(URL, { chunk: true })
+  await client.markdown(URL)
+  t.deepEqual(defaults, { tokens: 1024, overlap: 128 })
+  t.deepEqual(
+    calls.map(({ mqlOpts }) => mqlOpts.data.markdown.chunk),
+    [
+      { tokens: 1024, overlap: 0 },
+      { tokens: 1024, overlap: 64 },
+      { tokens: 1024, overlap: 128 },
+      { tokens: 1024, overlap: 128 }
+    ]
+  )
+})
+
+test('the request never holds the caller chunk object', async t => {
+  const { create, calls } = setup()
+  const chunk = { tokens: 1024 }
+  await create().markdown(URL, { chunk })
+  t.deepEqual(calls[0].mqlOpts.data.markdown.chunk, chunk)
+  t.not(calls[0].mqlOpts.data.markdown.chunk, chunk)
+})
+
+test('`chunk: false` on a call turns off the client chunk settings', async t => {
+  const { create, calls } = setup()
+  await create({ chunk: true, 'chunk.tokens': 1024 }).markdown(URL, { chunk: false, toc: true })
+  t.deepEqual(calls[0].mqlOpts.data.markdown, { attr: 'markdown', chunk: false, toc: true })
+})
+
 test('a dotted key never writes to a prototype', async t => {
   const { create, calls } = setup()
   await create().markdown(URL, {
@@ -172,7 +216,10 @@ test('a dotted key never writes to a prototype', async t => {
     'chunk.constructor.prototype.polluted': true
   })
   t.is({}.polluted, undefined)
-  t.deepEqual(calls[0].mqlOpts.data.markdown, { attr: 'markdown', chunk: {} })
+  t.deepEqual(calls[0].mqlOpts.data.markdown, { attr: 'markdown' })
+  await create().markdown(URL, { chunk: JSON.parse('{"__proto__": {"polluted": true}, "tokens": 1024}') })
+  t.is({}.polluted, undefined)
+  t.deepEqual(calls[1].mqlOpts.data.markdown.chunk, { tokens: 1024 })
 })
 
 test('a dotted key for an option the product does not nest stays in the query', async t => {

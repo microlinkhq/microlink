@@ -632,6 +632,12 @@ test('markdown schema refuses chunk options out of the API bounds', () => {
     { overlap: 300 },
     { tokens: 256, overlap: 129 },
     { size: 512 },
+    { overlap: null },
+    { overlap: false },
+    { overlap: [] },
+    { overlap: '' },
+    { tokens: ' ' },
+    { tokens: '1e3x' },
     512
   ]) {
     const result = markdownInputSchema.safeParse({

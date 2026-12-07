@@ -55,17 +55,23 @@ const isEmpty = obj => Object.keys(obj).length === 0
 
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
-const isObject = value => typeof value === 'object' && value !== null
+const isPlainObject = value =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
 
-const setPath = (target, [key, ...rest], value) => {
-  if (UNSAFE_KEYS.has(key)) return
-  if (rest.length > 0) {
-    if (!isObject(target[key])) target[key] = {}
-    return setPath(target[key], rest, value)
+const combine = (base, override) => {
+  if (isPlainObject(override)) {
+    const merged = isPlainObject(base) ? { ...base } : {}
+    for (const [key, value] of Object.entries(override)) {
+      if (!UNSAFE_KEYS.has(key)) merged[key] = combine(merged[key], value)
+    }
+    return merged
   }
-  if (value === true && isObject(target[key])) return
-  target[key] = value
+  if (override === true && isPlainObject(base)) return base
+  return override
 }
+
+const nestPath = (path, value) =>
+  path.reduceRight((nested, key) => ({ [key]: nested }), value)
 
 const create = (ctx = {}) => {
   const googleClient = createGoogleClient()
@@ -90,13 +96,16 @@ const create = (ctx = {}) => {
    */
   const route = (opts, nested = []) => {
     const top = {}
-    const sub = {}
+    let sub = {}
     let got
-    for (const [key, value] of Object.entries({ ...ctx, ...opts })) {
-      const path = key.split('.')
-      if (key === 'headers' || key === 'signal') got = { ...got, [key]: value }
-      else if (nested.includes(path[0])) setPath(sub, path, value)
-      else top[key] = value
+    for (const source of [ctx, opts]) {
+      for (const [key, value] of Object.entries(source ?? {})) {
+        const path = key.split('.')
+        if (key === 'headers' || key === 'signal') { got = { ...got, [key]: value } } else if (!nested.includes(path[0])) top[key] = value
+        else if (!path.some(segment => UNSAFE_KEYS.has(segment))) {
+          sub = combine(sub, nestPath(path, value))
+        }
+      }
     }
     return { top, sub, got }
   }

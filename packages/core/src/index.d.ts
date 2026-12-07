@@ -79,13 +79,26 @@ interface MarkdownChunkedOptions extends MarkdownTrimOptions {
 
 type MarkdownOptions = MarkdownWholeOptions | MarkdownChunkedOptions
 
-type MarkdownValue<O> = 'chunk' extends keyof O
-  ? O extends { chunk: true | mql.MarkdownChunkOptions }
-    ? mql.MarkdownChunk[]
-    : O extends { chunk: false }
-      ? string | null
-      : string | mql.MarkdownChunk[] | null
-  : string | null
+type ChunkSetting<O> = [Extract<keyof O, `chunk.${string}`>] extends [never]
+  ? 'chunk' extends keyof O
+    ? O extends { chunk: false }
+      ? 'off'
+      : O extends { chunk: true | mql.MarkdownChunkOptions }
+        ? 'on'
+        : 'either'
+    : 'unset'
+  : O extends { chunk: false }
+    ? 'either'
+    : 'on'
+
+type EffectiveChunkSetting<C, O> = ChunkSetting<O> extends 'unset' ? ChunkSetting<C> : ChunkSetting<O>
+
+type MarkdownValue<C, O> = {
+  on: mql.MarkdownChunk[] | null
+  off: string | null
+  unset: string | null
+  either: string | mql.MarkdownChunk[] | null
+}[EffectiveChunkSetting<C, O>]
 
 interface CollectionOptions extends Options {
   selector?: string
@@ -250,7 +263,7 @@ interface MicrolinkClient<C extends Options = {}> {
   apiUrl (url: string, options?: Options): string
   metadata<O extends Options = {}> (url: string, options?: O): Answer<C, O, Metadata>
   logo<O extends LogoOptions = {}> (url: string, options?: O): Answer<C, O, Asset | null>
-  markdown<O extends MarkdownOptions = {}> (url: string, options?: O): Answer<C, O, MarkdownValue<O>>
+  markdown<O extends MarkdownOptions = {}> (url: string, options?: O): Answer<C, O, MarkdownValue<C, O>>
   html<O extends ContentOptions = {}> (url: string, options?: O): Answer<C, O, string | null>
   text<O extends ContentOptions = {}> (url: string, options?: O): Answer<C, O, string | null>
   video<O extends Options = {}> (url: string, options?: O): Answer<C, O, Asset | null>
@@ -296,7 +309,12 @@ interface MicrolinkClient<C extends Options = {}> {
   ): Promise<FunctionResult<T> | undefined>
 }
 
-declare function create<C extends Options = {}> (options?: C): MicrolinkClient<C>
+type ClientOptions = Options & {
+  /** Chunk every `markdown()` call, unless a call sets `chunk: false`. */
+  chunk?: boolean | mql.MarkdownChunkOptions
+}
+
+declare function create<C extends ClientOptions = {}> (options?: C): MicrolinkClient<C>
 
 declare namespace create {
   type MarkdownChunk = mql.MarkdownChunk

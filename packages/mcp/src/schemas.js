@@ -502,22 +502,20 @@ const MAX_EXCLUDE_SELECTORS = 50
 
 const CHUNK_DEFAULTS = { tokens: 512, overlap: 64 }
 
+const toNumber = value =>
+  typeof value === 'string' && value.trim() !== '' ? Number(value) : value
+
+const integerSchema = (min, max) =>
+  z.preprocess(toNumber, z.number().int().min(min).max(max))
+
 const chunkOptionsSchema = z
   .object({
-    tokens: z.coerce
-      .number()
-      .int()
-      .min(256)
-      .max(8192)
+    tokens: integerSchema(256, 8192)
       .optional()
       .describe(
         'The most tokens a chunk can have, from 256 to 8192 (default 512).'
       ),
-    overlap: z.coerce
-      .number()
-      .int()
-      .min(0)
-      .max(1024)
+    overlap: integerSchema(0, 1024)
       .optional()
       .describe(
         'Tokens from the end of a chunk repeated at the start of the next, from 0 to 1024 and at most half of tokens (default 64).'

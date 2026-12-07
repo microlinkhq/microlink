@@ -39,10 +39,10 @@ expectType<Promise<string | null>>(
   client.markdown('https://example.com', { exclude: 'nav' })
 )
 expectError(client.markdown('https://example.com', { toc: 'no' }))
-expectType<Promise<MarkdownChunk[]>>(
+expectType<Promise<MarkdownChunk[] | null>>(
   client.markdown('https://example.com', { chunk: true })
 )
-expectType<Promise<MarkdownChunk[]>>(
+expectType<Promise<MarkdownChunk[] | null>>(
   client.markdown('https://example.com', {
     selector: 'main',
     chunk: { tokens: 1024, overlap: 128 },
@@ -57,6 +57,21 @@ expectType<Promise<string | MarkdownChunk[] | null>>(
   client.markdown('https://example.com', { chunk: chunked })
 )
 expectError(client.markdown('https://example.com', { chunk: true, toc: true }))
+expectType<Promise<MarkdownChunk[] | null>>(
+  client.markdown('https://example.com', { 'chunk.tokens': 1024 })
+)
+expectType<Promise<string | MarkdownChunk[] | null>>(
+  client.markdown('https://example.com', { chunk: false, 'chunk.tokens': 1024 })
+)
+expectType<Promise<MarkdownChunk[] | null>>(create({ chunk: true }).markdown('https://example.com'))
+const chunkingClient = create({ chunk: { tokens: 1024 } })
+expectType<Promise<MarkdownChunk[] | null>>(chunkingClient.markdown('https://example.com'))
+expectType<Promise<string | null>>(
+  chunkingClient.markdown('https://example.com', { chunk: false })
+)
+expectType<Promise<MarkdownChunk[] | null>>(
+  create({ chunk: false }).markdown('https://example.com', { 'chunk.overlap': 0 })
+)
 expectError(client.markdown('https://example.com', { chunk: 512 }))
 expectError(client.markdown('https://example.com', { chunk: { tokens: '512' } }))
 expectType<Promise<string | null>>(client.html('https://example.com'))
