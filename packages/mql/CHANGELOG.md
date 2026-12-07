@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.27.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmql%400.26.0...%40microlink%2Fmql%400.27.0) (2026-12-07)
+
+### Features
+
+* **markdown:** chunk option for embeddings ([#104](https://github.com/microlinkhq/microlink/issues/104)) ([711844e](https://github.com/microlinkhq/microlink/commit/711844ed15e6e4994aa0b8b5a8ce4a03b6faa2eb))
+
 ## [0.26.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmql%400.25.0...%40microlink%2Fmql%400.26.0) (2026-12-06)
 
 ### Features

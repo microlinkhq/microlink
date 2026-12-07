@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.14.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.13.0...%40microlink%2Fmcp%402.14.0) (2026-12-07)
+
+### Features
+
+* **markdown:** chunk option for embeddings ([#104](https://github.com/microlinkhq/microlink/issues/104)) ([711844e](https://github.com/microlinkhq/microlink/commit/711844ed15e6e4994aa0b8b5a8ce4a03b6faa2eb))
+
 ## [2.13.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.12.3...%40microlink%2Fmcp%402.13.0) (2026-12-06)
 
 ### Features
