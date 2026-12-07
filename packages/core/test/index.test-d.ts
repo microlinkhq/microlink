@@ -1,6 +1,6 @@
 import { expectAssignable, expectError, expectType } from 'tsd'
 import create, { MicrolinkError } from '../src/index.js'
-import type { Page } from '../src/index.js'
+import type { MarkdownChunk, Page } from '../src/index.js'
 
 type FunctionResult = NonNullable<
   Awaited<ReturnType<ReturnType<typeof create>['function']>>
@@ -39,6 +39,136 @@ expectType<Promise<string | null>>(
   client.markdown('https://example.com', { exclude: 'nav' })
 )
 expectError(client.markdown('https://example.com', { toc: 'no' }))
+expectType<Promise<MarkdownChunk[] | null>>(
+  client.markdown('https://example.com', { chunk: true })
+)
+expectType<Promise<MarkdownChunk[] | null>>(
+  client.markdown('https://example.com', {
+    selector: 'main',
+    chunk: { tokens: 1024, overlap: 128 },
+    toc: false
+  })
+)
+expectType<Promise<string | null>>(
+  client.markdown('https://example.com', { chunk: false, toc: true })
+)
+declare const chunked: boolean
+expectType<Promise<string | MarkdownChunk[] | null>>(
+  client.markdown('https://example.com', { chunk: chunked })
+)
+expectError(client.markdown('https://example.com', { chunk: true, toc: true }))
+expectType<Promise<MarkdownChunk[] | null>>(
+  client.markdown('https://example.com', { 'chunk.tokens': 1024 })
+)
+expectType<Promise<string | MarkdownChunk[] | null>>(
+  client.markdown('https://example.com', { chunk: false, 'chunk.tokens': 1024 })
+)
+expectType<Promise<MarkdownChunk[] | null>>(create({ chunk: true }).markdown('https://example.com'))
+const chunkingClient = create({ chunk: { tokens: 1024 } })
+expectType<Promise<MarkdownChunk[] | null>>(chunkingClient.markdown('https://example.com'))
+expectType<Promise<MarkdownChunk[] | null>>(
+  chunkingClient.markdown('https://example.com', { selector: 'main' })
+)
+expectType<Promise<string | null>>(
+  chunkingClient.markdown('https://example.com', { chunk: false })
+)
+expectType<Promise<MarkdownChunk[] | null>>(
+  create({ chunk: false }).markdown('https://example.com', { 'chunk.overlap': 0 })
+)
+expectError(client.markdown('https://example.com', { 'chunk.tokens': 1024, toc: true }))
+declare const unionOptions: { chunk: true } | { selector: string }
+expectType<Promise<string | MarkdownChunk[] | null>>(
+  client.markdown('https://example.com', unionOptions)
+)
+declare const optionalDotted: { 'chunk.tokens'?: number }
+expectType<Promise<string | MarkdownChunk[] | null>>(
+  client.markdown('https://example.com', optionalDotted)
+)
+for (const discarded of [
+  client.markdown('https://example.com', { 'chunk.constructor': true }),
+  client.markdown('https://example.com', { 'chunk.constructor.polluted': true }),
+  client.markdown('https://example.com', { 'chunk.a.prototype': true }),
+  client.markdown('https://example.com', { 'chunk.a.__proto__.polluted': true })
+]) {
+  expectType<Promise<string | null>>(discarded)
+}
+expectType<Promise<MarkdownChunk[] | null>>(
+  client.markdown('https://example.com', { 'chunk.custom': undefined })
+)
+expectType<Promise<MarkdownChunk[] | null>>(
+  client.markdown('https://example.com', { 'chunk.custom.leaf': undefined })
+)
+declare const sizeNextToDiscarded: { 'chunk.tokens'?: number, 'chunk.constructor.polluted': true }
+expectType<Promise<string | MarkdownChunk[] | null>>(
+  client.markdown('https://example.com', sizeNextToDiscarded)
+)
+declare const dottedMaybeOff: { 'chunk.tokens': number, chunk?: false }
+expectType<Promise<string | MarkdownChunk[] | null>>(
+  client.markdown('https://example.com', dottedMaybeOff)
+)
+declare const dottedBoolean: { 'chunk.tokens': number, chunk: boolean }
+expectType<Promise<string | MarkdownChunk[] | null>>(
+  client.markdown('https://example.com', dottedBoolean)
+)
+declare const dottedMaybeSize: { 'chunk.tokens': number | undefined }
+expectType<Promise<MarkdownChunk[] | null>>(
+  client.markdown('https://example.com', dottedMaybeSize)
+)
+declare const optionalDottedChunked: { 'chunk.tokens'?: number, chunk: true }
+expectType<Promise<MarkdownChunk[] | null>>(
+  client.markdown('https://example.com', optionalDottedChunked)
+)
+expectType<Promise<string | null>>(create().markdown('https://example.com'))
+expectType<Promise<string | null>>(create().html('https://example.com'))
+declare const maybeWhole: { chunk: false } | undefined
+expectType<Promise<string | MarkdownChunk[] | null>>(
+  create({ chunk: true }).markdown('https://example.com', maybeWhole)
+)
+expectType<Promise<string | null>>(client.markdown('https://example.com', maybeWhole))
+expectType<Promise<string | null>>(client.markdown('https://example.com', undefined))
+declare const maybeChunking: { chunk: true } | undefined
+expectType<Promise<string | MarkdownChunk[] | null>>(
+  create(maybeChunking).markdown('https://example.com')
+)
+expectType<Promise<string | null>>(create(undefined).markdown('https://example.com'))
+declare const maybeDetached: { detach: { webhook: string } } | undefined
+expectType<Promise<string | null | undefined>>(
+  client.markdown('https://example.com', maybeDetached)
+)
+expectType<Promise<string | null | undefined>>(
+  create(maybeDetached).markdown('https://example.com')
+)
+declare const wideOptions: Record<string, unknown>
+expectType<Promise<string | null>>(create(wideOptions).markdown('https://example.com'))
+expectType<Promise<string | null>>(client.markdown('https://example.com', wideOptions))
+expectError(create({ chunk: true }).markdown('https://example.com', { toc: true }))
+expectError(create({ 'chunk.tokens': 1024 }).markdown('https://example.com', { toc: true }))
+expectType<Promise<string | null>>(
+  create({ chunk: true }).markdown('https://example.com', { chunk: false, toc: true })
+)
+expectType<Promise<string | null>>(
+  create({ chunk: false }).markdown('https://example.com', { toc: true })
+)
+expectType<Promise<string | MarkdownChunk[] | null>>(
+  create({ chunk: chunked }).markdown('https://example.com', { toc: true })
+)
+expectError(create({ chunk: true, toc: true }))
+expectError(create({ 'chunk.tokens': 1024, toc: true }))
+expectAssignable<object>(create({ chunk: false, toc: true }))
+expectAssignable<object>(create({ chunk: true, toc: false }))
+expectType<Promise<MarkdownChunk[] | null>>(
+  create({ toc: false }).markdown('https://example.com', { chunk: true })
+)
+const tocClient = create({ toc: true })
+expectType<Promise<string | null>>(tocClient.markdown('https://example.com'))
+expectError(tocClient.markdown('https://example.com', { chunk: true }))
+expectError(tocClient.markdown('https://example.com', { 'chunk.tokens': 1024 }))
+expectType<Promise<MarkdownChunk[] | null>>(
+  tocClient.markdown('https://example.com', { chunk: true, toc: false })
+)
+expectError(client.markdown('https://example.com', { chunk: 512 }))
+expectError(client.markdown('https://example.com', { chunk: {} }))
+expectError(client.markdown('https://example.com', { chunk: { tokens: '512', overlap: 64 } }))
 expectType<Promise<string | null>>(client.html('https://example.com'))
 expectType<Promise<string | null>>(client.text('https://example.com'))
 

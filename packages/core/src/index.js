@@ -6,7 +6,18 @@ const mql = require('@microlink/mql')
 
 const CONTENT_KEYS = ['selector', 'selectorAll', 'type']
 
-const MARKDOWN_KEYS = [...CONTENT_KEYS, 'exclude', 'toc', 'images', 'links']
+const MARKDOWN_KEYS = [
+  ...CONTENT_KEYS,
+  'exclude',
+  'toc',
+  'images',
+  'links',
+  'chunk'
+]
+
+const MARKDOWN_ONLY_KEYS = MARKDOWN_KEYS.filter(
+  key => !CONTENT_KEYS.includes(key)
+)
 
 const COLLECTION_KEYS = ['selector', 'selectorAll', 'attr', 'type']
 
@@ -46,6 +57,36 @@ const LIGHTHOUSE_KEYS = ['onlyCategories', 'onlyAudits', 'skipAudits', 'output']
 
 const isEmpty = obj => Object.keys(obj).length === 0
 
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
+const isPlainObject = value =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const combine = (base, override) => {
+  if (isPlainObject(override)) {
+    const merged = isPlainObject(base) ? { ...base } : {}
+    for (const [key, value] of Object.entries(override)) {
+      const isSetting = value !== undefined && !UNSAFE_KEYS.has(key)
+      if (isSetting) merged[key] = combine(merged[key], value)
+    }
+    return merged
+  }
+  if (override === true && isPlainObject(base)) return base
+  return override
+}
+
+const nestPath = (path, value) =>
+  path.reduceRight((nested, key) => ({ [key]: nested }), value)
+
+const hasNoValue = value =>
+  value == null ||
+  (isPlainObject(value) && Object.values(value).every(hasNoValue))
+
+const emptyChunkAsTrue = rule =>
+  isPlainObject(rule.chunk) && hasNoValue(rule.chunk)
+    ? { ...rule, chunk: true }
+    : rule
+
 const create = (ctx = {}) => {
   const googleClient = createGoogleClient()
   const last = googleClient.last ?? {}
@@ -69,23 +110,39 @@ const create = (ctx = {}) => {
    */
   const route = (opts, nested = []) => {
     const top = {}
-    const sub = {}
+    let sub = {}
     let got
-    for (const [key, value] of Object.entries({ ...ctx, ...opts })) {
-      if (key === 'headers' || key === 'signal') got = { ...got, [key]: value }
-      else if (nested.includes(key)) sub[key] = value
-      else top[key] = value
+    for (const source of [ctx, opts]) {
+      for (const [key, value] of Object.entries(source ?? {})) {
+        const path = key.split('.')
+        const isMarkdownDefault =
+          source === ctx &&
+          !nested.includes(path[0]) &&
+          MARKDOWN_ONLY_KEYS.includes(path[0])
+        if (isMarkdownDefault) continue
+        if (key === 'headers' || key === 'signal') {
+          got = { ...got, [key]: value }
+        } else if (!nested.includes(path[0])) {
+          top[key] = value
+        } else if (!path.some(segment => UNSAFE_KEYS.has(segment))) {
+          sub = combine(sub, nestPath(path, value))
+        }
+      }
     }
     return { top, sub, got }
   }
 
   const content =
-    (field, keys = CONTENT_KEYS) =>
+    (field, keys = CONTENT_KEYS, toRule = rule => rule) =>
       (url, options) => {
         const { top, sub, got } = route(options, keys)
         return request(
           url,
-          { ...top, meta: false, data: { [field]: { attr: field, ...sub } } },
+          {
+            ...top,
+            meta: false,
+            data: { [field]: toRule({ attr: field, ...sub }) }
+          },
           got,
           ({ data }) => data[field]
         )
@@ -136,7 +193,7 @@ const create = (ctx = {}) => {
         ({ data }) => data.logo
       )
     },
-    markdown: content('markdown', MARKDOWN_KEYS),
+    markdown: content('markdown', MARKDOWN_KEYS, emptyChunkAsTrue),
     html: content('html'),
     text: content('text'),
     video: media('video'),

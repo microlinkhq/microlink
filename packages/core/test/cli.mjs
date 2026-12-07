@@ -233,9 +233,50 @@ test('markdown flags reach the markdown rule', async t => {
   t.is(params.get('toc'), null)
 })
 
+const serveChunks = async (t, chunks) => {
+  const requests = []
+  const server = http.createServer((req, res) => {
+    requests.push(new URL(req.url, 'http://localhost').searchParams)
+    res.setHeader('content-type', 'application/json')
+    res.end(JSON.stringify({ status: 'success', data: { markdown: chunks } }))
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.teardown(() => server.close())
+  return { requests, endpoint: `http://127.0.0.1:${server.address().port}` }
+}
+
+test('chunk flags reach the markdown rule and the chunks print as JSON', async t => {
+  const chunks = [{ text: '# Hi', tokens: 2, headings: ['Hi'] }]
+  const { requests, endpoint } = await serveChunks(t, chunks)
+  const markdown = flags =>
+    $('node', [bin, 'markdown', 'https://example.com', '--endpoint', endpoint, ...flags])
+
+  const { stdout } = await markdown(['--chunk.tokens=1024', '--chunk.overlap=128'])
+  await markdown(['--chunk'])
+  await markdown(['--chunk.tokens=256', '--chunk'])
+
+  t.deepEqual(JSON.parse(stdout.slice(stdout.indexOf('{'), stdout.lastIndexOf('}') + 1)).data, chunks)
+  const [sized, plain, mixed] = requests
+  t.is(sized.get('data.markdown.attr'), 'markdown')
+  t.is(sized.get('data.markdown.chunk.tokens'), '1024')
+  t.is(sized.get('data.markdown.chunk.overlap'), '128')
+  t.is(sized.get('chunk.tokens'), null)
+  t.is(plain.get('data.markdown.chunk'), 'true')
+  t.is(mixed.get('data.markdown.chunk.tokens'), '256')
+  t.is(mixed.get('data.markdown.chunk'), null)
+})
+
 test('markdown help lists the trim flags', async t => {
   const { stdout } = await $('node', [bin, 'markdown', '--help'])
-  for (const flag of ['--exclude', '--no-toc', '--no-images', '--no-links']) {
+  for (const flag of [
+    '--exclude',
+    '--no-toc',
+    '--no-images',
+    '--no-links',
+    '--chunk',
+    '--chunk.tokens',
+    '--chunk.overlap'
+  ]) {
     t.true(stdout.includes(flag), flag)
   }
 })

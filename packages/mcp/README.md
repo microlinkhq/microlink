@@ -433,7 +433,7 @@ Mirrors the `microlink.logo(url, { square })` library method. Useful for buildin
 
 ### `microlink_markdown`
 
-Convert any public URL to Markdown. Returns the page content as a Markdown string, useful for extracting readable content from web pages, articles, and documentation.
+Convert any public URL to Markdown. Returns the page content as a Markdown string, useful for extracting readable content from web pages, articles, and documentation. With `chunk`, it returns a list of `{ text, tokens, headings }` ready to embed instead.
 
 **Key parameters:**
 
@@ -445,6 +445,7 @@ Convert any public URL to Markdown. Returns the page content as a Markdown strin
 | `toc` | `boolean` | `false` skips the table of contents |
 | `images` | `boolean` | `false` removes images |
 | `links` | `boolean` | `false` keeps link text and drops the URLs |
+| `chunk` | `boolean \| { tokens?, overlap? }` | Split into chunks for embeddings. `true` uses 512 tokens with 64 of overlap; `tokens` from 256 to 8192, `overlap` from 0 to 1024 and at most half of `tokens`. Not with `toc: true` |
 | `apiKey` | `string` | Microlink API key *(optional)* |
 
 ---

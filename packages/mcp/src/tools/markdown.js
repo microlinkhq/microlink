@@ -5,7 +5,7 @@ export function markdown (server) {
   register(
     server,
     'microlink_markdown',
-    'Page content as Markdown. For custom CSS/MQL fields, use microlink_extract.',
+    'Page content as Markdown, or with chunk a list of { text, tokens, headings } ready to embed. For custom CSS/MQL fields, use microlink_extract.',
     markdownInputSchema,
     urlMethod('markdown')
   )

@@ -1,6 +1,12 @@
 import { expectError, expectType } from 'tsd'
 import mql, { MicrolinkError, version } from '@microlink/mql'
-import type { MarkdownOptions, MqlError, MqlRule } from '@microlink/mql'
+import type {
+  MarkdownChunk,
+  MarkdownChunkOptions,
+  MarkdownOptions,
+  MqlError,
+  MqlRule
+} from '@microlink/mql'
 
 /** version */
 
@@ -115,6 +121,44 @@ mql('https://docs.stripe.com/api', {
 mql('https://example.com', {
   data: { markdown: { attr: 'markdown', exclude: 'nav' } }
 })
+
+/** markdown chunk */
+
+mql('https://docs.stripe.com/api', {
+  meta: false,
+  data: { markdown: { selector: 'main', attr: 'markdown', chunk: true } }
+})
+
+mql('https://docs.stripe.com/api', {
+  meta: false,
+  data: { markdown: { attr: 'markdown', chunk: { tokens: 1024, overlap: 128 }, toc: false, links: false } }
+})
+
+mql('https://example.com', { data: { markdown: { attr: 'markdown', chunk: { tokens: 256 } } } })
+mql('https://example.com', { data: { markdown: { attr: 'markdown', chunk: false, toc: true } } })
+
+expectError(mql('https://example.com', { data: { markdown: { attr: 'markdown', chunk: true, toc: true } } }))
+expectError(mql('https://example.com', { data: { markdown: { attr: 'markdown', chunk: 512 } } }))
+expectError(mql('https://example.com', { data: { markdown: { attr: 'markdown', chunk: {} } } }))
+mql('https://example.com', { data: { markdown: { attr: 'markdown', chunk: { overlap: 0 } } } })
+expectError(mql('https://example.com', { data: { markdown: { attr: 'markdown', chunk: { size: 512 } } } }))
+expectError(mql('https://example.com', { data: { markdown: { attr: 'markdown', chunk: { tokens: '512', overlap: 64 } } } }))
+expectError(mql('https://example.com', { data: { markdown: { attr: 'markdown', chunk: { tokens: 512, overlap: '64' } } } }))
+expectError(mql('https://example.com', { data: { title: { attr: 'text', chunk: true } } }))
+expectError(
+  mql('https://example.com', {
+    data: { posts: { selectorAll: 'article', attr: { body: { attr: 'markdown', chunk: true } } } }
+  })
+)
+
+const chunkOptions: MarkdownChunkOptions = { tokens: 512, overlap: 64 }
+const chunkedRule: MqlRule = { attr: 'markdown', chunk: chunkOptions }
+mql('https://example.com', { data: { chunkedRule } })
+
+declare const chunk: MarkdownChunk
+expectType<string>(chunk.text)
+expectType<number>(chunk.tokens)
+expectType<string[]>(chunk.headings)
 
 /** markdown options belong to markdown rules only */
 

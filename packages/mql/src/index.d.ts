@@ -74,18 +74,53 @@ type NestedQuery = {
   [field: string]: PlainRule
 }
 
-type MarkdownRuleOptions = {
+type ChunkSizes = {
+  /** The most tokens a chunk can have, from 256 to 8192. Defaults to 512. */
+  tokens?: number
+  /** Tokens repeated from the end of a chunk at the start of the next, from 0 to 1024 and at most half of `tokens`. Defaults to 64. */
+  overlap?: number
+}
+
+/** The query string drops an empty object, so `{}` would not chunk: use `chunk: true` for the defaults. */
+type ChunkOptions = ChunkSizes & ({ tokens: number } | { overlap: number })
+
+type Chunk = {
+  /** A piece of the Markdown. */
+  text: string
+  /** The `o200k_base` token count of `text`. */
+  tokens: number
+  /** The headings the chunk sits under, from the top level down. */
+  headings: string[]
+}
+
+type MarkdownTrimOptions = {
   /** CSS selector(s), up to 50, removed before conversion. */
   exclude?: string | string[]
   /** `false` removes images. */
   images?: boolean
   /** `false` keeps each link's text and drops its URL. */
   links?: boolean
+}
+
+type MarkdownWholeOptions = {
+  /** `false` keeps the Markdown as one string. */
+  chunk?: false
   /** `false` skips the table of contents. */
   toc?: boolean
 }
 
-type NoMarkdownOptions = { [K in keyof MarkdownRuleOptions]?: never }
+type MarkdownChunkedOptions = {
+  /** Answers a list of `{ text, tokens, headings }` for embeddings instead of one string. */
+  chunk: true | ChunkOptions
+  /** Chunks leave out the table of contents, so `toc: true` is refused. */
+  toc?: false
+}
+
+type MarkdownRuleOptions = MarkdownTrimOptions & (MarkdownWholeOptions | MarkdownChunkedOptions)
+
+type MarkdownOptionName = keyof MarkdownTrimOptions | 'chunk' | 'toc'
+
+type NoMarkdownOptions = { [K in MarkdownOptionName]?: never }
 
 type MqlRuleBase = {
   selector?: string | string[]
@@ -322,6 +357,8 @@ declare namespace mql {
   type MqlError = MqlErrorProps & MqlErrorGeneratedProps
   type MqlRule = Rule
   type MarkdownOptions = MarkdownRuleOptions
+  type MarkdownChunk = Chunk
+  type MarkdownChunkOptions = ChunkOptions
 
   class MicrolinkError extends Error {
     constructor(props: MqlErrorProps)

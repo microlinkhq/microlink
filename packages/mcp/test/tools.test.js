@@ -132,6 +132,69 @@ test('microlink_markdown sends the trim options on the markdown rule', async t =
   )
 })
 
+test('microlink_markdown sends chunk on the markdown rule and returns the chunks', async t => {
+  const handlers = captureTool(markdown)
+  const chunks = [{ text: '# Hello', tokens: 2, headings: ['Hello'] }]
+  await withStubbedRequest(
+    t,
+    async getUrl => {
+      const res = await handlers.microlink_markdown(
+        { url: 'https://example.com', chunk: { tokens: 1024, overlap: 128 } },
+        {}
+      )
+      const q = getUrl().searchParams
+      assert.equal(q.get('data.markdown.chunk.tokens'), '1024')
+      assert.equal(q.get('data.markdown.chunk.overlap'), '128')
+      assert.equal(q.get('chunk.tokens'), null)
+      assert.deepEqual(res.structuredContent.data, chunks)
+      assert.ok(!res.isError)
+    },
+    { data: { markdown: chunks } }
+  )
+})
+
+test('microlink_markdown sends `chunk: true` as is', async t => {
+  const handlers = captureTool(markdown)
+  await withStubbedRequest(
+    t,
+    async getUrl => {
+      await handlers.microlink_markdown(
+        { url: 'https://example.com', chunk: 'true' },
+        {}
+      )
+      assert.equal(getUrl().searchParams.get('data.markdown.chunk'), 'true')
+    },
+    { data: { markdown: [] } }
+  )
+})
+
+test('microlink_markdown sends an empty chunk object as `chunk: true`', async t => {
+  const handlers = captureTool(markdown)
+  await withStubbedRequest(
+    t,
+    async getUrl => {
+      await handlers.microlink_markdown(
+        { url: 'https://example.com', chunk: {} },
+        {}
+      )
+      assert.equal(getUrl().searchParams.get('data.markdown.chunk'), 'true')
+    },
+    { data: { markdown: [] } }
+  )
+})
+
+test('microlink_markdown refuses `toc: true` with chunk before any request', async t => {
+  const handlers = captureTool(markdown)
+  await withStubbedRequest(t, async getUrl => {
+    const res = await handlers.microlink_markdown(
+      { url: 'https://example.com', chunk: true, toc: true },
+      {}
+    )
+    assert.equal(res.isError, true)
+    assert.equal(getUrl(), undefined)
+  })
+})
+
 test('microlink_markdown forwards waitUntil and javascript', async t => {
   const handlers = captureTool(markdown)
   await withStubbedRequest(

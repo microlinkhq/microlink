@@ -139,6 +139,204 @@ test('html/text keep markdown option names at the top level', async t => {
   })
 })
 
+test('markdown chunk nests into the rule, not the query', async t => {
+  const { create, calls } = setup()
+  await create().markdown(URL, { chunk: { tokens: 1024, overlap: 128 }, toc: false })
+  t.deepEqual(calls[0].mqlOpts, {
+    meta: false,
+    data: {
+      markdown: {
+        attr: 'markdown',
+        chunk: { tokens: 1024, overlap: 128 },
+        toc: false
+      }
+    }
+  })
+})
+
+test('dotted chunk keys build the chunk object, whatever their order', async t => {
+  const { create, calls } = setup()
+  await create().markdown(URL, { 'chunk.tokens': 1024, chunk: true, 'chunk.overlap': 128 })
+  await create().markdown(URL, { chunk: true, 'chunk.tokens': 256 })
+  await create().markdown(URL, { chunk: true })
+  t.deepEqual(
+    calls.map(({ mqlOpts }) => mqlOpts.data.markdown.chunk),
+    [{ tokens: 1024, overlap: 128 }, { tokens: 256 }, true]
+  )
+})
+
+test('chunk settings from an object and dotted keys merge, whatever their order', async t => {
+  const { create, calls } = setup()
+  await create().markdown(URL, { 'chunk.tokens': 2048, chunk: { overlap: 512 } })
+  await create().markdown(URL, { chunk: { overlap: 512 }, 'chunk.tokens': 2048 })
+  t.deepEqual(
+    calls.map(({ mqlOpts }) => mqlOpts.data.markdown.chunk),
+    [{ tokens: 2048, overlap: 512 }, { tokens: 2048, overlap: 512 }]
+  )
+})
+
+test('a call overrides the client chunk settings without changing them', async t => {
+  const { create, calls } = setup()
+  const defaults = { tokens: 1024, overlap: 128 }
+  const client = create({ chunk: defaults })
+  await client.markdown(URL, { 'chunk.overlap': 0 })
+  await client.markdown(URL, { chunk: { overlap: 64 } })
+  await client.markdown(URL, { chunk: true })
+  await client.markdown(URL)
+  t.deepEqual(defaults, { tokens: 1024, overlap: 128 })
+  t.deepEqual(
+    calls.map(({ mqlOpts }) => mqlOpts.data.markdown.chunk),
+    [
+      { tokens: 1024, overlap: 0 },
+      { tokens: 1024, overlap: 64 },
+      { tokens: 1024, overlap: 128 },
+      { tokens: 1024, overlap: 128 }
+    ]
+  )
+})
+
+test('an empty chunk object asks for the default chunks', async t => {
+  const { create, calls } = setup()
+  await create().markdown(URL, { chunk: {} })
+  await create({ chunk: {} }).markdown(URL)
+  await create({ chunk: {} }).markdown(URL, { chunk: true })
+  await create().markdown(URL, { chunk: { tokens: 1024 } })
+  await create().markdown(URL, { chunk: { tokens: undefined } })
+  await create().markdown(URL, { 'chunk.tokens': undefined })
+  await create().markdown(URL, { chunk: true, 'chunk.overlap': undefined })
+  await create().markdown(URL, { chunk: { tokens: undefined, overlap: 0 } })
+  await create().markdown(URL, { 'chunk.tokens': null })
+  await create().markdown(URL, { 'chunk.custom': undefined })
+  await create().markdown(URL, { 'chunk.custom.leaf': undefined })
+  await create().markdown(URL, { chunk: { custom: { leaf: null } } })
+  await create().markdown(URL, { chunk: { tokens: null, overlap: undefined } })
+  t.deepEqual(
+    calls.map(({ mqlOpts }) => mqlOpts.data.markdown.chunk),
+    [true, true, true, { tokens: 1024 }, true, true, true, { overlap: 0 }, true, true, true, true, true]
+  )
+})
+
+test('an undefined option keeps the setting it would override', async t => {
+  const { create, calls } = setup()
+  const client = create({ chunk: { tokens: 1024, overlap: 128 }, selector: 'main' })
+  await client.markdown(URL, { chunk: { tokens: undefined } })
+  await client.markdown(URL, { chunk: undefined, selector: undefined })
+  await create().markdown(URL, { 'chunk.tokens': 1024, chunk: undefined })
+  await create({ overlay: { browser: 'dark' } }).screenshot(URL, { overlay: undefined })
+  const [partial, unset, dotted, screenshot] = calls.map(({ mqlOpts }) => mqlOpts)
+  t.deepEqual(partial.data.markdown.chunk, { tokens: 1024, overlap: 128 })
+  t.deepEqual(unset.data.markdown, {
+    attr: 'markdown',
+    chunk: { tokens: 1024, overlap: 128 },
+    selector: 'main'
+  })
+  t.deepEqual(dotted.data.markdown.chunk, { tokens: 1024 })
+  t.deepEqual(screenshot.screenshot, { overlay: { browser: 'dark' } })
+})
+
+test('the request never holds the caller chunk object', async t => {
+  const { create, calls } = setup()
+  const chunk = { tokens: 1024 }
+  await create().markdown(URL, { chunk })
+  t.deepEqual(calls[0].mqlOpts.data.markdown.chunk, chunk)
+  t.not(calls[0].mqlOpts.data.markdown.chunk, chunk)
+})
+
+test('`chunk: false` on a call turns off the client chunk settings', async t => {
+  const { create, calls } = setup()
+  await create({ chunk: true, 'chunk.tokens': 1024 }).markdown(URL, { chunk: false, toc: true })
+  t.deepEqual(calls[0].mqlOpts.data.markdown, { attr: 'markdown', chunk: false, toc: true })
+})
+
+test('a dotted key never writes to a prototype', async t => {
+  for (const segment of ['__proto__', 'constructor', 'prototype']) {
+    const { create, calls } = setup()
+    await create().markdown(URL, { [`chunk.${segment}.polluted`]: true })
+    t.is({}.polluted, undefined, segment)
+    t.deepEqual(calls[0].mqlOpts.data.markdown, { attr: 'markdown' }, segment)
+  }
+})
+
+test('a chunk object never carries a prototype key', async t => {
+  for (const segment of ['__proto__', 'constructor', 'prototype']) {
+    const { create, calls } = setup()
+    const chunk = JSON.parse(`{"${segment}": {"polluted": true}, "tokens": 1024}`)
+    await create().markdown(URL, { chunk })
+    const sent = calls[0].mqlOpts.data.markdown.chunk
+    t.is({}.polluted, undefined, segment)
+    t.deepEqual(sent, { tokens: 1024 }, segment)
+    t.false('polluted' in sent, segment)
+  }
+})
+
+test('a null nested option is sent as is', async t => {
+  const { create, calls } = setup()
+  await create({ chunk: { tokens: 1024 } }).markdown(URL, { chunk: null })
+  t.is(calls[0].mqlOpts.data.markdown.chunk, null)
+})
+
+test('dotted keys and client objects merge into any nested option', async t => {
+  const { create, calls } = setup()
+  await create().screenshot(URL, { 'overlay.browser': 'dark' })
+  await create({ overlay: { browser: 'dark' } }).screenshot(URL, {
+    overlay: { background: '#fff' }
+  })
+  t.deepEqual(calls[0].mqlOpts.screenshot, { overlay: { browser: 'dark' } })
+  t.deepEqual(calls[1].mqlOpts.screenshot, {
+    overlay: { browser: 'dark', background: '#fff' }
+  })
+})
+
+test('client markdown defaults stay off every other product', async t => {
+  const { create, calls } = setup()
+  const client = create({
+    chunk: true,
+    'chunk.tokens': 1024,
+    toc: false,
+    exclude: 'nav',
+    images: false,
+    links: false,
+    selector: 'main'
+  })
+  await client.html(URL)
+  await client.screenshot(URL)
+  await client.metadata(URL)
+  await client.markdown(URL)
+  const [html, screenshot, metadata, markdown] = calls.map(({ mqlOpts }) => mqlOpts)
+  t.deepEqual(html, { meta: false, data: { html: { attr: 'html', selector: 'main' } } })
+  t.deepEqual(screenshot, { selector: 'main', meta: false, screenshot: true })
+  t.is(metadata.chunk, undefined)
+  t.is(metadata['chunk.tokens'], undefined)
+  t.is(metadata.toc, undefined)
+  t.deepEqual(markdown.data.markdown, {
+    attr: 'markdown',
+    chunk: { tokens: 1024 },
+    toc: false,
+    exclude: 'nav',
+    images: false,
+    links: false,
+    selector: 'main'
+  })
+})
+
+test('a dotted key for an option the product does not nest stays in the query', async t => {
+  const { create, calls } = setup()
+  await create().html(URL, { 'chunk.tokens': 1024 })
+  t.deepEqual(calls[0].mqlOpts, {
+    'chunk.tokens': 1024,
+    meta: false,
+    data: { html: { attr: 'html' } }
+  })
+})
+
+test('markdown answers the chunk list as the API sends it', async t => {
+  const chunks = [{ text: '# Example', tokens: 3, headings: ['Example'] }]
+  const mql = (url, mqlOpts) => Promise.resolve({ status: 'success', data: { markdown: chunks } })
+  mql.getApiUrl = url => [url, {}]
+  const create = proxyquire('../src/index.js', { '@microlink/mql': mql })
+  t.deepEqual(await create().markdown(URL, { chunk: true }), chunks)
+})
+
 test('headers are routed to the HTTP layer, never the query string', async t => {
   const { create, calls } = setup()
   const headers = { 'x-api-header-cookie': 'auth=1' }
