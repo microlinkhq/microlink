@@ -299,7 +299,7 @@ interface MicrolinkClient<C extends Options | undefined = {}> {
   apiUrl (url: string, options?: Options): string
   metadata<O extends Options = {}> (url: string, options?: O): Answer<C, O, Metadata>
   logo<O extends LogoOptions = {}> (url: string, options?: O): Answer<C, O, Asset | null>
-  markdown (url: string): Answer<C, {}, MarkdownValue<C, undefined>>
+  markdown (url: string): Answer<C, {}, MarkdownValue<C, {}>>
   markdown<O extends MarkdownCallOptions<C> | undefined> (url: string, options: O): Answer<C, O, MarkdownValue<C, O>>
   html<O extends ContentOptions = {}> (url: string, options?: O): Answer<C, O, string | null>
   text<O extends ContentOptions = {}> (url: string, options?: O): Answer<C, O, string | null>

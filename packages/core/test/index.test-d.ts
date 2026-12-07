@@ -66,6 +66,9 @@ expectType<Promise<string | MarkdownChunk[] | null>>(
 expectType<Promise<MarkdownChunk[] | null>>(create({ chunk: true }).markdown('https://example.com'))
 const chunkingClient = create({ chunk: { tokens: 1024 } })
 expectType<Promise<MarkdownChunk[] | null>>(chunkingClient.markdown('https://example.com'))
+expectType<Promise<MarkdownChunk[] | null>>(
+  chunkingClient.markdown('https://example.com', { selector: 'main' })
+)
 expectType<Promise<string | null>>(
   chunkingClient.markdown('https://example.com', { chunk: false })
 )
