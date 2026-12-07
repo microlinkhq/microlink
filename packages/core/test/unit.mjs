@@ -206,10 +206,11 @@ test('an empty chunk object asks for the default chunks', async t => {
   await create().markdown(URL, { chunk: true, 'chunk.overlap': undefined })
   await create().markdown(URL, { chunk: { tokens: undefined, overlap: 0 } })
   await create().markdown(URL, { 'chunk.tokens': null })
+  await create().markdown(URL, { 'chunk.custom': undefined })
   await create().markdown(URL, { chunk: { tokens: null, overlap: undefined } })
   t.deepEqual(
     calls.map(({ mqlOpts }) => mqlOpts.data.markdown.chunk),
-    [true, true, true, { tokens: 1024 }, true, true, true, { overlap: 0 }, true, true]
+    [true, true, true, { tokens: 1024 }, true, true, true, { overlap: 0 }, true, true, true]
   )
 })
 

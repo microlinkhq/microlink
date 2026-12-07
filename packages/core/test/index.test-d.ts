@@ -84,8 +84,16 @@ declare const optionalDotted: { 'chunk.tokens'?: number }
 expectType<Promise<string | MarkdownChunk[] | null>>(
   client.markdown('https://example.com', optionalDotted)
 )
-expectType<Promise<string | null>>(
-  client.markdown('https://example.com', { 'chunk.constructor.polluted': true })
+for (const discarded of [
+  client.markdown('https://example.com', { 'chunk.constructor': true }),
+  client.markdown('https://example.com', { 'chunk.constructor.polluted': true }),
+  client.markdown('https://example.com', { 'chunk.a.prototype': true }),
+  client.markdown('https://example.com', { 'chunk.a.__proto__.polluted': true })
+]) {
+  expectType<Promise<string | null>>(discarded)
+}
+expectType<Promise<MarkdownChunk[] | null>>(
+  client.markdown('https://example.com', { 'chunk.custom': undefined })
 )
 declare const sizeNextToDiscarded: { 'chunk.tokens'?: number, 'chunk.constructor.polluted': true }
 expectType<Promise<string | MarkdownChunk[] | null>>(
