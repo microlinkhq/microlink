@@ -73,7 +73,7 @@ const combine = (base, override) => {
 const nestPath = (path, value) =>
   path.reduceRight((nested, key) => ({ [key]: nested }), value)
 
-const keepEmptyChunk = rule =>
+const emptyChunkAsTrue = rule =>
   isPlainObject(rule.chunk) && isEmpty(rule.chunk)
     ? { ...rule, chunk: true }
     : rule
@@ -108,8 +108,9 @@ const create = (ctx = {}) => {
         const path = key.split('.')
         if (key === 'headers' || key === 'signal') {
           got = { ...got, [key]: value }
-        } else if (!nested.includes(path[0])) top[key] = value
-        else if (!path.some(segment => UNSAFE_KEYS.has(segment))) {
+        } else if (!nested.includes(path[0])) {
+          top[key] = value
+        } else if (!path.some(segment => UNSAFE_KEYS.has(segment))) {
           sub = combine(sub, nestPath(path, value))
         }
       }
@@ -178,7 +179,7 @@ const create = (ctx = {}) => {
         ({ data }) => data.logo
       )
     },
-    markdown: content('markdown', MARKDOWN_KEYS, keepEmptyChunk),
+    markdown: content('markdown', MARKDOWN_KEYS, emptyChunkAsTrue),
     html: content('html'),
     text: content('text'),
     video: media('video'),

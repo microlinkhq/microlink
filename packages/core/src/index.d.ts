@@ -93,7 +93,7 @@ type MarkdownOptions =
   | MarkdownChunkedOptions
   | MarkdownDottedChunkOptions
 
-type ChunkSetting<O> = [Extract<keyof O, `chunk.${string}`>] extends [never]
+type ChunkSetting<O> = [Extract<keyof O, DottedChunkKey>] extends [never]
   ? 'chunk' extends keyof O
     ? unknown extends O['chunk' & keyof O]
       ? 'unset'
