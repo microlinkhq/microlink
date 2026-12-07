@@ -95,6 +95,9 @@ for (const discarded of [
 expectType<Promise<MarkdownChunk[] | null>>(
   client.markdown('https://example.com', { 'chunk.custom': undefined })
 )
+expectType<Promise<MarkdownChunk[] | null>>(
+  client.markdown('https://example.com', { 'chunk.custom.leaf': undefined })
+)
 declare const sizeNextToDiscarded: { 'chunk.tokens'?: number, 'chunk.constructor.polluted': true }
 expectType<Promise<string | MarkdownChunk[] | null>>(
   client.markdown('https://example.com', sizeNextToDiscarded)
