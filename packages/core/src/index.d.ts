@@ -111,11 +111,11 @@ type DottedChunkSetting<O> = O extends { chunk: false }
       : 'either'
     : 'on'
 
-type ChunkSetting<O> = O extends undefined
-  ? 'unset'
-  : [Extract<keyof O, DottedChunkKey>] extends [never]
+type ChunkSetting<O> = O extends unknown
+  ? [Extract<keyof O, DottedChunkKey>] extends [never]
       ? ChunkKeySetting<O>
       : DottedChunkSetting<O>
+  : never
 
 type EffectiveChunkSetting<C, O> =
   | Exclude<ChunkSetting<O>, 'unset'>
