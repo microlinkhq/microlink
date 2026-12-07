@@ -84,6 +84,13 @@ declare const optionalDotted: { 'chunk.tokens'?: number }
 expectType<Promise<string | MarkdownChunk[] | null>>(
   client.markdown('https://example.com', optionalDotted)
 )
+expectType<Promise<string | null>>(
+  client.markdown('https://example.com', { 'chunk.constructor.polluted': true })
+)
+declare const sizeNextToDiscarded: { 'chunk.tokens'?: number, 'chunk.constructor.polluted': true }
+expectType<Promise<string | MarkdownChunk[] | null>>(
+  client.markdown('https://example.com', sizeNextToDiscarded)
+)
 declare const dottedMaybeOff: { 'chunk.tokens': number, chunk?: false }
 expectType<Promise<string | MarkdownChunk[] | null>>(
   client.markdown('https://example.com', dottedMaybeOff)

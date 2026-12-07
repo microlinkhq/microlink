@@ -205,10 +205,30 @@ test('an empty chunk object asks for the default chunks', async t => {
   await create().markdown(URL, { 'chunk.tokens': undefined })
   await create().markdown(URL, { chunk: true, 'chunk.overlap': undefined })
   await create().markdown(URL, { chunk: { tokens: undefined, overlap: 0 } })
+  await create().markdown(URL, { 'chunk.tokens': null })
+  await create().markdown(URL, { chunk: { tokens: null, overlap: undefined } })
   t.deepEqual(
     calls.map(({ mqlOpts }) => mqlOpts.data.markdown.chunk),
-    [true, true, true, { tokens: 1024 }, true, true, true, { tokens: undefined, overlap: 0 }]
+    [true, true, true, { tokens: 1024 }, true, true, true, { overlap: 0 }, true, true]
   )
+})
+
+test('an undefined option keeps the setting it would override', async t => {
+  const { create, calls } = setup()
+  const client = create({ chunk: { tokens: 1024, overlap: 128 }, selector: 'main' })
+  await client.markdown(URL, { chunk: { tokens: undefined } })
+  await client.markdown(URL, { chunk: undefined, selector: undefined })
+  await create().markdown(URL, { 'chunk.tokens': 1024, chunk: undefined })
+  await create({ overlay: { browser: 'dark' } }).screenshot(URL, { overlay: undefined })
+  const [partial, unset, dotted, screenshot] = calls.map(({ mqlOpts }) => mqlOpts)
+  t.deepEqual(partial.data.markdown.chunk, { tokens: 1024, overlap: 128 })
+  t.deepEqual(unset.data.markdown, {
+    attr: 'markdown',
+    chunk: { tokens: 1024, overlap: 128 },
+    selector: 'main'
+  })
+  t.deepEqual(dotted.data.markdown.chunk, { tokens: 1024 })
+  t.deepEqual(screenshot.screenshot, { overlay: { browser: 'dark' } })
 })
 
 test('the request never holds the caller chunk object', async t => {

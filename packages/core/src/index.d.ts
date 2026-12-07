@@ -65,6 +65,8 @@ interface MarkdownTrimOptions extends ContentOptions {
 
 type DottedChunkKey = `chunk.${string}`
 
+type ChunkSizeKey = 'chunk.tokens' | 'chunk.overlap'
+
 interface MarkdownWholeOptions extends MarkdownTrimOptions {
   /** `false` keeps the Markdown as one string. */
   chunk?: false
@@ -105,14 +107,14 @@ type ChunkKeySetting<O> = 'chunk' extends keyof O
 
 type DottedChunkSetting<O> = false extends O['chunk' & keyof O]
   ? 'either'
-  : {} extends Pick<O, Extract<keyof O, DottedChunkKey>>
+  : {} extends Pick<O, Extract<keyof O, ChunkSizeKey>>
     ? O extends { chunk: true | mql.MarkdownChunkOptions }
       ? 'on'
       : 'either'
     : 'on'
 
 type ChunkSetting<O> = O extends unknown
-  ? [Extract<keyof O, DottedChunkKey>] extends [never]
+  ? [Extract<keyof O, ChunkSizeKey>] extends [never]
       ? ChunkKeySetting<O>
       : DottedChunkSetting<O>
   : never

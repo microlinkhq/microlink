@@ -66,7 +66,8 @@ const combine = (base, override) => {
   if (isPlainObject(override)) {
     const merged = isPlainObject(base) ? { ...base } : {}
     for (const [key, value] of Object.entries(override)) {
-      if (!UNSAFE_KEYS.has(key)) merged[key] = combine(merged[key], value)
+      const isSetting = value !== undefined && !UNSAFE_KEYS.has(key)
+      if (isSetting) merged[key] = combine(merged[key], value)
     }
     return merged
   }
@@ -78,8 +79,7 @@ const nestPath = (path, value) =>
   path.reduceRight((nested, key) => ({ [key]: nested }), value)
 
 const hasNoChunkSize = chunk =>
-  isPlainObject(chunk) &&
-  Object.values(chunk).every(value => value === undefined)
+  isPlainObject(chunk) && Object.values(chunk).every(value => value == null)
 
 const emptyChunkAsTrue = rule =>
   hasNoChunkSize(rule.chunk) ? { ...rule, chunk: true } : rule
