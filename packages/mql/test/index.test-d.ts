@@ -141,6 +141,7 @@ expectError(mql('https://example.com', { data: { markdown: { attr: 'markdown', c
 expectError(mql('https://example.com', { data: { markdown: { attr: 'markdown', chunk: 512 } } }))
 expectError(mql('https://example.com', { data: { markdown: { attr: 'markdown', chunk: { size: 512 } } } }))
 expectError(mql('https://example.com', { data: { markdown: { attr: 'markdown', chunk: { tokens: '512' } } } }))
+expectError(mql('https://example.com', { data: { markdown: { attr: 'markdown', chunk: { overlap: '64' } } } }))
 expectError(mql('https://example.com', { data: { title: { attr: 'text', chunk: true } } }))
 expectError(
   mql('https://example.com', {

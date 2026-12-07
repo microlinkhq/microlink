@@ -63,11 +63,14 @@ interface MarkdownTrimOptions extends ContentOptions {
   links?: boolean
 }
 
+type DottedChunkKey = `chunk.${string}`
+
 interface MarkdownWholeOptions extends MarkdownTrimOptions {
   /** `false` keeps the Markdown as one string. */
   chunk?: false
   /** `false` skips the table of contents. */
   toc?: boolean
+  [key: DottedChunkKey]: never
 }
 
 interface MarkdownChunkedOptions extends MarkdownTrimOptions {
@@ -77,7 +80,18 @@ interface MarkdownChunkedOptions extends MarkdownTrimOptions {
   toc?: false
 }
 
-type MarkdownOptions = MarkdownWholeOptions | MarkdownChunkedOptions
+interface MarkdownDottedChunkOptions extends MarkdownTrimOptions {
+  chunk?: boolean | mql.MarkdownChunkOptions
+  /** Chunks leave out the table of contents, so `toc: true` is refused. */
+  toc?: false
+  /** `chunk.tokens` and `chunk.overlap` set one chunk option each, as the CLI flags do. */
+  [key: DottedChunkKey]: number
+}
+
+type MarkdownOptions =
+  | MarkdownWholeOptions
+  | MarkdownChunkedOptions
+  | MarkdownDottedChunkOptions
 
 type ChunkSetting<O> = [Extract<keyof O, `chunk.${string}`>] extends [never]
   ? 'chunk' extends keyof O
@@ -92,6 +106,10 @@ type ChunkSetting<O> = [Extract<keyof O, `chunk.${string}`>] extends [never]
     : 'on'
 
 type EffectiveChunkSetting<C, O> = ChunkSetting<O> extends 'unset' ? ChunkSetting<C> : ChunkSetting<O>
+
+type MarkdownCallOptions<C> = ChunkSetting<C> extends 'on'
+  ? MarkdownOptions & ({ chunk: false } | { toc?: false })
+  : MarkdownOptions
 
 type MarkdownValue<C, O> = {
   on: mql.MarkdownChunk[] | null
@@ -263,7 +281,7 @@ interface MicrolinkClient<C extends Options = {}> {
   apiUrl (url: string, options?: Options): string
   metadata<O extends Options = {}> (url: string, options?: O): Answer<C, O, Metadata>
   logo<O extends LogoOptions = {}> (url: string, options?: O): Answer<C, O, Asset | null>
-  markdown<O extends MarkdownOptions = {}> (url: string, options?: O): Answer<C, O, MarkdownValue<C, O>>
+  markdown<O extends MarkdownCallOptions<C> = {}> (url: string, options?: O): Answer<C, O, MarkdownValue<C, O>>
   html<O extends ContentOptions = {}> (url: string, options?: O): Answer<C, O, string | null>
   text<O extends ContentOptions = {}> (url: string, options?: O): Answer<C, O, string | null>
   video<O extends Options = {}> (url: string, options?: O): Answer<C, O, Asset | null>

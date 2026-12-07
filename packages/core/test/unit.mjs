@@ -210,16 +210,42 @@ test('`chunk: false` on a call turns off the client chunk settings', async t => 
 })
 
 test('a dotted key never writes to a prototype', async t => {
+  for (const segment of ['__proto__', 'constructor', 'prototype']) {
+    const { create, calls } = setup()
+    await create().markdown(URL, { [`chunk.${segment}.polluted`]: true })
+    t.is({}.polluted, undefined, segment)
+    t.deepEqual(calls[0].mqlOpts.data.markdown, { attr: 'markdown' }, segment)
+  }
+})
+
+test('a chunk object never carries a prototype key', async t => {
+  for (const segment of ['__proto__', 'constructor', 'prototype']) {
+    const { create, calls } = setup()
+    const chunk = JSON.parse(`{"${segment}": {"polluted": true}, "tokens": 1024}`)
+    await create().markdown(URL, { chunk })
+    const sent = calls[0].mqlOpts.data.markdown.chunk
+    t.is({}.polluted, undefined, segment)
+    t.deepEqual(sent, { tokens: 1024 }, segment)
+    t.false('polluted' in sent, segment)
+  }
+})
+
+test('a null nested option is sent as is', async t => {
   const { create, calls } = setup()
-  await create().markdown(URL, {
-    'chunk.__proto__.polluted': true,
-    'chunk.constructor.prototype.polluted': true
+  await create({ chunk: { tokens: 1024 } }).markdown(URL, { chunk: null })
+  t.is(calls[0].mqlOpts.data.markdown.chunk, null)
+})
+
+test('dotted keys and client objects merge into any nested option', async t => {
+  const { create, calls } = setup()
+  await create().screenshot(URL, { 'overlay.browser': 'dark' })
+  await create({ overlay: { browser: 'dark' } }).screenshot(URL, {
+    overlay: { background: '#fff' }
   })
-  t.is({}.polluted, undefined)
-  t.deepEqual(calls[0].mqlOpts.data.markdown, { attr: 'markdown' })
-  await create().markdown(URL, { chunk: JSON.parse('{"__proto__": {"polluted": true}, "tokens": 1024}') })
-  t.is({}.polluted, undefined)
-  t.deepEqual(calls[1].mqlOpts.data.markdown.chunk, { tokens: 1024 })
+  t.deepEqual(calls[0].mqlOpts.screenshot, { overlay: { browser: 'dark' } })
+  t.deepEqual(calls[1].mqlOpts.screenshot, {
+    overlay: { browser: 'dark', background: '#fff' }
+  })
 })
 
 test('a dotted key for an option the product does not nest stays in the query', async t => {

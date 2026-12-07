@@ -631,6 +631,7 @@ test('markdown schema refuses chunk options out of the API bounds', () => {
     { overlap: 1025 },
     { overlap: 300 },
     { tokens: 256, overlap: 129 },
+    { tokens: 8192, overlap: 1025 },
     { size: 512 },
     { overlap: null },
     { overlap: false },

@@ -90,7 +90,27 @@ test('markdown validates a chunk list, empty or not', () => {
     schema.safeParse({ data: [{ text: '# Hi', tokens: 2, headings: ['Hi'] }] })
       .success
   )
-  assert.equal(schema.safeParse({ data: [{ text: '# Hi' }] }).success, false)
+  assert.ok(
+    schema.safeParse({
+      data: [{ text: '# Hi', tokens: 2, headings: [], offset: 0 }]
+    }).success
+  )
+  const chunk = { text: '# Hi', tokens: 2, headings: ['Hi'] }
+  for (const invalid of [
+    { text: undefined },
+    { text: 1 },
+    { tokens: undefined },
+    { tokens: '2' },
+    { headings: undefined },
+    { headings: 'Hi' },
+    { headings: [1] }
+  ]) {
+    assert.equal(
+      schema.safeParse({ data: [{ ...chunk, ...invalid }] }).success,
+      false,
+      JSON.stringify(invalid)
+    )
+  }
   assert.equal(
     dataSchema('microlink_html').safeParse({ data: [] }).success,
     false
