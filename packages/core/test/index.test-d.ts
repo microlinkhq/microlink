@@ -73,7 +73,9 @@ expectType<Promise<MarkdownChunk[] | null>>(
   create({ chunk: false }).markdown('https://example.com', { 'chunk.overlap': 0 })
 )
 expectError(client.markdown('https://example.com', { 'chunk.tokens': 1024, toc: true }))
-expectError(client.markdown('https://example.com', { 'chunk.tokens': '1024' }))
+declare const wideOptions: Record<string, unknown>
+expectType<Promise<string | null>>(create(wideOptions).markdown('https://example.com'))
+expectType<Promise<string | null>>(client.markdown('https://example.com', wideOptions))
 expectError(create({ chunk: true }).markdown('https://example.com', { toc: true }))
 expectError(create({ 'chunk.tokens': 1024 }).markdown('https://example.com', { toc: true }))
 expectType<Promise<string | null>>(

@@ -85,7 +85,7 @@ interface MarkdownDottedChunkOptions extends MarkdownTrimOptions {
   /** Chunks leave out the table of contents, so `toc: true` is refused. */
   toc?: false
   /** `chunk.tokens` and `chunk.overlap` set one chunk option each, as the CLI flags do. */
-  [key: DottedChunkKey]: number
+  [key: DottedChunkKey]: unknown
 }
 
 type MarkdownOptions =
@@ -95,11 +95,13 @@ type MarkdownOptions =
 
 type ChunkSetting<O> = [Extract<keyof O, `chunk.${string}`>] extends [never]
   ? 'chunk' extends keyof O
-    ? O extends { chunk: false }
-      ? 'off'
-      : O extends { chunk: true | mql.MarkdownChunkOptions }
-        ? 'on'
-        : 'either'
+    ? unknown extends O['chunk' & keyof O]
+      ? 'unset'
+      : O extends { chunk: false }
+        ? 'off'
+        : O extends { chunk: true | mql.MarkdownChunkOptions }
+          ? 'on'
+          : 'either'
     : 'unset'
   : O extends { chunk: false }
     ? 'either'
