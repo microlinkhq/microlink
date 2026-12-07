@@ -82,6 +82,9 @@ expectType<Promise<string | null>>(
 expectType<Promise<string | null>>(
   create({ chunk: false }).markdown('https://example.com', { toc: true })
 )
+expectType<Promise<string | MarkdownChunk[] | null>>(
+  create({ chunk: chunked }).markdown('https://example.com', { toc: true })
+)
 expectError(client.markdown('https://example.com', { chunk: 512 }))
 expectError(client.markdown('https://example.com', { chunk: { tokens: '512' } }))
 expectType<Promise<string | null>>(client.html('https://example.com'))
