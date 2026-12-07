@@ -109,7 +109,9 @@ type EffectiveChunkSetting<C, O> = ChunkSetting<O> extends 'unset' ? ChunkSettin
 
 type MarkdownCallOptions<C> = ChunkSetting<C> extends 'on'
   ? MarkdownOptions & ({ chunk: false } | { toc?: false })
-  : MarkdownOptions
+  : C extends { toc: true }
+    ? MarkdownOptions & (MarkdownWholeOptions | { toc: false })
+    : MarkdownOptions
 
 type MarkdownValue<C, O> = {
   on: mql.MarkdownChunk[] | null
@@ -330,9 +332,13 @@ interface MicrolinkClient<C extends Options = {}> {
 type ClientOptions = Options & {
   /** Chunk every `markdown()` call, unless a call sets `chunk: false`. */
   chunk?: boolean | mql.MarkdownChunkOptions
+  /** `false` skips the table of contents on every `markdown()` call. */
+  toc?: boolean
 }
 
-declare function create<C extends ClientOptions = {}> (options?: C): MicrolinkClient<C>
+type ClientTocOptions<C> = ChunkSetting<C> extends 'on' ? { toc?: false } : unknown
+
+declare function create<C extends ClientOptions = {}> (options?: C & ClientTocOptions<C>): MicrolinkClient<C>
 
 declare namespace create {
   type MarkdownChunk = mql.MarkdownChunk

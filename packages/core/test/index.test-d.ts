@@ -85,6 +85,20 @@ expectType<Promise<string | null>>(
 expectType<Promise<string | MarkdownChunk[] | null>>(
   create({ chunk: chunked }).markdown('https://example.com', { toc: true })
 )
+expectError(create({ chunk: true, toc: true }))
+expectError(create({ 'chunk.tokens': 1024, toc: true }))
+expectAssignable<object>(create({ chunk: false, toc: true }))
+expectAssignable<object>(create({ chunk: true, toc: false }))
+expectType<Promise<MarkdownChunk[] | null>>(
+  create({ toc: false }).markdown('https://example.com', { chunk: true })
+)
+const tocClient = create({ toc: true })
+expectType<Promise<string | null>>(tocClient.markdown('https://example.com'))
+expectError(tocClient.markdown('https://example.com', { chunk: true }))
+expectError(tocClient.markdown('https://example.com', { 'chunk.tokens': 1024 }))
+expectType<Promise<MarkdownChunk[] | null>>(
+  tocClient.markdown('https://example.com', { chunk: true, toc: false })
+)
 expectError(client.markdown('https://example.com', { chunk: 512 }))
 expectError(client.markdown('https://example.com', { chunk: {} }))
 expectError(client.markdown('https://example.com', { chunk: { tokens: '512' } }))
