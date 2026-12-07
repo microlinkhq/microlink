@@ -93,21 +93,33 @@ type MarkdownOptions =
   | MarkdownChunkedOptions
   | MarkdownDottedChunkOptions
 
-type ChunkSetting<O> = [Extract<keyof O, DottedChunkKey>] extends [never]
-  ? 'chunk' extends keyof O
-    ? unknown extends O['chunk' & keyof O]
-      ? 'unset'
-      : O extends { chunk: false }
-        ? 'off'
-        : O extends { chunk: true | mql.MarkdownChunkOptions }
-          ? 'on'
-          : 'either'
-    : 'unset'
-  : O extends { chunk: false }
-    ? 'either'
+type ChunkKeySetting<O> = 'chunk' extends keyof O
+  ? unknown extends O['chunk' & keyof O]
+    ? 'unset'
+    : O extends { chunk: false }
+      ? 'off'
+      : O extends { chunk: true | mql.MarkdownChunkOptions }
+        ? 'on'
+        : 'either'
+  : 'unset'
+
+type DottedChunkSetting<O> = O extends { chunk: false }
+  ? 'either'
+  : {} extends Pick<O, Extract<keyof O, DottedChunkKey>>
+    ? O extends { chunk: true | mql.MarkdownChunkOptions }
+      ? 'on'
+      : 'either'
     : 'on'
 
-type EffectiveChunkSetting<C, O> = ChunkSetting<O> extends 'unset' ? ChunkSetting<C> : ChunkSetting<O>
+type ChunkSetting<O> = O extends undefined
+  ? 'unset'
+  : [Extract<keyof O, DottedChunkKey>] extends [never]
+      ? ChunkKeySetting<O>
+      : DottedChunkSetting<O>
+
+type EffectiveChunkSetting<C, O> =
+  | Exclude<ChunkSetting<O>, 'unset'>
+  | ('unset' extends ChunkSetting<O> ? ChunkSetting<C> : never)
 
 type MarkdownCallOptions<C> = ChunkSetting<C> extends 'on'
   ? MarkdownOptions & ({ chunk: false } | { toc?: false })
@@ -241,11 +253,13 @@ interface FunctionResult<T = unknown> {
   logging: Record<string, unknown>
 }
 
-type DetachOf<C, O> = 'detach' extends keyof O
-  ? O['detach']
-  : 'detach' extends keyof C
-    ? C['detach']
-    : never
+type ClientDetachOf<C> = C extends unknown
+  ? 'detach' extends keyof C ? C['detach'] : never
+  : never
+
+type DetachOf<C, O> = O extends unknown
+  ? 'detach' extends keyof O ? O['detach'] : ClientDetachOf<C>
+  : never
 
 type CanQueue<D> = [Extract<D, object>] extends [never] ? false : true
 
@@ -261,7 +275,7 @@ type BinaryOptions = Options & ({ embed: string } | { stream: string })
 
 type JsonOptions = Options & { embed?: never; stream?: never }
 
-interface MicrolinkClient<C extends Options = {}> {
+interface MicrolinkClient<C extends Options | undefined = {}> {
   request (
     url: string,
     options: BinaryOptions
@@ -285,7 +299,8 @@ interface MicrolinkClient<C extends Options = {}> {
   apiUrl (url: string, options?: Options): string
   metadata<O extends Options = {}> (url: string, options?: O): Answer<C, O, Metadata>
   logo<O extends LogoOptions = {}> (url: string, options?: O): Answer<C, O, Asset | null>
-  markdown<O extends MarkdownCallOptions<C> = {}> (url: string, options?: O): Answer<C, O, MarkdownValue<C, O>>
+  markdown (url: string): Answer<C, {}, MarkdownValue<C, undefined>>
+  markdown<O extends MarkdownCallOptions<C> | undefined> (url: string, options: O): Answer<C, O, MarkdownValue<C, O>>
   html<O extends ContentOptions = {}> (url: string, options?: O): Answer<C, O, string | null>
   text<O extends ContentOptions = {}> (url: string, options?: O): Answer<C, O, string | null>
   video<O extends Options = {}> (url: string, options?: O): Answer<C, O, Asset | null>
@@ -340,7 +355,8 @@ type ClientOptions = Options & {
 
 type ClientTocOptions<C> = ChunkSetting<C> extends 'on' ? { toc?: false } : unknown
 
-declare function create<C extends ClientOptions = {}> (options?: C & ClientTocOptions<C>): MicrolinkClient<C>
+declare function create (): MicrolinkClient<{}>
+declare function create<C extends ClientOptions | undefined> (options: C & ClientTocOptions<C>): MicrolinkClient<C>
 
 declare namespace create {
   type MarkdownChunk = mql.MarkdownChunk

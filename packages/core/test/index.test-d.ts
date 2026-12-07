@@ -73,6 +73,32 @@ expectType<Promise<MarkdownChunk[] | null>>(
   create({ chunk: false }).markdown('https://example.com', { 'chunk.overlap': 0 })
 )
 expectError(client.markdown('https://example.com', { 'chunk.tokens': 1024, toc: true }))
+declare const unionOptions: { chunk: true } | { selector: string }
+expectType<Promise<string | MarkdownChunk[] | null>>(
+  client.markdown('https://example.com', unionOptions)
+)
+declare const optionalDotted: { 'chunk.tokens'?: number }
+expectType<Promise<string | MarkdownChunk[] | null>>(
+  client.markdown('https://example.com', optionalDotted)
+)
+declare const maybeWhole: { chunk: false } | undefined
+expectType<Promise<string | MarkdownChunk[] | null>>(
+  create({ chunk: true }).markdown('https://example.com', maybeWhole)
+)
+expectType<Promise<string | null>>(client.markdown('https://example.com', maybeWhole))
+expectType<Promise<string | null>>(client.markdown('https://example.com', undefined))
+declare const maybeChunking: { chunk: true } | undefined
+expectType<Promise<string | MarkdownChunk[] | null>>(
+  create(maybeChunking).markdown('https://example.com')
+)
+expectType<Promise<string | null>>(create(undefined).markdown('https://example.com'))
+declare const maybeDetached: { detach: { webhook: string } } | undefined
+expectType<Promise<string | null | undefined>>(
+  client.markdown('https://example.com', maybeDetached)
+)
+expectType<Promise<string | null | undefined>>(
+  create(maybeDetached).markdown('https://example.com')
+)
 declare const wideOptions: Record<string, unknown>
 expectType<Promise<string | null>>(create(wideOptions).markdown('https://example.com'))
 expectType<Promise<string | null>>(client.markdown('https://example.com', wideOptions))
