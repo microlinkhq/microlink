@@ -75,7 +75,13 @@ const MARKDOWN = [
   ['--exclude', 'CSS selector(s), up to 50, to remove before conversion'],
   ['--no-toc', 'Skip the table of contents'],
   ['--no-images', 'Remove images'],
-  ['--no-links', 'Keep link text, drop the URLs']
+  ['--no-links', 'Keep link text, drop the URLs'],
+  ['--chunk', 'Split into { text, tokens, headings } chunks for embeddings'],
+  ['--chunk.tokens', 'Most tokens per chunk, 256 to 8192 (default 512)'],
+  [
+    '--chunk.overlap',
+    'Tokens repeated between chunks, 0 to 1024, at most half of tokens (default 64)'
+  ]
 ]
 
 const COLLECTION = [
@@ -182,6 +188,10 @@ const PRODUCTS = {
       [
         'markdown https://example.com --exclude=nav,footer --no-toc --no-links',
         'trimmed Markdown for an LLM'
+      ],
+      [
+        'markdown https://example.com --chunk.tokens=1024 --chunk.overlap=128',
+        'chunks ready to embed'
       ]
     ]
   },

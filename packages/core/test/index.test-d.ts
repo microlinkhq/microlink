@@ -1,6 +1,6 @@
 import { expectAssignable, expectError, expectType } from 'tsd'
 import create, { MicrolinkError } from '../src/index.js'
-import type { Page } from '../src/index.js'
+import type { MarkdownChunk, Page } from '../src/index.js'
 
 type FunctionResult = NonNullable<
   Awaited<ReturnType<ReturnType<typeof create>['function']>>
@@ -39,6 +39,26 @@ expectType<Promise<string | null>>(
   client.markdown('https://example.com', { exclude: 'nav' })
 )
 expectError(client.markdown('https://example.com', { toc: 'no' }))
+expectType<Promise<MarkdownChunk[]>>(
+  client.markdown('https://example.com', { chunk: true })
+)
+expectType<Promise<MarkdownChunk[]>>(
+  client.markdown('https://example.com', {
+    selector: 'main',
+    chunk: { tokens: 1024, overlap: 128 },
+    toc: false
+  })
+)
+expectType<Promise<string | null>>(
+  client.markdown('https://example.com', { chunk: false, toc: true })
+)
+declare const chunked: boolean
+expectType<Promise<string | MarkdownChunk[] | null>>(
+  client.markdown('https://example.com', { chunk: chunked })
+)
+expectError(client.markdown('https://example.com', { chunk: true, toc: true }))
+expectError(client.markdown('https://example.com', { chunk: 512 }))
+expectError(client.markdown('https://example.com', { chunk: { tokens: '512' } }))
 expectType<Promise<string | null>>(client.html('https://example.com'))
 expectType<Promise<string | null>>(client.text('https://example.com'))
 

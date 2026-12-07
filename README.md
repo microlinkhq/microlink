@@ -112,6 +112,21 @@ const markdown = await microlink.markdown('https://docs.stripe.com/api', {
 npx microlink.io markdown https://docs.stripe.com/api --selector=main --exclude=nav,footer --no-toc --no-links
 ```
 
+`chunk` answers a list of `{ text, tokens, headings }` ready to embed, instead of one string. A chunk never spans two headings, `tokens` is the exact `o200k_base` count, and `headings` is the path of headings it sits under. `chunk: true` uses 512 tokens with 64 of overlap; pass `{ tokens, overlap }` to change them (`tokens` from 256 to 8192, `overlap` from 0 to 1024 and at most half of `tokens`). `toc: true` with `chunk` answers `EINVALDATA`.
+
+```mjs
+const chunks = await microlink.markdown('https://docs.stripe.com/api', {
+  selector: 'main',
+  chunk: { tokens: 1024, overlap: 128 }
+})
+// → [{ text: 'The Stripe API is organized around…', tokens: 278, headings: [] },
+//    { text: '## Just getting started?…', tokens: 29, headings: ['Just getting started?'] }, …]
+```
+
+```bash
+npx microlink.io markdown https://docs.stripe.com/api --selector=main --chunk.tokens=1024 --chunk.overlap=128
+```
+
 ### screenshot(url, options)
 
 Takes a screenshot and returns the asset object (`url`, `type`, `width`, `height`, `size`, ...):

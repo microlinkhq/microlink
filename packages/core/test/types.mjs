@@ -24,6 +24,7 @@ const compile = async (t, { puppeteer, consumer }) => {
   const nodeModules = path.join(cwd, 'node_modules')
   await copyTypes(nodeModules, root)
   await copyTypes(nodeModules, path.resolve(path.dirname(require.resolve('@microlink/google')), '..'))
+  await copyTypes(nodeModules, path.resolve(path.dirname(require.resolve('@microlink/mql')), '..'))
   if (puppeteer) {
     await symlink(path.dirname(require.resolve('puppeteer-core/package.json')), path.join(nodeModules, 'puppeteer-core'))
   }

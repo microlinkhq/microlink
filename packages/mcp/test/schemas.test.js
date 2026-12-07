@@ -597,6 +597,79 @@ test('html and text schemas refuse markdown trim options', () => {
   }
 })
 
+test('markdown schema accepts chunk as true or { tokens, overlap }', () => {
+  for (const [chunk, expected] of [
+    [true, true],
+    ['true', true],
+    [false, false],
+    [
+      { tokens: 1024, overlap: 128 },
+      { tokens: 1024, overlap: 128 }
+    ],
+    [{ tokens: '256' }, { tokens: 256 }],
+    ['{"overlap":0}', { overlap: 0 }],
+    [
+      { tokens: 8192, overlap: 1024 },
+      { tokens: 8192, overlap: 1024 }
+    ]
+  ]) {
+    const result = markdownInputSchema.safeParse({
+      url: 'https://microlink.io',
+      chunk
+    })
+    assert.equal(result.success, true, JSON.stringify(chunk))
+    assert.deepEqual(result.data.chunk, expected)
+  }
+})
+
+test('markdown schema refuses chunk options out of the API bounds', () => {
+  for (const chunk of [
+    { tokens: 255 },
+    { tokens: 8193 },
+    { tokens: 512.5 },
+    { overlap: -1 },
+    { overlap: 1025 },
+    { overlap: 300 },
+    { tokens: 256, overlap: 129 },
+    { size: 512 },
+    512
+  ]) {
+    const result = markdownInputSchema.safeParse({
+      url: 'https://microlink.io',
+      chunk
+    })
+    assert.equal(result.success, false, JSON.stringify(chunk))
+  }
+})
+
+test('markdown schema refuses toc: true with chunk, as the API does', () => {
+  const refused = markdownInputSchema.safeParse({
+    url: 'https://microlink.io',
+    chunk: {},
+    toc: true
+  })
+  assert.equal(refused.success, false)
+  for (const options of [
+    { chunk: true, toc: false },
+    { chunk: false, toc: true }
+  ]) {
+    assert.equal(
+      markdownInputSchema.safeParse({ url: 'https://microlink.io', ...options })
+        .success,
+      true
+    )
+  }
+})
+
+test('html and text schemas refuse chunk', () => {
+  for (const schema of [htmlInputSchema, textInputSchema]) {
+    assert.equal(
+      schema.safeParse({ url: 'https://microlink.io', chunk: true }).success,
+      false
+    )
+  }
+})
+
 test('markdown schema rejects top-level data (content helpers overwrite it)', () => {
   const result = markdownInputSchema.safeParse({
     url: 'https://microlink.io',

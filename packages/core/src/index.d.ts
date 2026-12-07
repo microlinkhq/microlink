@@ -1,6 +1,7 @@
 // @ts-ignore puppeteer-core is an optional peer dependency: without it, Page and HTTPResponse are any
 import type { HTTPResponse as PuppeteerHTTPResponse, Page as PuppeteerPage } from 'puppeteer-core' with { 'resolution-mode': 'import' }
 import createGoogleClient = require('@microlink/google')
+import mql = require('@microlink/mql')
 
 type GoogleClient = ReturnType<typeof createGoogleClient>
 
@@ -53,16 +54,38 @@ interface ContentOptions extends Options {
   type?: string
 }
 
-interface MarkdownOptions extends ContentOptions {
+interface MarkdownTrimOptions extends ContentOptions {
   /** CSS selector(s), up to 50, of elements to remove before conversion. */
   exclude?: string | string[]
-  /** `false` skips the table of contents. */
-  toc?: boolean
   /** `false` removes images. */
   images?: boolean
   /** `false` keeps each link's text and drops its URL. */
   links?: boolean
 }
+
+interface MarkdownWholeOptions extends MarkdownTrimOptions {
+  /** `false` keeps the Markdown as one string. */
+  chunk?: false
+  /** `false` skips the table of contents. */
+  toc?: boolean
+}
+
+interface MarkdownChunkedOptions extends MarkdownTrimOptions {
+  /** A list of `{ text, tokens, headings }` for embeddings instead of one string: `true` for 512 tokens with 64 of overlap. */
+  chunk: true | mql.MarkdownChunkOptions
+  /** Chunks leave out the table of contents, so `toc: true` is refused. */
+  toc?: false
+}
+
+type MarkdownOptions = MarkdownWholeOptions | MarkdownChunkedOptions
+
+type MarkdownValue<O> = 'chunk' extends keyof O
+  ? O extends { chunk: true | mql.MarkdownChunkOptions }
+    ? mql.MarkdownChunk[]
+    : O extends { chunk: false }
+      ? string | null
+      : string | mql.MarkdownChunk[] | null
+  : string | null
 
 interface CollectionOptions extends Options {
   selector?: string
@@ -227,7 +250,7 @@ interface MicrolinkClient<C extends Options = {}> {
   apiUrl (url: string, options?: Options): string
   metadata<O extends Options = {}> (url: string, options?: O): Answer<C, O, Metadata>
   logo<O extends LogoOptions = {}> (url: string, options?: O): Answer<C, O, Asset | null>
-  markdown<O extends MarkdownOptions = {}> (url: string, options?: O): Answer<C, O, string | null>
+  markdown<O extends MarkdownOptions = {}> (url: string, options?: O): Answer<C, O, MarkdownValue<O>>
   html<O extends ContentOptions = {}> (url: string, options?: O): Answer<C, O, string | null>
   text<O extends ContentOptions = {}> (url: string, options?: O): Answer<C, O, string | null>
   video<O extends Options = {}> (url: string, options?: O): Answer<C, O, Asset | null>
@@ -276,6 +299,8 @@ interface MicrolinkClient<C extends Options = {}> {
 declare function create<C extends Options = {}> (options?: C): MicrolinkClient<C>
 
 declare namespace create {
+  type MarkdownChunk = mql.MarkdownChunk
+  type MarkdownChunkOptions = mql.MarkdownChunkOptions
   type HTTPResponse = PuppeteerHTTPResponse
   type Page = PuppeteerPage
 

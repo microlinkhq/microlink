@@ -83,6 +83,20 @@ test('content tools validate strings', () => {
   }
 })
 
+test('markdown validates a chunk list, empty or not', () => {
+  const schema = dataSchema('microlink_markdown')
+  assert.ok(schema.safeParse({ data: [] }).success)
+  assert.ok(
+    schema.safeParse({ data: [{ text: '# Hi', tokens: 2, headings: ['Hi'] }] })
+      .success
+  )
+  assert.equal(schema.safeParse({ data: [{ text: '# Hi' }] }).success, false)
+  assert.equal(
+    dataSchema('microlink_html').safeParse({ data: [] }).success,
+    false
+  )
+})
+
 test('collection tools validate string arrays', () => {
   for (const name of [
     'microlink_links',

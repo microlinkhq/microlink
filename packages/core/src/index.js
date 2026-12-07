@@ -6,7 +6,14 @@ const mql = require('@microlink/mql')
 
 const CONTENT_KEYS = ['selector', 'selectorAll', 'type']
 
-const MARKDOWN_KEYS = [...CONTENT_KEYS, 'exclude', 'toc', 'images', 'links']
+const MARKDOWN_KEYS = [
+  ...CONTENT_KEYS,
+  'exclude',
+  'toc',
+  'images',
+  'links',
+  'chunk'
+]
 
 const COLLECTION_KEYS = ['selector', 'selectorAll', 'attr', 'type']
 
@@ -46,6 +53,20 @@ const LIGHTHOUSE_KEYS = ['onlyCategories', 'onlyAudits', 'skipAudits', 'output']
 
 const isEmpty = obj => Object.keys(obj).length === 0
 
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
+const isObject = value => typeof value === 'object' && value !== null
+
+const setPath = (target, [key, ...rest], value) => {
+  if (UNSAFE_KEYS.has(key)) return
+  if (rest.length > 0) {
+    if (!isObject(target[key])) target[key] = {}
+    return setPath(target[key], rest, value)
+  }
+  if (value === true && isObject(target[key])) return
+  target[key] = value
+}
+
 const create = (ctx = {}) => {
   const googleClient = createGoogleClient()
   const last = googleClient.last ?? {}
@@ -72,8 +93,9 @@ const create = (ctx = {}) => {
     const sub = {}
     let got
     for (const [key, value] of Object.entries({ ...ctx, ...opts })) {
+      const path = key.split('.')
       if (key === 'headers' || key === 'signal') got = { ...got, [key]: value }
-      else if (nested.includes(key)) sub[key] = value
+      else if (nested.includes(path[0])) setPath(sub, path, value)
       else top[key] = value
     }
     return { top, sub, got }

@@ -79,6 +79,14 @@ const searchPageSchema = z
 // Content rules return null when the selector matches nothing
 // (verified against the live API: data.markdown/text are null on no match).
 const stringSchema = z.string().nullable()
+const markdownChunkSchema = z
+  .object({
+    text: z.string(),
+    tokens: z.number(),
+    headings: z.array(z.string())
+  })
+  .catchall(z.unknown())
+const markdownSchema = z.union([stringSchema, z.array(markdownChunkSchema)])
 const stringArraySchema = z.array(z.string())
 const recordSchema = z.record(z.string(), z.unknown())
 const unknownArraySchema = z.array(z.unknown())
@@ -125,7 +133,7 @@ export const outputSchemas = {
   docs: z.string(),
   metadata: metadataSchema,
   logo: nullableAssetSchema,
-  markdown: stringSchema,
+  markdown: markdownSchema,
   html: stringSchema,
   text: stringSchema,
   screenshot: assetSchema,

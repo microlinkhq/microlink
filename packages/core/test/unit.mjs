@@ -139,6 +139,60 @@ test('html/text keep markdown option names at the top level', async t => {
   })
 })
 
+test('markdown chunk nests into the rule, not the query', async t => {
+  const { create, calls } = setup()
+  await create().markdown(URL, { chunk: { tokens: 1024, overlap: 128 }, toc: false })
+  t.deepEqual(calls[0].mqlOpts, {
+    meta: false,
+    data: {
+      markdown: {
+        attr: 'markdown',
+        chunk: { tokens: 1024, overlap: 128 },
+        toc: false
+      }
+    }
+  })
+})
+
+test('dotted chunk keys build the chunk object, whatever their order', async t => {
+  const { create, calls } = setup()
+  await create().markdown(URL, { 'chunk.tokens': 1024, chunk: true, 'chunk.overlap': 128 })
+  await create().markdown(URL, { chunk: true, 'chunk.tokens': 256 })
+  await create().markdown(URL, { chunk: true })
+  t.deepEqual(
+    calls.map(({ mqlOpts }) => mqlOpts.data.markdown.chunk),
+    [{ tokens: 1024, overlap: 128 }, { tokens: 256 }, true]
+  )
+})
+
+test('a dotted key never writes to a prototype', async t => {
+  const { create, calls } = setup()
+  await create().markdown(URL, {
+    'chunk.__proto__.polluted': true,
+    'chunk.constructor.prototype.polluted': true
+  })
+  t.is({}.polluted, undefined)
+  t.deepEqual(calls[0].mqlOpts.data.markdown, { attr: 'markdown', chunk: {} })
+})
+
+test('a dotted key for an option the product does not nest stays in the query', async t => {
+  const { create, calls } = setup()
+  await create().html(URL, { 'chunk.tokens': 1024 })
+  t.deepEqual(calls[0].mqlOpts, {
+    'chunk.tokens': 1024,
+    meta: false,
+    data: { html: { attr: 'html' } }
+  })
+})
+
+test('markdown answers the chunk list as the API sends it', async t => {
+  const chunks = [{ text: '# Example', tokens: 3, headings: ['Example'] }]
+  const mql = (url, mqlOpts) => Promise.resolve({ status: 'success', data: { markdown: chunks } })
+  mql.getApiUrl = url => [url, {}]
+  const create = proxyquire('../src/index.js', { '@microlink/mql': mql })
+  t.deepEqual(await create().markdown(URL, { chunk: true }), chunks)
+})
+
 test('headers are routed to the HTTP layer, never the query string', async t => {
   const { create, calls } = setup()
   const headers = { 'x-api-header-cookie': 'auth=1' }

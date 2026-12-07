@@ -500,6 +500,41 @@ const collectionSchema = baseSchema
 
 const MAX_EXCLUDE_SELECTORS = 50
 
+const CHUNK_DEFAULTS = { tokens: 512, overlap: 64 }
+
+const chunkOptionsSchema = z
+  .object({
+    tokens: z.coerce
+      .number()
+      .int()
+      .min(256)
+      .max(8192)
+      .optional()
+      .describe(
+        'The most tokens a chunk can have, from 256 to 8192 (default 512).'
+      ),
+    overlap: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(1024)
+      .optional()
+      .describe(
+        'Tokens from the end of a chunk repeated at the start of the next, from 0 to 1024 and at most half of tokens (default 64).'
+      )
+  })
+  .strict()
+  .refine(
+    ({ tokens = CHUNK_DEFAULTS.tokens, overlap = CHUNK_DEFAULTS.overlap }) =>
+      overlap <= tokens / 2,
+    { message: 'overlap must be at most half of tokens', path: ['overlap'] }
+  )
+
+const chunkSchema = z.union([
+  booleanSchema,
+  objectLikeSchema(chunkOptionsSchema)
+])
+
 export const markdownInputSchema = contentSchema
   .extend({
     exclude: z
@@ -519,9 +554,19 @@ export const markdownInputSchema = contentSchema
     images: booleanSchema.optional().describe('false removes images.'),
     links: booleanSchema
       .optional()
-      .describe("false keeps each link's text and drops its URL.")
+      .describe("false keeps each link's text and drops its URL."),
+    chunk: chunkSchema
+      .optional()
+      .describe(
+        'Split the Markdown into a list of { text, tokens, headings } for embeddings instead of one string. true uses 512 tokens with 64 of overlap, or pass { tokens, overlap }. A chunk never spans two headings.'
+      )
   })
   .strict()
+  .refine(({ chunk, toc }) => !(chunk && toc === true), {
+    message:
+      'toc: true does not apply with chunk; chunks leave out the table of contents',
+    path: ['toc']
+  })
 
 export const htmlInputSchema = contentSchema
 
