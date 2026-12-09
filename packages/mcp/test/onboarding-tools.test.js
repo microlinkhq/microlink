@@ -718,7 +718,7 @@ serial(
     )
     assert.match(
       registered.microlink_get_checkout_session.description,
-      /With no `saved` field .* call `microlink_login`/
+      /A `ready` with no `saved` field .* call `microlink_login`/
     )
     assert.equal(
       registered.microlink_create_checkout_session.annotations.readOnlyHint,

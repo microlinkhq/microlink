@@ -15,7 +15,7 @@ export function checkoutStatus (server) {
       '`ready` means the key is provisioned, and this poll saves it for this server.',
       'With `saved: true` (and `configPath`) later tool calls use it without MICROLINK_API_KEY.',
       'With `saved: false` (`reason: config_write_failed`) the key is not saved yet: follow `hint`, then poll again.',
-      'With no `saved` field the dashboard has not handed over a usable key: poll again, and if it stays that way, call `microlink_login`.',
+      'A `ready` with no `saved` field means the dashboard has not handed over a usable key: poll again, and if it stays that way, call `microlink_login`.',
       'The API key secret is never returned.'
     ].join(' '),
     getCheckoutSessionInputSchema,
