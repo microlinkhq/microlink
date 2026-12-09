@@ -136,11 +136,12 @@ export function register (
         })
       }
 
+      const headerApiKey = getApiKeyFromRequestHeaders(
+        extra?.requestInfo?.headers
+      )
       let apiKey
-      let headerApiKey
 
       try {
-        headerApiKey = getApiKeyFromRequestHeaders(extra?.requestInfo?.headers)
         apiKey = resolveApiKey(parsed.data.apiKey, headerApiKey)
         const params = {
           ...parsed.data,
