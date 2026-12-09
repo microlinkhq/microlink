@@ -290,7 +290,7 @@ const baseSchema = z.object({
       'Public URL of the page to process. Include the protocol, for example https://example.com.'
     ),
   apiKey: optionalApiKey(
-    'Microlink PRO API key. Omit it unless you have one: requests then use the MICROLINK_API_KEY environment variable or the free endpoint.'
+    'Microlink PRO API key. Omit it unless you have one: requests then use the key saved by `microlink_login`, the MICROLINK_API_KEY environment variable, or the free endpoint.'
   )
 })
 
@@ -625,7 +625,7 @@ export const searchInputSchema = z
         'Google search query. Operators like site:, filetype: or quotes work as-is.'
       ),
     apiKey: optionalApiKey(
-      'Microlink API key. Required for this tool: Google search runs on the PRO endpoint.'
+      'Microlink API key. Required for this tool: Google search runs on the PRO endpoint. Omit it to use the key saved by `microlink_login` or MICROLINK_API_KEY.'
     ),
     type: z
       .enum([

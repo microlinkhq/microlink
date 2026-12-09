@@ -29,7 +29,7 @@ function withoutApiKey (body) {
 }
 
 function storeOnce (record, body) {
-  if (record.saveResult == null && isRecord(body) && hasProvisionedKey(body)) {
+  if (record.saveResult == null && hasProvisionedKey(body)) {
     const result = saveApiKey(body.apiKey)
     if (result.saved) record.saveResult = result
     return result
@@ -294,7 +294,7 @@ async function pollHandshake (sessionId) {
   return {
     ...safe,
     ...storeOnce(record, body),
-    ...(record.checkoutUrl && { checkoutUrl: record.checkoutUrl })
+    checkoutUrl: record.checkoutUrl
   }
 }
 

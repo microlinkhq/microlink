@@ -7,9 +7,11 @@ import {
   rmSync,
   writeFileSync
 } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-import { resetLogins } from '../src/dashboard-login.js'
+import { login, resetLogins } from '../src/dashboard-login.js'
 import { resolveApiKey } from '../src/microlink-client.js'
 import { outputSchemas } from '../src/output-schemas.js'
 import { signIn } from '../src/tools/login.js'
@@ -101,7 +103,9 @@ function stubDashboard (t, respond) {
   })
   globalThis.fetch = async (input, options) => {
     const url = String(input)
-    if (url.startsWith('http://127.0.0.1:')) { return originalFetch(input, options) }
+    if (url.startsWith('http://127.0.0.1:')) {
+      return originalFetch(input, options)
+    }
     requests.push({ url, options })
     return respond(url, options)
   }
@@ -289,7 +293,7 @@ serial('a second Connect callback is refused', async t => {
     token: CONNECT_TOKEN
   }).catch(error => error)
 
-  assert.ok(again instanceof Error || again.status === 409)
+  assert.equal(again.status, 409)
 })
 
 serial('an unanswered login expires and closes its listener', async t => {
@@ -381,20 +385,152 @@ serial(
   }
 )
 
-serial('a short key without a dashboard mask is not revealed', async t => {
-  const { started } = await signInWith(t, {
-    keys: [
-      { label: 'x', apiKey: 'abc' },
-      { label: 'y', apiKey: 'abd' }
-    ]
+serial(
+  'a key shorter than twelve characters is not revealed by its mask',
+  async t => {
+    const { started } = await signInWith(t, {
+      keys: [
+        { label: 'x', apiKey: 'abc' },
+        { label: 'eleven', apiKey: 'abcdefghijk' },
+        { label: 'twelve', apiKey: 'abcdefghijkl' }
+      ]
+    })
+
+    const choose = await pollUntil(started.data.sessionId, 'choose')
+
+    assert.deepEqual(choose.data.keys, [
+      { label: 'x', maskedKey: '…' },
+      { label: 'eleven', maskedKey: '…' },
+      { label: 'twelve', maskedKey: '…ijkl' }
+    ])
+  }
+)
+
+serial(
+  'malformed key entries are skipped and missing fields get defaults',
+  async t => {
+    const { started } = await signInWith(t, {
+      keys: [
+        null,
+        { label: 'numeric', apiKey: 42 },
+        { label: 'empty', apiKey: '' },
+        { apiKey: 'ml_unlabeled_secret', maskedKey: '' }
+      ]
+    })
+
+    const ready = await pollUntil(started.data.sessionId, 'ready')
+
+    assert.equal(ready.data.label, 'default')
+    assert.equal(ready.data.maskedKey, '…cret')
+    assert.equal(savedApiKey(), 'ml_unlabeled_secret')
+  }
+)
+
+serial('a keys response without a keys list means no keys', async t => {
+  const { started } = await signInWith(t, { keys: 'ml_not_a_list' })
+
+  const failed = await pollUntil(started.data.sessionId, 'never')
+
+  assert.equal(failed.error.reason, 'no_api_keys')
+  assert.equal(savedApiKey(), undefined)
+})
+
+serial('a key passed before the human signs in is ignored', async t => {
+  stubDashboard(t, () => jsonResponse({ keys: [PRODUCTION_KEY] }))
+  const started = await callLogin()
+
+  const polled = await callLogin({
+    sessionId: started.data.sessionId,
+    key: 'production'
   })
 
-  const choose = await pollUntil(started.data.sessionId, 'choose')
+  assert.equal(polled.data.state, 'open')
+  assert.equal(savedApiKey(), undefined)
+})
 
-  assert.deepEqual(choose.data.keys, [
-    { label: 'x', maskedKey: '…' },
-    { label: 'y', maskedKey: '…' }
-  ])
+serial('an unanswered choice expires and forgets the keys', async t => {
+  withConnectTimeout(t, 100)
+  const { started } = await signInWith(t, {
+    keys: [PRODUCTION_KEY, STAGING_KEY]
+  })
+  const { sessionId } = started.data
+  await pollUntil(sessionId, 'choose')
+
+  await sleep(150)
+  const expired = await callLogin({ sessionId })
+  const late = await callLogin({ sessionId, key: 'production' })
+
+  assert.deepEqual(expired.data, { sessionId, state: 'expired' })
+  assert.equal(late.data.state, 'expired')
+  assert.equal(savedApiKey(), undefined)
+})
+
+serial(
+  'a poll past the deadline expires the login before its timer fires',
+  async t => {
+    withConnectTimeout(t, 30)
+    const listenWithoutTimer = async () => ({ port: 1, close: () => {} })
+    const started = await login({ listen: listenWithoutTimer })
+
+    await sleep(50)
+    const polled = await login({ sessionId: started.sessionId })
+
+    assert.equal(polled.state, 'expired')
+  }
+)
+
+serial('a failed login stays failed past its deadline', async t => {
+  withConnectTimeout(t, 100)
+  const { started } = await signInWith(t, { keys: [] })
+  await pollUntil(started.data.sessionId, 'never')
+
+  await sleep(150)
+  const failed = await callLogin({ sessionId: started.data.sessionId })
+
+  assert.equal(failed.error.reason, 'no_api_keys')
+})
+
+serial(
+  'choosing a key with an unwritable config fails as config_write_failed',
+  async t => {
+    const { started } = await signInWith(t, {
+      keys: [PRODUCTION_KEY, STAGING_KEY]
+    })
+    const { sessionId } = started.data
+    await pollUntil(sessionId, 'choose')
+    const configDir = dirname(configFile())
+    mkdirSync(configDir, { recursive: true })
+    chmodSync(configDir, 0o500)
+    t.after(() => chmodSync(configDir, 0o700))
+
+    const picked = await callLogin({ sessionId, key: 'production' })
+    const polled = await callLogin({ sessionId })
+
+    assert.equal(picked.error.reason, 'config_write_failed')
+    assert.equal(picked.text.includes('ml_production'), false)
+    assert.equal(polled.error.reason, 'config_write_failed')
+  }
+)
+
+test('a pending login does not keep the process alive', () => {
+  const loginModule = fileURLToPath(
+    new URL('../src/dashboard-login.js', import.meta.url)
+  )
+  const child = spawnSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `import { login } from ${JSON.stringify(loginModule)}; await login()`
+    ],
+    {
+      env: { ...process.env, MICROLINK_CONNECT_TIMEOUT_MS: '60000' },
+      timeout: 10000
+    }
+  )
+
+  assert.equal(child.signal, null)
+  assert.equal(child.status, 0)
 })
 
 serial('an unknown login session explains how to recover', async t => {

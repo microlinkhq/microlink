@@ -53,14 +53,16 @@ function writeSavedApiKey (apiKey) {
   writeFileSync(configFile(), JSON.stringify({ apiKey }))
 }
 
-async function pollUntilCheckout (sessionId) {
+async function pollUntilState (sessionId, expectedState) {
   for (let attempt = 0; attempt < 50; attempt++) {
     const polled = await status({ sessionId })
-    if (polled.structuredContent?.data?.state === 'ready') return polled
+    if (polled.structuredContent?.data?.state === expectedState) return polled
     await new Promise(resolve => setTimeout(resolve, 5))
   }
-  throw new Error('checkout never reached ready')
+  throw new Error(`checkout never reached ${expectedState}`)
 }
+
+const pollUntilCheckout = sessionId => pollUntilState(sessionId, 'ready')
 
 function forgetSavedApiKey (t) {
   rmSync(configFile(), { force: true })
@@ -606,6 +608,37 @@ serial(
 
     assert.equal(unblocked.structuredContent.data.saved, true)
     assert.equal(savedApiKey(), 'ml_bought_ro')
+  }
+)
+
+serial(
+  'a checkout this server created saves only a ready, non-empty string key',
+  async t => {
+    forgetSavedApiKey(t)
+    const unusable = [
+      { state: 'paid', apiKey: 'ml_not_linked_yet' },
+      { state: 'ready', apiKey: '' },
+      { state: 'ready', apiKey: 42 }
+    ]
+    for (const body of unusable) {
+      stubFetch(t, async (_input, options) =>
+        options?.method === 'POST'
+          ? jsonResponse({
+            sessionId: 'cs_test_unusable',
+            checkoutUrl: 'https://checkout.stripe.com/c/pay/unusable'
+          })
+          : jsonResponse(body)
+      )
+      const created = await create({ planId: 'pro' })
+      const { sessionId, connectUrl } = created.structuredContent.data
+      await postConnect(connectUrl, { token: 'connect_secret' })
+
+      const polled = await pollUntilState(sessionId, body.state)
+
+      assert.equal(polled.structuredContent.data.saved, undefined, body.state)
+      assert.equal(savedApiKey(), undefined, JSON.stringify(body))
+      resetCheckoutHandshakes()
+    }
   }
 )
 
