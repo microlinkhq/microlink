@@ -15,12 +15,12 @@ const CONNECT_TOKEN = 'connect_secret'
 const ONLY_KEY = { label: 'default', maskedKey: 'ml_…aaaa', apiKey: 'ml_only' }
 const PRODUCTION_KEY = {
   label: 'production',
-  maskedKey: 'ml_…prod',
+  maskedKey: 'ml_pr…',
   apiKey: 'ml_production'
 }
 const STAGING_KEY = {
   label: 'staging',
-  maskedKey: 'ml_…stag',
+  maskedKey: 'ml_st…',
   apiKey: 'ml_staging'
 }
 
@@ -208,8 +208,8 @@ serial(
     const choose = await pollUntil(sessionId, 'choose')
     outputSchemas.login.parse(choose.data)
     assert.deepEqual(choose.data.keys, [
-      { label: 'production', maskedKey: 'ml_…prod' },
-      { label: 'staging', maskedKey: 'ml_…stag' }
+      { label: 'production', maskedKey: 'ml_pr…' },
+      { label: 'staging', maskedKey: 'ml_st…' }
     ])
     assert.equal(choose.text.includes('ml_production'), false)
     assert.equal(choose.text.includes('ml_staging'), false)
@@ -220,10 +220,39 @@ serial(
     assert.deepEqual(wrong.error.keys, choose.data.keys)
     assert.equal(wrong.text.includes('ml_staging'), false)
 
-    const picked = await callLogin({ sessionId, key: 'ml_…stag' })
+    const picked = await callLogin({ sessionId, key: 'ml_st…' })
     assert.equal(picked.data.state, 'ready')
     assert.equal(picked.data.label, 'staging')
     assert.equal(savedApiKey(), 'ml_staging')
+  }
+)
+
+serial(
+  'a key that matches several API keys is refused instead of saving the first',
+  async t => {
+    const { started } = await signInWith(t, {
+      keys: [
+        { label: 'primary', apiKey: 'ml_shared_prefix_one' },
+        { label: 'backup', apiKey: 'ml_shared_prefix_two' }
+      ]
+    })
+    const { sessionId } = started.data
+
+    const choose = await pollUntil(sessionId, 'choose')
+    assert.deepEqual(choose.data.keys, [
+      { label: 'primary', maskedKey: 'ml_sh…' },
+      { label: 'backup', maskedKey: 'ml_sh…' }
+    ])
+
+    const ambiguous = await callLogin({ sessionId, key: 'ml_sh…' })
+    assert.equal(ambiguous.error.reason, 'ambiguous_api_key')
+    assert.deepEqual(ambiguous.error.keys, choose.data.keys)
+    assert.equal(ambiguous.text.includes('ml_shared_prefix'), false)
+    assert.equal(savedApiKey(), undefined)
+
+    const picked = await callLogin({ sessionId, key: 'backup' })
+    assert.equal(picked.data.state, 'ready')
+    assert.equal(savedApiKey(), 'ml_shared_prefix_two')
   }
 )
 

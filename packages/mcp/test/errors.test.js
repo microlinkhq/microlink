@@ -337,6 +337,19 @@ test('an EAUTH for a key sent as an x-api-key header says to remove the header',
   assert.match(error.hint, /remove that header/)
 })
 
+test('an EAUTH for a key sent as an Authorization Bearer header says to remove the header', async t => {
+  const error = await eauthFromHandler(
+    t,
+    {},
+    {
+      requestInfo: { headers: { authorization: 'Bearer header_rejected_key' } }
+    }
+  )
+
+  assert.equal(error.code, 'EAUTH')
+  assert.match(error.hint, /remove that header/)
+})
+
 test('an EAUTH for a stdio key from the environment does not mention headers', async t => {
   const error = await eauthFromHandler(t, {}, {})
 
