@@ -716,6 +716,10 @@ serial(
       registered.microlink_get_checkout_session.description,
       /With `saved: false` .* follow `hint`, then poll again/
     )
+    assert.match(
+      registered.microlink_get_checkout_session.description,
+      /With no `saved` field .* call `microlink_login`/
+    )
     assert.equal(
       registered.microlink_create_checkout_session.annotations.readOnlyHint,
       false
