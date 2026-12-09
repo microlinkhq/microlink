@@ -26,7 +26,10 @@ function withoutApiKey (body) {
 
 function storeOnce (record, body) {
   if (record.saveResult == null && hasProvisionedKey(body)) {
-    const result = saveApiKey(body.apiKey)
+    const result = saveApiKey(body.apiKey, {
+      retry:
+        'Then poll this checkout again with the same `sessionId` to save the key.'
+    })
     if (result.saved) record.saveResult = result
     return result
   }

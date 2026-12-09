@@ -119,6 +119,21 @@ async function signInWith (t, keysBody) {
   return { requests, started }
 }
 
+test('microlink_login saves a key, so it is not annotated read-only', () => {
+  let annotations
+  signIn({
+    registerTool: (_name, config) => {
+      annotations = config.annotations
+    }
+  })
+
+  assert.deepEqual(annotations, {
+    readOnlyHint: false,
+    destructiveHint: false,
+    openWorldHint: true
+  })
+})
+
 serial(
   'microlink_login opens a dashboard Connect URL with no plan',
   async t => {
@@ -360,6 +375,8 @@ serial(
     assert.equal(failed.error.reason, 'config_write_failed')
     assert.match(failed.error.message, /EACCES/)
     assert.match(failed.error.hint, /microlink login/)
+    assert.match(failed.error.hint, /without arguments to start a new login/)
+    assert.doesNotMatch(failed.error.hint, /poll this checkout/)
     assert.equal(failed.text.includes('ml_only'), false)
   }
 )

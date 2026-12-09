@@ -1,6 +1,6 @@
 import { getCheckoutSession } from '../dashboard-client.js'
 import { getCheckoutSessionInputSchema } from '../schemas.js'
-import { register } from './register.js'
+import { NON_DESTRUCTIVE_WRITE_ANNOTATIONS, register } from './register.js'
 
 export function checkoutStatus (server) {
   register(
@@ -12,10 +12,13 @@ export function checkoutStatus (server) {
       'When `checkoutUrl` appears, give that to the human to pay; do not open or complete it.',
       'Keep polling until `ready`, or stop on `expired`.',
       '`paid` means payment succeeded while provisioning is still linking the API key.',
-      '`ready` means the key is provisioned: it is saved for this server (`saved: true`, `configPath`), and later tool calls use it without MICROLINK_API_KEY.',
+      '`ready` means the key is provisioned, and this poll saves it for this server.',
+      'With `saved: true` (and `configPath`) later tool calls use it without MICROLINK_API_KEY.',
+      'With `saved: false` (`reason: config_write_failed`) the key is not saved yet: follow `hint`, then poll again.',
       'The API key secret is never returned.'
     ].join(' '),
     getCheckoutSessionInputSchema,
-    (_client, input) => getCheckoutSession(input)
+    (_client, input) => getCheckoutSession(input),
+    NON_DESTRUCTIVE_WRITE_ANNOTATIONS
   )
 }

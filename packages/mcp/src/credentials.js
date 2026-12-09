@@ -7,7 +7,7 @@ export const storedApiKey = () => readApiKey()
 
 export const isApiKey = value => typeof value === 'string' && value !== ''
 
-export function saveApiKey (apiKey) {
+export function saveApiKey (apiKey, { retry }) {
   try {
     writeConfig({ apiKey })
     return { saved: true, configPath: configPathDisplay() }
@@ -17,7 +17,7 @@ export function saveApiKey (apiKey) {
       configPath: configPathDisplay(),
       reason: 'config_write_failed',
       message: `Could not save the API key: ${error.message}`,
-      hint: `Make ${configPathDisplay()} writable for this server, or run \`microlink login\` in a terminal on this machine. Retrying the same call does not help until then.`
+      hint: `Make ${configPathDisplay()} writable for this server, or run \`microlink login\` in a terminal on this machine. ${retry}`
     }
   }
 }

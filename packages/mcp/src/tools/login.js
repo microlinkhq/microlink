@@ -1,6 +1,6 @@
 import { login } from '../dashboard-login.js'
 import { loginInputSchema } from '../schemas.js'
-import { INTERACTIVE_ANNOTATIONS, register } from './register.js'
+import { NON_DESTRUCTIVE_WRITE_ANNOTATIONS, register } from './register.js'
 
 export function signIn (server) {
   register(
@@ -18,6 +18,6 @@ export function signIn (server) {
     ].join(' '),
     loginInputSchema,
     (_client, { sessionId, key }) => login({ sessionId, key }),
-    { ...INTERACTIVE_ANNOTATIONS, destructiveHint: false }
+    NON_DESTRUCTIVE_WRITE_ANNOTATIONS
   )
 }

@@ -31,7 +31,7 @@ const ERROR_GUIDANCE = {
   },
   EAUTH: {
     reason: 'invalid_api_key',
-    hint: `The API key was rejected. Get a valid one from the dashboard: ${LOGIN_STEPS}. Then repeat the same call without \`apiKey\`.`
+    hint: `The API key was rejected. Get a valid one from the dashboard: ${LOGIN_STEPS}. Then repeat the same call without \`apiKey\`. If the rejected key comes from an \`Authorization\` or \`x-api-key\` header in the MCP client config, remove that header first: it overrides the saved key.`
   }
 }
 

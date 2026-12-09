@@ -55,6 +55,11 @@ export const INTERACTIVE_ANNOTATIONS = {
   openWorldHint: true
 }
 
+export const NON_DESTRUCTIVE_WRITE_ANNOTATIONS = {
+  ...INTERACTIVE_ANNOTATIONS,
+  destructiveHint: false
+}
+
 // Human-friendly titles shown by MCP clients for each tool.
 const TITLES = {
   login: 'Sign in to Microlink',

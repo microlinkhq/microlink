@@ -137,7 +137,7 @@ URL-processing tools are thin wrappers over a [`microlink.io`](https://github.co
 - `microlink_login`: sign in at the dashboard and save an API key for this server. Give its `connectUrl` to the human on this machine, then poll with `sessionId` until `ready`. With several keys, `state` is `choose`: pass `key` (a `label` or `maskedKey`). The secret is never returned.
 - `microlink_list_plans`: list plans available to a new customer.
 - `microlink_create_checkout_session`: start paid Checkout for a `planId`. Give its `connectUrl` to the human on this machine. A free development key is [dashboard Sign up](https://dashboard.microlink.io/signup), not this tool.
-- `microlink_get_checkout_session`: poll until `checkoutUrl` appears (give that to the human to pay), then until `ready` or `expired`. On `ready` the new key is saved for this server (`saved: true`); the secret is never returned.
+- `microlink_get_checkout_session`: poll until `checkoutUrl` appears (give that to the human to pay), then until `ready` or `expired`. On `ready` the new key is saved for this server (`saved: true`); on `saved: false` (`reason: "config_write_failed"`) follow `hint` and poll again. The secret is never returned.
 - `microlink_docs`: canonical parameter docs for a product. Call this before a product tool whose parameters you do not know well.
 - `microlink_metadata`: normalized metadata extraction with include/exclude config.
 - `microlink_logo`: brand logo extraction.
@@ -158,7 +158,7 @@ URL-processing tools are thin wrappers over a [`microlink.io`](https://github.co
 
 - URL-processing tools return the library's **direct result** under `structuredContent.data` (and the same value as pretty-printed JSON text). For example `microlink_markdown` → `{ data: "# Title\n..." }`, `microlink_screenshot` → `{ data: { url, type, width, height, size } }`, `microlink_links` → `{ data: ["https://...", ...] }`. Onboarding tools return dashboard login and Checkout payloads under the same envelope. `microlink_docs` returns the product markdown string.
 - Every tool also declares an MCP `outputSchema` describing its `structuredContent.data`. URL-processing schemas mirror the TypeScript types shipped by the library (`Asset`, `Metadata`, `Embed`, `FunctionResult`, ...); onboarding schemas mirror the dashboard login and Checkout API; `docs` is a markdown string. Error results are exempt from output validation. Fields that can legitimately be absent are nullable (for example `logo` when no brand logo is detected, or `markdown` when the selector matches nothing).
-- Tools are annotated `readOnlyHint: true` when they only read remote state. `microlink_function` executes user-supplied code, `microlink_create_checkout_session` creates remote Checkout state, and `microlink_login` saves a key on this machine, so they are not annotated read-only.
+- Tools are annotated `readOnlyHint: true` when they only read remote state. `microlink_function` executes user-supplied code, `microlink_create_checkout_session` creates remote Checkout state, and `microlink_login` and `microlink_get_checkout_session` save a key on this machine, so they are not annotated read-only.
 - On failure the tool sets MCP `isError` and returns `{ error: { message, code?, status?, statusCode?, url?, more?, details? } }`, where `message` carries the specific cause reported by the API. An invalid key (`EAUTH`) includes `reason: "invalid_api_key"` and a `hint` to run `microlink_login`. Capability errors that retrying cannot fix (for example `EPROXYNEEDED` or `EINTEGRATION`) also include machine-readable `reason` (`upgrade_required`), `capability`, an `upgrade` object with the plan and pricing URL, and an agent-facing `hint` with the next step. A `429` includes `reason: "quota_exceeded"` and a `hint`: the keyless daily quota without an API key, or the quota on your key with one.
 
 Parameters that require a paid plan are labeled `PRO` in their own schema descriptions, mirroring the official Microlink docs.
@@ -553,7 +553,7 @@ Every tool also accepts an optional `apiKey` parameter. The key is resolved from
 
 The saved login ranks above `MICROLINK_API_KEY` on purpose: an env var in an MCP client config is set once and goes stale, while a login is the newest thing you did. Keep `MICROLINK_API_KEY` for headless setups that cannot open a browser.
 
-When a key is rejected (`EAUTH`), the error tells the assistant to run `microlink_login`.
+When a key is rejected (`EAUTH`), the error tells the assistant to run `microlink_login`, and to remove an `Authorization` or `x-api-key` header that would override the saved key.
 
 If an API key is present, requests are sent to `https://pro.microlink.io`; otherwise they go to `https://api.microlink.io` (free endpoint).
 

@@ -74,7 +74,9 @@ const listKeys = record =>
   record.keys.map(({ label, maskedKey }) => ({ label, maskedKey }))
 
 function save (record, key) {
-  const { saved, ...result } = saveApiKey(key.apiKey)
+  const { saved, ...result } = saveApiKey(key.apiKey, {
+    retry: `Then start over: ${START_OVER_HINT}`
+  })
   if (!saved) return fail(record, result)
   record.saved = {
     label: key.label,

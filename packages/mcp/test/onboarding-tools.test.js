@@ -578,6 +578,10 @@ serial(
     assert.equal(blocked.structuredContent.data.saved, false)
     assert.equal(blocked.structuredContent.data.reason, 'config_write_failed')
     assert.match(blocked.structuredContent.data.hint, /microlink login/)
+    assert.match(
+      blocked.structuredContent.data.hint,
+      /poll this checkout again with the same `sessionId`/
+    )
     assert.equal(blocked.content[0].text.includes('ml_bought_ro'), false)
 
     chmodSync(configDir, 0o700)
@@ -706,7 +710,11 @@ serial(
     assert.equal(registered.microlink_list_plans.annotations.readOnlyHint, true)
     assert.equal(
       registered.microlink_get_checkout_session.annotations.readOnlyHint,
-      true
+      false
+    )
+    assert.match(
+      registered.microlink_get_checkout_session.description,
+      /With `saved: false` .* follow `hint`, then poll again/
     )
     assert.equal(
       registered.microlink_create_checkout_session.annotations.readOnlyHint,

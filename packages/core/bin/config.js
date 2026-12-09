@@ -6,6 +6,8 @@ const {
   mkdirSync,
   readFileSync,
   writeFileSync,
+  renameSync,
+  rmSync,
   unlinkSync,
   chmodSync
 } = require('fs')
@@ -23,7 +25,7 @@ const configPathDisplay = () => {
 
 const readConfig = () => {
   try {
-    return JSON.parse(readFileSync(configPath(), 'utf8'))
+    return JSON.parse(readFileSync(configPath(), 'utf8')) ?? {}
   } catch {
     return {}
   }
@@ -31,8 +33,15 @@ const readConfig = () => {
 
 const writeConfig = data => {
   mkdirSync(configDir(), { recursive: true, mode: 0o700 })
-  writeFileSync(configPath(), JSON.stringify(data) + '\n', { mode: 0o600 })
-  chmodSync(configPath(), 0o600)
+  const pending = `${configPath()}.${process.pid}.tmp`
+  try {
+    writeFileSync(pending, JSON.stringify(data) + '\n', { mode: 0o600 })
+    chmodSync(pending, 0o600)
+    renameSync(pending, configPath())
+  } catch (error) {
+    rmSync(pending, { force: true })
+    throw error
+  }
 }
 
 const clearConfig = () => {

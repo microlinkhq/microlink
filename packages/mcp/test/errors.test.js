@@ -77,6 +77,7 @@ test('EAUTH sends the agent to the dashboard login, not to an env var', () => {
   assert.match(error.hint, /microlink_login/)
   assert.match(error.hint, /connectUrl/)
   assert.match(error.hint, /until `ready`/)
+  assert.match(error.hint, /`Authorization` or `x-api-key` header/)
   assert.doesNotMatch(error.hint, /MICROLINK_API_KEY/)
   assert.equal(error.capability, undefined)
   assert.equal(error.upgrade, undefined)
