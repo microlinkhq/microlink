@@ -57,6 +57,7 @@ export const INTERACTIVE_ANNOTATIONS = {
 
 // Human-friendly titles shown by MCP clients for each tool.
 const TITLES = {
+  login: 'Sign in to Microlink',
   list_plans: 'Plans',
   create_checkout_session: 'Create checkout session',
   get_checkout_session: 'Checkout session status',

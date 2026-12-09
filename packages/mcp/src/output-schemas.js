@@ -122,11 +122,29 @@ const checkoutStatusSchema = z
   .object({
     state: z.enum(['open', 'expired', 'paid', 'ready']),
     connectUrl: z.string().url().optional(),
-    checkoutUrl: z.string().url().optional()
+    checkoutUrl: z.string().url().optional(),
+    saved: z.boolean().optional(),
+    configPath: z.string().optional()
+  })
+  .catchall(z.unknown())
+
+const loginSchema = z
+  .object({
+    sessionId: z.string(),
+    state: z.enum(['open', 'choose', 'ready', 'expired']),
+    connectUrl: z.string().url().optional(),
+    expiresAt: z.number().optional(),
+    keys: z
+      .array(z.object({ label: z.string(), maskedKey: z.string() }))
+      .optional(),
+    label: z.string().optional(),
+    maskedKey: z.string().optional(),
+    configPath: z.string().optional()
   })
   .catchall(z.unknown())
 
 export const outputSchemas = {
+  login: loginSchema,
   list_plans: plansSchema,
   create_checkout_session: checkoutSessionSchema,
   get_checkout_session: checkoutStatusSchema,

@@ -11,6 +11,7 @@ import { html } from './html.js'
 import { images } from './images.js'
 import { lighthouse } from './lighthouse.js'
 import { links } from './links.js'
+import { signIn } from './login.js'
 import { logo } from './logo.js'
 import { markdown } from './markdown.js'
 import { plans } from './list-plans.js'
@@ -24,6 +25,7 @@ import { video } from './video.js'
 import { videos } from './videos.js'
 
 export function tools (server) {
+  signIn(server)
   plans(server)
   checkoutCreate(server)
   checkoutStatus(server)

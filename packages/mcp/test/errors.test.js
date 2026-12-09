@@ -57,6 +57,31 @@ test('EPROXYNEEDED explains the cause and how to continue', () => {
   assert.match(error.hint, /apiKey/)
 })
 
+test('EAUTH sends the agent to the dashboard login, not to an env var', () => {
+  const result = asErrorResult(
+    apiError({
+      statusCode: 403,
+      status: 'fail',
+      code: 'EAUTH',
+      message:
+        'Invalid API key. Make sure you are attaching your API key as `x-api-key` header.',
+      more: 'https://microlink.io/eauth'
+    })
+  )
+  const error = JSON.parse(result.content[0].text)
+
+  assert.equal(result.isError, true)
+  assert.equal(error.code, 'EAUTH')
+  assert.equal(error.statusCode, 403)
+  assert.equal(error.reason, 'invalid_api_key')
+  assert.match(error.hint, /microlink_login/)
+  assert.match(error.hint, /connectUrl/)
+  assert.match(error.hint, /until `ready`/)
+  assert.doesNotMatch(error.hint, /MICROLINK_API_KEY/)
+  assert.equal(error.capability, undefined)
+  assert.equal(error.upgrade, undefined)
+})
+
 test('EINTEGRATION points to the PRO plan requirement', () => {
   const result = asErrorResult(
     apiError({

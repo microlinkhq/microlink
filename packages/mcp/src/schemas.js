@@ -688,6 +688,29 @@ export const docsInputSchema = z
   })
   .strict()
 
+export const loginInputSchema = z
+  .object({
+    sessionId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        'Login id returned by a previous `microlink_login` call. Omit to start a new login.'
+      ),
+    key: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        'When `state` is `choose`: the `label` or `maskedKey` of the API key to save.'
+      )
+  })
+  .strict()
+  .refine(input => input.key == null || input.sessionId != null, {
+    message: '`key` needs the `sessionId` of the login that listed it.',
+    path: ['key']
+  })
+
 export const listPlansInputSchema = z.object({}).strict()
 
 export const createCheckoutSessionInputSchema = z

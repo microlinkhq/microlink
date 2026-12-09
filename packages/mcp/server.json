@@ -21,7 +21,7 @@
       "environmentVariables": [
         {
           "name": "MICROLINK_API_KEY",
-          "description": "Microlink API key. Required for search. Optional for other tools.",
+          "description": "Microlink API key. Optional: the microlink_login tool signs in at the dashboard and saves one. Used when no key is saved.",
           "isRequired": false,
           "isSecret": true
         }

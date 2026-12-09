@@ -53,7 +53,7 @@ const lines = [
     `Get an API key at ${colors.green}https://microlink.io/#pricing${colors.reset}`
   ),
   contentLine(
-    `${colors.gray}Tip:${colors.reset} set MICROLINK_API_KEY in your MCP server env.`
+    `${colors.gray}Tip:${colors.reset} ask your agent to run microlink_login to sign in.`
   ),
   borderLine()
 ]

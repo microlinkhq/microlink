@@ -91,6 +91,14 @@ test('published files include every bin entry', t => {
   )
 })
 
+test('exports the saved-credentials store shared with @microlink/mcp', async t => {
+  t.is(pkg.exports['./config'], './bin/config.js')
+  const stdout = await evalScript.esm(
+    "import { readApiKey, writeConfig, configPathDisplay } from 'microlink.io/config'; console.log([readApiKey, writeConfig, configPathDisplay].map(fn => typeof fn).join())"
+  )
+  t.is(stdout.trim(), 'function,function,function')
+})
+
 test('ships puppeteer-core types next to the package dts', async t => {
   t.is(pkg.exports['./src/puppeteer-core.d.ts'], './src/puppeteer-core.d.ts')
   const dts = await readFile(path.join(root, 'src/puppeteer-core.d.ts'), 'utf8')

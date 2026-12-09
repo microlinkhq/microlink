@@ -12,8 +12,8 @@ export function checkoutStatus (server) {
       'When `checkoutUrl` appears, give that to the human to pay; do not open or complete it.',
       'Keep polling until `ready`, or stop on `expired`.',
       '`paid` means payment succeeded while provisioning is still linking the API key.',
-      '`ready` means the key is provisioned.',
-      'These tools never return the API key secret; the human receives it via welcome email or the dashboard.'
+      '`ready` means the key is provisioned: it is saved for this server (`saved: true`, `configPath`), and later tool calls use it without MICROLINK_API_KEY.',
+      'The API key secret is never returned.'
     ].join(' '),
     getCheckoutSessionInputSchema,
     (_client, input) => getCheckoutSession(input)

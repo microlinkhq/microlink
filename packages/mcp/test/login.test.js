@@ -1,0 +1,449 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  chmodSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
+import { dirname, join } from 'node:path'
+
+import { resetLogins } from '../src/dashboard-login.js'
+import { resolveApiKey } from '../src/microlink-client.js'
+import { outputSchemas } from '../src/output-schemas.js'
+import { signIn } from '../src/tools/login.js'
+
+const CONNECT_TOKEN = 'connect_secret'
+const ONLY_KEY = { label: 'default', maskedKey: 'ml_…aaaa', apiKey: 'ml_only' }
+const PRODUCTION_KEY = {
+  label: 'production',
+  maskedKey: 'ml_…prod',
+  apiKey: 'ml_production'
+}
+const STAGING_KEY = {
+  label: 'staging',
+  maskedKey: 'ml_…stag',
+  apiKey: 'ml_staging'
+}
+
+const configFile = () =>
+  join(process.env.XDG_CONFIG_HOME, 'microlink', 'config.json')
+
+function savedApiKey () {
+  try {
+    return JSON.parse(readFileSync(configFile(), 'utf8')).apiKey
+  } catch {
+    return undefined
+  }
+}
+
+function writeSavedApiKey (apiKey) {
+  mkdirSync(dirname(configFile()), { recursive: true })
+  writeFileSync(configFile(), JSON.stringify({ apiKey }))
+}
+
+let tail = Promise.resolve()
+
+function serial (name, fn) {
+  test(name, async t => {
+    const previous = tail
+    let release
+    tail = new Promise(resolve => {
+      release = resolve
+    })
+    await previous
+    rmSync(configFile(), { force: true })
+    try {
+      await fn(t)
+    } finally {
+      resetLogins()
+      rmSync(configFile(), { force: true })
+      release()
+    }
+  })
+}
+
+const handler = captureTool(signIn).microlink_login
+
+function captureTool (registerTool) {
+  const handlers = {}
+  registerTool({
+    registerTool: (name, _config, toolHandler) => {
+      handlers[name] = toolHandler
+    }
+  })
+  return handlers
+}
+
+async function callLogin (input = {}) {
+  const result = await handler(input, {})
+  return {
+    result,
+    data: result.structuredContent?.data,
+    error: result.isError ? JSON.parse(result.content[0].text) : undefined,
+    text: result.content[0].text
+  }
+}
+
+function jsonResponse (body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' }
+  })
+}
+
+function stubDashboard (t, respond) {
+  const originalFetch = globalThis.fetch
+  const requests = []
+  t.after(() => {
+    globalThis.fetch = originalFetch
+  })
+  globalThis.fetch = async (input, options) => {
+    const url = String(input)
+    if (url.startsWith('http://127.0.0.1:')) { return originalFetch(input, options) }
+    requests.push({ url, options })
+    return respond(url, options)
+  }
+  return requests
+}
+
+function postConnect (connectUrl, body) {
+  const url = new URL(connectUrl)
+  return fetch(`http://127.0.0.1:${url.searchParams.get('port')}/`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: url.origin },
+    body: JSON.stringify({ state: url.searchParams.get('state'), ...body })
+  })
+}
+
+async function pollUntil (sessionId, expectedState) {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const polled = await callLogin({ sessionId })
+    if (polled.error || polled.data.state === expectedState) return polled
+    await new Promise(resolve => setTimeout(resolve, 5))
+  }
+  throw new Error(`login never reached ${expectedState}`)
+}
+
+async function signInWith (t, keysBody) {
+  const requests = stubDashboard(t, () => jsonResponse(keysBody))
+  const started = await callLogin()
+  const callback = await postConnect(started.data.connectUrl, {
+    token: CONNECT_TOKEN
+  })
+  assert.equal(callback.status, 204)
+  return { requests, started }
+}
+
+serial(
+  'microlink_login opens a dashboard Connect URL with no plan',
+  async t => {
+    const requests = stubDashboard(t, () => jsonResponse({}))
+
+    const { result, data } = await callLogin()
+
+    outputSchemas.login.parse(data)
+    assert.equal(result.isError, false)
+    assert.equal(requests.length, 0)
+    assert.match(data.sessionId, /^ln_/)
+    assert.equal(data.state, 'open')
+    const url = new URL(data.connectUrl)
+    assert.equal(url.origin, 'https://dashboard.microlink.io')
+    assert.equal(url.pathname, '/connect')
+    assert.match(url.searchParams.get('port'), /^[0-9]+$/)
+    assert.match(url.searchParams.get('state'), /^[0-9a-f]{32}$/)
+    assert.equal(url.searchParams.has('plan'), false)
+    assert.ok(data.expiresAt > Date.now() / 1000)
+
+    const polled = await callLogin({ sessionId: data.sessionId })
+    assert.equal(polled.data.state, 'open')
+    assert.equal(polled.data.connectUrl, data.connectUrl)
+  }
+)
+
+serial(
+  'a single key is fetched with the Connect token, saved, and never returned',
+  async t => {
+    const { requests, started } = await signInWith(t, { keys: [ONLY_KEY] })
+
+    const ready = await pollUntil(started.data.sessionId, 'ready')
+
+    outputSchemas.login.parse(ready.data)
+    assert.deepEqual(ready.data, {
+      sessionId: started.data.sessionId,
+      state: 'ready',
+      label: 'default',
+      maskedKey: 'ml_…aaaa',
+      configPath: configFile()
+    })
+    assert.equal(
+      requests[0].url,
+      'https://dashboard.microlink.io/api/v1/connect/keys'
+    )
+    assert.equal(
+      requests[0].options.headers.authorization,
+      `Bearer ${CONNECT_TOKEN}`
+    )
+    assert.equal(savedApiKey(), 'ml_only')
+    assert.equal(ready.text.includes('ml_only'), false)
+    assert.equal(ready.text.includes(CONNECT_TOKEN), false)
+  }
+)
+
+serial('the keys endpoint may answer a bare array', async t => {
+  const { started } = await signInWith(t, [ONLY_KEY])
+
+  await pollUntil(started.data.sessionId, 'ready')
+
+  assert.equal(savedApiKey(), 'ml_only')
+})
+
+serial(
+  'several keys wait for the human to choose one by label or maskedKey',
+  async t => {
+    const { started } = await signInWith(t, {
+      keys: [PRODUCTION_KEY, STAGING_KEY]
+    })
+    const { sessionId } = started.data
+
+    const choose = await pollUntil(sessionId, 'choose')
+    outputSchemas.login.parse(choose.data)
+    assert.deepEqual(choose.data.keys, [
+      { label: 'production', maskedKey: 'ml_…prod' },
+      { label: 'staging', maskedKey: 'ml_…stag' }
+    ])
+    assert.equal(choose.text.includes('ml_production'), false)
+    assert.equal(choose.text.includes('ml_staging'), false)
+    assert.equal(savedApiKey(), undefined)
+
+    const wrong = await callLogin({ sessionId, key: 'nope' })
+    assert.equal(wrong.error.reason, 'unknown_api_key')
+    assert.deepEqual(wrong.error.keys, choose.data.keys)
+    assert.equal(wrong.text.includes('ml_staging'), false)
+
+    const picked = await callLogin({ sessionId, key: 'ml_…stag' })
+    assert.equal(picked.data.state, 'ready')
+    assert.equal(picked.data.label, 'staging')
+    assert.equal(savedApiKey(), 'ml_staging')
+  }
+)
+
+serial(
+  'a key without a dashboard mask is masked to its last four characters',
+  async t => {
+    const { started } = await signInWith(t, {
+      keys: [{ label: 'raw', apiKey: 'ml_raw_secret_9z9z' }]
+    })
+
+    const ready = await pollUntil(started.data.sessionId, 'ready')
+
+    assert.equal(ready.data.maskedKey, '…9z9z')
+    assert.equal(ready.text.includes('ml_raw_secret'), false)
+  }
+)
+
+serial('an account without keys explains how to get one', async t => {
+  const { started } = await signInWith(t, { keys: [] })
+
+  const failed = await pollUntil(started.data.sessionId, 'never')
+
+  assert.equal(failed.result.isError, true)
+  assert.equal(failed.error.reason, 'no_api_keys')
+  assert.match(failed.error.hint, /signup/)
+  assert.match(failed.error.hint, /microlink_create_checkout_session/)
+  assert.equal(savedApiKey(), undefined)
+})
+
+serial('a rejected Connect token surfaces the dashboard error', async t => {
+  stubDashboard(t, () => jsonResponse({ error: 'Invalid token' }, 401))
+  const started = await callLogin()
+  await postConnect(started.data.connectUrl, { token: CONNECT_TOKEN })
+
+  const failed = await pollUntil(started.data.sessionId, 'never')
+
+  assert.equal(failed.error.message, 'Invalid token')
+  assert.equal(failed.error.statusCode, 401)
+  assert.match(failed.error.hint, /without arguments to start a new login/)
+  assert.equal(savedApiKey(), undefined)
+})
+
+serial('a network failure fetching keys tells the agent to retry', async t => {
+  stubDashboard(t, () => {
+    throw new TypeError('fetch failed')
+  })
+  const started = await callLogin()
+  await postConnect(started.data.connectUrl, { token: CONNECT_TOKEN })
+
+  const failed = await pollUntil(started.data.sessionId, 'never')
+
+  assert.equal(failed.error.message, 'fetch failed')
+  assert.equal(failed.error.reason, 'dashboard_request_failed')
+  assert.match(failed.error.hint, /^Check network access/)
+})
+
+serial('a second Connect callback is refused', async t => {
+  const { started } = await signInWith(t, { keys: [ONLY_KEY] })
+
+  const again = await postConnect(started.data.connectUrl, {
+    token: CONNECT_TOKEN
+  }).catch(error => error)
+
+  assert.ok(again instanceof Error || again.status === 409)
+})
+
+serial('an unanswered login expires and closes its listener', async t => {
+  withConnectTimeout(t, 30)
+  stubDashboard(t, () => jsonResponse({ keys: [ONLY_KEY] }))
+  const started = await callLogin()
+
+  await new Promise(resolve => setTimeout(resolve, 80))
+  const polled = await callLogin({ sessionId: started.data.sessionId })
+
+  assert.equal(polled.data.state, 'expired')
+  const late = await postConnect(started.data.connectUrl, {
+    token: CONNECT_TOKEN
+  }).catch(error => error)
+  assert.ok(late instanceof Error)
+  assert.equal(savedApiKey(), undefined)
+})
+
+function withConnectTimeout (t, ms) {
+  const previous = process.env.MICROLINK_CONNECT_TIMEOUT_MS
+  process.env.MICROLINK_CONNECT_TIMEOUT_MS = String(ms)
+  t.after(() => {
+    if (previous == null) delete process.env.MICROLINK_CONNECT_TIMEOUT_MS
+    else process.env.MICROLINK_CONNECT_TIMEOUT_MS = previous
+  })
+}
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+serial(
+  'a login past its deadline while fetching keys never reports expired and then saves',
+  async t => {
+    withConnectTimeout(t, 150)
+    let releaseKeys
+    stubDashboard(t, async () => {
+      await new Promise(resolve => {
+        releaseKeys = resolve
+      })
+      return jsonResponse({ keys: [ONLY_KEY] })
+    })
+    const started = await callLogin()
+    await postConnect(started.data.connectUrl, { token: CONNECT_TOKEN })
+    await sleep(200)
+
+    const inFlight = await callLogin({ sessionId: started.data.sessionId })
+    assert.equal(inFlight.data.state, 'open')
+
+    releaseKeys()
+    const ready = await pollUntil(started.data.sessionId, 'ready')
+    assert.equal(ready.data.state, 'ready')
+    assert.equal(savedApiKey(), 'ml_only')
+  }
+)
+
+serial('choosing a key gets its own window after a late approval', async t => {
+  withConnectTimeout(t, 200)
+  stubDashboard(t, () => jsonResponse({ keys: [PRODUCTION_KEY, STAGING_KEY] }))
+  const started = await callLogin()
+  await sleep(150)
+  await postConnect(started.data.connectUrl, { token: CONNECT_TOKEN })
+  const choose = await pollUntil(started.data.sessionId, 'choose')
+  assert.ok(choose.data.expiresAt >= started.data.expiresAt)
+
+  await sleep(100)
+  const picked = await callLogin({
+    sessionId: started.data.sessionId,
+    key: 'production'
+  })
+
+  assert.equal(picked.data.state, 'ready')
+  assert.equal(savedApiKey(), 'ml_production')
+})
+
+serial(
+  'an unwritable config fails the login as config_write_failed, not a network error',
+  async t => {
+    const configDir = dirname(configFile())
+    mkdirSync(configDir, { recursive: true })
+    chmodSync(configDir, 0o500)
+    t.after(() => chmodSync(configDir, 0o700))
+    const { started } = await signInWith(t, { keys: [ONLY_KEY] })
+
+    const failed = await pollUntil(started.data.sessionId, 'never')
+
+    assert.equal(failed.error.reason, 'config_write_failed')
+    assert.match(failed.error.message, /EACCES/)
+    assert.match(failed.error.hint, /microlink login/)
+    assert.equal(failed.text.includes('ml_only'), false)
+  }
+)
+
+serial('a short key without a dashboard mask is not revealed', async t => {
+  const { started } = await signInWith(t, {
+    keys: [
+      { label: 'x', apiKey: 'abc' },
+      { label: 'y', apiKey: 'abd' }
+    ]
+  })
+
+  const choose = await pollUntil(started.data.sessionId, 'choose')
+
+  assert.deepEqual(choose.data.keys, [
+    { label: 'x', maskedKey: '…' },
+    { label: 'y', maskedKey: '…' }
+  ])
+})
+
+serial('an unknown login session explains how to recover', async t => {
+  stubDashboard(t, () => jsonResponse({}))
+
+  const { error } = await callLogin({ sessionId: 'ln_missing' })
+
+  assert.equal(error.reason, 'unknown_login_session')
+  assert.match(error.hint, /without arguments/)
+})
+
+serial('key without sessionId fails input validation', async t => {
+  stubDashboard(t, () => jsonResponse({}))
+
+  const { error } = await callLogin({ key: 'production' })
+
+  assert.equal(error.message, 'Input validation failed.')
+  assert.deepEqual(error.issues[0].path, ['key'])
+})
+
+serial(
+  'a dashboard login beats a stale MICROLINK_API_KEY on the next tool call',
+  async t => {
+    const previous = process.env.MICROLINK_API_KEY
+    process.env.MICROLINK_API_KEY = 'stale123'
+    t.after(() => {
+      if (previous == null) delete process.env.MICROLINK_API_KEY
+      else process.env.MICROLINK_API_KEY = previous
+    })
+
+    assert.equal(resolveApiKey(), 'stale123')
+
+    const { started } = await signInWith(t, { keys: [ONLY_KEY] })
+    await pollUntil(started.data.sessionId, 'ready')
+
+    assert.equal(resolveApiKey(), 'ml_only')
+    assert.equal(resolveApiKey(undefined, 'header_key'), 'header_key')
+    assert.equal(resolveApiKey('input_key', 'header_key'), 'input_key')
+  }
+)
+
+serial('a key saved by `microlink login` is used without any env', async t => {
+  const previous = process.env.MICROLINK_API_KEY
+  delete process.env.MICROLINK_API_KEY
+  t.after(() => {
+    if (previous != null) process.env.MICROLINK_API_KEY = previous
+  })
+
+  assert.equal(resolveApiKey(), undefined)
+  writeSavedApiKey('ml_from_cli')
+  assert.equal(resolveApiKey(), 'ml_from_cli')
+})

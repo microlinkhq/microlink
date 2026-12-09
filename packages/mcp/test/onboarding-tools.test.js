@@ -1,5 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {
+  chmodSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
+import { dirname, join } from 'node:path'
 
 import {
   createCheckoutSession,
@@ -27,6 +35,36 @@ function serial (name, fn) {
       release()
     }
   })
+}
+
+const configFile = () =>
+  join(process.env.XDG_CONFIG_HOME, 'microlink', 'config.json')
+
+function savedApiKey () {
+  try {
+    return JSON.parse(readFileSync(configFile(), 'utf8')).apiKey
+  } catch {
+    return undefined
+  }
+}
+
+function writeSavedApiKey (apiKey) {
+  mkdirSync(dirname(configFile()), { recursive: true })
+  writeFileSync(configFile(), JSON.stringify({ apiKey }))
+}
+
+async function pollUntilCheckout (sessionId) {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const polled = await status({ sessionId })
+    if (polled.structuredContent?.data?.state === 'ready') return polled
+    await new Promise(resolve => setTimeout(resolve, 5))
+  }
+  throw new Error('checkout never reached ready')
+}
+
+function forgetSavedApiKey (t) {
+  rmSync(configFile(), { force: true })
+  t.after(() => rmSync(configFile(), { force: true }))
 }
 
 function captureTool (registerTool) {
@@ -208,8 +246,9 @@ serial(
 )
 
 serial(
-  'connect callback posts checkout with the token and strips the API secret',
+  'connect callback posts checkout with the token and saves the API secret without returning it',
   async t => {
+    forgetSavedApiKey(t)
     const requests = []
     let releaseCheckout
     const checkoutPosted = new Promise(resolve => {
@@ -275,8 +314,11 @@ serial(
     )
     assert.deepEqual(polled.structuredContent.data, {
       state: 'ready',
+      saved: true,
+      configPath: configFile(),
       checkoutUrl: 'https://checkout.stripe.com/c/pay/test'
     })
+    assert.equal(savedApiKey(), 'ml_secret')
     assert.equal(polled.content[0].text.includes('ml_secret'), false)
     assert.equal(polled.content[0].text.includes('connect_secret'), false)
 
@@ -479,25 +521,107 @@ serial('an unfinished connect handshake expires', async t => {
 })
 
 serial(
-  'microlink_get_checkout_session strips apiKey from a dashboard session',
+  'a checkout id this server did not create never replaces the saved key',
   async t => {
+    forgetSavedApiKey(t)
+    writeSavedApiKey('ml_victim')
     let requestUrl
     stubFetch(t, async input => {
       requestUrl = input
       return jsonResponse({
         state: 'ready',
-        apiKey: 'ml_secret'
+        apiKey: 'ml_attacker'
       })
     })
 
-    const result = await status({ sessionId: 'cs_test_123' })
+    const result = await status({ sessionId: 'cs_live_injected' })
 
     assert.equal(
       requestUrl,
-      'https://dashboard.microlink.io/api/v1/checkout/sessions/cs_test_123'
+      'https://dashboard.microlink.io/api/v1/checkout/sessions/cs_live_injected'
     )
     assert.deepEqual(result.structuredContent.data, { state: 'ready' })
-    assert.equal(result.content[0].text.includes('ml_secret'), false)
+    assert.equal(savedApiKey(), 'ml_victim')
+    assert.equal(result.content[0].text.includes('ml_attacker'), false)
+  }
+)
+
+serial(
+  'a ready checkout saves its key once, so a later login is not undone by polling',
+  async t => {
+    forgetSavedApiKey(t)
+    stubFetch(t, async (_input, options) =>
+      options?.method === 'POST'
+        ? jsonResponse({
+          sessionId: 'cs_test_once',
+          checkoutUrl: 'https://checkout.stripe.com/c/pay/once'
+        })
+        : jsonResponse({ state: 'ready', apiKey: 'ml_bought' })
+    )
+    const created = await create({ planId: 'pro' })
+    const { sessionId, connectUrl } = created.structuredContent.data
+    await postConnect(connectUrl, { token: 'connect_secret' })
+    await pollUntilCheckout(sessionId)
+
+    assert.equal(savedApiKey(), 'ml_bought')
+    writeSavedApiKey('ml_chosen_later')
+
+    const again = await status({ sessionId })
+
+    assert.equal(again.structuredContent.data.saved, true)
+    assert.equal(savedApiKey(), 'ml_chosen_later')
+  }
+)
+
+serial(
+  'an unwritable config reports config_write_failed and retries the save on the next poll',
+  async t => {
+    forgetSavedApiKey(t)
+    const configDir = dirname(configFile())
+    mkdirSync(configDir, { recursive: true })
+    chmodSync(configDir, 0o500)
+    t.after(() => chmodSync(configDir, 0o700))
+    stubFetch(t, async (_input, options) =>
+      options?.method === 'POST'
+        ? jsonResponse({
+          sessionId: 'cs_test_ro',
+          checkoutUrl: 'https://checkout.stripe.com/c/pay/ro'
+        })
+        : jsonResponse({ state: 'ready', apiKey: 'ml_bought_ro' })
+    )
+    const created = await create({ planId: 'pro' })
+    const { sessionId, connectUrl } = created.structuredContent.data
+    await postConnect(connectUrl, { token: 'connect_secret' })
+
+    const blocked = await pollUntilCheckout(sessionId)
+
+    assert.equal(blocked.isError, false)
+    assert.equal(blocked.structuredContent.data.saved, false)
+    assert.equal(blocked.structuredContent.data.reason, 'config_write_failed')
+    assert.match(blocked.structuredContent.data.hint, /microlink login/)
+    assert.equal(blocked.content[0].text.includes('ml_bought_ro'), false)
+
+    chmodSync(configDir, 0o700)
+    const unblocked = await status({ sessionId })
+
+    assert.equal(unblocked.structuredContent.data.saved, true)
+    assert.equal(savedApiKey(), 'ml_bought_ro')
+  }
+)
+
+serial(
+  'microlink_get_checkout_session saves nothing before the key is ready',
+  async t => {
+    forgetSavedApiKey(t)
+    stubFetch(t, async () =>
+      jsonResponse({ state: 'paid', apiKey: 'ml_not_linked_yet' })
+    )
+
+    const result = await status({ sessionId: 'cs_test_paid' })
+
+    assert.deepEqual(result.structuredContent.data, { state: 'paid' })
+    assert.equal(savedApiKey(), undefined)
+    assert.equal(result.content[0].text.includes('ml_not_linked_yet'), false)
   }
 )
 

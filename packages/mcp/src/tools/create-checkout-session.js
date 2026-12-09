@@ -15,7 +15,7 @@ export function checkoutCreate (server) {
       'Then poll `microlink_get_checkout_session` with `sessionId`. When `checkoutUrl` appears, give that to the human to pay; do not open or complete it.',
       'Keep polling until `state` is `ready` (or stop on `expired`).',
       'Reuse the returned `idempotencyKey` when retrying this logical call. `email` is not accepted.',
-      'These tools never return the API key secret; the human receives it via welcome email or the dashboard.'
+      'When the session is `ready`, `microlink_get_checkout_session` saves the new API key for this server (and the `microlink` CLI); the secret is never returned.'
     ].join(' '),
     createCheckoutSessionInputSchema,
     (_client, input) => createCheckoutSession(input),
