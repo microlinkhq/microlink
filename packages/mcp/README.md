@@ -137,7 +137,7 @@ URL-processing tools are thin wrappers over a [`microlink.io`](https://github.co
 - `microlink_login`: sign in at the dashboard and save an API key for this server. Give its `connectUrl` to the human on this machine, then poll with `sessionId` until `ready`. With several keys, `state` is `choose`: pass `key` (a `label` or `maskedKey`). The secret is never returned.
 - `microlink_list_plans`: list plans available to a new customer.
 - `microlink_create_checkout_session`: start paid Checkout for a `planId`. Give its `connectUrl` to the human on this machine. A free development key is [dashboard Sign up](https://dashboard.microlink.io/signup), not this tool.
-- `microlink_get_checkout_session`: poll until `checkoutUrl` appears (give that to the human to pay), then until `ready` or `expired`. On `ready` the new key is saved for this server (`saved: true`); on `saved: false` (`reason: "config_write_failed"`) follow `hint` and poll again. The secret is never returned.
+- `microlink_get_checkout_session`: poll until `checkoutUrl` appears (give that to the human to pay), then until `ready` or `expired`. For a session this server created (`hs_…`), `ready` saves the new key for this server (`saved: true`); a raw Stripe checkout id can report `ready` but saves nothing. On `saved: false` (`reason: "config_write_failed"`) follow `hint` and poll again. The secret is never returned.
 - `microlink_docs`: canonical parameter docs for a product. Call this before a product tool whose parameters you do not know well.
 - `microlink_metadata`: normalized metadata extraction with include/exclude config.
 - `microlink_logo`: brand logo extraction.
@@ -541,7 +541,7 @@ API keys come from the [Microlink dashboard](https://dashboard.microlink.io). Th
 - **Sign in.** The assistant calls `microlink_login`, you open the `connectUrl` it gives you and approve. The key is saved to `~/.config/microlink/config.json` (or `$XDG_CONFIG_HOME/microlink/config.json`).
 - **Buy a plan.** `microlink_create_checkout_session` and `microlink_get_checkout_session` save the new key to the same file once checkout is `ready`.
 
-That file is shared with the `microlink` CLI, so `microlink login` or `microlink buy` in a terminal also signs the MCP server in, and `microlink logout` signs it out. The file is read on every call, so a new login applies at once, with no restart. The secret is never returned in a tool result.
+That file is shared with the `microlink` CLI, so `microlink login` or `microlink buy` in a terminal also signs the MCP server in, and `microlink logout` removes that saved login (a key from `apiKey`, a request header, or `MICROLINK_API_KEY` still authenticates later calls). The file is read on every call, so a new login applies at once, with no restart. The secret is never returned in a tool result.
 
 Every tool also accepts an optional `apiKey` parameter. The key is resolved from these sources in order of priority:
 

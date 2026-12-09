@@ -478,6 +478,29 @@ serial(
   }
 )
 
+serial(
+  'a Connect callback that finishes after the deadline is refused',
+  async t => {
+    withConnectTimeout(t, 30)
+    let deliverToken
+    const listenWithoutTimer = async ({ onToken }) => {
+      deliverToken = onToken
+      return { port: 1, close: () => {} }
+    }
+    stubDashboard(t, () => jsonResponse({ keys: [ONLY_KEY] }))
+    const started = await login({ listen: listenWithoutTimer })
+
+    await sleep(50)
+    const accepted = deliverToken({ token: CONNECT_TOKEN })
+    await sleep(20)
+    const polled = await login({ sessionId: started.sessionId })
+
+    assert.equal(accepted, false)
+    assert.equal(polled.state, 'expired')
+    assert.equal(savedApiKey(), undefined)
+  }
+)
+
 serial('a failed login stays failed past its deadline', async t => {
   withConnectTimeout(t, 100)
   const { started } = await signInWith(t, { keys: [] })

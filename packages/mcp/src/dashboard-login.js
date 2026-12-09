@@ -118,8 +118,13 @@ async function receiveToken (record, token) {
   record.phase = 'choose'
 }
 
+const EXPIRING_PHASES = new Set(['waiting', 'choose'])
+
+const isPastDeadline = record =>
+  EXPIRING_PHASES.has(record.phase) && Date.now() >= record.deadline
+
 function acceptConnect (record, body) {
-  if (record.phase !== 'waiting') return false
+  if (record.phase !== 'waiting' || isPastDeadline(record)) return false
   record.phase = 'authorizing'
   receiveToken(record, body.token)
   return true
@@ -130,11 +135,6 @@ function expire (record) {
   record.keys = []
   record.phase = 'expired'
 }
-
-const EXPIRING_PHASES = new Set(['waiting', 'choose'])
-
-const isPastDeadline = record =>
-  EXPIRING_PHASES.has(record.phase) && Date.now() >= record.deadline
 
 async function startLogin (listen) {
   const timeoutMs = connectTimeoutMs()
