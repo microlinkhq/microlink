@@ -553,7 +553,7 @@ Every tool also accepts an optional `apiKey` parameter. The key is resolved from
 
 The saved login ranks above `MICROLINK_API_KEY` on purpose: an env var in an MCP client config is set once and goes stale, while a login is the newest thing you did. Keep `MICROLINK_API_KEY` for headless setups that cannot open a browser.
 
-When a key is rejected (`EAUTH`), the error tells the assistant to run `microlink_login`, and to remove an `Authorization` or `x-api-key` header that would override the saved key.
+When a key is rejected (`EAUTH`), the error tells the assistant to run `microlink_login`, and, only when the rejected key came from an `Authorization` or `x-api-key` header, to remove that header first, since it overrides the saved key.
 
 If an API key is present, requests are sent to `https://pro.microlink.io`; otherwise they go to `https://api.microlink.io` (free endpoint).
 

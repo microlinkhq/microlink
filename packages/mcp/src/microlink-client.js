@@ -10,6 +10,9 @@ const UPGRADE_URL = 'https://microlink.io/#pricing'
 const LOGIN_STEPS =
   'call `microlink_login` without arguments, give its `connectUrl` to the human to sign in at the dashboard, and poll it with `sessionId` until `ready`'
 
+const REMOVE_HEADER_STEP =
+  'It came from the `Authorization` or `x-api-key` header in the MCP client config, which overrides the saved key: remove that header first.'
+
 const FREE_QUOTA_EXCEEDED_HINT = `Free daily quota reached (${KEYLESS_REQUESTS_PER_DAY} requests/day). A free API key gives ${FREE_PLAN_REQUESTS_PER_DAY} requests/day; get one, or a paid plan, at ${UPGRADE_URL}.`
 
 const API_KEY_QUOTA_EXCEEDED_HINT = `Rate limit reached on your API key. Too many concurrent requests clear in a second: wait a second and retry once. If it fails again, the quota on your key is spent: wait for the reset or upgrade at ${UPGRADE_URL}.`
@@ -31,7 +34,15 @@ const ERROR_GUIDANCE = {
   },
   EAUTH: {
     reason: 'invalid_api_key',
-    hint: `The API key was rejected. Get a valid one from the dashboard: ${LOGIN_STEPS}. Then repeat the same call without \`apiKey\`. If the rejected key comes from an \`Authorization\` or \`x-api-key\` header in the MCP client config, remove that header first: it overrides the saved key.`
+    hint: ({ keyFromHeader }) =>
+      [
+        'The API key was rejected.',
+        keyFromHeader && REMOVE_HEADER_STEP,
+        `Get a valid one from the dashboard: ${LOGIN_STEPS}.`,
+        'Then repeat the same call without `apiKey`.'
+      ]
+        .filter(Boolean)
+        .join(' ')
   }
 }
 
@@ -81,7 +92,8 @@ export function asToolResult (value) {
 // auxiliary strings in `data`.
 const GENERIC_API_MESSAGE = 'The request has been not processed.'
 
-function toErrorPayload (error, { hasApiKey = false } = {}) {
+function toErrorPayload (error, context = {}) {
+  const { hasApiKey = false } = context
   const isMql = error instanceof MicrolinkError
   const statusCode = isMql ? error.statusCode : undefined
   const description = isMql ? error.description : undefined
@@ -117,7 +129,10 @@ function toErrorPayload (error, { hasApiKey = false } = {}) {
   const guidance = isMql && ERROR_GUIDANCE[error.code]
   if (guidance) {
     payload.reason = guidance.reason
-    payload.hint = guidance.hint
+    payload.hint =
+      typeof guidance.hint === 'function'
+        ? guidance.hint(context)
+        : guidance.hint
     if (guidance.capability) {
       payload.capability = guidance.capability
       payload.upgrade = { plan: 'pro', url: UPGRADE_URL }

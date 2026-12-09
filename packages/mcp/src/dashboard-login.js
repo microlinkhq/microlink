@@ -48,6 +48,16 @@ function unknownKeyError (record, key) {
   })
 }
 
+function ambiguousKeyError (record, key) {
+  return new DashboardApiError({
+    message: `More than one API key matches \`${key}\` on this account.`,
+    reason: 'ambiguous_api_key',
+    statusCode: 400,
+    keys: listKeys(record),
+    hint: 'Ask the human which key, then retry with `sessionId` and a `key` equal to a listed `label` or `maskedKey` that only one key has.'
+  })
+}
+
 function asKey (entry) {
   return {
     label: typeof entry.label === 'string' ? entry.label : 'default',
@@ -165,11 +175,12 @@ async function startLogin (listen) {
 }
 
 function chooseKey (record, key) {
-  const match = record.keys.find(
+  const matches = record.keys.filter(
     entry => entry.label === key || entry.maskedKey === key
   )
-  if (match == null) throw unknownKeyError(record, key)
-  save(record, match)
+  if (matches.length === 0) throw unknownKeyError(record, key)
+  if (matches.length > 1) throw ambiguousKeyError(record, key)
+  save(record, matches[0])
 }
 
 function present (record) {
