@@ -448,22 +448,25 @@ serial('a key passed before the human signs in is ignored', async t => {
   assert.equal(savedApiKey(), undefined)
 })
 
-serial('an unanswered choice expires and forgets the keys', async t => {
-  withConnectTimeout(t, 100)
-  const { started } = await signInWith(t, {
-    keys: [PRODUCTION_KEY, STAGING_KEY]
-  })
-  const { sessionId } = started.data
-  await pollUntil(sessionId, 'choose')
+serial(
+  'an unanswered choice expires and a late pick saves nothing',
+  async t => {
+    withConnectTimeout(t, 100)
+    const { started } = await signInWith(t, {
+      keys: [PRODUCTION_KEY, STAGING_KEY]
+    })
+    const { sessionId } = started.data
+    await pollUntil(sessionId, 'choose')
 
-  await sleep(150)
-  const expired = await callLogin({ sessionId })
-  const late = await callLogin({ sessionId, key: 'production' })
+    await sleep(150)
+    const expired = await callLogin({ sessionId })
+    const late = await callLogin({ sessionId, key: 'production' })
 
-  assert.deepEqual(expired.data, { sessionId, state: 'expired' })
-  assert.equal(late.data.state, 'expired')
-  assert.equal(savedApiKey(), undefined)
-})
+    assert.deepEqual(expired.data, { sessionId, state: 'expired' })
+    assert.equal(late.data.state, 'expired')
+    assert.equal(savedApiKey(), undefined)
+  }
+)
 
 serial(
   'a poll past the deadline expires the login before its timer fires',
