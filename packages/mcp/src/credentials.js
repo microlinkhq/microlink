@@ -5,6 +5,8 @@ const MIN_MASKABLE_LENGTH = VISIBLE_SUFFIX_LENGTH * 3
 
 export const storedApiKey = () => readApiKey()
 
+export const isApiKey = value => typeof value === 'string' && value !== ''
+
 export function saveApiKey (apiKey) {
   try {
     writeConfig({ apiKey })

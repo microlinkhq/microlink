@@ -1,13 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  chmodSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs'
-import { dirname, join } from 'node:path'
+import { chmodSync, mkdirSync, rmSync } from 'node:fs'
+import { dirname } from 'node:path'
 
 import {
   createCheckoutSession,
@@ -17,6 +11,7 @@ import { outputSchemas } from '../src/output-schemas.js'
 import { checkoutCreate } from '../src/tools/create-checkout-session.js'
 import { checkoutStatus } from '../src/tools/get-checkout-session.js'
 import { plans } from '../src/tools/list-plans.js'
+import { configFile, savedApiKey, writeSavedApiKey } from './saved-config.js'
 
 let tail = Promise.resolve()
 
@@ -37,22 +32,6 @@ function serial (name, fn) {
   })
 }
 
-const configFile = () =>
-  join(process.env.XDG_CONFIG_HOME, 'microlink', 'config.json')
-
-function savedApiKey () {
-  try {
-    return JSON.parse(readFileSync(configFile(), 'utf8')).apiKey
-  } catch {
-    return undefined
-  }
-}
-
-function writeSavedApiKey (apiKey) {
-  mkdirSync(dirname(configFile()), { recursive: true })
-  writeFileSync(configFile(), JSON.stringify({ apiKey }))
-}
-
 async function pollUntilState (sessionId, expectedState) {
   for (let attempt = 0; attempt < 50; attempt++) {
     const polled = await status({ sessionId })
@@ -61,8 +40,6 @@ async function pollUntilState (sessionId, expectedState) {
   }
   throw new Error(`checkout never reached ${expectedState}`)
 }
-
-const pollUntilCheckout = sessionId => pollUntilState(sessionId, 'ready')
 
 function forgetSavedApiKey (t) {
   rmSync(configFile(), { force: true })
@@ -563,7 +540,7 @@ serial(
     const created = await create({ planId: 'pro' })
     const { sessionId, connectUrl } = created.structuredContent.data
     await postConnect(connectUrl, { token: 'connect_secret' })
-    await pollUntilCheckout(sessionId)
+    await pollUntilState(sessionId, 'ready')
 
     assert.equal(savedApiKey(), 'ml_bought')
     writeSavedApiKey('ml_chosen_later')
@@ -595,7 +572,7 @@ serial(
     const { sessionId, connectUrl } = created.structuredContent.data
     await postConnect(connectUrl, { token: 'connect_secret' })
 
-    const blocked = await pollUntilCheckout(sessionId)
+    const blocked = await pollUntilState(sessionId, 'ready')
 
     assert.equal(blocked.isError, false)
     assert.equal(blocked.structuredContent.data.saved, false)

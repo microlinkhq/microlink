@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 
 import { listenForConnect } from './checkout-handshake.js'
-import { saveApiKey } from './credentials.js'
+import { isApiKey, saveApiKey } from './credentials.js'
 import {
   DashboardApiError,
   connectTimeoutMs,
@@ -15,11 +15,7 @@ function isRecord (value) {
 }
 
 function hasProvisionedKey (body) {
-  return (
-    body.state === 'ready' &&
-    typeof body.apiKey === 'string' &&
-    body.apiKey !== ''
-  )
+  return body.state === 'ready' && isApiKey(body.apiKey)
 }
 
 function withoutApiKey (body) {

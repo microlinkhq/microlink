@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 
 import { listenForConnect } from './checkout-handshake.js'
-import { maskApiKey, saveApiKey } from './credentials.js'
+import { isApiKey, maskApiKey, saveApiKey } from './credentials.js'
 import {
   DashboardApiError,
   connectTimeoutMs,
@@ -59,8 +59,7 @@ function asKey (entry) {
   }
 }
 
-const hasSecret = entry =>
-  entry != null && typeof entry.apiKey === 'string' && entry.apiKey !== ''
+const hasSecret = entry => entry != null && isApiKey(entry.apiKey)
 
 async function fetchKeys (token) {
   const body = await request('/api/v1/connect/keys', {
@@ -199,7 +198,6 @@ function pollLogin (sessionId, key) {
   const record = logins.get(sessionId)
   if (record == null) throw unknownLogin(sessionId)
   if (isPastDeadline(record)) expire(record)
-  if (record.phase === 'error') throw new DashboardApiError(record.error)
   if (record.phase === 'choose' && key != null) chooseKey(record, key)
   if (record.phase === 'error') throw new DashboardApiError(record.error)
   return present(record)

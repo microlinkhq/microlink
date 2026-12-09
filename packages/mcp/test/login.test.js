@@ -1,20 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  chmodSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { dirname, join } from 'node:path'
+import { chmodSync, mkdirSync, rmSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { login, resetLogins } from '../src/dashboard-login.js'
 import { resolveApiKey } from '../src/microlink-client.js'
 import { outputSchemas } from '../src/output-schemas.js'
 import { signIn } from '../src/tools/login.js'
+import { configFile, savedApiKey, writeSavedApiKey } from './saved-config.js'
 
 const CONNECT_TOKEN = 'connect_secret'
 const ONLY_KEY = { label: 'default', maskedKey: 'ml_…aaaa', apiKey: 'ml_only' }
@@ -27,22 +22,6 @@ const STAGING_KEY = {
   label: 'staging',
   maskedKey: 'ml_…stag',
   apiKey: 'ml_staging'
-}
-
-const configFile = () =>
-  join(process.env.XDG_CONFIG_HOME, 'microlink', 'config.json')
-
-function savedApiKey () {
-  try {
-    return JSON.parse(readFileSync(configFile(), 'utf8')).apiKey
-  } catch {
-    return undefined
-  }
-}
-
-function writeSavedApiKey (apiKey) {
-  mkdirSync(dirname(configFile()), { recursive: true })
-  writeFileSync(configFile(), JSON.stringify({ apiKey }))
 }
 
 let tail = Promise.resolve()
