@@ -228,7 +228,7 @@ serial(
 )
 
 serial(
-  'a key without a dashboard mask is masked to its last four characters',
+  'a key without a dashboard mask is masked like the dashboard, by its first five characters',
   async t => {
     const { started } = await signInWith(t, {
       keys: [{ label: 'raw', apiKey: 'ml_raw_secret_9z9z' }]
@@ -236,7 +236,7 @@ serial(
 
     const ready = await pollUntil(started.data.sessionId, 'ready')
 
-    assert.equal(ready.data.maskedKey, '…9z9z')
+    assert.equal(ready.data.maskedKey, 'ml_ra…')
     assert.equal(ready.text.includes('ml_raw_secret'), false)
   }
 )
@@ -382,13 +382,13 @@ serial(
 )
 
 serial(
-  'a key shorter than twelve characters is not revealed by its mask',
+  'a key shorter than fifteen characters is not revealed by its mask',
   async t => {
     const { started } = await signInWith(t, {
       keys: [
         { label: 'x', apiKey: 'abc' },
-        { label: 'eleven', apiKey: 'abcdefghijk' },
-        { label: 'twelve', apiKey: 'abcdefghijkl' }
+        { label: 'fourteen', apiKey: 'abcdefghijklmn' },
+        { label: 'fifteen', apiKey: 'abcdefghijklmno' }
       ]
     })
 
@@ -396,8 +396,8 @@ serial(
 
     assert.deepEqual(choose.data.keys, [
       { label: 'x', maskedKey: '…' },
-      { label: 'eleven', maskedKey: '…' },
-      { label: 'twelve', maskedKey: '…ijkl' }
+      { label: 'fourteen', maskedKey: '…' },
+      { label: 'fifteen', maskedKey: 'abcde…' }
     ])
   }
 )
@@ -417,7 +417,7 @@ serial(
     const ready = await pollUntil(started.data.sessionId, 'ready')
 
     assert.equal(ready.data.label, 'default')
-    assert.equal(ready.data.maskedKey, '…cret')
+    assert.equal(ready.data.maskedKey, 'ml_un…')
     assert.equal(savedApiKey(), 'ml_unlabeled_secret')
   }
 )

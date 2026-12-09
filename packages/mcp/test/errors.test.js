@@ -21,6 +21,15 @@ const PROXY_ERROR_BODY = {
   message: GENERIC_API_MESSAGE
 }
 
+const EAUTH_BODY = {
+  statusCode: 403,
+  status: 'fail',
+  code: 'EAUTH',
+  message:
+    'Invalid API key. Make sure you are attaching your API key as `x-api-key` header.',
+  more: 'https://microlink.io/eauth'
+}
+
 const apiError = ({ statusCode = 400, ...body }) =>
   new MicrolinkError({
     ...body,
@@ -77,10 +86,22 @@ test('EAUTH sends the agent to the dashboard login, not to an env var', () => {
   assert.match(error.hint, /microlink_login/)
   assert.match(error.hint, /connectUrl/)
   assert.match(error.hint, /until `ready`/)
-  assert.match(error.hint, /`Authorization` or `x-api-key` header/)
+  assert.doesNotMatch(error.hint, /header/)
   assert.doesNotMatch(error.hint, /MICROLINK_API_KEY/)
   assert.equal(error.capability, undefined)
   assert.equal(error.upgrade, undefined)
+})
+
+test('EAUTH tells the agent to remove the header only when the key came from one', () => {
+  const result = asErrorResult(apiError(EAUTH_BODY), {
+    hasApiKey: true,
+    keyFromHeader: true
+  })
+  const error = JSON.parse(result.content[0].text)
+
+  assert.match(error.hint, /`Authorization` or `x-api-key` header/)
+  assert.match(error.hint, /remove that header/)
+  assert.match(error.hint, /microlink_login/)
 })
 
 test('EINTEGRATION points to the PRO plan requirement', () => {
@@ -270,4 +291,69 @@ test('tool handlers surface actionable proxy errors end to end', async t => {
   assert.equal(error.code, 'EPROXYNEEDED')
   assert.equal(error.reason, 'upgrade_required')
   assert.match(error.message, /antibot protection/)
+})
+
+const eauthFromHandler = async (t, args, extra) => {
+  const originalFetch = globalThis.fetch
+  const originalEnvKey = process.env.MICROLINK_API_KEY
+
+  t.after(() => {
+    globalThis.fetch = originalFetch
+    if (originalEnvKey === undefined) delete process.env.MICROLINK_API_KEY
+    else process.env.MICROLINK_API_KEY = originalEnvKey
+  })
+
+  process.env.MICROLINK_API_KEY = 'env_rejected_key'
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ ...EAUTH_BODY, statusCode: undefined }), {
+      status: 403,
+      headers: { 'content-type': 'application/json; charset=utf-8' }
+    })
+
+  const handlers = {}
+  metadata({
+    registerTool: (name, _config, handler) => {
+      handlers[name] = handler
+    }
+  })
+
+  const res = await handlers.microlink_metadata(
+    { url: 'https://example.com', ...args },
+    extra
+  )
+  return JSON.parse(res.content[0].text)
+}
+
+test('an EAUTH for a key sent as an x-api-key header says to remove the header', async t => {
+  const error = await eauthFromHandler(
+    t,
+    {},
+    {
+      requestInfo: { headers: { 'x-api-key': 'header_rejected_key' } }
+    }
+  )
+
+  assert.equal(error.code, 'EAUTH')
+  assert.match(error.hint, /remove that header/)
+})
+
+test('an EAUTH for a stdio key from the environment does not mention headers', async t => {
+  const error = await eauthFromHandler(t, {}, {})
+
+  assert.equal(error.code, 'EAUTH')
+  assert.doesNotMatch(error.hint, /header/)
+  assert.match(error.hint, /microlink_login/)
+})
+
+test('an EAUTH for an apiKey argument does not blame the header it overrode', async t => {
+  const error = await eauthFromHandler(
+    t,
+    { apiKey: 'input_rejected_key' },
+    {
+      requestInfo: { headers: { 'x-api-key': 'header_key' } }
+    }
+  )
+
+  assert.equal(error.code, 'EAUTH')
+  assert.doesNotMatch(error.hint, /header/)
 })

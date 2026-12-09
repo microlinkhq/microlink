@@ -137,11 +137,10 @@ export function register (
       }
 
       let apiKey
+      let headerApiKey
 
       try {
-        const headerApiKey = getApiKeyFromRequestHeaders(
-          extra?.requestInfo?.headers
-        )
+        headerApiKey = getApiKeyFromRequestHeaders(extra?.requestInfo?.headers)
         apiKey = resolveApiKey(parsed.data.apiKey, headerApiKey)
         const params = {
           ...parsed.data,
@@ -152,7 +151,10 @@ export function register (
         const value = await invoke(client, params)
         return asToolResult(value)
       } catch (error) {
-        return asErrorResult(error, { hasApiKey: Boolean(apiKey) })
+        return asErrorResult(error, {
+          hasApiKey: Boolean(apiKey),
+          keyFromHeader: !parsed.data.apiKey && Boolean(headerApiKey)
+        })
       }
     }
   )

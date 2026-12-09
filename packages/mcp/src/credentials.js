@@ -1,7 +1,7 @@
 import { configPathDisplay, readApiKey, writeConfig } from 'microlink.io/config'
 
-const VISIBLE_SUFFIX_LENGTH = 4
-const MIN_MASKABLE_LENGTH = VISIBLE_SUFFIX_LENGTH * 3
+const VISIBLE_PREFIX_LENGTH = 5
+const MIN_MASKABLE_LENGTH = VISIBLE_PREFIX_LENGTH * 3
 
 export const storedApiKey = () => readApiKey()
 
@@ -25,4 +25,4 @@ export function saveApiKey (apiKey, { retry }) {
 export const maskApiKey = apiKey =>
   apiKey.length < MIN_MASKABLE_LENGTH
     ? '…'
-    : `…${apiKey.slice(-VISIBLE_SUFFIX_LENGTH)}`
+    : `${apiKey.slice(0, VISIBLE_PREFIX_LENGTH)}…`
