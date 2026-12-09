@@ -50,6 +50,18 @@ test.serial(
   }
 )
 
+test.serial('a stale temp file from a crashed write still ends private', t => {
+  const dir = withConfigHome(t)
+  mkdirSync(dir, { recursive: true })
+  const stale = path.join(dir, `config.json.${process.pid}.tmp`)
+  writeFileSync(stale, 'partial', { mode: 0o644 })
+
+  config.writeConfig({ apiKey: 'fresh_key_1234' })
+
+  t.is(statSync(path.join(dir, 'config.json')).mode & 0o777, 0o600)
+  t.deepEqual(readdirSync(dir), ['config.json'])
+})
+
 test.serial('a failed rename removes its temp file', t => {
   const dir = withConfigHome(t)
   mkdirSync(path.join(dir, 'config.json', 'blocker'), { recursive: true })
