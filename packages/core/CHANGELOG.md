@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.8.0](https://github.com/microlinkhq/microlink/compare/microlink.io%401.7.0...microlink.io%401.8.0) (2026-12-09)
+
+### Features
+
+* **mcp:** get API keys from the dashboard with microlink_login ([#105](https://github.com/microlinkhq/microlink/issues/105)) ([1fd6d05](https://github.com/microlinkhq/microlink/commit/1fd6d055e90ee039987f5229eedfed1b95d60980))
+
 ## [1.7.0](https://github.com/microlinkhq/microlink/compare/microlink.io%401.6.0...microlink.io%401.7.0) (2026-12-07)
 
 ### Features
