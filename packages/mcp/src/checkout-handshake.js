@@ -18,7 +18,7 @@ export function listenForConnect ({
   origin,
   timeoutMs,
   onToken,
-  onTimeout
+  onTimeout = () => {}
 }) {
   if (origin === OPAQUE_ORIGIN) {
     return Promise.reject(

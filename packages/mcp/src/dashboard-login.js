@@ -152,8 +152,7 @@ async function startLogin (listen) {
     state,
     origin: dashboardOrigin(),
     timeoutMs,
-    onToken: body => acceptConnect(record, body),
-    onTimeout: () => expire(record)
+    onToken: body => acceptConnect(record, body)
   })
 
   record.close = listener.close
