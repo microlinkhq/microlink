@@ -23,6 +23,10 @@ test('createMicrolinkServer sets default instructions and honors overrides', () 
   assert.match(withDefaults.server._instructions, /microlink_docs/)
   assert.match(withDefaults.server._instructions, /requires an API key/)
   assert.match(withDefaults.server._instructions, /checkout tools/)
+  assert.match(
+    withDefaults.server._instructions,
+    /On EAUTH \(invalid key\) or a missing key, run microlink_login/
+  )
   assert.ok(
     withDefaults.server._instructions.includes(
       `free endpoint (${KEYLESS_REQUESTS_PER_DAY} requests/day)`

@@ -1,50 +1,39 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 
 import { listenForConnect } from './checkout-handshake.js'
-
-const dashboardUrl = () =>
-  process.env.MICROLINK_DASHBOARD_URL || 'https://dashboard.microlink.io'
-
-const connectTimeoutMs = () => {
-  const raw = process.env.MICROLINK_CONNECT_TIMEOUT_MS
-  const parsed = raw == null || raw === '' ? NaN : Number(raw)
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 5 * 60 * 1000
-}
-
-class DashboardApiError extends Error {
-  constructor (payload) {
-    super(payload.message)
-    this.payload = payload
-  }
-}
-
-async function request (path, options = {}) {
-  const response = await fetch(`${dashboardUrl()}${path}`, options)
-  const body = await response.json().catch(() => ({}))
-
-  if (!response.ok) {
-    throw new DashboardApiError({
-      message:
-        body.error ||
-        `Dashboard request failed with status ${response.status}.`,
-      reason: 'dashboard_request_failed',
-      statusCode: response.status,
-      hint: 'Check the input and retry only after correcting the reported error.'
-    })
-  }
-
-  return body
-}
+import { isApiKey, saveApiKey } from './credentials.js'
+import {
+  DashboardApiError,
+  connectTimeoutMs,
+  connectUrl,
+  dashboardOrigin,
+  request
+} from './dashboard-api.js'
 
 function isRecord (value) {
   return value != null && typeof value === 'object' && !Array.isArray(value)
 }
 
+function hasProvisionedKey (body) {
+  return body.state === 'ready' && isApiKey(body.apiKey)
+}
+
 function withoutApiKey (body) {
   if (!isRecord(body)) return body
-  const safe = { ...body }
-  delete safe.apiKey
+  const { apiKey, ...safe } = body
   return safe
+}
+
+function storeOnce (record, body) {
+  if (record.saveResult == null && hasProvisionedKey(body)) {
+    const result = saveApiKey(body.apiKey, {
+      retry:
+        'Then poll this checkout again with the same `sessionId` to save the key.'
+    })
+    if (result.saved) record.saveResult = result
+    return result
+  }
+  return record.saveResult ?? {}
 }
 
 function unknownSession (sessionId) {
@@ -66,10 +55,8 @@ function isUnknownCheckout (error) {
 
 async function fetchCheckout (sessionId, reportId = sessionId) {
   try {
-    return withoutApiKey(
-      await request(
-        `/api/v1/checkout/sessions/${encodeURIComponent(sessionId)}`
-      )
+    return await request(
+      `/api/v1/checkout/sessions/${encodeURIComponent(sessionId)}`
     )
   } catch (error) {
     if (isUnknownCheckout(error)) throw unknownSession(reportId)
@@ -256,6 +243,7 @@ export async function createCheckoutSession ({
     error: null,
     expiresAt: Math.floor((Date.now() + timeoutMs) / 1000),
     close: () => {},
+    saveResult: null,
     ready
   }
 
@@ -265,7 +253,7 @@ export async function createCheckoutSession ({
   try {
     const listener = await listen({
       state,
-      origin: new URL(dashboardUrl()).origin,
+      origin: dashboardOrigin(),
       timeoutMs,
       onToken: body => acceptConnect(record, body, timeoutMs),
       onTimeout: () => {
@@ -275,11 +263,11 @@ export async function createCheckoutSession ({
     })
 
     record.close = listener.close
-    const url = new URL('/connect', dashboardUrl())
-    url.searchParams.set('port', String(listener.port))
-    url.searchParams.set('state', state)
-    url.searchParams.set('plan', planId)
-    record.connectUrl = url.toString()
+    record.connectUrl = connectUrl({
+      port: listener.port,
+      state,
+      query: { plan: planId }
+    })
     const result = present(record)
     resolveReady(result)
     return result
@@ -299,16 +287,19 @@ async function pollHandshake (sessionId) {
     return { state: 'open', connectUrl: record.connectUrl }
   }
 
-  const safe = await fetchCheckout(record.stripeSessionId, sessionId)
+  const body = await fetchCheckout(record.stripeSessionId, sessionId)
+  const safe = withoutApiKey(body)
   if (!isRecord(safe)) return safe
-  return record.checkoutUrl
-    ? { ...safe, checkoutUrl: record.checkoutUrl }
-    : safe
+  return {
+    ...safe,
+    ...storeOnce(record, body),
+    checkoutUrl: record.checkoutUrl
+  }
 }
 
 export async function getCheckoutSession ({ sessionId }) {
   if (typeof sessionId === 'string' && sessionId.startsWith('hs_')) {
     return pollHandshake(sessionId)
   }
-  return fetchCheckout(sessionId)
+  return withoutApiKey(await fetchCheckout(sessionId))
 }

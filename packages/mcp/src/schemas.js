@@ -290,7 +290,7 @@ const baseSchema = z.object({
       'Public URL of the page to process. Include the protocol, for example https://example.com.'
     ),
   apiKey: optionalApiKey(
-    'Microlink PRO API key. Omit it unless you have one: requests then use the MICROLINK_API_KEY environment variable or the free endpoint.'
+    'Microlink PRO API key. Omit it unless you have one: requests then use the key saved by `microlink_login`, the MICROLINK_API_KEY environment variable, or the free endpoint.'
   )
 })
 
@@ -625,7 +625,7 @@ export const searchInputSchema = z
         'Google search query. Operators like site:, filetype: or quotes work as-is.'
       ),
     apiKey: optionalApiKey(
-      'Microlink API key. Required for this tool: Google search runs on the PRO endpoint.'
+      'Microlink API key. Required for this tool: Google search runs on the PRO endpoint. Omit it to use the key saved by `microlink_login` or MICROLINK_API_KEY.'
     ),
     type: z
       .enum([
@@ -687,6 +687,29 @@ export const docsInputSchema = z
       .describe('Microlink product whose canonical parameter docs to fetch.')
   })
   .strict()
+
+export const loginInputSchema = z
+  .object({
+    sessionId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        'Login id returned by a previous `microlink_login` call. Omit to start a new login.'
+      ),
+    key: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        'When `state` is `choose`: the `label` or `maskedKey` of the API key to save.'
+      )
+  })
+  .strict()
+  .refine(input => input.key == null || input.sessionId != null, {
+    message: '`key` needs the `sessionId` of the login that listed it.',
+    path: ['key']
+  })
 
 export const listPlansInputSchema = z.object({}).strict()
 

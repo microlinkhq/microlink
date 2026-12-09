@@ -17,6 +17,7 @@
       "require": "./bin/run.js",
       "default": "./bin/cli.mjs"
     },
+    "./config": "./bin/config.js",
     "./docs": "./bin/docs.js",
     "./src/puppeteer-core.d.ts": "./src/puppeteer-core.d.ts"
   },

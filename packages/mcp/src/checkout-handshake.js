@@ -18,7 +18,7 @@ export function listenForConnect ({
   origin,
   timeoutMs,
   onToken,
-  onTimeout
+  onTimeout = () => {}
 }) {
   if (origin === OPAQUE_ORIGIN) {
     return Promise.reject(
@@ -104,12 +104,14 @@ export function listenForConnect ({
       close()
       onTimeout()
     }, timeoutMs)
+    timer.unref()
 
     server.on('error', error => {
       close()
       reject(error)
     })
 
+    server.unref()
     server.listen(0, '127.0.0.1', () => {
       resolve({ port: server.address().port, close })
     })

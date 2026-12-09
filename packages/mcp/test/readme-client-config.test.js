@@ -22,12 +22,16 @@ test('VS Code examples use its native MCP configuration shape', () => {
   assert.match(published, /"servers":/)
   assert.match(published, /"type": "stdio"/)
   assert.match(published, /"command": "npx"/)
-  assert.match(published, /"MICROLINK_API_KEY"/)
 
   assert.match(local, /"type": "stdio"/)
   assert.match(local, /"command": "node"/)
   assert.match(local, /"args": \["\/absolute\/path\/to\/mcp\/src\/index\.js"\]/)
-  assert.match(local, /"MICROLINK_API_KEY"/)
+})
+
+test('client examples get credentials from the dashboard, not a pasted key', () => {
+  const config = section('## MCP client configuration\n', '## Usage\n')
+  assert.doesNotMatch(config, /MICROLINK_API_KEY/)
+  assert.match(config, /`microlink_login`/)
 })
 
 test('Cursor example keeps the portable mcpServers shape', () => {

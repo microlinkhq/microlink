@@ -790,10 +790,12 @@ test('base fields document url and apiKey for MCP clients', () => {
 
   assert.match(properties.url.description, /Public URL/)
   assert.match(properties.apiKey.description, /PRO API key/)
+  assert.match(properties.apiKey.description, /saved by `microlink_login`/)
 })
 
 test('search schema documents the required API key', () => {
   const { properties } = z.toJSONSchema(searchInputSchema)
 
   assert.match(properties.apiKey.description, /Required for this tool/)
+  assert.match(properties.apiKey.description, /saved by `microlink_login`/)
 })

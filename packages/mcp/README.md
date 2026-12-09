@@ -53,10 +53,7 @@ Edit `~/Library/Application\ Support/Claude/claude_desktop_config.json`:
   "mcpServers": {
     "microlink": {
       "command": "npx",
-      "args": ["-y", "@microlink/mcp"],
-      "env": {
-        "MICROLINK_API_KEY": "YOUR_MICROLINK_API_KEY"
-      }
+      "args": ["-y", "@microlink/mcp"]
     }
   }
 }
@@ -72,10 +69,7 @@ Add the published package to `.vscode/mcp.json`:
     "microlink": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@microlink/mcp"],
-      "env": {
-        "MICROLINK_API_KEY": "YOUR_MICROLINK_API_KEY"
-      }
+      "args": ["-y", "@microlink/mcp"]
     }
   }
 }
@@ -87,10 +81,7 @@ For a local repository checkout, replace the server command with:
 {
   "type": "stdio",
   "command": "node",
-  "args": ["/absolute/path/to/mcp/src/index.js"],
-  "env": {
-    "MICROLINK_API_KEY": "YOUR_MICROLINK_API_KEY"
-  }
+  "args": ["/absolute/path/to/mcp/src/index.js"]
 }
 ```
 
@@ -103,14 +94,13 @@ Add to your Cursor MCP settings (`.cursor/mcp.json`):
   "mcpServers": {
     "microlink": {
       "command": "npx",
-      "args": ["-y", "@microlink/mcp"],
-      "env": {
-        "MICROLINK_API_KEY": "YOUR_MICROLINK_API_KEY"
-      }
+      "args": ["-y", "@microlink/mcp"]
     }
   }
 }
 ```
+
+No API key goes in the client config. Ask the assistant to sign in to Microlink: it calls `microlink_login`, you approve in the dashboard, and the key is saved for every later call (see [Authentication](#authentication)).
 
 ## Usage
 
@@ -142,11 +132,12 @@ Tools can also be invoked directly. URL-processing tools take a `url`; onboardin
 
 ### Capabilities at a glance
 
-URL-processing tools are thin wrappers over a [`microlink.io`](https://github.com/microlinkhq/microlink/tree/master/packages/core) library method — same inputs, same result, one source of truth. Onboarding tools call the dashboard Checkout API. Creating a session listens on localhost for the same Connect handshake as `microlink buy`. `microlink_docs` loads canonical product markdown from microlink.io (the same source as `microlink <product> docs`).
+URL-processing tools are thin wrappers over a [`microlink.io`](https://github.com/microlinkhq/microlink/tree/master/packages/core) library method — same inputs, same result, one source of truth. Onboarding tools call the dashboard. `microlink_login` and checkout listen on localhost for the same Connect handshake as `microlink login` and `microlink buy`. `microlink_docs` loads canonical product markdown from microlink.io (the same source as `microlink <product> docs`).
 
+- `microlink_login`: sign in at the dashboard and save an API key for this server. Give its `connectUrl` to the human on this machine, then poll with `sessionId` until `ready`. With several keys, `state` is `choose`: pass `key` (a `label` or `maskedKey`). The secret is never returned.
 - `microlink_list_plans`: list plans available to a new customer.
 - `microlink_create_checkout_session`: start paid Checkout for a `planId`. Give its `connectUrl` to the human on this machine. A free development key is [dashboard Sign up](https://dashboard.microlink.io/signup), not this tool.
-- `microlink_get_checkout_session`: poll until `checkoutUrl` appears (give that to the human to pay), then until `ready` or `expired`. The API key secret is not returned here (welcome email / dashboard).
+- `microlink_get_checkout_session`: poll until `checkoutUrl` appears (give that to the human to pay), then until `ready` or `expired`. For a session this server created (`hs_…`), `ready` saves the new key for this server (`saved: true`); a raw Stripe checkout id can report `ready` but saves nothing. Only `saved: true` confirms the save. On `saved: false` (`reason: "config_write_failed"`) follow `hint` and poll again. A `ready` with no `saved` field means the dashboard has not handed over a usable key yet: poll again, and if it stays that way, run `microlink_login` to fetch the key from the dashboard. The secret is never returned.
 - `microlink_docs`: canonical parameter docs for a product. Call this before a product tool whose parameters you do not know well.
 - `microlink_metadata`: normalized metadata extraction with include/exclude config.
 - `microlink_logo`: brand logo extraction.
@@ -165,10 +156,10 @@ URL-processing tools are thin wrappers over a [`microlink.io`](https://github.co
 
 ### Response shape
 
-- URL-processing tools return the library's **direct result** under `structuredContent.data` (and the same value as pretty-printed JSON text). For example `microlink_markdown` → `{ data: "# Title\n..." }`, `microlink_screenshot` → `{ data: { url, type, width, height, size } }`, `microlink_links` → `{ data: ["https://...", ...] }`. Onboarding tools return dashboard Checkout payloads under the same envelope. `microlink_docs` returns the product markdown string.
-- Every tool also declares an MCP `outputSchema` describing its `structuredContent.data`. URL-processing schemas mirror the TypeScript types shipped by the library (`Asset`, `Metadata`, `Embed`, `FunctionResult`, ...); onboarding schemas mirror the dashboard Checkout API; `docs` is a markdown string. Error results are exempt from output validation. Fields that can legitimately be absent are nullable (for example `logo` when no brand logo is detected, or `markdown` when the selector matches nothing).
-- Tools are annotated `readOnlyHint: true` when they only read remote state. `microlink_function` executes user-supplied code and `microlink_create_checkout_session` creates remote Checkout state, so they are not annotated read-only.
-- On failure the tool sets MCP `isError` and returns `{ error: { message, code?, status?, statusCode?, url?, more?, details? } }`, where `message` carries the specific cause reported by the API. Capability errors that retrying cannot fix (for example `EPROXYNEEDED` or `EINTEGRATION`) also include machine-readable `reason` (`upgrade_required`), `capability`, an `upgrade` object with the plan and pricing URL, and an agent-facing `hint` with the next step. A `429` includes `reason: "quota_exceeded"` and a `hint`: the keyless daily quota without an API key, or the quota on your key with one.
+- URL-processing tools return the library's **direct result** under `structuredContent.data` (and the same value as pretty-printed JSON text). For example `microlink_markdown` → `{ data: "# Title\n..." }`, `microlink_screenshot` → `{ data: { url, type, width, height, size } }`, `microlink_links` → `{ data: ["https://...", ...] }`. Onboarding tools return dashboard login and Checkout payloads under the same envelope. `microlink_docs` returns the product markdown string.
+- Every tool also declares an MCP `outputSchema` describing its `structuredContent.data`. URL-processing schemas mirror the TypeScript types shipped by the library (`Asset`, `Metadata`, `Embed`, `FunctionResult`, ...); onboarding schemas mirror the dashboard login and Checkout API; `docs` is a markdown string. Error results are exempt from output validation. Fields that can legitimately be absent are nullable (for example `logo` when no brand logo is detected, or `markdown` when the selector matches nothing).
+- Tools are annotated `readOnlyHint: true` when they only read remote state. `microlink_function` executes user-supplied code, `microlink_create_checkout_session` creates remote Checkout state, and `microlink_login` and `microlink_get_checkout_session` save a key on this machine, so they are not annotated read-only.
+- On failure the tool sets MCP `isError` and returns `{ error: { message, code?, status?, statusCode?, url?, more?, details? } }`, where `message` carries the specific cause reported by the API. An invalid key (`EAUTH`) includes `reason: "invalid_api_key"` and a `hint` to run `microlink_login`. Capability errors that retrying cannot fix (for example `EPROXYNEEDED` or `EINTEGRATION`) also include machine-readable `reason` (`upgrade_required`), `capability`, an `upgrade` object with the plan and pricing URL, and an agent-facing `hint` with the next step. A `429` includes `reason: "quota_exceeded"` and a `hint`: the keyless daily quota without an API key, or the quota on your key with one.
 
 Parameters that require a paid plan are labeled `PRO` in their own schema descriptions, mirroring the official Microlink docs.
 For compatibility with some MCP clients:
@@ -510,7 +501,7 @@ Mirror the `microlink.links(url)` / `.images(url)` / `.videos(url)` / `.audios(u
 
 ### `microlink_search`
 
-Search Google and get structured results (requires an API key). Returns `results` (title, url, description) plus `knowledgeGraph`, `peopleAlsoAsk`, and `relatedSearches` when Google surfaces them.
+Search Google and get structured results (requires an API key: run `microlink_login` first if none is saved). Returns `results` (title, url, description) plus `knowledgeGraph`, `peopleAlsoAsk`, and `relatedSearches` when Google surfaces them.
 
 Mirrors the `microlink.search(query)` library method. Google search operators (`site:`, `filetype:`, quotes, ...) work as-is.
 
@@ -519,7 +510,7 @@ Mirrors the `microlink.search(query)` library method. Google search operators (`
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `query` | `string` | The search query *(required)* |
-| `apiKey` | `string` | Microlink API key *(required for this tool)* |
+| `apiKey` | `string` | Microlink API key *(a key is required for this tool; omit it to use the saved one)* |
 | `type` | `string` | Vertical: `search` (default), `news`, `images`, `videos`, `places`, `maps`, `shopping`, `scholar`, `patents`, `autocomplete` |
 | `limit` | `number` | Max results |
 | `location` | `string` | Two-letter country code (e.g. `es`) |
@@ -545,14 +536,24 @@ Mirrors the `microlink.function(url, code)` library method.
 
 ## Authentication
 
-Every tool accepts an optional `apiKey` parameter. The key is resolved from these sources in order of priority:
+API keys come from the [Microlink dashboard](https://dashboard.microlink.io). There are two ways to get one into this server, and neither touches the MCP client config:
+
+- **Sign in.** The assistant calls `microlink_login`, you open the `connectUrl` it gives you and approve. The key is saved to `~/.config/microlink/config.json` (or `$XDG_CONFIG_HOME/microlink/config.json`).
+- **Buy a plan.** `microlink_create_checkout_session` and `microlink_get_checkout_session` save the new key to the same file once checkout is `ready`.
+
+That file is shared with the `microlink` CLI when both resolve the same path (the same `XDG_CONFIG_HOME` and home directory), so `microlink login` or `microlink buy` in a terminal also signs the MCP server in, and `microlink logout` removes that saved login (a key from `apiKey`, a request header, or `MICROLINK_API_KEY` still authenticates later calls). If the server runs with another `XDG_CONFIG_HOME`, its saved login lives in that path; delete `microlink/config.json` there to sign it out. The file is read on every call, so a new login applies at once, with no restart. The secret is never returned in a tool result.
+
+Every tool also accepts an optional `apiKey` parameter. The key is resolved from these sources in order of priority:
 
 1. `apiKey` field in the tool input parameters
 2. `Authorization: Bearer <key>` header from the MCP request
 3. `x-api-key` header from the MCP request
-4. `MICROLINK_API_KEY` environment variable
+4. The key saved by a dashboard login (`microlink_login`, checkout, `microlink login`)
+5. `MICROLINK_API_KEY` environment variable
 
-The `MICROLINK_API_KEY` environment variable is the recommended approach for most integrations. Get your key at [microlink.io](https://microlink.io).
+The saved login ranks above `MICROLINK_API_KEY` on purpose: an env var in an MCP client config is set once and goes stale, while a login is the newest thing you did. Keep `MICROLINK_API_KEY` for headless setups that cannot open a browser.
+
+When a key is rejected (`EAUTH`), the error tells the assistant to run `microlink_login`, and to remove an `Authorization` or `x-api-key` header that would override the saved key.
 
 If an API key is present, requests are sent to `https://pro.microlink.io`; otherwise they go to `https://api.microlink.io` (free endpoint).
 

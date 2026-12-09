@@ -1,10 +1,14 @@
 import createClient, { MicrolinkError } from 'microlink.io'
+import { storedApiKey } from './credentials.js'
 import {
   FREE_PLAN_REQUESTS_PER_DAY,
   KEYLESS_REQUESTS_PER_DAY
 } from './free-tier.js'
 
 const UPGRADE_URL = 'https://microlink.io/#pricing'
+
+const LOGIN_STEPS =
+  'call `microlink_login` without arguments, give its `connectUrl` to the human to sign in at the dashboard, and poll it with `sessionId` until `ready`'
 
 const FREE_QUOTA_EXCEEDED_HINT = `Free daily quota reached (${KEYLESS_REQUESTS_PER_DAY} requests/day). A free API key gives ${FREE_PLAN_REQUESTS_PER_DAY} requests/day; get one, or a paid plan, at ${UPGRADE_URL}.`
 
@@ -18,12 +22,16 @@ const ERROR_GUIDANCE = {
   EPROXYNEEDED: {
     reason: 'upgrade_required',
     capability: 'proxy',
-    hint: `The target website is behind antibot protection and needs the Microlink proxy network, included in PRO plans. The request is correct: get an API key at ${UPGRADE_URL}, pass it as \`apiKey\` (or set MICROLINK_API_KEY) and repeat the same call.`
+    hint: `The target website is behind antibot protection and needs the Microlink proxy network, included in PRO plans. The request is correct: get an API key at ${UPGRADE_URL}, save it with \`microlink_login\` (${LOGIN_STEPS}) or pass it as \`apiKey\`, and repeat the same call.`
   },
   EINTEGRATION: {
     reason: 'upgrade_required',
     capability: 'integration',
-    hint: `This capability requires a PRO plan. Get an API key at ${UPGRADE_URL}, pass it as \`apiKey\` (or set MICROLINK_API_KEY) and repeat the same call.`
+    hint: `This capability requires a PRO plan. Get an API key at ${UPGRADE_URL}, save it with \`microlink_login\` (${LOGIN_STEPS}) or pass it as \`apiKey\`, and repeat the same call.`
+  },
+  EAUTH: {
+    reason: 'invalid_api_key',
+    hint: `The API key was rejected. Get a valid one from the dashboard: ${LOGIN_STEPS}. Then repeat the same call without \`apiKey\`. If the rejected key comes from an \`Authorization\` or \`x-api-key\` header in the MCP client config, remove that header first: it overrides the saved key.`
   }
 }
 
@@ -34,7 +42,11 @@ export { MicrolinkError }
 
 export function resolveApiKey (inputApiKey, headerApiKey) {
   return (
-    inputApiKey || headerApiKey || process.env.MICROLINK_API_KEY || undefined
+    inputApiKey ||
+    headerApiKey ||
+    storedApiKey() ||
+    process.env.MICROLINK_API_KEY ||
+    undefined
   )
 }
 
@@ -105,9 +117,11 @@ function toErrorPayload (error, { hasApiKey = false } = {}) {
   const guidance = isMql && ERROR_GUIDANCE[error.code]
   if (guidance) {
     payload.reason = guidance.reason
-    payload.capability = guidance.capability
     payload.hint = guidance.hint
-    payload.upgrade = { plan: 'pro', url: UPGRADE_URL }
+    if (guidance.capability) {
+      payload.capability = guidance.capability
+      payload.upgrade = { plan: 'pro', url: UPGRADE_URL }
+    }
   }
 
   if (statusCode === 429) {
