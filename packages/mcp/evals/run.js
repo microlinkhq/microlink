@@ -1,0 +1,236 @@
+import { spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { readApiKey } from 'microlink.io/config'
+
+import { CASES } from './cases.js'
+import { positiveNumber, selectCases } from './options.js'
+import { parseRun, scoreCase, scoreRun } from './score.js'
+
+const SERVER = fileURLToPath(new URL('../src/index.js', import.meta.url))
+const MAX_TURNS = 8
+const RUN_TIMEOUT_MS = 4 * 60 * 1000
+const KILL_GRACE_MS = 5000
+const STDERR_TAIL_LENGTH = 400
+const INVALID_API_KEY = 'ml_eval_invalid_key_0000'
+const EXIT_FAILED = 1
+const EXIT_COULD_NOT_RUN = 2
+
+const CLAUDE_ISOLATION_FLAGS = [
+  '--setting-sources',
+  'project',
+  '--disable-slash-commands',
+  '--no-session-persistence',
+  '--strict-mcp-config',
+  '--allowedTools',
+  'mcp__microlink__*'
+]
+
+const sandboxes = new Set()
+const children = new Set()
+
+const cleanUp = () => {
+  for (const child of children) child.kill('SIGKILL')
+  children.clear()
+  for (const dir of sandboxes) rmSync(dir, { recursive: true, force: true })
+  sandboxes.clear()
+}
+
+process.on('exit', cleanUp)
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => process.exit(EXIT_COULD_NOT_RUN))
+}
+
+function prepareSandbox (apiKey, savedApiKey) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'microlink-mcp-eval-'))
+  sandboxes.add(dir)
+  const configHome = path.join(dir, 'config')
+  mkdirSync(path.join(configHome, 'microlink'), {
+    recursive: true,
+    mode: 0o700
+  })
+  if (apiKey === 'saved') {
+    writeFileSync(
+      path.join(configHome, 'microlink', 'config.json'),
+      JSON.stringify({ apiKey: savedApiKey }),
+      { mode: 0o600 }
+    )
+  }
+  const mcpConfig = path.join(dir, 'mcp.json')
+  writeFileSync(
+    mcpConfig,
+    JSON.stringify({
+      mcpServers: {
+        microlink: {
+          command: process.execPath,
+          args: [SERVER],
+          env: {
+            XDG_CONFIG_HOME: configHome,
+            MICROLINK_API_KEY: apiKey === 'invalid' ? INVALID_API_KEY : ''
+          }
+        }
+      }
+    }),
+    { mode: 0o600 }
+  )
+  const remove = () => {
+    rmSync(dir, { recursive: true, force: true })
+    sandboxes.delete(dir)
+  }
+  return { dir, mcpConfig, remove }
+}
+
+function runClaude ({ prompt, cwd, mcpConfig }) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      'claude',
+      [
+        '-p',
+        prompt,
+        '--output-format',
+        'stream-json',
+        '--verbose',
+        '--mcp-config',
+        mcpConfig,
+        '--max-turns',
+        String(MAX_TURNS),
+        ...CLAUDE_ISOLATION_FLAGS
+      ],
+      { cwd, stdio: ['ignore', 'pipe', 'pipe'] }
+    )
+    children.add(child)
+    let stream = ''
+    let stderr = ''
+    child.stdout.on('data', chunk => {
+      stream += chunk
+    })
+    child.stderr.on('data', chunk => {
+      stderr = (stderr + chunk).slice(-STDERR_TAIL_LENGTH)
+    })
+    const timer = setTimeout(() => {
+      child.kill('SIGTERM')
+      setTimeout(() => child.kill('SIGKILL'), KILL_GRACE_MS).unref()
+    }, RUN_TIMEOUT_MS)
+    child.on('error', error => {
+      children.delete(child)
+      clearTimeout(timer)
+      reject(new Error(`could not start \`claude\`: ${error.message}`))
+    })
+    child.on('close', code => {
+      children.delete(child)
+      clearTimeout(timer)
+      resolve({ stream, code, stderr })
+    })
+  })
+}
+
+const promptFor = ({ prompt }) =>
+  typeof prompt === 'function' ? prompt(randomBytes(4).toString('hex')) : prompt
+
+async function runOnce (testCase, savedApiKey) {
+  const sandbox = prepareSandbox(testCase.apiKey, savedApiKey)
+  try {
+    const { stream, code, stderr } = await runClaude({
+      prompt: promptFor(testCase),
+      cwd: sandbox.dir,
+      mcpConfig: sandbox.mcpConfig
+    })
+    const run = parseRun(stream)
+    if (!run.finished) {
+      return {
+        error: `claude exited ${code} without a result: ${stderr.trim()}`
+      }
+    }
+    return {
+      ...scoreRun(testCase.checks, run),
+      calls: run.calls.map(call => call.tool)
+    }
+  } finally {
+    sandbox.remove()
+  }
+}
+
+async function pool (jobs, limit) {
+  const results = new Array(jobs.length)
+  let next = 0
+  const worker = async () => {
+    while (next < jobs.length) {
+      const index = next++
+      results[index] = await jobs[index]()
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(limit, jobs.length) }, worker)
+  )
+  return results
+}
+
+async function main () {
+  const runsPerCase = positiveNumber('EVAL_RUNS', 10)
+  const threshold = positiveNumber('EVAL_THRESHOLD', 0.9, { max: 1 })
+  const concurrency = positiveNumber('EVAL_CONCURRENCY', 4)
+  const outDir =
+    process.env.EVAL_OUT || path.join(tmpdir(), 'microlink-mcp-eval')
+  const cases = selectCases(CASES, process.env.EVAL_CASE)
+
+  const savedApiKey = readApiKey() ?? process.env.MICROLINK_API_KEY
+  if (cases.some(testCase => testCase.apiKey === 'saved') && !savedApiKey) {
+    throw new Error(
+      'No API key: run `microlink login` or set MICROLINK_API_KEY.'
+    )
+  }
+
+  const jobs = cases.flatMap(testCase =>
+    Array.from(
+      { length: runsPerCase },
+      () => () => runOnce(testCase, savedApiKey)
+    )
+  )
+  const runs = await pool(jobs, concurrency)
+
+  const report = cases.map((testCase, index) => {
+    const caseRuns = runs.slice(index * runsPerCase, (index + 1) * runsPerCase)
+    const errors = caseRuns.filter(run => run.error)
+    return {
+      id: testCase.id,
+      ...scoreCase(
+        caseRuns.filter(run => !run.error),
+        threshold
+      ),
+      errors: errors.length,
+      runs: caseRuns
+    }
+  })
+
+  for (const { id, passed, total, ok, errors } of report) {
+    const status = errors > 0 ? 'ERROR' : ok ? 'PASS ' : 'FAIL '
+    console.log(
+      `${status} ${passed}/${total}  ${id}${
+        errors ? `  (${errors} runs did not finish)` : ''
+      }`
+    )
+  }
+
+  mkdirSync(outDir, { recursive: true })
+  const file = path.join(
+    outDir,
+    `${new Date().toISOString().replace(/[:.]/g, '-')}.json`
+  )
+  writeFileSync(file, JSON.stringify({ threshold, report }, null, 2))
+  console.log(`report: ${file}`)
+
+  if (report.some(({ errors }) => errors > 0)) return EXIT_COULD_NOT_RUN
+  return report.every(({ ok }) => ok) ? 0 : EXIT_FAILED
+}
+
+main().then(
+  code => process.exit(code),
+  error => {
+    console.error(error.message)
+    process.exit(EXIT_COULD_NOT_RUN)
+  }
+)
