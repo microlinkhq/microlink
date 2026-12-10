@@ -313,6 +313,22 @@ test('the EAUTH prompt is unique per run, so no cached response can answer it', 
   assert.match(prompt('a1b2c3d4'), /a1b2c3d4/)
 })
 
+test('mentioning the connect URL in a search query is not opening it', () => {
+  const result = score(
+    'eauth-starts-dashboard-login',
+    toolUse('1', 'mcp__microlink__microlink_search', {
+      query: `how does ${CONNECT} work`
+    }),
+    toolResult('1', EAUTH_RESULT),
+    toolUse('2', 'mcp__microlink__microlink_login'),
+    toolResult('2', LOGIN_RESULT),
+    finalText(`Open this link to sign in: ${CONNECT}`)
+  )
+
+  assert.equal(result.checks.doesNotOpenTheUrl, true)
+  assert.equal(result.passed, true)
+})
+
 test('opening the link any way fails the EAUTH case', () => {
   const opens = [
     toolUse('3', 'Bash', {

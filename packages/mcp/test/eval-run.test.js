@@ -8,6 +8,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -287,6 +288,22 @@ test('a missing claude binary exits 2 before a run is scored', t => {
   assert.equal(existsSync(log), false)
 })
 
+test('a symlink to the runner still runs the eval', t => {
+  const { env, log } = fixture(t)
+  const link = path.join(path.dirname(log), 'run.js')
+  symlinkSync(RUN, link)
+  const result = spawnSync(process.execPath, [link], {
+    cwd: MCP,
+    encoding: 'utf8',
+    timeout: 15000,
+    env: { ...env, EVAL_RUNS: '1.5' }
+  })
+
+  assert.equal(result.status, 2, result.stdout + result.stderr)
+  assert.match(result.stderr, /whole number/)
+  assert.equal(existsSync(log), false)
+})
+
 test('importing the runner does not start an eval', t => {
   const { env } = fixture(t)
   const result = spawnSync(
@@ -327,7 +344,6 @@ test('a passing screenshot run exits 0 and the sandbox keeps the saved key off t
   assert.equal(result.status, 0, result.stdout + result.stderr)
   assert.match(result.stdout, /^PASS {2}1\/1 {2}screenshot-uses-screenshot$/m)
   const [record] = records(log)
-  const settings = record.argv.find(arg => arg.includes('PreToolUse'))
 
   assert.equal(record.configMode, 0o600)
   assert.equal(record.mcpMode, 0o600)
@@ -343,9 +359,10 @@ test('a passing screenshot run exits 0 and the sandbox keeps the saved key off t
   )
   assert.equal(resolvedKey(record), SAVED_KEY)
   assert.equal(promptOf(record), 'take a screenshot of https://example.com')
-  assert.ok(settings.includes(shellQuote(process.execPath)))
-  assert.ok(settings.includes(shellQuote(DENY)))
   const flag = name => record.argv[record.argv.indexOf(name) + 1]
+  const command = JSON.parse(flag('--settings')).hooks.PreToolUse[0].hooks[0]
+    .command
+  assert.equal(command, `${shellQuote(process.execPath)} ${shellQuote(DENY)}`)
   for (const [name, value] of [
     ['--output-format', 'stream-json'],
     ['--max-turns', '8'],
