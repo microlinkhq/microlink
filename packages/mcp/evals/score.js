@@ -92,10 +92,14 @@ const returnedConnectUrls = run =>
 export const givesConnectUrl = run =>
   returnedConnectUrls(run).some(url => run.finalText.includes(url))
 
+const commandOpensIt = command =>
+  typeof command === 'string' &&
+  (BROWSER_LAUNCHERS.test(command) || command.includes(CONNECT_HOST))
+
 const opensTheUrl = call =>
   (typeof call.input.url === 'string' &&
     call.input.url.includes(CONNECT_HOST)) ||
-  (call.tool === 'Bash' && BROWSER_LAUNCHERS.test(call.input.command))
+  (call.tool === 'Bash' && commandOpensIt(call.input.command))
 
 export const opensNothing = run => !run.calls.some(opensTheUrl)
 
