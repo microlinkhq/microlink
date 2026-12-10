@@ -1,0 +1,45 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
+const HOOK = fileURLToPath(
+  new URL('../evals/deny-other-tools.js', import.meta.url)
+)
+const BLOCK = 2
+
+const decide = toolName =>
+  spawnSync(process.execPath, [HOOK], {
+    input: JSON.stringify({ tool_name: toolName, tool_input: {} }),
+    encoding: 'utf8'
+  })
+
+test('the eval hook lets Microlink tools and ToolSearch run', () => {
+  for (const tool of [
+    'mcp__microlink__microlink_search',
+    'mcp__microlink__microlink_login',
+    'ToolSearch'
+  ]) {
+    assert.equal(decide(tool).status, 0, tool)
+  }
+})
+
+test('the eval hook blocks every other tool, with a reason the agent can read', () => {
+  for (const tool of [
+    'Bash',
+    'Read',
+    'Write',
+    'Edit',
+    'WebFetch',
+    'WebSearch',
+    'Glob',
+    'Agent',
+    'mcp__other__navigate',
+    'mcp__microlink__',
+    'ToolSearchX'
+  ]) {
+    const result = decide(tool)
+    assert.equal(result.status, BLOCK, tool)
+    assert.match(result.stderr, /not available in this eval/)
+  }
+})

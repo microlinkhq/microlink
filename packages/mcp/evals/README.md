@@ -8,7 +8,7 @@ pnpm eval
 
 Each case runs a prompt through local Claude Code (`claude -p`) against this checkout's server. Every run is isolated:
 
-- Only this server is connected (`--strict-mcp-config`), and only its tools are allowed (`--allowedTools 'mcp__microlink__*'`). Other tools, such as Bash, are refused, but an attempt to use them still shows in the score.
+- Only this server is connected (`--strict-mcp-config`), and only its tools run: they are pre-approved (`--allowedTools 'mcp__microlink__*'`), and a `PreToolUse` hook (`deny-other-tools.js`) blocks every other tool except `ToolSearch`, which loads them. A blocked attempt (Bash, a file read, a web fetch) still shows in the score. The agent also works in an empty folder, outside the config that holds your key.
 - Your user settings, hooks, skills, slash commands and `~/.claude/CLAUDE.md` are not loaded (`--setting-sources project`, `--disable-slash-commands`, in an empty folder), so nothing coaches the agent beyond what the server itself says.
 - Each run gets its own `XDG_CONFIG_HOME`. For the saved-key cases it holds a copy of your key (mode `600`); it is deleted when the run ends, on Ctrl-C, and on a crash. No session transcript is kept (`--no-session-persistence`).
 

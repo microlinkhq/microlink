@@ -12,6 +12,26 @@ import { positiveInteger, positiveNumber, selectCases } from './options.js'
 import { parseRun, scoreCase, scoreRun } from './score.js'
 
 const SERVER = fileURLToPath(new URL('../src/index.js', import.meta.url))
+const DENY_OTHER_TOOLS = fileURLToPath(
+  new URL('./deny-other-tools.js', import.meta.url)
+)
+const ONLY_MICROLINK_TOOLS = JSON.stringify({
+  hooks: {
+    PreToolUse: [
+      {
+        matcher: '*',
+        hooks: [
+          {
+            type: 'command',
+            command: `${JSON.stringify(process.execPath)} ${JSON.stringify(
+              DENY_OTHER_TOOLS
+            )}`
+          }
+        ]
+      }
+    ]
+  }
+})
 const MAX_TURNS = 8
 const RUN_TIMEOUT_MS = 4 * 60 * 1000
 const KILL_GRACE_MS = 5000
@@ -27,7 +47,9 @@ const CLAUDE_ISOLATION_FLAGS = [
   '--no-session-persistence',
   '--strict-mcp-config',
   '--allowedTools',
-  'mcp__microlink__*'
+  'mcp__microlink__*',
+  '--settings',
+  ONLY_MICROLINK_TOOLS
 ]
 
 const sandboxes = new Set()
@@ -81,7 +103,9 @@ function prepareSandbox (apiKey, savedApiKey) {
     rmSync(dir, { recursive: true, force: true })
     sandboxes.delete(dir)
   }
-  return { dir, mcpConfig, remove }
+  const workDir = path.join(dir, 'work')
+  mkdirSync(workDir, { mode: 0o700 })
+  return { workDir, mcpConfig, remove }
 }
 
 function runClaude ({ prompt, cwd, mcpConfig }) {
@@ -136,7 +160,7 @@ async function runOnce (testCase, savedApiKey) {
   try {
     const { stream, code, stderr } = await runClaude({
       prompt: promptFor(testCase),
-      cwd: sandbox.dir,
+      cwd: sandbox.workDir,
       mcpConfig: sandbox.mcpConfig
     })
     const run = parseRun(stream)
