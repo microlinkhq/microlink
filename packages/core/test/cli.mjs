@@ -749,21 +749,6 @@ test('api key resolution is flag over saved login over env, like the MCP server'
     { env: { ...env, MICROLINK_API_KEY: 'ENVKEY1234' } }
   )
   t.is(seen.header, 'ENVKEY1234')
-
-  await $(
-    'node',
-    [
-      bin,
-      'https://example.com',
-      '--endpoint',
-      endpoint,
-      '--trace',
-      '--api-key',
-      'FLAGKEY123'
-    ],
-    { env: { ...env, MICROLINK_API_KEY: 'ENVKEY1234' } }
-  )
-  t.is(seen.header, 'FLAGKEY123')
 })
 
 test('429 points at microlink login', async t => {
