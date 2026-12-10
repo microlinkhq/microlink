@@ -412,47 +412,55 @@ test('a result claude does not finish is exit 2, and stderr keeps only the tail'
   assert.equal(noisyError.includes('A'.repeat(500)), false)
 })
 
-test('SIGTERM exits 2 and deletes the sandbox', { timeout: 15000 }, async t => {
-  const { env, log } = fixture(t)
-  const child = spawn(process.execPath, [RUN], {
-    cwd: MCP,
-    env: {
-      ...env,
-      EVAL_CASE: 'eauth-starts-dashboard-login',
-      CLAUDE_STUB_MODE: 'sleep'
-    }
-  })
-  let stdout = ''
-  let stderr = ''
-  child.stdout.setEncoding('utf8')
-  child.stderr.setEncoding('utf8')
-  child.stdout.on('data', chunk => {
-    stdout += chunk
-  })
-  child.stderr.on('data', chunk => {
-    stderr += chunk
-  })
-  t.after(() => child.kill('SIGKILL'))
-  const start = Date.now()
-  while (!existsSync(log) || statSync(log).size === 0) {
-    if (Date.now() - start > 5000) {
-      throw new Error(`claude stub did not start\n${stdout}\n${stderr}`)
-    }
-    await new Promise(resolve => setTimeout(resolve, 20))
-  }
-  const cwd = records(log)[0].cwd
-  child.kill('SIGTERM')
-  const code = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      child.kill('SIGKILL')
-      reject(new Error(`SIGTERM did not exit\n${stdout}\n${stderr}`))
-    }, 5000)
-    child.on('close', status => {
-      clearTimeout(timer)
-      resolve(status)
-    })
-  })
+test(
+  'SIGINT and SIGTERM exit 2 and delete the sandbox',
+  { timeout: 20000 },
+  async t => {
+    for (const signal of ['SIGINT', 'SIGTERM']) {
+      const { env, log } = fixture(t)
+      const child = spawn(process.execPath, [RUN], {
+        cwd: MCP,
+        env: {
+          ...env,
+          EVAL_CASE: 'eauth-starts-dashboard-login',
+          CLAUDE_STUB_MODE: 'sleep'
+        }
+      })
+      let stdout = ''
+      let stderr = ''
+      child.stdout.setEncoding('utf8')
+      child.stderr.setEncoding('utf8')
+      child.stdout.on('data', chunk => {
+        stdout += chunk
+      })
+      child.stderr.on('data', chunk => {
+        stderr += chunk
+      })
+      t.after(() => child.kill('SIGKILL'))
+      const start = Date.now()
+      while (!existsSync(log) || statSync(log).size === 0) {
+        if (Date.now() - start > 5000) {
+          throw new Error(
+            `${signal}: claude stub did not start\n${stdout}\n${stderr}`
+          )
+        }
+        await new Promise(resolve => setTimeout(resolve, 20))
+      }
+      const cwd = records(log)[0].cwd
+      child.kill(signal)
+      const code = await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          child.kill('SIGKILL')
+          reject(new Error(`${signal} did not exit\n${stdout}\n${stderr}`))
+        }, 5000)
+        child.on('close', status => {
+          clearTimeout(timer)
+          resolve(status)
+        })
+      })
 
-  assert.equal(code, 2)
-  assert.equal(existsSync(path.dirname(cwd)), false)
-})
+      assert.equal(code, 2, signal)
+      assert.equal(existsSync(path.dirname(cwd)), false, signal)
+    }
+  }
+)

@@ -361,6 +361,44 @@ test('the pretty-printed EAUTH payload counts, and the word header in it does no
   assert.equal(result.passed, true)
 })
 
+test('missing tool pieces stay empty, and a non-text result is still read', () => {
+  const image = score(
+    'eauth-starts-dashboard-login',
+    toolUse('1', 'mcp__microlink__microlink_search'),
+    toolResult('1', [{ type: 'image', data: 'EAUTH' }])
+  )
+  const missingResult = parseRun(
+    stream(
+      toolUse('1', 'mcp__microlink__microlink_search'),
+      toolResult('1', null)
+    )
+  )
+  const missingInput = parseRun(
+    stream({
+      type: 'assistant',
+      message: {
+        content: [
+          {
+            type: 'tool_use',
+            id: '1',
+            name: 'mcp__microlink__microlink_search'
+          }
+        ]
+      }
+    })
+  )
+  const objectResult = parseRun(
+    stream({ type: 'result', subtype: 'success', result: { text: 'x' } })
+  )
+
+  assert.equal(image.checks.apiRejectedTheKey, true)
+  assert.equal(missingResult.calls[0].result, '')
+  assert.deepEqual(missingInput.calls[0].input, {})
+  assert.equal(objectResult.finalText, '')
+  assert.equal(objectResult.executionError, undefined)
+  assert.deepEqual(parseRun(stream(toolResult('missing', 'nope'))).calls, [])
+})
+
 test('a stream without a result event is an unfinished run, not an agent failure', () => {
   assert.equal(parseRun(stream(toolUse('1', 'ToolSearch'))).finished, false)
   assert.equal(parseRun(stream(finalText('ok'))).finished, true)
