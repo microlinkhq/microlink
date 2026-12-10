@@ -1,7 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { positiveNumber, selectCases } from '../evals/options.js'
+import {
+  positiveInteger,
+  positiveNumber,
+  selectCases
+} from '../evals/options.js'
 
 const withEnv = (t, name, value) => {
   const previous = process.env[name]
@@ -45,4 +49,16 @@ test('a mistyped EVAL_CASE is an error, never an empty run that passes', () => {
     () => selectCases(cases, 'typo'),
     /matches no case\. Cases: a, b/
   )
+})
+
+test('run and concurrency counts must be whole numbers, so runs never land in the wrong case', t => {
+  for (const raw of ['1.5', '0.5']) {
+    withEnv(t, 'EVAL_TEST_NUMBER', raw)
+    assert.throws(
+      () => positiveInteger('EVAL_TEST_NUMBER', 10),
+      /must be a whole number above 0, got "/
+    )
+  }
+  withEnv(t, 'EVAL_TEST_NUMBER', '3')
+  assert.equal(positiveInteger('EVAL_TEST_NUMBER', 10), 3)
 })

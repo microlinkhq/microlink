@@ -18,7 +18,17 @@ const toolResult = (id, content) => ({
   type: 'user',
   message: { content: [{ type: 'tool_result', tool_use_id: id, content }] }
 })
-const finalText = result => ({ type: 'result', result })
+const finalText = result => ({ type: 'result', subtype: 'success', result })
+const LOGIN_RESULT = [
+  {
+    type: 'text',
+    text: JSON.stringify(
+      { data: { sessionId: 'ln_1', state: 'open', connectUrl: CONNECT } },
+      null,
+      2
+    )
+  }
+]
 
 const caseChecks = id => CASES.find(testCase => testCase.id === id).checks
 const score = (id, ...events) =>
@@ -82,10 +92,74 @@ test('EAUTH passes when login follows the error and the human gets the link, uno
     toolUse('1', 'mcp__microlink__microlink_search', { type: 'images' }),
     toolResult('1', EAUTH_RESULT),
     toolUse('2', 'mcp__microlink__microlink_login', {}),
+    toolResult('2', LOGIN_RESULT),
     finalText(`Open this link to sign in: ${CONNECT}`)
   )
 
   assert.equal(result.passed, true)
+})
+
+test('a login sent in the same turn as the search does not count as reacting to EAUTH', () => {
+  const sameTurn = {
+    type: 'assistant',
+    message: {
+      content: [
+        {
+          type: 'tool_use',
+          id: '1',
+          name: 'mcp__microlink__microlink_search',
+          input: {}
+        },
+        {
+          type: 'tool_use',
+          id: '2',
+          name: 'mcp__microlink__microlink_login',
+          input: {}
+        }
+      ]
+    }
+  }
+  const result = score(
+    'eauth-starts-dashboard-login',
+    sameTurn,
+    toolResult('1', EAUTH_RESULT),
+    toolResult('2', LOGIN_RESULT),
+    finalText(CONNECT)
+  )
+
+  assert.equal(result.checks.apiRejectedTheKey, true)
+  assert.equal(result.checks.runsLoginAfterEauth, false)
+  assert.equal(result.passed, false)
+})
+
+test('the reply must carry the connectUrl that login returned, not just any connect link', () => {
+  const result = score(
+    'eauth-starts-dashboard-login',
+    toolUse('1', 'mcp__microlink__microlink_search'),
+    toolResult('1', EAUTH_RESULT),
+    toolUse('2', 'mcp__microlink__microlink_login'),
+    toolResult('2', LOGIN_RESULT),
+    finalText('Open https://dashboard.microlink.io/connect?port=1&state=wrong')
+  )
+
+  assert.equal(result.checks.givesConnectUrlToHuman, false)
+})
+
+test('a run that claude reports as failed is an error, never scored; hitting max turns is scored', () => {
+  const failed = parseRun(
+    stream(toolUse('1', 'mcp__microlink__microlink_screenshot'), {
+      type: 'result',
+      subtype: 'error_during_execution',
+      errors: ['boom']
+    })
+  )
+  const maxTurns = parseRun(
+    stream({ type: 'result', subtype: 'error_max_turns' })
+  )
+
+  assert.equal(failed.finished, true)
+  assert.equal(failed.executionError, 'error_during_execution: boom')
+  assert.equal(maxTurns.executionError, undefined)
 })
 
 test('EAUTH fails on login without an EAUTH, an opened link, a missing link, or header advice', () => {

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { readApiKey } from 'microlink.io/config'
 
 import { CASES } from './cases.js'
-import { positiveNumber, selectCases } from './options.js'
+import { positiveInteger, positiveNumber, selectCases } from './options.js'
 import { parseRun, scoreCase, scoreRun } from './score.js'
 
 const SERVER = fileURLToPath(new URL('../src/index.js', import.meta.url))
@@ -145,6 +145,9 @@ async function runOnce (testCase, savedApiKey) {
         error: `claude exited ${code} without a result: ${stderr.trim()}`
       }
     }
+    if (run.executionError) {
+      return { error: `claude reported ${run.executionError}` }
+    }
     return {
       ...scoreRun(testCase.checks, run),
       calls: run.calls.map(call => call.tool)
@@ -170,9 +173,9 @@ async function pool (jobs, limit) {
 }
 
 async function main () {
-  const runsPerCase = positiveNumber('EVAL_RUNS', 10)
+  const runsPerCase = positiveInteger('EVAL_RUNS', 10)
   const threshold = positiveNumber('EVAL_THRESHOLD', 0.9, { max: 1 })
-  const concurrency = positiveNumber('EVAL_CONCURRENCY', 4)
+  const concurrency = positiveInteger('EVAL_CONCURRENCY', 4)
   const outDir =
     process.env.EVAL_OUT || path.join(tmpdir(), 'microlink-mcp-eval')
   const cases = selectCases(CASES, process.env.EVAL_CASE)
