@@ -189,9 +189,17 @@ test('a failed or untyped result is an error; success and max turns are scored',
   const blankSubtype = parseRun(
     stream({ type: 'result', subtype: '', result: 'ok' })
   )
+  const bareError = parseRun(
+    stream({ type: 'result', subtype: 'error_during_execution' })
+  )
+  const nullErrors = parseRun(
+    stream({ type: 'result', subtype: 'error_during_execution', errors: null })
+  )
 
   assert.equal(failed.finished, true)
   assert.equal(failed.executionError, 'error_during_execution: boom')
+  assert.equal(bareError.executionError, 'error_during_execution')
+  assert.equal(nullErrors.executionError, 'error_during_execution')
   assert.equal(maxTurns.executionError, undefined)
   assert.equal(success.executionError, undefined)
   assert.equal(missingSubtype.finished, true)
@@ -276,7 +284,12 @@ test('a case passes at the threshold and fails below it, and an empty case fails
     ok: true
   })
   assert.equal(scoreCase(runs(8), 0.9).ok, false)
-  assert.equal(scoreCase([], 0.9).ok, false)
+  assert.deepEqual(scoreCase([], 0.9), {
+    passed: 0,
+    total: 0,
+    passRate: 0,
+    ok: false
+  })
 })
 
 test('the EAUTH case marks a cached success as "the API never rejected the key"', () => {

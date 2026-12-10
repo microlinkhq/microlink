@@ -193,9 +193,7 @@ export async function pool (jobs, limit) {
       results[index] = await jobs[index]()
     }
   }
-  await Promise.all(
-    Array.from({ length: Math.min(limit, jobs.length) }, worker)
-  )
+  await Promise.all(Array.from({ length: limit }, worker))
   return results
 }
 

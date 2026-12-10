@@ -50,6 +50,7 @@ appendFileSync(
   process.env.CLAUDE_STUB_LOG,
   JSON.stringify({
     n,
+    pid: process.pid,
     previousAlive,
     cwd: process.cwd(),
     argv: process.argv,
@@ -250,6 +251,55 @@ test('a saved-key case without a key exits 2 before claude starts', t => {
   assert.equal(existsSync(log), false)
 })
 
+test('a config file key wins over MICROLINK_API_KEY', t => {
+  const fileKey = 'ml_test_file_key_00000'
+  const { env, log } = fixture(t)
+  mkdirSync(path.join(env.XDG_CONFIG_HOME, 'microlink'), { recursive: true })
+  writeFileSync(
+    path.join(env.XDG_CONFIG_HOME, 'microlink', 'config.json'),
+    JSON.stringify({ apiKey: fileKey })
+  )
+  const result = spawnSync(process.execPath, [RUN], {
+    cwd: MCP,
+    encoding: 'utf8',
+    timeout: 15000,
+    env: {
+      ...env,
+      MICROLINK_API_KEY: SAVED_KEY,
+      EVAL_CASE: 'screenshot-uses-screenshot',
+      CLAUDE_STUB_MODE: 'pass-screenshot'
+    }
+  })
+
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.equal(JSON.parse(records(log)[0].config).apiKey, fileKey)
+})
+
+test('a missing claude binary exits 2 before a run is scored', t => {
+  const { result, log } = runEval(t, {
+    EVAL_CASE: 'screenshot-uses-screenshot',
+    MICROLINK_API_KEY: SAVED_KEY,
+    PATH: '/usr/bin:/bin'
+  })
+
+  assert.equal(result.status, 2)
+  assert.match(result.stderr, /could not start `claude`/)
+  assert.equal(existsSync(log), false)
+})
+
+test('importing the runner does not start an eval', t => {
+  const { env } = fixture(t)
+  const result = spawnSync(
+    process.execPath,
+    ['--input-type=module', '-e', `await import(${JSON.stringify(RUN)})`],
+    { cwd: MCP, encoding: 'utf8', timeout: 5000, env }
+  )
+
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.equal(result.stdout, '')
+  assert.equal(result.stderr, '')
+})
+
 test('a bad eval variable exits 2 before claude starts', t => {
   for (const [name, value, message] of [
     ['EVAL_RUNS', '1.5', /whole number/],
@@ -295,6 +345,34 @@ test('a passing screenshot run exits 0 and the sandbox keeps the saved key off t
   assert.equal(promptOf(record), 'take a screenshot of https://example.com')
   assert.ok(settings.includes(shellQuote(process.execPath)))
   assert.ok(settings.includes(shellQuote(DENY)))
+  const flag = name => record.argv[record.argv.indexOf(name) + 1]
+  for (const [name, value] of [
+    ['--output-format', 'stream-json'],
+    ['--max-turns', '8'],
+    ['--setting-sources', 'project'],
+    ['--allowedTools', 'mcp__microlink__*']
+  ]) {
+    assert.equal(flag(name), value, name)
+  }
+  for (const name of [
+    '--verbose',
+    '--mcp-config',
+    '--disable-slash-commands',
+    '--no-session-persistence',
+    '--strict-mcp-config',
+    '--settings'
+  ]) {
+    assert.ok(record.argv.includes(name), name)
+  }
+  const stem = path.basename(
+    result.stdout
+      .split('\n')
+      .find(item => item.startsWith('report: '))
+      .slice('report: '.length),
+    '.json'
+  )
+  assert.equal(stem.includes(':'), false)
+  assert.equal(stem.includes('.'), false)
   assert.equal(reportOf(result).report[0].ok, true)
 })
 
@@ -408,7 +486,7 @@ test('a result claude does not finish is exit 2, and stderr keeps only the tail'
     /^ERROR 0\/0 {2}eauth-starts-dashboard-login {2}\(2 runs did not finish\)$/m
   )
   assert.equal(tail.endsWith('TAILMARKER'), true)
-  assert.ok(tail.length <= 400)
+  assert.equal(tail.length, 400)
   assert.equal(noisyError.includes('A'.repeat(500)), false)
 })
 
@@ -447,6 +525,12 @@ test(
         await new Promise(resolve => setTimeout(resolve, 20))
       }
       const cwd = records(log)[0].cwd
+      const pid = records(log)[0].pid
+      t.after(() => {
+        try {
+          process.kill(pid, 'SIGKILL')
+        } catch {}
+      })
       child.kill(signal)
       const code = await new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
@@ -461,6 +545,18 @@ test(
 
       assert.equal(code, 2, signal)
       assert.equal(existsSync(path.dirname(cwd)), false, signal)
+      let dead = false
+      const deadline = Date.now() + 2000
+      while (Date.now() < deadline) {
+        try {
+          process.kill(pid, 0)
+        } catch {
+          dead = true
+          break
+        }
+        await new Promise(resolve => setTimeout(resolve, 20))
+      }
+      assert.equal(dead, true, signal)
     }
   }
 )
