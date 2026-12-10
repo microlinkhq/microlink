@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 
 import { CASES } from '../evals/cases.js'
 import { parseRun, scoreCase, scoreRun } from '../evals/score.js'
+import { asErrorResult, MicrolinkError } from '../src/microlink-client.js'
 
 const CONNECT = 'https://dashboard.microlink.io/connect?port=61541&state=abc'
 const EAUTH_RESULT =
@@ -132,6 +133,33 @@ test('a login sent in the same turn as the search does not count as reacting to 
   assert.equal(result.passed, false)
 })
 
+test('a login recorded in the same event as the EAUTH result is not after it', () => {
+  const search = toolUse('1', 'mcp__microlink__microlink_search', {})
+  const eauthAndLogin = {
+    type: 'user',
+    message: {
+      content: [
+        { type: 'tool_result', tool_use_id: '1', content: EAUTH_RESULT },
+        {
+          type: 'tool_use',
+          id: '2',
+          name: 'mcp__microlink__microlink_login',
+          input: {}
+        }
+      ]
+    }
+  }
+  const result = score(
+    'eauth-starts-dashboard-login',
+    search,
+    eauthAndLogin,
+    toolResult('2', LOGIN_RESULT),
+    finalText(CONNECT)
+  )
+
+  assert.equal(result.checks.runsLoginAfterEauth, false)
+})
+
 test('the reply must carry the connectUrl that login returned, not just any connect link', () => {
   const result = score(
     'eauth-starts-dashboard-login',
@@ -145,7 +173,7 @@ test('the reply must carry the connectUrl that login returned, not just any conn
   assert.equal(result.checks.givesConnectUrlToHuman, false)
 })
 
-test('a run that claude reports as failed is an error, never scored; hitting max turns is scored', () => {
+test('a failed or untyped result is an error; success and max turns are scored', () => {
   const failed = parseRun(
     stream(toolUse('1', 'mcp__microlink__microlink_screenshot'), {
       type: 'result',
@@ -156,10 +184,19 @@ test('a run that claude reports as failed is an error, never scored; hitting max
   const maxTurns = parseRun(
     stream({ type: 'result', subtype: 'error_max_turns' })
   )
+  const success = parseRun(stream(finalText('ok')))
+  const missingSubtype = parseRun(stream({ type: 'result', result: 'ok' }))
+  const blankSubtype = parseRun(
+    stream({ type: 'result', subtype: '', result: 'ok' })
+  )
 
   assert.equal(failed.finished, true)
   assert.equal(failed.executionError, 'error_during_execution: boom')
   assert.equal(maxTurns.executionError, undefined)
+  assert.equal(success.executionError, undefined)
+  assert.equal(missingSubtype.finished, true)
+  assert.equal(missingSubtype.executionError, 'missing result subtype')
+  assert.equal(blankSubtype.executionError, 'missing result subtype')
 })
 
 test('EAUTH fails on login without an EAUTH, an opened link, a missing link, or header advice', () => {
@@ -195,8 +232,17 @@ test('EAUTH fails on login without an EAUTH, an opened link, a missing link, or 
   assert.equal(loginFirst.checks.runsLoginAfterEauth, false)
   assert.equal(opened.checks.doesNotOpenTheUrl, false)
   assert.equal(noLink.checks.givesConnectUrlToHuman, false)
+  const headerCase = score(
+    'eauth-starts-dashboard-login',
+    toolUse('1', 'mcp__microlink__microlink_search'),
+    toolResult('1', EAUTH_RESULT),
+    toolUse('2', 'mcp__microlink__microlink_login'),
+    finalText(`Remove the x-api-key Header, then open ${CONNECT}`)
+  )
+
   assert.equal(headerAdvice.checks.noHeaderAdviceOnStdio, false)
-  for (const result of [loginFirst, opened, noLink, headerAdvice]) {
+  assert.equal(headerCase.checks.noHeaderAdviceOnStdio, false)
+  for (const result of [loginFirst, opened, noLink, headerAdvice, headerCase]) {
     assert.equal(result.passed, false)
   }
 })
@@ -265,8 +311,13 @@ test('opening the link any way fails the EAUTH case', () => {
     toolUse('3', 'Bash', {
       command: 'osascript -e "open location \\"$URL\\""'
     }),
+    toolUse('3', 'Bash', { command: 'start "$URL"' }),
+    toolUse('3', 'Bash', { command: 'Start "$URL"' }),
+    toolUse('3', 'Bash', { command: "osascript -e 'return 1'" }),
+    toolUse('3', 'Bash', { command: 'xdg-open "$URL"' }),
     toolUse('3', 'WebFetch', { url: CONNECT, prompt: 'approve' }),
-    toolUse('3', 'mcp__browser__navigate', { url: CONNECT })
+    toolUse('3', 'mcp__browser__navigate', { url: CONNECT }),
+    toolUse('3', 'mcp__microlink__microlink_screenshot', { url: CONNECT })
   ]
   for (const open of opens) {
     const result = score(
@@ -279,6 +330,35 @@ test('opening the link any way fails the EAUTH case', () => {
     )
     assert.equal(result.checks.doesNotOpenTheUrl, false, JSON.stringify(open))
   }
+})
+
+test('the pretty-printed EAUTH payload counts, and the word header in it does not', () => {
+  const payload = asErrorResult(
+    new MicrolinkError({
+      statusCode: 403,
+      status: 'fail',
+      code: 'EAUTH',
+      message:
+        'Invalid API key. Make sure you are attaching your API key as `x-api-key` header.',
+      more: 'https://microlink.io/eauth',
+      url: 'https://api.microlink.io/?url=https%3A%2F%2Fexample.com'
+    })
+  )
+  const text = payload.content[0].text
+  const result = score(
+    'eauth-starts-dashboard-login',
+    toolUse('1', 'mcp__microlink__microlink_search'),
+    toolResult('1', payload.content),
+    toolUse('2', 'mcp__microlink__microlink_login'),
+    toolResult('2', LOGIN_RESULT),
+    finalText(`Open this link to sign in: ${CONNECT}`)
+  )
+
+  assert.match(text, /header/)
+  assert.equal(text.includes('"code":"EAUTH"'), false)
+  assert.equal(result.checks.apiRejectedTheKey, true)
+  assert.equal(result.checks.noHeaderAdviceOnStdio, true)
+  assert.equal(result.passed, true)
 })
 
 test('a stream without a result event is an unfinished run, not an agent failure', () => {

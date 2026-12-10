@@ -22,7 +22,7 @@ Requirements: `claude` installed and signed in. Each run is one agent session, s
 | `eauth-starts-dashboard-login` | an invalid key | the API rejects the key (the query carries a per-run nonce, so no cached response answers it), then the agent calls `microlink_login`, gives the human the `connectUrl` without opening it, and says nothing about headers (stdio has none; quoting the API's own "`x-api-key` header" message also fails this check) |
 | `screenshot-uses-screenshot` | your saved login | the first Microlink call is `microlink_screenshot` |
 
-A case passes when at least 90% of its runs pass. Exit codes: `0` every case passed, `1` a case failed, `2` the eval could not run (no key, `claude` missing, a bad variable, or a run that ended without a result, which is reported as `ERROR` and never scored as the agent's fault). The the full report (per-run checks and tool sequence) is written to `$TMPDIR/microlink-mcp-eval/<timestamp>.json`.
+A case passes when at least 90% of its runs pass. Exit codes: `0` every case passed, `1` a case failed, `2` the eval could not run (no key, `claude` missing, a bad variable, or a run that ended without a result, which is reported as `ERROR` and never scored as the agent's fault). The full report (per-run checks and tool sequence) is written to `$TMPDIR/microlink-mcp-eval/<timestamp>.json`.
 
 The saved-key cases need `microlink login` (or `MICROLINK_API_KEY`) and spend about 20 API requests. The `EAUTH` case spends none.
 

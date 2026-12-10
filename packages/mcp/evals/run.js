@@ -63,11 +63,6 @@ const cleanUp = () => {
   sandboxes.clear()
 }
 
-process.on('exit', cleanUp)
-for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.on(signal, () => process.exit(EXIT_COULD_NOT_RUN))
-}
-
 function prepareSandbox (apiKey, savedApiKey) {
   const dir = mkdtempSync(path.join(tmpdir(), 'microlink-mcp-eval-'))
   sandboxes.add(dir)
@@ -138,18 +133,15 @@ function runClaude ({ prompt, cwd, mcpConfig }) {
     child.stderr.on('data', chunk => {
       stderr = (stderr + chunk).slice(-STDERR_TAIL_LENGTH)
     })
-    const timer = setTimeout(() => {
-      child.kill('SIGTERM')
-      setTimeout(() => child.kill('SIGKILL'), KILL_GRACE_MS).unref()
-    }, RUN_TIMEOUT_MS)
+    const stopTimer = killAfter(child, RUN_TIMEOUT_MS, KILL_GRACE_MS)
     child.on('error', error => {
       children.delete(child)
-      clearTimeout(timer)
+      stopTimer()
       reject(new Error(`could not start \`claude\`: ${error.message}`))
     })
     child.on('close', code => {
       children.delete(child)
-      clearTimeout(timer)
+      stopTimer()
       resolve({ stream, code, stderr })
     })
   })
@@ -184,7 +176,15 @@ async function runOnce (testCase, savedApiKey) {
   }
 }
 
-async function pool (jobs, limit) {
+export function killAfter (child, timeoutMs, killGraceMs) {
+  const timer = setTimeout(() => {
+    child.kill('SIGTERM')
+    setTimeout(() => child.kill('SIGKILL'), killGraceMs).unref()
+  }, timeoutMs)
+  return () => clearTimeout(timer)
+}
+
+export async function pool (jobs, limit) {
   const results = new Array(jobs.length)
   let next = 0
   const worker = async () => {
@@ -257,10 +257,20 @@ async function main () {
   return report.every(({ ok }) => ok) ? 0 : EXIT_FAILED
 }
 
-main().then(
-  code => process.exit(code),
-  error => {
-    console.error(error.message)
-    process.exit(EXIT_COULD_NOT_RUN)
+const isDirectRun =
+  process.argv[1] &&
+  fileURLToPath(import.meta.url) === path.resolve(process.argv[1])
+
+if (isDirectRun) {
+  process.on('exit', cleanUp)
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.on(signal, () => process.exit(EXIT_COULD_NOT_RUN))
   }
-)
+  main().then(
+    code => process.exit(code),
+    error => {
+      console.error(error.message)
+      process.exit(EXIT_COULD_NOT_RUN)
+    }
+  )
+}

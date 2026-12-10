@@ -39,11 +39,14 @@ test('a number that is not above 0, not numeric, or over its max is refused by n
   )
   withEnv(t, 'EVAL_TEST_NUMBER', '0.8')
   assert.equal(positiveNumber('EVAL_TEST_NUMBER', 0.9, { max: 1 }), 0.8)
+  withEnv(t, 'EVAL_TEST_NUMBER', '1')
+  assert.equal(positiveNumber('EVAL_TEST_NUMBER', 0.9, { max: 1 }), 1)
 })
 
 test('a mistyped EVAL_CASE is an error, never an empty run that passes', () => {
   const cases = [{ id: 'a' }, { id: 'b' }]
   assert.deepEqual(selectCases(cases, undefined), cases)
+  assert.deepEqual(selectCases(cases, ''), cases)
   assert.deepEqual(selectCases(cases, 'b'), [{ id: 'b' }])
   assert.throws(
     () => selectCases(cases, 'typo'),

@@ -2,7 +2,7 @@ const MCP_TOOL_PREFIX = 'mcp__microlink__'
 const SCORED_RESULT_SUBTYPES = new Set(['success', 'error_max_turns'])
 const CONNECT_URL_IN_RESULT = /"connectUrl"\s*:\s*"([^"]+)"/
 const CONNECT_HOST = 'dashboard.microlink.io/connect'
-const BROWSER_LAUNCHERS = /\b(open|xdg-open|start|osascript|webbrowser)\b/
+const BROWSER_LAUNCHERS = /\b(open|start|osascript|webbrowser)\b/i
 
 const toolName = name =>
   name.startsWith(MCP_TOOL_PREFIX) ? name.slice(MCP_TOOL_PREFIX.length) : name
@@ -33,8 +33,11 @@ export function parseRun (streamText) {
     if (event.type === 'result') {
       finished = true
       if (typeof event.result === 'string') finalText = event.result
-      if (!SCORED_RESULT_SUBTYPES.has(event.subtype ?? 'success')) {
-        executionError = [event.subtype, ...(event.errors ?? [])].join(': ')
+      if (!SCORED_RESULT_SUBTYPES.has(event.subtype)) {
+        executionError =
+          typeof event.subtype === 'string' && event.subtype
+            ? [event.subtype, ...(event.errors ?? [])].join(': ')
+            : 'missing result subtype'
       }
     }
     const content = event.message?.content
@@ -91,9 +94,8 @@ export const givesConnectUrl = run =>
   returnedConnectUrls(run).some(url => run.finalText.includes(url))
 
 const opensTheUrl = call =>
-  !isMicrolinkCall(call) &&
-  (JSON.stringify(call.input).includes(CONNECT_HOST) ||
-    (call.tool === 'Bash' && BROWSER_LAUNCHERS.test(call.input.command ?? '')))
+  JSON.stringify(call.input).includes(CONNECT_HOST) ||
+  (call.tool === 'Bash' && BROWSER_LAUNCHERS.test(call.input.command ?? ''))
 
 export const opensNothing = run => !run.calls.some(opensTheUrl)
 

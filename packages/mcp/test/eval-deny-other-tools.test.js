@@ -44,6 +44,20 @@ test('the eval hook blocks every other tool, with a reason the agent can read', 
   }
 })
 
+test('a byte-order mark in front of the hook input is still decided', () => {
+  for (const [tool, status] of [
+    ['ToolSearch', 0],
+    ['mcp__microlink__microlink_search', 0],
+    ['Bash', BLOCK]
+  ]) {
+    const result = spawnSync(process.execPath, [HOOK], {
+      input: `\uFEFF${JSON.stringify({ tool_name: tool })}`,
+      encoding: 'utf8'
+    })
+    assert.equal(result.status, status, tool)
+  }
+})
+
 test('the eval hook fails closed on empty, malformed or nameless input', () => {
   for (const input of ['', 'not json', 'null', '{}', '{"tool_name": 7}']) {
     const result = spawnSync(process.execPath, [HOOK], {

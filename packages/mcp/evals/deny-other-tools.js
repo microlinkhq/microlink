@@ -10,7 +10,9 @@ const block = reason => {
 
 const readToolName = () => {
   try {
-    return JSON.parse(readFileSync(0, 'utf8'))?.tool_name
+    const text = readFileSync(0, 'utf8')
+    const json = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
+    return JSON.parse(json)?.tool_name
   } catch {
     return undefined
   }
