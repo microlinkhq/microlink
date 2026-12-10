@@ -10,6 +10,7 @@ import { readApiKey } from 'microlink.io/config'
 import { CASES } from './cases.js'
 import { positiveInteger, positiveNumber, selectCases } from './options.js'
 import { parseRun, scoreCase, scoreRun } from './score.js'
+import { shellQuote } from './shell.js'
 
 const SERVER = fileURLToPath(new URL('../src/index.js', import.meta.url))
 const DENY_OTHER_TOOLS = fileURLToPath(
@@ -23,7 +24,7 @@ const ONLY_MICROLINK_TOOLS = JSON.stringify({
         hooks: [
           {
             type: 'command',
-            command: `${JSON.stringify(process.execPath)} ${JSON.stringify(
+            command: `${shellQuote(process.execPath)} ${shellQuote(
               DENY_OTHER_TOOLS
             )}`
           }
@@ -129,6 +130,8 @@ function runClaude ({ prompt, cwd, mcpConfig }) {
     children.add(child)
     let stream = ''
     let stderr = ''
+    child.stdout.setEncoding('utf8')
+    child.stderr.setEncoding('utf8')
     child.stdout.on('data', chunk => {
       stream += chunk
     })

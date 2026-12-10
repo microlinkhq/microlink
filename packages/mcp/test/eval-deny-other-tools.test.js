@@ -43,3 +43,14 @@ test('the eval hook blocks every other tool, with a reason the agent can read', 
     assert.match(result.stderr, /not available in this eval/)
   }
 })
+
+test('the eval hook fails closed on empty, malformed or nameless input', () => {
+  for (const input of ['', 'not json', 'null', '{}', '{"tool_name": 7}']) {
+    const result = spawnSync(process.execPath, [HOOK], {
+      input,
+      encoding: 'utf8'
+    })
+    assert.equal(result.status, BLOCK, JSON.stringify(input))
+    assert.match(result.stderr, /Unreadable hook input/)
+  }
+})
