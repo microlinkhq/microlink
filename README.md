@@ -429,7 +429,7 @@ try {
 
 ## CLI
 
-Every product is a `microlink` subcommand — `npx microlink.io` works without a global install. Run `microlink buy` to purchase an API key, then `microlink login` to save it. `microlink setup` detects the coding agents on this machine and installs the Microlink skill for them.
+Every product is a `microlink` subcommand — `npx microlink.io` works without a global install. Run `microlink buy` to purchase an API key, then `microlink login` to save it. The CLI uses `--api-key` first, then the saved login, then `MICROLINK_API_KEY`, the same order as the MCP server: signing in always replaces a stale env key, and `--api-key` overrides both for one call. `microlink setup` detects the coding agents on this machine and installs the Microlink skill for them.
 
 ```bash
 npx microlink.io buy

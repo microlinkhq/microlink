@@ -14,7 +14,7 @@ const rows = items => items.map(([name, desc]) => col(name, desc)).join('\n')
 const CLI = [
   [
     '--api-key',
-    'Microlink API key (flag, MICROLINK_API_KEY, or `microlink login`)'
+    'Microlink API key (else `microlink login`, else MICROLINK_API_KEY)'
   ],
   ['--endpoint', 'Microlink API endpoint'],
   ['--header, -H', "Extra request header as 'Name: value' (repeatable)"],
