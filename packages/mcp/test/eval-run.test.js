@@ -117,7 +117,9 @@ function fixture (t) {
   writeFileSync(counter, '0')
   const env = { ...process.env }
   for (const key of Object.keys(env)) {
-    if (key.startsWith('EVAL_') || key.startsWith('CLAUDE_STUB_')) { delete env[key] }
+    if (key.startsWith('EVAL_') || key.startsWith('CLAUDE_STUB_')) {
+      delete env[key]
+    }
   }
   t.after(() => rmSync(root, { recursive: true, force: true }))
   return {
@@ -387,6 +389,7 @@ test('a result claude does not finish is exit 2, and stderr keeps only the tail'
   })
   const noisy = runEval(t, {
     EVAL_CASE: 'eauth-starts-dashboard-login',
+    EVAL_RUNS: '2',
     CLAUDE_STUB_MODE: 'stderr'
   })
   const boomError = reportOf(boom.result).report[0].runs[0].error
@@ -396,10 +399,14 @@ test('a result claude does not finish is exit 2, and stderr keeps only the tail'
   assert.equal(boom.result.status, 2)
   assert.match(
     boom.result.stdout,
-    /^ERROR 0\/0 {2}eauth-starts-dashboard-login {2}\(1 runs did not finish\)$/m
+    /^ERROR 0\/0 {2}eauth-starts-dashboard-login {2}\(1 run did not finish\)$/m
   )
   assert.equal(boomError, 'claude reported error_during_execution: boom')
   assert.equal(noisy.result.status, 2)
+  assert.match(
+    noisy.result.stdout,
+    /^ERROR 0\/0 {2}eauth-starts-dashboard-login {2}\(2 runs did not finish\)$/m
+  )
   assert.equal(tail.endsWith('TAILMARKER'), true)
   assert.ok(tail.length <= 400)
   assert.equal(noisyError.includes('A'.repeat(500)), false)

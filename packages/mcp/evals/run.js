@@ -240,7 +240,9 @@ async function main () {
     const status = errors > 0 ? 'ERROR' : ok ? 'PASS ' : 'FAIL '
     console.log(
       `${status} ${passed}/${total}  ${id}${
-        errors ? `  (${errors} runs did not finish)` : ''
+        errors
+          ? `  (${errors} ${errors === 1 ? 'run' : 'runs'} did not finish)`
+          : ''
       }`
     )
   }
