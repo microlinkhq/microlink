@@ -694,7 +694,7 @@ test('logout is a no-op when nothing is saved', async t => {
   t.true(stderr.includes('Already logged out'))
 })
 
-test('api key resolution is flag over env over config file', async t => {
+test('api key resolution is flag over saved login over env, like the MCP server', async t => {
   const { endpoint, seen } = await listenSuccess(t)
   const { env } = configHome('FILEKEY123')
 
@@ -710,7 +710,22 @@ test('api key resolution is flag over env over config file', async t => {
     [bin, 'https://example.com', '--endpoint', endpoint, '--trace'],
     { env: { ...env, MICROLINK_API_KEY: 'ENVKEY1234' } }
   )
-  t.is(seen.header, 'ENVKEY1234')
+  t.is(seen.header, 'FILEKEY123')
+
+  await $(
+    'node',
+    [
+      bin,
+      'https://example.com',
+      '--endpoint',
+      endpoint,
+      '--trace',
+      '--apiKey',
+      'CAMELKEY12'
+    ],
+    { env: { ...env, MICROLINK_API_KEY: 'ENVKEY1234' } }
+  )
+  t.is(seen.header, 'CAMELKEY12')
 
   await $(
     'node',
@@ -726,6 +741,14 @@ test('api key resolution is flag over env over config file', async t => {
     { env: { ...env, MICROLINK_API_KEY: 'ENVKEY1234' } }
   )
   t.is(seen.header, 'FLAGKEY123')
+
+  await $('node', [bin, 'logout'], { env })
+  await $(
+    'node',
+    [bin, 'https://example.com', '--endpoint', endpoint, '--trace'],
+    { env: { ...env, MICROLINK_API_KEY: 'ENVKEY1234' } }
+  )
+  t.is(seen.header, 'ENVKEY1234')
 })
 
 test('429 points at microlink login', async t => {

@@ -94,7 +94,7 @@ const run = async (argvInput, host) => {
   }
 
   const apiKey =
-    apiKeyFlag || apiKeyCamel || env.MICROLINK_API_KEY || host.readApiKey()
+    apiKeyFlag || apiKeyCamel || host.readApiKey() || env.MICROLINK_API_KEY
   const endpoint = endpointFlag
   const client = create({
     ...(apiKey && { apiKey }),
