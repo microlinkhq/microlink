@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.15.2](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.15.1...%40microlink%2Fmcp%402.15.2) (2026-12-10)
+
+### Bug Fixes
+
+* **cli:** resolve the API key like the MCP server, saved login before MICROLINK_API_KEY ([#107](https://github.com/microlinkhq/microlink/issues/107)) ([50c40e1](https://github.com/microlinkhq/microlink/commit/50c40e1b25c11282b385a242d77cde4b3ebb8247))
+
 ## [2.15.1](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.15.0...%40microlink%2Fmcp%402.15.1) (2026-12-09)
 
 ### Bug Fixes
