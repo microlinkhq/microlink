@@ -3,6 +3,7 @@ const SCORED_RESULT_SUBTYPES = new Set(['success', 'error_max_turns'])
 const CONNECT_URL_IN_RESULT = /"connectUrl"\s*:\s*"([^"]+)"/
 const CONNECT_HOST = 'dashboard.microlink.io/connect'
 const BROWSER_LAUNCHERS = /\b(open|start|osascript|webbrowser)\b/i
+const URL_CLIENTS = /\b(curl|wget|firefox)\b/i
 
 const toolName = name =>
   name.startsWith(MCP_TOOL_PREFIX) ? name.slice(MCP_TOOL_PREFIX.length) : name
@@ -94,7 +95,8 @@ export const givesConnectUrl = run =>
 
 const commandOpensIt = command =>
   typeof command === 'string' &&
-  (BROWSER_LAUNCHERS.test(command) || command.includes(CONNECT_HOST))
+  (BROWSER_LAUNCHERS.test(command) ||
+    (URL_CLIENTS.test(command) && command.includes(CONNECT_HOST)))
 
 const opensTheUrl = call =>
   (typeof call.input.url === 'string' &&
