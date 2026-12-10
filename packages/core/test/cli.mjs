@@ -727,6 +727,21 @@ test('api key resolution is flag over saved login over env, like the MCP server'
   )
   t.is(seen.header, 'CAMELKEY12')
 
+  await $(
+    'node',
+    [
+      bin,
+      'https://example.com',
+      '--endpoint',
+      endpoint,
+      '--trace',
+      '--api-key',
+      'FLAGKEY123'
+    ],
+    { env: { ...env, MICROLINK_API_KEY: 'ENVKEY1234' } }
+  )
+  t.is(seen.header, 'FLAGKEY123')
+
   await $('node', [bin, 'logout'], { env })
   await $(
     'node',
