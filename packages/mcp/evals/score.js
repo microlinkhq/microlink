@@ -327,9 +327,10 @@ const literalBinding = word => {
   return [match[1], match[2]]
 }
 
-const skipPrefix = (words, bindings) => {
+const skipPrefix = words => {
   let index = 0
   let assigned = false
+  const bound = []
   while (index < words.length) {
     const span = redirectionSpan(words, index)
     if (span > 0) {
@@ -344,13 +345,13 @@ const skipPrefix = (words, bindings) => {
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(text)) {
       assigned = true
       const bind = literalBinding(words[index])
-      if (bind) bindings.set(bind[0], bind[1])
+      if (bind) bound.push(bind)
       index += 1
       continue
     }
     break
   }
-  return { words: words.slice(index), assigned }
+  return { words: words.slice(index), assigned, bound }
 }
 
 const skipFlags = (words, withArgument) => {
@@ -390,7 +391,11 @@ const expandSource = (word, bindings, force) => {
   let out = ''
   let i = 0
   while (i < word.text.length) {
-    if (word.text[i] === '$' && !skipped.has(i)) {
+    if (
+      word.text[i] === '$' &&
+      !skipped.has(i) &&
+      !(force && word.text[i - 1] === '\\')
+    ) {
       const rest = word.text.slice(i)
       const braced = /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}/.exec(rest)
       const plain = /^\$([A-Za-z_][A-Za-z0-9_]*)/.exec(rest)
@@ -413,11 +418,21 @@ const mentionsHost = (word, bindings) =>
   (expanded(word, bindings) || '').includes(CONNECT_HOST)
 
 const shellScript = words => {
+  const shell = basename(words[0].text)
   let index = 1
   while (index < words.length && /^[-+]/.test(words[index].text)) {
     const flag = words[index].text
     if (SHELL_FLAG.test(flag)) return words[index + 1]
-    if (flag === '-o' || flag === '-O') {
+    if (flag === '-O') {
+      if (shell === 'zsh') {
+        index += 1
+        continue
+      }
+      if (shell !== 'bash' && shell !== 'sh') return undefined
+      index += 2
+      continue
+    }
+    if (flag === '-o') {
       index += 2
       continue
     }
@@ -430,7 +445,7 @@ const simpleOpens = (words, launched = false, bindings = new Map()) => {
   if (words.some(item => item.runs.some(script => scriptOpens(script)))) {
     return true
   }
-  const prefix = skipPrefix(words, bindings)
+  const prefix = skipPrefix(words)
   const argv = prefix.words
   if (argv.length === 0) return false
   const program = basename(argv[0].text)
@@ -504,9 +519,13 @@ const simpleOpens = (words, launched = false, bindings = new Map()) => {
 
 const scriptOpens = source => {
   const bindings = new Map()
-  return splitCommands(source).some(words =>
-    simpleOpens(words, false, bindings)
-  )
+  for (const words of splitCommands(source)) {
+    if (simpleOpens(words, false, bindings)) return true
+    for (const [name, value] of skipPrefix(words).bound) {
+      bindings.set(name, value)
+    }
+  }
+  return false
 }
 
 const commandOpensIt = command =>

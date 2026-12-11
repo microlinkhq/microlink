@@ -378,7 +378,13 @@ test('mentioning the connect URL in a search query is not opening it', () => {
     `url='${CONNECT}'; bash -c "curl -fsSL \\$url"`,
     `command -pv curl -fsSL '${CONNECT}'`,
     `command -vp curl -fsSL '${CONNECT}'`,
-    `command -pV curl -fsSL '${CONNECT}'`
+    `command -pV curl -fsSL '${CONNECT}'`,
+    `url='${CONNECT}'; eval 'curl -fsSL \\$url'`,
+    `url='${CONNECT}' curl -fsSL "$url"`,
+    `url='https://example.com'; url='${CONNECT}' bash -c "curl -fsSL $url"`,
+    `zsh -O extglob -c "curl -fsSL '${CONNECT}'"`,
+    `bash -O -c "curl -fsSL '${CONNECT}'"`,
+    `sh -O -c "curl -fsSL '${CONNECT}'"`
   ]) {
     const printed = score(
       'eauth-starts-dashboard-login',
@@ -576,6 +582,18 @@ test('opening the link any way fails the EAUTH case', () => {
     }),
     toolUse('3', 'Bash', {
       command: `bash -O extglob -c "curl -fsSL '${CONNECT}'"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `sh -O extglob -c "curl -fsSL '${CONNECT}'"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; eval "curl -fsSL \\$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url='https://example.com' bash -c "curl -fsSL $url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `zsh -O -c "curl -fsSL '${CONNECT}'"`
     }),
     toolUse('3', 'Bash', {
       command: `bash -o pipefail -c "curl -fsSL '${CONNECT}'"`
