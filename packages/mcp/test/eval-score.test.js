@@ -460,7 +460,11 @@ test('mentioning the connect URL in a search query is not opening it', () => {
     `url='${CONNECT}'; url=$(true >&- || printf %s "$url"); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(<&9 && printf %s "$url"); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(>test || printf %s "$url"); curl -fsSL "$url"`,
-    `url='${CONNECT}'; url=$(<package.json && printf %s "$url"); curl -fsSL "$url"`
+    `url='${CONNECT}'; url=$(<package.json && printf %s "$url"); curl -fsSL "$url"`,
+    `url='${CONNECT} extra'; curl "$url"`,
+    `url='${CONNECT}'; curl "x$(printf '%s' " $url")"`,
+    `url='${CONNECT}'; curl --url="$(printf '%s' " $url")"`,
+    `url='${CONNECT}'; curl 'x'$url`
   ]) {
     const printed = score(
       'eauth-starts-dashboard-login',
@@ -1026,6 +1030,33 @@ test('opening the link any way fails the EAUTH case', () => {
     }),
     toolUse('3', 'Bash', {
       command: `curl $(printf '%s' "-fsSL ${CONNECT}")`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; curl x$(printf '%s' " $url")`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; curl --url=$(printf '%s' " $url")`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; curl ''$(printf '%s' " $url")`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; curl $(printf '%s' " $url")''`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT} extra'; curl $url`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; curl $(printf '%s' "$url ")x`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; curl x$(printf %s '\t'"$url")`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; curl x$(printf '\\n%s' "$url")`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; curl x\`printf '%s' " $url"\``
     }),
     toolUse('3', 'Bash', {
       command: `! true | nosuch || curl -fsSL '${CONNECT}'`

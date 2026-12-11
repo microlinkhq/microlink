@@ -184,10 +184,18 @@ const splitCommands = source => {
   const ensure = () => {
     if (!word) word = { text: '', runs: [] }
   }
+  const noteDollar = () => {
+    word.parentDollars ??= []
+    word.quotedDollars ??= []
+    word.parentDollars.push(word.text.length)
+    word.quotedDollars.push(quote !== '')
+  }
   const nested = (script, end) => {
     ensure()
     word.runAt ??= []
+    word.runQuoted ??= []
     word.runAt.push(word.text.length)
+    word.runQuoted.push(quote !== '')
     word.runs.push(script)
     return end
   }
@@ -234,10 +242,7 @@ const splitCommands = source => {
         continue
       }
       ensure()
-      if (char === '$') {
-        word.parentDollars ??= []
-        word.parentDollars.push(word.text.length)
-      }
+      if (char === '$') noteDollar()
       word.text += char
       word.quotedTail = true
       i += 1
@@ -325,10 +330,7 @@ const splitCommands = source => {
       continue
     }
     ensure()
-    if (char === '$') {
-      word.parentDollars ??= []
-      word.parentDollars.push(word.text.length)
-    }
+    if (char === '$') noteDollar()
     word.text += char
     word.quotedTail = false
     i += 1
@@ -412,19 +414,31 @@ const redirectTarget = (word, match) => {
   const start = word.text.length - match[3].length
   const runs = []
   const runAt = []
+  const runQuoted = []
   const at = word.runAt || []
+  const quotedRuns = word.runQuoted || []
   for (let index = 0; index < at.length; index += 1) {
     if (at[index] < start) continue
     runs.push(word.runs[index])
     runAt.push(at[index] - start)
+    runQuoted.push(quotedRuns[index] === true)
+  }
+  const parentDollars = []
+  const quotedDollars = []
+  const from = word.parentDollars || []
+  const marks = word.quotedDollars || []
+  for (let index = 0; index < from.length; index += 1) {
+    if (from[index] < start) continue
+    parentDollars.push(from[index] - start)
+    quotedDollars.push(marks[index] === true)
   }
   return {
     text: match[3],
     runs,
     runAt,
-    parentDollars: (word.parentDollars || [])
-      .filter(index => index >= start)
-      .map(index => index - start)
+    runQuoted,
+    parentDollars,
+    quotedDollars
   }
 }
 
@@ -854,17 +868,84 @@ const argumentOpens = text => {
   return isConnectUrl(bare)
 }
 
-const mentionsHost = (word, bindings) => {
-  const text =
-    word.runs.length > 0
-      ? printedArg(word, bindings)
-      : expandSource(word, bindings)
-  if (text == null) return false
-  if (argumentOpens(text)) return true
-  if (word.runs.length > 0 && word.text === '' && !word.quotedStart) {
-    return text.split(/[ \t\n]+/).some(argumentOpens)
+const isFieldDelimiter = char => char === ' ' || char === '\t' || char === '\n'
+
+const expandedPieces = (word, bindings) => {
+  const dollars = word.parentDollars || []
+  const marks = word.quotedDollars || []
+  const parent = new Set(dollars)
+  const quotedDollar = new Set()
+  for (let index = 0; index < dollars.length; index += 1) {
+    if (marks[index] === true) quotedDollar.add(dollars[index])
   }
-  return false
+  const at = word.runAt || []
+  const runQuoted = word.runQuoted || []
+  const pieces = []
+  let i = 0
+  let run = 0
+  const flush = index => {
+    while (run < word.runs.length && at[run] === index) {
+      const value = printedValue(word.runs[run], bindings)
+      if (value === null) return null
+      pieces.push({ text: value, split: runQuoted[run] !== true })
+      run += 1
+    }
+    return true
+  }
+  while (i < word.text.length) {
+    if (flush(i) === null) return null
+    if (word.text[i] === '$' && parent.has(i)) {
+      const found = substitute(word, i, bindings)
+      if (found) {
+        pieces.push({ text: found.value, split: !quotedDollar.has(i) })
+        i += found.length
+        continue
+      }
+    }
+    pieces.push({ text: word.text[i], split: false })
+    i += 1
+  }
+  if (flush(word.text.length) === null) return null
+  if (run !== word.runs.length) return null
+  return pieces
+}
+
+const argumentFields = (word, bindings) => {
+  const pieces = expandedPieces(word, bindings)
+  if (pieces === null) return null
+  const fields = []
+  let current = ''
+  let active = false
+  const finish = () => {
+    if (!active) return
+    fields.push(current)
+    current = ''
+    active = false
+  }
+  for (const piece of pieces) {
+    if (!piece.split) {
+      current += piece.text
+      if (piece.text !== '') active = true
+      continue
+    }
+    for (let index = 0; index < piece.text.length; index += 1) {
+      const char = piece.text[index]
+      if (isFieldDelimiter(char)) {
+        finish()
+        continue
+      }
+      current += char
+      active = true
+    }
+  }
+  finish()
+  return fields
+}
+
+const mentionsHost = (word, bindings) => {
+  const fields = argumentFields(word, bindings)
+  if (fields === null) return false
+  return fields.some(argumentOpens)
 }
 
 const shellScript = words => {
