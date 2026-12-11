@@ -414,31 +414,19 @@ const redirectTarget = (word, match) => {
   const start = word.text.length - match[3].length
   const runs = []
   const runAt = []
-  const runQuoted = []
   const at = word.runAt || []
-  const quotedRuns = word.runQuoted || []
   for (let index = 0; index < at.length; index += 1) {
     if (at[index] < start) continue
     runs.push(word.runs[index])
     runAt.push(at[index] - start)
-    runQuoted.push(quotedRuns[index] === true)
-  }
-  const parentDollars = []
-  const quotedDollars = []
-  const from = word.parentDollars || []
-  const marks = word.quotedDollars || []
-  for (let index = 0; index < from.length; index += 1) {
-    if (from[index] < start) continue
-    parentDollars.push(from[index] - start)
-    quotedDollars.push(marks[index] === true)
   }
   return {
     text: match[3],
     runs,
     runAt,
-    runQuoted,
-    parentDollars,
-    quotedDollars
+    parentDollars: (word.parentDollars || [])
+      .filter(index => index >= start)
+      .map(index => index - start)
   }
 }
 
