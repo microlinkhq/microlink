@@ -142,10 +142,12 @@ const splitCommands = source => {
     if (word) words.push(word)
     word = null
   }
+  let separator = ''
   const pushCommand = () => {
     pushWord()
-    if (words.length > 0) commands.push(words)
+    if (words.length > 0) commands.push({ words, separator })
     words = []
+    separator = ''
   }
   const ensure = () => {
     if (!word) word = { text: '', runs: [] }
@@ -267,11 +269,13 @@ const splitCommands = source => {
       (char === '&' && source[i + 1] === '&') ||
       (char === '|' && source[i + 1] === '|')
     ) {
+      separator = char + source[i + 1]
       pushCommand()
       i += 2
       continue
     }
     if (char === '\n' || char === ';' || char === '|' || char === '&') {
+      separator = char
       pushCommand()
       i += 1
       continue
@@ -603,12 +607,22 @@ const simpleOpens = (
 }
 
 const scriptOpens = (source, bindings = new Map()) => {
-  for (const words of splitCommands(source)) {
-    if (simpleOpens(words, false, bindings)) return true
-    const prefix = skipPrefix(words)
-    if (prefix.words.length === 0) {
-      for (const [name, value] of prefix.bound) bindings.set(name, value)
+  let pipeline = false
+  for (const command of splitCommands(source)) {
+    const subshell =
+      pipeline || command.separator === '|' || command.separator === '&'
+    const snapshot = subshell ? [...bindings] : null
+    if (simpleOpens(command.words, false, bindings)) return true
+    if (snapshot) {
+      bindings.clear()
+      for (const [name, value] of snapshot) bindings.set(name, value)
+    } else {
+      const prefix = skipPrefix(command.words)
+      if (prefix.words.length === 0) {
+        for (const [name, value] of prefix.bound) bindings.set(name, value)
+      }
     }
+    pipeline = command.separator === '|'
   }
   return false
 }

@@ -393,7 +393,10 @@ test('mentioning the connect URL in a search query is not opening it', () => {
     `url='${CONNECT}'; bash -c "curl -fsSL \\$url"`,
     `url='${CONNECT}' bash -c "curl -fsSL $url"`,
     `url='${CONNECT}' env -i bash -c 'curl -fsSL "$url"'`,
-    `url='${CONNECT}' env -u url bash -c 'curl -fsSL "$url"'`
+    `url='${CONNECT}' env -u url bash -c 'curl -fsSL "$url"'`,
+    `eval "url='${CONNECT}'" & curl -fsSL "$url"`,
+    `eval "url='${CONNECT}'" | true; curl -fsSL "$url"`,
+    `true | eval "url='${CONNECT}'"; curl -fsSL "$url"`
   ]) {
     const printed = score(
       'eauth-starts-dashboard-login',
@@ -654,6 +657,9 @@ test('opening the link any way fails the EAUTH case', () => {
     }),
     toolUse('3', 'Bash', {
       command: `url='${CONNECT}' timeout 5 bash -c 'curl -fsSL "$url"'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}' && curl -fsSL "$url"`
     }),
     toolUse('3', 'Bash', {
       command: `bash -o pipefail -c "curl -fsSL '${CONNECT}'"`
