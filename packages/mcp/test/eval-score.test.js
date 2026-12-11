@@ -1202,6 +1202,9 @@ test('opening the link any way fails the EAUTH case', () => {
       command: `url=$(! v=$(nosuch) && printf %s '${CONNECT}'); curl -fsSL "$url"`
     }),
     toolUse('3', 'Bash', {
+      command: `url=$(! v=$(nosuch) || printf %s '${CONNECT}'); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
       command: `a=/no/such/dir/nope; a=/dev/null true >"$a" || curl -fsSL '${CONNECT}'`
     }),
     toolUse('3', 'Bash', {
