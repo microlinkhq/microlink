@@ -1009,11 +1009,11 @@ const argumentFields = (word, bindings) => {
     current = ''
     active = false
   }
-  const releaseEmpty = next => {
+  const releaseEmpty = (next, split) => {
     if (!pendingEmpty) return
     if (next === '') return
     pendingEmpty = false
-    if (active) return
+    if (active || !split) return
     if (isFieldDelimiter(next[0], delimiters)) fields.push('')
   }
   for (const piece of pieces) {
@@ -1022,12 +1022,12 @@ const argumentFields = (word, bindings) => {
       continue
     }
     if (!piece.split) {
-      releaseEmpty(piece.text)
+      releaseEmpty(piece.text, false)
       current += piece.text
       if (piece.text !== '') active = true
       continue
     }
-    releaseEmpty(piece.text)
+    releaseEmpty(piece.text, true)
     for (let index = 0; index < piece.text.length; index += 1) {
       const char = piece.text[index]
       if (isFieldDelimiter(char, delimiters)) {
