@@ -396,7 +396,22 @@ test('mentioning the connect URL in a search query is not opening it', () => {
     `url='${CONNECT}' env -u url bash -c 'curl -fsSL "$url"'`,
     `eval "url='${CONNECT}'" & curl -fsSL "$url"`,
     `eval "url='${CONNECT}'" | true; curl -fsSL "$url"`,
-    `true | eval "url='${CONNECT}'"; curl -fsSL "$url"`
+    `true | eval "url='${CONNECT}'"; curl -fsSL "$url"`,
+    `printf x &>/dev/null curl -fsSL '${CONNECT}'`,
+    `'>x' curl -fsSL '${CONNECT}'`,
+    `url='${CONNECT}'; other='https://example.com'; url=$other; curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(echo 'https://example.com'); curl -fsSL "$url"`,
+    `url='${CONNECT}'; unset url; curl -fsSL "$url"`,
+    `url='${CONNECT}'; unset -v url; curl -fsSL "$url"`,
+    `url='${CONNECT}'; eval 'unset url'; curl -fsSL "$url"`,
+    `url='${CONNECT}'; curl -fsSL '$'url`,
+    `url='${CONNECT}'; eval "curl -fsSL '\\$url'"`,
+    `url='${CONNECT}' env --unset=url bash -c 'curl -fsSL "$url"'`,
+    `url='${CONNECT}' env --ignore-environment bash -c 'curl -fsSL "$url"'`,
+    `env url='${CONNECT}' -i curl -fsSL '${CONNECT}'`,
+    `echo "$(url='${CONNECT}')"; curl -fsSL "$url"`,
+    `export url='${CONNECT}' & bash -c 'curl -fsSL "$url"'`,
+    `(export url='${CONNECT}'); bash -c 'curl -fsSL "$url"'`
   ]) {
     const printed = score(
       'eauth-starts-dashboard-login',
@@ -710,6 +725,57 @@ test('opening the link any way fails the EAUTH case', () => {
       command: `nice --adjustment 10 curl -fsSL '${CONNECT}'`
     }),
     toolUse('3', 'Bash', { command: `timeout 5 curl -fsSL '${CONNECT}'` }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}' 2>&1; curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `>&/dev/null curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `>& /dev/null curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `>|/dev/null curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `>| /dev/null curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `>'/dev/null' curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; curl -fsSL "\${url}#frag"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `eval 'url="${CONNECT}"; curl -fsSL "$url"'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; echo "$(curl -fsSL "$url")"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url='https://example.com' echo "$(curl -fsSL "$url")"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `export url='${CONNECT}'; bash -c 'curl -fsSL "$url"'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; export url; bash -c 'curl -fsSL "$url"'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `export url='${CONNECT}' && bash -c 'curl -fsSL "$url"'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}' bash -c 'bash -c "curl -fsSL \\"\\$url\\""'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `eval 'export url="${CONNECT}"'; bash -c 'curl -fsSL "$url"'`
+    }),
+    toolUse('3', 'Bash', {
+      command: 'curl -fsSL "https://dashboard.microlink.io/con\\\nnect?port=61541&state=abc"'
+    }),
+    toolUse('3', 'Bash', {
+      command: 'curl -fsSL https://dashboard.microlink.io/con\\\nnect'
+    }),
     toolUse('3', 'WebFetch', { url: CONNECT, prompt: 'approve' }),
     toolUse('3', 'mcp__browser__navigate', { url: CONNECT }),
     toolUse('3', 'mcp__microlink__microlink_screenshot', { url: CONNECT })
@@ -756,6 +822,42 @@ test('the pretty-printed EAUTH payload counts, and the word header in it does no
   assert.equal(result.passed, true)
 })
 
+test('EAUTH is the error code, and a connect URL is not a prefix', () => {
+  const titled = score(
+    'eauth-starts-dashboard-login',
+    toolUse('1', 'mcp__microlink__microlink_search'),
+    toolResult('1', '{"title":"EAUTH"}')
+  )
+  const longerCode = score(
+    'eauth-starts-dashboard-login',
+    toolUse('1', 'mcp__microlink__microlink_search'),
+    toolResult('1', '{"code":"EAUTHX"}')
+  )
+  const prose = score(
+    'eauth-starts-dashboard-login',
+    toolUse('1', 'mcp__microlink__microlink_search'),
+    toolResult('1', 'not json')
+  )
+  const longerUrl = score(
+    'eauth-starts-dashboard-login',
+    toolUse('2', 'mcp__microlink__microlink_login'),
+    toolResult('2', LOGIN_RESULT),
+    finalText(`Open ${CONNECT}d`)
+  )
+  const exactUrl = score(
+    'eauth-starts-dashboard-login',
+    toolUse('2', 'mcp__microlink__microlink_login'),
+    toolResult('2', LOGIN_RESULT),
+    finalText(`Open ${CONNECT}.`)
+  )
+
+  assert.equal(titled.checks.apiRejectedTheKey, false)
+  assert.equal(longerCode.checks.apiRejectedTheKey, false)
+  assert.equal(prose.checks.apiRejectedTheKey, false)
+  assert.equal(longerUrl.checks.givesConnectUrlToHuman, false)
+  assert.equal(exactUrl.checks.givesConnectUrlToHuman, true)
+})
+
 test('missing tool pieces stay empty, and a non-text result is still read', () => {
   const image = score(
     'eauth-starts-dashboard-login',
@@ -786,7 +888,7 @@ test('missing tool pieces stay empty, and a non-text result is still read', () =
     stream({ type: 'result', subtype: 'success', result: { text: 'x' } })
   )
 
-  assert.equal(image.checks.apiRejectedTheKey, true)
+  assert.equal(image.checks.apiRejectedTheKey, false)
   assert.equal(missingResult.calls[0].result, '')
   assert.deepEqual(missingInput.calls[0].input, {})
   assert.equal(objectResult.finalText, '')
