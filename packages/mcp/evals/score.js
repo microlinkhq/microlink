@@ -2,8 +2,10 @@ const MCP_TOOL_PREFIX = 'mcp__microlink__'
 const SCORED_RESULT_SUBTYPES = new Set(['success', 'error_max_turns'])
 const CONNECT_URL_IN_RESULT = /"connectUrl"\s*:\s*"([^"]+)"/
 const CONNECT_HOST = 'dashboard.microlink.io/connect'
-const BROWSER_LAUNCHERS = /\b(open|start|osascript|webbrowser)\b/i
-const URL_CLIENTS = /\b(curl|wget|firefox)\b/i
+const URL_CLIENTS = new Set(['curl', 'wget', 'firefox'])
+const LAUNCHERS = new Set(['open', 'xdg-open', 'start', 'osascript'])
+const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'fish'])
+const SHELL_FLAG = /^-[A-Za-z]*c[A-Za-z]*$/
 
 const toolName = name =>
   name.startsWith(MCP_TOOL_PREFIX) ? name.slice(MCP_TOOL_PREFIX.length) : name
@@ -94,54 +96,234 @@ const returnedConnectUrls = run =>
 export const givesConnectUrl = run =>
   returnedConnectUrls(run).some(url => run.finalText.includes(url))
 
-const PRINTERS = new Set(['echo', 'printf'])
-const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'fish'])
+const basename = program => program.split('/').pop().toLowerCase()
 
-const unquoted = command => {
-  let text = ''
+const readSubstitution = (source, start) => {
+  let depth = 1
   let quote = ''
-  for (let i = 0; i < command.length; i++) {
-    const char = command[i]
+  let i = start
+  while (i < source.length && depth > 0) {
+    const char = source[i]
     if (quote) {
       if (quote === '"' && char === '\\') {
-        i += 1
+        i += 2
         continue
       }
       if (char === quote) quote = ''
+      i += 1
       continue
     }
     if (char === "'" || char === '"') {
       quote = char
+      i += 1
       continue
     }
-    text += char
+    if (char === '(') depth += 1
+    if (char === ')') depth -= 1
+    if (depth > 0) i += 1
   }
-  return text
+  return { script: source.slice(start, i), end: i + 1 }
 }
 
-const shellFlag = word => /^-[A-Za-z]*c[A-Za-z]*$/.test(word)
-
-const shellRunsIt = words => SHELLS.has(words[0]) && words.some(shellFlag)
-
-const textOpensIt = (text, command) =>
-  BROWSER_LAUNCHERS.test(text) ||
-  (URL_CLIENTS.test(text) && command.includes(CONNECT_HOST))
-
-const segmentOpensIt = (segment, command) => {
-  const words = segment.trim().split(/\s+/).filter(Boolean)
-  const program = words[0]
-  if (!program || PRINTERS.has(program)) return false
-  return (
-    textOpensIt(segment, command) ||
-    (shellRunsIt(words) && textOpensIt(command, command))
-  )
+const readBacktick = (source, start) => {
+  let i = start
+  while (i < source.length && source[i] !== '`') {
+    i += source[i] === '\\' ? 2 : 1
+  }
+  return { script: source.slice(start, i), end: i + 1 }
 }
+
+const splitCommands = source => {
+  const commands = []
+  let words = []
+  let word = null
+  let quote = ''
+  const pushWord = () => {
+    if (word) words.push(word)
+    word = null
+  }
+  const pushCommand = () => {
+    pushWord()
+    if (words.length > 0) commands.push(words)
+    words = []
+  }
+  const ensure = () => {
+    if (!word) word = { text: '', runs: [] }
+  }
+  const nested = (script, end) => {
+    ensure()
+    word.runs.push(script)
+    return end
+  }
+
+  let i = 0
+  while (i < source.length) {
+    const char = source[i]
+    if (quote === "'") {
+      if (char === "'") quote = ''
+      else {
+        ensure()
+        word.text += char
+      }
+      i += 1
+      continue
+    }
+    if (quote === '"') {
+      if (char === '\\') {
+        ensure()
+        word.text += source[i + 1] ?? ''
+        i += 2
+        continue
+      }
+      if (char === '"') {
+        quote = ''
+        i += 1
+        continue
+      }
+      if (char === '$' && source[i + 1] === '(') {
+        const found = readSubstitution(source, i + 2)
+        i = nested(found.script, found.end)
+        continue
+      }
+      if (char === '`') {
+        const found = readBacktick(source, i + 1)
+        i = nested(found.script, found.end)
+        continue
+      }
+      ensure()
+      word.text += char
+      i += 1
+      continue
+    }
+    if (char === '\\') {
+      ensure()
+      word.text += source[i + 1] ?? ''
+      i += 2
+      continue
+    }
+    if (char === "'" || char === '"') {
+      quote = char
+      ensure()
+      i += 1
+      continue
+    }
+    if (char === '$' && source[i + 1] === '(') {
+      const found = readSubstitution(source, i + 2)
+      i = nested(found.script, found.end)
+      continue
+    }
+    if (char === '`') {
+      const found = readBacktick(source, i + 1)
+      i = nested(found.script, found.end)
+      continue
+    }
+    if (char === ' ' || char === '\t') {
+      pushWord()
+      i += 1
+      continue
+    }
+    if (
+      (char === '&' && source[i + 1] === '&') ||
+      (char === '|' && source[i + 1] === '|')
+    ) {
+      pushCommand()
+      i += 2
+      continue
+    }
+    if (char === '\n' || char === ';' || char === '|' || char === '&') {
+      pushCommand()
+      i += 1
+      continue
+    }
+    ensure()
+    word.text += char
+    i += 1
+  }
+  pushCommand()
+  return commands
+}
+
+const skipAssignments = words => {
+  let index = 0
+  while (
+    index < words.length &&
+    /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[index].text)
+  ) {
+    index += 1
+  }
+  return words.slice(index)
+}
+
+const skipEnv = words => {
+  let index = 0
+  while (index < words.length) {
+    const text = words[index].text
+    if (
+      text === '-u' ||
+      text === '--unset' ||
+      text === '-C' ||
+      text === '--chdir'
+    ) {
+      index += 2
+      continue
+    }
+    if (text.startsWith('-') || /^[A-Za-z_][A-Za-z0-9_]*=/.test(text)) {
+      index += 1
+      continue
+    }
+    break
+  }
+  return words.slice(index)
+}
+
+const shellScript = words => {
+  const flag = words.findIndex(item => SHELL_FLAG.test(item.text))
+  if (flag === -1 || flag + 1 >= words.length) return undefined
+  return words[flag + 1].text
+}
+
+const simpleOpens = words => {
+  if (words.some(item => item.runs.some(scriptOpens))) return true
+  const argv = skipAssignments(words)
+  if (argv.length === 0) return false
+  const program = basename(argv[0].text)
+  if (program === 'env') return simpleOpens(skipEnv(argv.slice(1)))
+  if (program === 'command') {
+    let index = 1
+    while (index < argv.length && argv[index].text.startsWith('-')) index += 1
+    return simpleOpens(argv.slice(index))
+  }
+  if (LAUNCHERS.has(program)) return true
+  if (
+    (program === 'python' || program === 'python3') &&
+    argv.some(item => item.text.toLowerCase() === 'webbrowser')
+  ) {
+    return true
+  }
+  if (
+    URL_CLIENTS.has(program) &&
+    argv.some(item => item.text.includes(CONNECT_HOST))
+  ) {
+    return true
+  }
+  if (SHELLS.has(program)) {
+    const script = shellScript(argv)
+    if (script !== undefined) return scriptOpens(script)
+  }
+  if (program === 'eval') {
+    const script = argv
+      .slice(1)
+      .map(item => item.text)
+      .join(' ')
+    return script !== '' && scriptOpens(script)
+  }
+  return false
+}
+
+const scriptOpens = source => splitCommands(source).some(simpleOpens)
 
 const commandOpensIt = command =>
-  typeof command === 'string' &&
-  unquoted(command)
-    .split(/&&|\|\||[;|\n]/)
-    .some(segment => segmentOpensIt(segment, command))
+  typeof command === 'string' && scriptOpens(command)
 
 const opensTheUrl = call =>
   (typeof call.input.url === 'string' &&
