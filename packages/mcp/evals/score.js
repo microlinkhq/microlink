@@ -170,6 +170,7 @@ const splitCommands = source => {
   let words = []
   let word = null
   let quote = ''
+  let quoteAt = 0
   const pushWord = () => {
     if (word) words.push(word)
     word = null
@@ -204,8 +205,10 @@ const splitCommands = source => {
   while (i < source.length) {
     const char = source[i]
     if (quote === "'") {
-      if (char === "'") quote = ''
-      else {
+      if (char === "'") {
+        if (word.text.length === quoteAt) word.quotedEmpty = true
+        quote = ''
+      } else {
         ensure()
         word.text += char
         word.quotedTail = true
@@ -227,6 +230,7 @@ const splitCommands = source => {
         continue
       }
       if (char === '"') {
+        if (word.text.length === quoteAt) word.quotedEmpty = true
         quote = ''
         i += 1
         continue
@@ -266,6 +270,7 @@ const splitCommands = source => {
       ensure()
       word.literal = true
       if (word.text === '') word.quotedStart = true
+      quoteAt = word.text.length
       i += 1
       continue
     }
@@ -587,18 +592,26 @@ const printfText = args => {
   return out
 }
 
-const printedArg = (word, bindings) => {
+const printedArg = (word, bindings, status) => {
   if (word.runs.length === 0) return expandSource(word, bindings)
   const parent = new Set(word.parentDollars || [])
   const at = word.runAt || []
   let out = ''
+  let failed = false
   let i = 0
   let run = 0
   const flush = index => {
     while (run < word.runs.length && at[run] === index) {
       const value = printedValue(word.runs[run], bindings)
-      if (value === null) return null
-      out += value.text
+      if (value === null) {
+        failed = true
+        if (status) status.ok = null
+        run += 1
+        if (!status) return null
+        continue
+      }
+      if (status) status.ok = value.ok
+      if (!failed) out += value.text
       run += 1
     }
     return true
@@ -606,7 +619,8 @@ const printedArg = (word, bindings) => {
   while (i < word.text.length) {
     if (flush(i) === null) return null
     if (word.text[i] === '$' && parent.has(i)) {
-      const found = substitute(word, i, bindings)
+      const limit = run < at.length ? at[run] : word.text.length
+      const found = substitute(word, i, bindings, limit)
       if (found) {
         out += found.value
         i += found.length
@@ -617,7 +631,7 @@ const printedArg = (word, bindings) => {
     i += 1
   }
   if (flush(word.text.length) === null) return null
-  if (run !== word.runs.length) return null
+  if (failed || run !== word.runs.length) return null
   return out
 }
 
@@ -631,8 +645,9 @@ const commandOutput = (command, bindings, persist = true) => {
   const body = command.words.slice(start)
   const prefix = skipPrefix(body, bindings)
   const words = prefix.words
-  const source = bindings
-  const effect = redirectEffect(body, source)
+  const assigned = new Map(bindings)
+  applyBinding(assigned, prefix)
+  const effect = redirectEffect(body, assigned)
   const finish = result => {
     if (!result) return null
     if (!negated) return result
@@ -640,9 +655,9 @@ const commandOutput = (command, bindings, persist = true) => {
   }
   if (words.length === 0) {
     if (persist) applyBinding(bindings, prefix)
-    return finish({ text: '', ok: effect.ok })
+    return { text: '', ok: effect.ok }
   }
-  const programText = printedArg(words[0], source)
+  const programText = printedArg(words[0], bindings)
   if (programText === null) return null
   const program = basename(programText)
   if (program === 'true' || program === ':') {
@@ -656,7 +671,7 @@ const commandOutput = (command, bindings, persist = true) => {
       index += span
       continue
     }
-    const fields = argumentFields(words[index], source)
+    const fields = argumentFields(words[index], bindings)
     if (fields === null) return null
     args.push(...fields)
     index += 1
@@ -731,8 +746,7 @@ const literalBinding = (word, bindings) => {
       runs.push(word.runs[i])
       runAt.push(at[i] - start)
     }
-    const printed = printedValue(runs[runs.length - 1], bindings)
-    const ok = printed ? printed.ok : null
+    const status = { ok: null }
     const value = printedArg(
       {
         text: word.text.slice(start),
@@ -742,9 +756,10 @@ const literalBinding = (word, bindings) => {
           .filter(index => index >= start)
           .map(index => index - start)
       },
-      bindings
+      bindings,
+      status
     )
-    return [match[1], value, ok]
+    return [match[1], value, status.ok]
   }
   const eq = match[1].length
   return [
@@ -850,8 +865,8 @@ const skipTime = words => {
   return words.slice(index)
 }
 
-const substitute = (word, i, source) => {
-  const rest = word.text.slice(i)
+const substitute = (word, i, source, end = word.text.length) => {
+  const rest = word.text.slice(i, end)
   const braced = /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}/.exec(rest)
   const plain = /^\$([A-Za-z_][A-Za-z0-9_]*)/.exec(rest)
   const match = braced || plain
@@ -932,7 +947,8 @@ const expandedPieces = (word, bindings) => {
   while (i < word.text.length) {
     if (flush(i) === null) return null
     if (word.text[i] === '$' && parent.has(i)) {
-      const found = substitute(word, i, bindings)
+      const limit = run < at.length ? at[run] : word.text.length
+      const found = substitute(word, i, bindings, limit)
       if (found) {
         pieces.push({ text: found.value, split: !quotedDollar.has(i) })
         i += found.length
@@ -977,7 +993,9 @@ const argumentFields = (word, bindings) => {
     }
   }
   finish()
-  if (fields.length === 0 && word.quotedStart) fields.push('')
+  if (fields.length === 0 && (word.quotedStart || word.quotedEmpty)) {
+    fields.push('')
+  }
   return fields
 }
 
@@ -1205,7 +1223,9 @@ const scriptOpens = (source, bindings = new Map(), exported = new Map()) => {
       if (!printed) ok = null
       else if (prefix.words.length === 0) {
         const substitution = prefix.substitutionOk
-        ok = substitution === null ? null : substitution && printed.ok
+        let status = substitution === null ? null : substitution && printed.ok
+        if (leadingNegation(command.words) && status !== null) status = !status
+        ok = status
       } else ok = printed.ok
     }
     if (bindingSnapshot) {
