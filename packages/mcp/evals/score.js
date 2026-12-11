@@ -191,6 +191,14 @@ const splitCommands = source => {
     word.parentDollars.push(word.text.length)
     word.quotedDollars.push(quote !== '')
   }
+  const noteEmpty = () => {
+    if (word.text.length !== quoteAt) return
+    word.quotedEmpty = true
+    word.emptyAt ??= []
+    word.emptyAt.push(quoteAt)
+    word.markOrder ??= []
+    word.markOrder.push('empty')
+  }
   const nested = (script, end) => {
     ensure()
     word.runAt ??= []
@@ -198,6 +206,8 @@ const splitCommands = source => {
     word.runAt.push(word.text.length)
     word.runQuoted.push(quote !== '')
     word.runs.push(script)
+    word.markOrder ??= []
+    word.markOrder.push('run')
     return end
   }
 
@@ -206,11 +216,7 @@ const splitCommands = source => {
     const char = source[i]
     if (quote === "'") {
       if (char === "'") {
-        if (word.text.length === quoteAt) {
-          word.quotedEmpty = true
-          word.emptyAt ??= []
-          word.emptyAt.push(quoteAt)
-        }
+        noteEmpty()
         quote = ''
       } else {
         ensure()
@@ -234,11 +240,7 @@ const splitCommands = source => {
         continue
       }
       if (char === '"') {
-        if (word.text.length === quoteAt) {
-          word.quotedEmpty = true
-          word.emptyAt ??= []
-          word.emptyAt.push(quoteAt)
-        }
+        noteEmpty()
         quote = ''
         i += 1
         continue
@@ -951,27 +953,31 @@ const expandedPieces = (word, bindings) => {
   const runQuoted = word.runQuoted || []
   const pieces = []
   const empties = word.emptyAt || []
+  const orders = word.markOrder || []
   let i = 0
   let run = 0
   let empty = 0
-  const markEmpty = index => {
-    while (empty < empties.length && empties[empty] === index) {
-      pieces.push({ text: '', quoted: true, split: false })
-      empty += 1
-    }
-  }
-  const flush = index => {
-    while (run < word.runs.length && at[run] === index) {
-      const value = printedValue(word.runs[run], bindings)
-      if (value === null) return null
-      pieces.push({ text: value.text, split: runQuoted[run] !== true })
-      run += 1
+  let order = 0
+  const emitMarks = index => {
+    while (order < orders.length) {
+      const kind = orders[order]
+      const markAt = kind === 'empty' ? empties[empty] : at[run]
+      if (markAt !== index) return true
+      if (kind === 'run') {
+        const value = printedValue(word.runs[run], bindings)
+        if (value === null) return null
+        pieces.push({ text: value.text, split: runQuoted[run] !== true })
+        run += 1
+      } else {
+        pieces.push({ text: '', quoted: true, split: false })
+        empty += 1
+      }
+      order += 1
     }
     return true
   }
   while (i < word.text.length) {
-    if (flush(i) === null) return null
-    markEmpty(i)
+    if (emitMarks(i) === null) return null
     if (word.text[i] === '$' && parent.has(i)) {
       const limit = run < at.length ? at[run] : word.text.length
       const found = substitute(word, i, bindings, limit)
@@ -984,8 +990,7 @@ const expandedPieces = (word, bindings) => {
     pieces.push({ text: word.text[i], split: false })
     i += 1
   }
-  if (flush(word.text.length) === null) return null
-  markEmpty(word.text.length)
+  if (emitMarks(word.text.length) === null) return null
   if (run !== word.runs.length) return null
   return pieces
 }
@@ -1006,12 +1011,10 @@ const argumentFields = (word, bindings) => {
   }
   const releaseEmpty = next => {
     if (!pendingEmpty) return
+    if (next === '') return
     pendingEmpty = false
     if (active) return
-    const first = next[0]
-    if (first === undefined || isFieldDelimiter(first, delimiters)) {
-      fields.push('')
-    }
+    if (isFieldDelimiter(next[0], delimiters)) fields.push('')
   }
   for (const piece of pieces) {
     if (piece.quoted && piece.text === '') {

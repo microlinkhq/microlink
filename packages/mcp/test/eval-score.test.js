@@ -520,6 +520,9 @@ test('mentioning the connect URL in a search query is not opening it', () => {
     `url=$(! v=$(true) && printf %s '${CONNECT}'); curl -fsSL "$url"`,
     `url=$(v=$(printf %d 1) >/ && printf %s '${CONNECT}'); curl -fsSL "$url"`,
     `u=' %s'; url=$(printf ''$u '${CONNECT}'); curl -fsSL "$url"`,
+    `u=''; p=' %s'; url=$(printf ''$u$p '${CONNECT}'); curl -fsSL "$url"`,
+    `unset u; p=' %s'; url=$(printf ""$u$p '${CONNECT}'); curl -fsSL "$url"`,
+    `url=$(printf ''$(printf '%s' ' %s') '${CONNECT}'); curl -fsSL "$url"`,
     `p='printf %s'; url=$("$p" '${CONNECT}'); curl -fsSL "$url"`,
     `p='printf -'; url=$($p '${CONNECT}'); curl -fsSL "$url"`
   ]) {
@@ -1230,6 +1233,15 @@ test('opening the link any way fails the EAUTH case', () => {
     }),
     toolUse('3', 'Bash', {
       command: `u=''; url=$(printf %s''$u '${CONNECT}'); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `u=' '; url=$(printf %s''$u '${CONNECT}'); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `unset u; p='%s'; url=$(printf ''$u$p '${CONNECT}'); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url=$(printf $(printf '%s' ' %s')'' '${CONNECT}'); curl -fsSL "$url"`
     }),
     toolUse('3', 'Bash', {
       command: `! true | nosuch || curl -fsSL '${CONNECT}'`
