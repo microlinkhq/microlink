@@ -728,7 +728,6 @@ const literalBinding = (word, bindings) => {
     const runs = []
     const runAt = []
     for (let i = 0; i < at.length; i += 1) {
-      if (at[i] < start) continue
       runs.push(word.runs[i])
       runAt.push(at[i] - start)
     }
