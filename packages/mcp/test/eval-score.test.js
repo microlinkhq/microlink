@@ -494,7 +494,8 @@ test('mentioning the connect URL in a search query is not opening it', () => {
     `a=$(false) >$(printf %s /tmp/microlink-eval-redir; true) || curl -fsSL '${CONNECT}'`,
     `>$(printf %s /tmp/microlink-eval-redir; true) a=$(false) || curl -fsSL '${CONNECT}'`,
     `>$(printf %s /tmp/microlink-eval-redir; false) >$(printf %s /tmp/microlink-eval-redir-b; true) || curl -fsSL '${CONNECT}'`,
-    `>$(printf %s /tmp/microlink-eval-redir; nosuch) && curl -fsSL '${CONNECT}'`
+    `>$(printf %s /tmp/microlink-eval-redir; nosuch) && curl -fsSL '${CONNECT}'`,
+    `>$(printf %s /tmp/microlink-eval-redir; false)$(true) || curl -fsSL '${CONNECT}'`
   ]) {
     const printed = score(
       'eauth-starts-dashboard-login',
@@ -1138,6 +1139,9 @@ test('opening the link any way fails the EAUTH case', () => {
     }),
     toolUse('3', 'Bash', {
       command: `a=$(true) >$(printf %s /tmp/microlink-eval-redir; false) || curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `>$(true)$(printf %s /tmp/microlink-eval-redir; false) || curl -fsSL '${CONNECT}'`
     }),
     toolUse('3', 'Bash', {
       command: `! true | nosuch || curl -fsSL '${CONNECT}'`
