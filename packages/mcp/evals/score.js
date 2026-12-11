@@ -656,9 +656,9 @@ const commandOutput = (command, bindings, persist = true) => {
       index += span
       continue
     }
-    const text = printedArg(words[index], source)
-    if (text === null) return null
-    args.push(text)
+    const fields = argumentFields(words[index], source)
+    if (fields === null) return null
+    args.push(...fields)
     index += 1
   }
   let text = null
@@ -1167,14 +1167,17 @@ const scriptOpens = (source, bindings = new Map(), exported = new Map()) => {
         }
         return true
       }
-      if (!subshell) {
-        const prefix = skipPrefix(command.words, bindings)
-        if (prefix.words.length === 0) applyBinding(bindings, prefix, exported)
+      const prefix = skipPrefix(command.words, bindings)
+      const substitution =
+        prefix.words.length === 0
+          ? lastSubstitutionOk(command.words, bindings)
+          : true
+      if (!subshell && prefix.words.length === 0) {
+        applyBinding(bindings, prefix, exported)
       }
       const printed = commandOutput(command, bindings, false)
       if (!printed) ok = null
-      else if (skipPrefix(command.words, bindings).words.length === 0) {
-        const substitution = lastSubstitutionOk(command.words, bindings)
+      else if (prefix.words.length === 0) {
         ok = substitution === null ? null : substitution && printed.ok
       } else ok = printed.ok
     }

@@ -475,7 +475,10 @@ test('mentioning the connect URL in a search query is not opening it', () => {
     `IFS=; url='${CONNECT} extra'; curl -fsSL $url`,
     `url='-sS,${CONNECT}'; IFS=, curl -fsSL $url`,
     `url=$(true) || curl -fsSL '${CONNECT}'`,
-    `url=$(false) && curl -fsSL '${CONNECT}'`
+    `url=$(false) && curl -fsSL '${CONNECT}'`,
+    `IFS=,; u='prefix,${CONNECT}'; curl $(printf %s $u)`,
+    `IFS=,; u='prefix,${CONNECT}'; curl $(echo $u)`,
+    `cmd=false; cmd=$(echo false; $cmd) && curl -fsSL '${CONNECT}'`
   ]) {
     const printed = score(
       'eauth-starts-dashboard-login',
@@ -1074,6 +1077,12 @@ test('opening the link any way fails the EAUTH case', () => {
     }),
     toolUse('3', 'Bash', {
       command: `url=$(false) || curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `IFS=,; u='prefix,${CONNECT}'; curl $(printf %s "$u")`
+    }),
+    toolUse('3', 'Bash', {
+      command: `cmd=true; cmd=$(echo false; $cmd) && curl -fsSL '${CONNECT}'`
     }),
     toolUse('3', 'Bash', {
       command: `! true | nosuch || curl -fsSL '${CONNECT}'`
