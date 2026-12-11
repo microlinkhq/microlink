@@ -506,7 +506,9 @@ test('mentioning the connect URL in a search query is not opening it', () => {
     `! v=$(false) || curl -fsSL '${CONNECT}'`,
     `a=''; true | a=/dev/null >"$a" || curl -fsSL '${CONNECT}'`,
     `unset u; curl $(printf $u'' '${CONNECT}')`,
-    `unset u; curl $(printf $u"" '${CONNECT}')`
+    `unset u; curl $(printf $u"" '${CONNECT}')`,
+    `unset u; curl $(printf "$u" '${CONNECT}')`,
+    `url=$(p=echo; p=printf $p '%s' '${CONNECT}'); curl -fsSL "$url"`
   ]) {
     const printed = score(
       'eauth-starts-dashboard-login',
@@ -1187,6 +1189,10 @@ test('opening the link any way fails the EAUTH case', () => {
     }),
     toolUse('3', 'Bash', {
       command: `unset u; curl $(printf $u '${CONNECT}')`
+    }),
+    toolUse('3', 'Bash', {
+      command:
+        "b='https://dashboard.microlink.io/con'; curl -fsSL $b$(printf %s '')nect"
     }),
     toolUse('3', 'Bash', {
       command: `! true | nosuch || curl -fsSL '${CONNECT}'`
