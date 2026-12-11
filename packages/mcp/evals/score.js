@@ -3,7 +3,8 @@ import { accessSync, constants, statSync } from 'node:fs'
 const MCP_TOOL_PREFIX = 'mcp__microlink__'
 const SCORED_RESULT_SUBTYPES = new Set(['success', 'error_max_turns'])
 const CONNECT_URL_IN_RESULT = /"connectUrl"\s*:\s*"([^"]+)"/
-const CONNECT_HOST = 'dashboard.microlink.io/connect'
+const CONNECT_HOSTNAME = 'dashboard.microlink.io'
+const CONNECT_PATH = '/connect'
 const URL_CLIENTS = new Set(['curl', 'wget', 'firefox'])
 const LAUNCHERS = new Set(['open', 'xdg-open', 'start', 'osascript'])
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'fish'])
@@ -82,7 +83,10 @@ const hasEauthCode = text => {
   }
 }
 
-const eauthCall = run => run.calls.find(call => hasEauthCode(call.result))
+const eauthCall = run =>
+  run.calls.find(
+    call => call.tool === 'microlink_search' && hasEauthCode(call.result)
+  )
 
 export const sawEauth = run => eauthCall(run) !== undefined
 
@@ -97,11 +101,17 @@ export function loginAfterEauth (run) {
   )
 }
 
-const returnedConnectUrls = run =>
-  run.calls
-    .filter(call => call.tool === 'microlink_login')
+const returnedConnectUrls = run => {
+  const eauth = eauthCall(run)
+  return run.calls
+    .filter(call => {
+      if (call.tool !== 'microlink_login') return false
+      if (eauth === undefined) return true
+      return call.calledAt > eauth.answeredAt
+    })
     .map(call => CONNECT_URL_IN_RESULT.exec(call.result)?.[1])
     .filter(Boolean)
+}
 
 const textHasValue = (text, value) => {
   let from = 0
@@ -190,6 +200,7 @@ const splitCommands = source => {
       else {
         ensure()
         word.text += char
+        word.quotedTail = true
       }
       i += 1
       continue
@@ -203,6 +214,7 @@ const splitCommands = source => {
         }
         ensure()
         word.text += next
+        word.quotedTail = true
         i += 2
         continue
       }
@@ -227,6 +239,7 @@ const splitCommands = source => {
         word.parentDollars.push(word.text.length)
       }
       word.text += char
+      word.quotedTail = true
       i += 1
       continue
     }
@@ -239,6 +252,7 @@ const splitCommands = source => {
       ensure()
       word.literal = true
       word.text += next
+      word.quotedTail = false
       i += 2
       continue
     }
@@ -294,12 +308,13 @@ const splitCommands = source => {
       i += 2
       continue
     }
+    const bareOperator =
+      word != null &&
+      word.quotedTail !== true &&
+      (word.text.endsWith('>') || word.text.endsWith('<'))
     const gluedRedirect =
-      (char === '&' &&
-        (source[i + 1] === '>' ||
-          word?.text.endsWith('>') ||
-          word?.text.endsWith('<'))) ||
-      (char === '|' && word?.text.endsWith('>'))
+      (char === '&' && (source[i + 1] === '>' || bareOperator)) ||
+      (char === '|' && bareOperator && word.text.endsWith('>'))
     if (
       !gluedRedirect &&
       (char === '\n' || char === ';' || char === '|' || char === '&')
@@ -315,6 +330,7 @@ const splitCommands = source => {
       word.parentDollars.push(word.text.length)
     }
     word.text += char
+    word.quotedTail = false
     i += 1
   }
   pushCommand()
@@ -476,7 +492,7 @@ const canWrite = path => {
 const targetOk = (op, rest) => {
   if (rest === '-' && (op === '>&' || op === '<&')) return true
   if (!rest) return false
-  if (/^\d+$/.test(rest)) {
+  if ((op === '>&' || op === '<&') && /^\d+$/.test(rest)) {
     if (op === '<&') return rest === '0' || OPEN_FD.has(rest)
     return OPEN_FD.has(rest)
   }
@@ -484,23 +500,23 @@ const targetOk = (op, rest) => {
   return canWrite(rest)
 }
 
-const stealsStdout = (word, next, bindings) => {
-  const match = REDIR.exec(word.text)
-  if (!match) return false
-  const fd = match[1]
-  const op = match[2]
-  const rest = redirectRest(word, next, bindings)
-  if (op === '<' || op === '<&') return false
-  if (op === '>&' && rest === '-') return false
-  if (fd === '2' && op !== '&>') return false
-  if (STDOUT_SINK.has(rest)) return false
-  return true
+const STDOUT = 'stdout'
+const STDERR = 'stderr'
+const CLOSED = 'closed'
+
+const copiedDest = (op, rest, fds) => {
+  if (op === '>&' && rest === '-') return CLOSED
+  if ((op === '>&' || op === '<&') && /^\d+$/.test(rest)) return fds.get(rest)
+  if (STDOUT_SINK.has(rest)) return STDOUT
+  return rest
 }
 
 const redirectEffect = (words, bindings) => {
-  let stdout = true
+  const fds = new Map([
+    ['1', STDOUT],
+    ['2', STDERR]
+  ])
   let ok = true
-  let closedStdout = false
   for (let index = 0; index < words.length;) {
     const span = redirectionSpan(words, index)
     if (span === 0) {
@@ -510,12 +526,19 @@ const redirectEffect = (words, bindings) => {
     const next = span === 2 ? words[index + 1] : null
     const match = REDIR.exec(words[index].text)
     const rest = redirectRest(words[index], next, bindings)
-    if (stealsStdout(words[index], next, bindings)) stdout = false
-    if (match && match[2] === '>&' && rest === '-') closedStdout = true
     if (!match || rest === null || !targetOk(match[2], rest)) ok = false
+    else if (match[2] !== '<' && match[2] !== '<&') {
+      const fd = match[1] || '1'
+      const dest = copiedDest(match[2], rest, fds)
+      if (match[2] === '&>') {
+        fds.set('1', dest)
+        fds.set('2', dest)
+      } else fds.set(fd, dest)
+    }
     index += span
   }
-  return { stdout, ok, closedStdout }
+  const dest = fds.get('1')
+  return { stdout: dest === STDOUT, ok, closedStdout: dest === CLOSED }
 }
 
 const printfText = args => {
@@ -637,8 +660,11 @@ const commandOutput = (command, bindings, persist = true) => {
     index += 1
   }
   let text = null
-  if (program === 'echo') text = args.join(' ')
-  else if (program === 'printf') text = printfText(args)
+  if (program === 'echo') {
+    const keepNewline = args[0] !== '-n'
+    text = (keepNewline ? args : args.slice(1)).join(' ')
+    if (keepNewline) text += '\n'
+  } else if (program === 'printf') text = printfText(args)
   else return null
   if (text === null) return null
   const writes = program === 'echo' || program === 'printf'
@@ -668,7 +694,9 @@ const printedValue = (script, bindings) => {
       const printed = commandOutput(last, bindings, persist)
       if (!printed) return null
       chunks.push(printed.text)
-      ok = printed.ok
+      const negatePipeline =
+        group.commands.length > 1 && leadingNegation(group.commands[0].words)
+      ok = negatePipeline ? !printed.ok : printed.ok
     }
     const separator = group.separator
     if (separator === '&&') run = ok
@@ -677,7 +705,16 @@ const printedValue = (script, bindings) => {
       run = true
     }
   }
-  return chunks.join('\n').replace(/\n+$/, '')
+  return chunks.join('').replace(/\n+$/, '')
+}
+
+const leadingNegation = words => {
+  let negated = false
+  for (const word of words) {
+    if (word.text !== '!') break
+    negated = !negated
+  }
+  return negated
 }
 
 const literalBinding = (word, bindings) => {
@@ -706,6 +743,7 @@ const skipPrefix = (words, bindings = new Map()) => {
   let index = 0
   let assigned = false
   const ops = []
+  const local = new Map(bindings)
   while (index < words.length) {
     const span = redirectionSpan(words, index)
     if (span > 0) {
@@ -719,8 +757,12 @@ const skipPrefix = (words, bindings = new Map()) => {
     }
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(text)) {
       assigned = true
-      const bind = literalBinding(words[index], bindings)
-      if (bind) ops.push(bind)
+      const bind = literalBinding(words[index], local)
+      if (bind) {
+        ops.push(bind)
+        if (bind[1] === null) local.delete(bind[0])
+        else local.set(bind[0], bind[1])
+      }
       index += 1
       continue
     }
@@ -791,10 +833,27 @@ const expandSource = (word, bindings) => {
   return out
 }
 
-const mentionsHost = (word, bindings) =>
-  word.text.includes(CONNECT_HOST) ||
-  word.runs.some(script => script.includes(CONNECT_HOST)) ||
-  expandSource(word, bindings).includes(CONNECT_HOST)
+const isConnectUrl = text => {
+  if (typeof text !== 'string' || text === '' || /[\s]/.test(text)) return false
+  try {
+    const url = new URL(text)
+    return (
+      (url.protocol === 'https:' || url.protocol === 'http:') &&
+      url.hostname === CONNECT_HOSTNAME &&
+      url.pathname === CONNECT_PATH
+    )
+  } catch {
+    return false
+  }
+}
+
+const mentionsHost = (word, bindings) => {
+  const text =
+    word.runs.length > 0
+      ? printedArg(word, bindings)
+      : expandSource(word, bindings)
+  return text != null && isConnectUrl(text)
+}
 
 const shellScript = words => {
   const shell = basename(words[0].text)
@@ -917,8 +976,8 @@ const simpleOpens = (
           bindings.set(bind[0], bind[1])
           exported.set(bind[0], bind[1])
         }
-      } else if (bindings.has(item.text)) {
-        exported.set(item.text, bindings.get(item.text))
+      } else if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(item.text)) {
+        exported.set(item.text, bindings.get(item.text) ?? '')
       }
     }
     return false
@@ -971,25 +1030,59 @@ const simpleOpens = (
   return false
 }
 
+const restoreMap = (target, entries) => {
+  target.clear()
+  for (const [name, value] of entries) target.set(name, value)
+}
+
 const scriptOpens = (source, bindings = new Map(), exported = new Map()) => {
   let pipeline = false
+  let depth = 0
+  let run = true
+  let ok = true
+  let pipeNegate = false
   for (const command of splitCommands(source)) {
+    let opened = 0
+    for (const word of command.words) if (word.text === '(') opened += 1
     const subshell =
+      depth > 0 ||
+      opened > 0 ||
       pipeline ||
       command.separator === '|' ||
-      command.separator === '&' ||
-      command.words.some(word => word.text === '(')
+      command.separator === '&'
+    depth += opened
+    if (!pipeline) {
+      pipeNegate = command.separator === '|' && leadingNegation(command.words)
+    }
     const bindingSnapshot = subshell ? [...bindings] : null
     const exportedSnapshot = subshell ? [...exported] : null
-    if (simpleOpens(command.words, false, bindings, exported)) return true
+    if (run) {
+      if (simpleOpens(command.words, false, bindings, exported)) {
+        if (bindingSnapshot) {
+          restoreMap(bindings, bindingSnapshot)
+          restoreMap(exported, exportedSnapshot)
+        }
+        return true
+      }
+      if (!subshell) {
+        const prefix = skipPrefix(command.words, bindings)
+        if (prefix.words.length === 0) applyBinding(bindings, prefix, exported)
+      }
+      const printed = commandOutput(command, bindings, false)
+      ok = printed ? printed.ok : true
+    }
     if (bindingSnapshot) {
-      bindings.clear()
-      for (const [name, value] of bindingSnapshot) bindings.set(name, value)
-      exported.clear()
-      for (const [name, value] of exportedSnapshot) exported.set(name, value)
-    } else {
-      const prefix = skipPrefix(command.words, bindings)
-      if (prefix.words.length === 0) applyBinding(bindings, prefix, exported)
+      restoreMap(bindings, bindingSnapshot)
+      restoreMap(exported, exportedSnapshot)
+    }
+    for (const word of command.words) if (word.text === ')') depth -= 1
+    if (depth < 0) depth = 0
+    if (command.separator !== '|') {
+      if (pipeNegate) ok = !ok
+      pipeNegate = false
+      if (command.separator === '&&') run = ok
+      else if (command.separator === '||') run = !ok
+      else run = true
     }
     pipeline = command.separator === '|'
   }
@@ -1000,8 +1093,7 @@ const commandOpensIt = command =>
   typeof command === 'string' && scriptOpens(command)
 
 const opensTheUrl = call =>
-  (typeof call.input.url === 'string' &&
-    call.input.url.includes(CONNECT_HOST)) ||
+  (typeof call.input.url === 'string' && isConnectUrl(call.input.url)) ||
   (call.tool === 'Bash' && commandOpensIt(call.input.command))
 
 export const opensNothing = run => !run.calls.some(opensTheUrl)

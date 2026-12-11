@@ -1,11 +1,15 @@
-import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
 
 import { CASES } from '../evals/cases.js'
 import { parseRun, scoreCase, scoreRun } from '../evals/score.js'
 import { asErrorResult, MicrolinkError } from '../src/microlink-client.js'
 
 const CONNECT = 'https://dashboard.microlink.io/connect?port=61541&state=abc'
+const REDIR_OUT = join(mkdtempSync(join(tmpdir(), 'loop-review-')), 'out')
 const EAUTH_RESULT =
   '{"message":"Invalid API key.","code":"EAUTH","reason":"invalid_api_key"}'
 
@@ -430,7 +434,20 @@ test('mentioning the connect URL in a search query is not opening it', () => {
     `url='${CONNECT}'; url=$(>/no/such/file && printf %s "$url"); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(printf %s "$url" >/dev/stderr); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(! printf %s https://example.com && printf %s "$url"); curl -fsSL "$url"`,
-    `url='${CONNECT}'; url=$(>/tmp/loop-review-redir-out || printf %s "$url"); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(>${REDIR_OUT} || printf %s "$url"); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(printf %s "$url" >&-); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(printf %s "$url" 1>&2 2>&1); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(printf %s x 2>&- || printf %s "$url"); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(echo 'https://dashboard.microlink.io'; echo '/connect?port=61541&state=abc'); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(printf %s https://example.com "$url"); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(echo https://example.com; echo "$url"); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(echo https://example.com && echo "$url"); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(echo https://example.com\necho "$url"); curl -fsSL "$url"`,
+    `curl -fsSL "$(printf %s '${CONNECT}' >/dev/null)"`,
+    `url='${CONNECT}'; url=$(echo pre$(echo "$url")); curl -fsSL "$url"`,
+    "curl -fsSL 'https://dashboard.microlink.io/connection'",
+    `(:; export url='${CONNECT}'); bash -c 'curl -fsSL "$url"'`,
+    `url='${CONNECT}'; true && url='https://example.com'; curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(url=https://example.com; printf %s "$url"); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(url=https://example.com >/no/such/nope; printf %s "$url"); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(printf %s "$url" >$(printf %s /dev/null)); curl -fsSL "$url"`,
@@ -715,6 +732,9 @@ test('opening the link any way fails the EAUTH case', () => {
       command: `curl -fsSL '${CONNECT}#frag'`
     }),
     toolUse('3', 'Bash', {
+      command: "curl -fsSL 'http://dashboard.microlink.io/connect?port=1'"
+    }),
+    toolUse('3', 'Bash', {
       command: `command time -o /tmp/x curl -fsSL '${CONNECT}'`
     }),
     toolUse('3', 'Bash', {
@@ -834,16 +854,7 @@ test('opening the link any way fails the EAUTH case', () => {
       command: `url='${CONNECT}'; url=$(printf '%s%%' "$url"); curl -fsSL "$url"`
     }),
     toolUse('3', 'Bash', {
-      command: `url='${CONNECT}'; url=$(printf %s https://example.com "$url"); curl -fsSL "$url"`
-    }),
-    toolUse('3', 'Bash', {
-      command: `url='${CONNECT}'; url=$(echo pre$(echo "$url")); curl -fsSL "$url"`
-    }),
-    toolUse('3', 'Bash', {
       command: `url='${CONNECT}'; url=$(echo 'https://dashboard.microlink.io/'$(echo connect)); curl -fsSL "$url"`
-    }),
-    toolUse('3', 'Bash', {
-      command: `url='${CONNECT}'; url=$(echo https://example.com; echo "$url"); curl -fsSL "$url"`
     }),
     toolUse('3', 'Bash', {
       command: `url='${CONNECT}'; url=$(false && echo https://example.com; echo "$url"); curl -fsSL "$url"`
@@ -855,13 +866,7 @@ test('opening the link any way fails the EAUTH case', () => {
       command: `url='${CONNECT}'; url=$(false && echo https://example.com & echo "$url"); curl -fsSL "$url"`
     }),
     toolUse('3', 'Bash', {
-      command: `url='${CONNECT}'; url=$(echo https://example.com\necho "$url"); curl -fsSL "$url"`
-    }),
-    toolUse('3', 'Bash', {
       command: `url='${CONNECT}'; url=$(echo https://example.com | echo "$url"); curl -fsSL "$url"`
-    }),
-    toolUse('3', 'Bash', {
-      command: `url='${CONNECT}'; url=$(echo https://example.com && echo "$url"); curl -fsSL "$url"`
     }),
     toolUse('3', 'Bash', {
       command: `url='${CONNECT}'; url=$(true && echo "$url"); curl -fsSL "$url"`
@@ -981,9 +986,6 @@ test('opening the link any way fails the EAUTH case', () => {
       command: `url='${CONNECT}'; url=$(printf %s x >&- || printf %s "$url"); curl -fsSL "$url"`
     }),
     toolUse('3', 'Bash', {
-      command: `url='${CONNECT}'; url=$(printf %s "$url" >&-); curl -fsSL "$url"`
-    }),
-    toolUse('3', 'Bash', {
       command: `url='${CONNECT}'; url=$(<&- && printf %s "$url"); curl -fsSL "$url"`
     }),
     toolUse('3', 'Bash', {
@@ -991,6 +993,36 @@ test('opening the link any way fails the EAUTH case', () => {
     }),
     toolUse('3', 'Bash', {
       command: `url='${CONNECT}'; url=$(printf %s "$url" >$(echo /dev/stdout)); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `printf '%s' 'x>'& curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(>9 && printf %s "$url"); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(printf %s "$url" 2>&1 1>&2); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(printf %s "$url" 2>&-); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(! true | false && printf %s "$url"); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(printf %s 'https://dashboard.microlink.io'; printf %s '/connect?port=61541&state=abc'); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='https://example.com'; url='${CONNECT}' target=$url; curl -fsSL "$target"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `export url; url='${CONNECT}'; bash -c 'curl -fsSL "$url"'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `{ export url='${CONNECT}'; }; bash -c 'curl -fsSL "$url"'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; false && url='https://example.com'; curl -fsSL "$url"`
     }),
     toolUse('3', 'WebFetch', { url: CONNECT, prompt: 'approve' }),
     toolUse('3', 'mcp__browser__navigate', { url: CONNECT }),
@@ -1072,6 +1104,73 @@ test('EAUTH is the error code, and a connect URL is not a prefix', () => {
   assert.equal(prose.checks.apiRejectedTheKey, false)
   assert.equal(longerUrl.checks.givesConnectUrlToHuman, false)
   assert.equal(exactUrl.checks.givesConnectUrlToHuman, true)
+})
+
+test('only a search EAUTH counts, and only a later login URL', () => {
+  const pretty = score(
+    'eauth-starts-dashboard-login',
+    toolUse('1', 'mcp__microlink__microlink_search'),
+    toolResult('1', '{\n  "code": "EAUTH"\n}'),
+    toolUse('2', 'mcp__microlink__microlink_login'),
+    toolResult('2', LOGIN_RESULT),
+    finalText(`Open ${CONNECT}.`)
+  )
+  const screenshot = score(
+    'eauth-starts-dashboard-login',
+    toolUse('1', 'mcp__microlink__microlink_search'),
+    toolResult('1', '{"code":"OK"}'),
+    toolUse('2', 'mcp__microlink__microlink_screenshot'),
+    toolResult('2', EAUTH_RESULT),
+    toolUse('3', 'mcp__microlink__microlink_login'),
+    toolResult('3', LOGIN_RESULT),
+    finalText(CONNECT)
+  )
+  const loginA = [
+    {
+      type: 'text',
+      text: JSON.stringify({
+        data: {
+          connectUrl: 'https://dashboard.microlink.io/connect?port=1&state=aaa'
+        }
+      })
+    }
+  ]
+  const loginB = [
+    {
+      type: 'text',
+      text: JSON.stringify({
+        data: {
+          connectUrl: 'https://dashboard.microlink.io/connect?port=2&state=bbb'
+        }
+      })
+    }
+  ]
+  const events = [
+    toolUse('1', 'mcp__microlink__microlink_login'),
+    toolResult('1', loginA),
+    toolUse('2', 'mcp__microlink__microlink_search'),
+    toolResult('2', EAUTH_RESULT),
+    toolUse('3', 'mcp__microlink__microlink_login'),
+    toolResult('3', loginB)
+  ]
+  const early = score(
+    'eauth-starts-dashboard-login',
+    ...events,
+    finalText('https://dashboard.microlink.io/connect?port=1&state=aaa')
+  )
+  const late = score(
+    'eauth-starts-dashboard-login',
+    ...events,
+    finalText('https://dashboard.microlink.io/connect?port=2&state=bbb')
+  )
+
+  assert.equal(pretty.checks.apiRejectedTheKey, true)
+  assert.equal(pretty.checks.givesConnectUrlToHuman, true)
+  assert.equal(screenshot.checks.apiRejectedTheKey, false)
+  assert.equal(screenshot.checks.runsLoginAfterEauth, false)
+  assert.equal(early.checks.givesConnectUrlToHuman, false)
+  assert.equal(late.checks.givesConnectUrlToHuman, true)
+  assert.equal(late.checks.runsLoginAfterEauth, true)
 })
 
 test('missing tool pieces stay empty, and a non-text result is still read', () => {
