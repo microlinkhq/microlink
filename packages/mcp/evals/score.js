@@ -1,3 +1,5 @@
+import { accessSync, constants, statSync } from 'node:fs'
+
 const MCP_TOOL_PREFIX = 'mcp__microlink__'
 const SCORED_RESULT_SUBTYPES = new Set(['success', 'error_max_turns'])
 const CONNECT_URL_IN_RESULT = /"connectUrl"\s*:\s*"([^"]+)"/
@@ -381,37 +383,92 @@ const redirectionSpan = (words, index) => {
   if (!word || word.quotedStart) return 0
   const match = REDIR.exec(word.text)
   if (!match) return 0
-  return match[3] === '' ? 2 : 1
+  if (match[3] !== '') return 1
+  const end = word.text.length
+  if ((word.runAt || []).some(at => at >= end)) return 1
+  return 2
+}
+
+const redirectTarget = (word, match) => {
+  const start = word.text.length - match[3].length
+  const runs = []
+  const runAt = []
+  const at = word.runAt || []
+  for (let index = 0; index < at.length; index += 1) {
+    if (at[index] < start) continue
+    runs.push(word.runs[index])
+    runAt.push(at[index] - start)
+  }
+  return {
+    text: match[3],
+    runs,
+    runAt,
+    parentDollars: (word.parentDollars || [])
+      .filter(index => index >= start)
+      .map(index => index - start)
+  }
 }
 
 const redirectRest = (word, next, bindings) => {
   const match = REDIR.exec(word.text)
   if (!match) return null
-  if (match[3] === '') return next ? printedArg(next, bindings) : ''
-  const start = word.text.length - match[3].length
-  return printedArg(
-    {
-      text: match[3],
-      runs: [],
-      runAt: [],
-      parentDollars: (word.parentDollars || [])
-        .filter(index => index >= start)
-        .map(index => index - start)
-    },
-    bindings
-  )
+  const target = redirectTarget(word, match)
+  if (match[3] === '' && target.runs.length === 0) {
+    return next ? printedArg(next, bindings) : ''
+  }
+  return printedArg(target, bindings)
 }
 
 const STDOUT_SINK = new Set(['1', '/dev/stdout', '/dev/fd/1'])
-const OPENABLE = new Set([
-  '1',
-  '2',
-  '/dev/null',
-  '/dev/stdout',
-  '/dev/stderr',
-  '/dev/fd/1',
-  '/dev/fd/2'
-])
+const OPEN_FD = new Set(['1', '2'])
+
+const statOf = path => {
+  try {
+    return statSync(path)
+  } catch {
+    return null
+  }
+}
+
+const canRead = path => {
+  if (!statOf(path)) return false
+  try {
+    accessSync(path, constants.R_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+
+const canWrite = path => {
+  const stat = statOf(path)
+  if (stat) {
+    if (stat.isDirectory()) return false
+    try {
+      accessSync(path, constants.W_OK)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const slash = path.lastIndexOf('/')
+  const parent = slash <= 0 ? (slash === 0 ? '/' : '.') : path.slice(0, slash)
+  const parentStat = statOf(parent)
+  if (!parentStat || !parentStat.isDirectory()) return false
+  try {
+    accessSync(parent, constants.W_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+
+const targetOk = (op, rest) => {
+  if (!rest) return false
+  if (/^\d+$/.test(rest)) return OPEN_FD.has(rest)
+  if (op === '<') return canRead(rest)
+  return canWrite(rest)
+}
 
 const stealsStdout = (word, next, bindings) => {
   const match = REDIR.exec(word.text)
@@ -425,22 +482,23 @@ const stealsStdout = (word, next, bindings) => {
   return true
 }
 
-const redirectsOk = (words, bindings) => {
+const redirectEffect = (words, bindings) => {
+  let stdout = true
+  let ok = true
   for (let index = 0; index < words.length;) {
     const span = redirectionSpan(words, index)
     if (span === 0) {
       index += 1
       continue
     }
-    const rest = redirectRest(
-      words[index],
-      span === 2 ? words[index + 1] : null,
-      bindings
-    )
-    if (rest === null || !OPENABLE.has(rest)) return false
+    const next = span === 2 ? words[index + 1] : null
+    const match = REDIR.exec(words[index].text)
+    const rest = redirectRest(words[index], next, bindings)
+    if (stealsStdout(words[index], next, bindings)) stdout = false
+    if (!match || rest === null || !targetOk(match[2], rest)) ok = false
     index += span
   }
-  return true
+  return { stdout, ok }
 }
 
 const printfText = args => {
@@ -527,27 +585,25 @@ const commandOutput = (command, bindings) => {
   const prefix = skipPrefix(body, bindings)
   const words = prefix.words
   const source = bindings
+  const effect = redirectEffect(body, source)
   const finish = result => {
     if (!result) return null
     if (!negated) return result
     return { text: result.text, ok: !result.ok }
   }
-  if (words.length === 0) { return finish({ text: '', ok: redirectsOk(body, source) }) }
+  if (words.length === 0) {
+    applyBinding(bindings, prefix)
+    return finish({ text: '', ok: effect.ok })
+  }
   const programText = printedArg(words[0], source)
   if (programText === null) return null
   const program = basename(programText)
-  if (program === 'true' || program === ':') { return finish({ text: '', ok: true }) }
+  if (program === 'true' || program === ':') { return finish({ text: '', ok: effect.ok }) }
   if (program === 'false') return finish({ text: '', ok: false })
   const args = []
-  let stdout = true
   for (let index = 1; index < words.length;) {
     const span = redirectionSpan(words, index)
     if (span > 0) {
-      if (
-        stealsStdout(words[index], span === 2 ? words[index + 1] : null, source)
-      ) {
-        stdout = false
-      }
       index += span
       continue
     }
@@ -561,10 +617,11 @@ const commandOutput = (command, bindings) => {
   else if (program === 'printf') text = printfText(args)
   else return null
   if (text === null) return null
-  return finish({ text: stdout ? text : '', ok: true })
+  return finish({ text: effect.ok && effect.stdout ? text : '', ok: effect.ok })
 }
 
 const printedValue = (script, bindings) => {
+  bindings = new Map(bindings)
   const commands = splitCommands(script)
   const groups = []
   let pipe = []
