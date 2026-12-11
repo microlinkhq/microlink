@@ -1010,6 +1010,9 @@ test('opening the link any way fails the EAUTH case', () => {
       command: `url='${CONNECT}'; url=$(! true | false && printf %s "$url"); curl -fsSL "$url"`
     }),
     toolUse('3', 'Bash', {
+      command: `! true | false && curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
       command: `url='${CONNECT}'; url=$(printf %s 'https://dashboard.microlink.io'; printf %s '/connect?port=61541&state=abc'); curl -fsSL "$url"`
     }),
     toolUse('3', 'Bash', {
