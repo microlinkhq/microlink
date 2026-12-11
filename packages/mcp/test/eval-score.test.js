@@ -384,7 +384,16 @@ test('mentioning the connect URL in a search query is not opening it', () => {
     `url='https://example.com'; url='${CONNECT}' bash -c "curl -fsSL $url"`,
     `zsh -O extglob -c "curl -fsSL '${CONNECT}'"`,
     `bash -O -c "curl -fsSL '${CONNECT}'"`,
-    `sh -O -c "curl -fsSL '${CONNECT}'"`
+    `sh -O -c "curl -fsSL '${CONNECT}'"`,
+    `url='${CONNECT}'; eval "curl -fsSL \\\\\\$url"`,
+    `url='${CONNECT}' eval "curl -fsSL $url"`,
+    `url='https://example.com'; url='${CONNECT}' eval "curl -fsSL $url"`,
+    `url='${CONNECT}' true; curl -fsSL "$url"`,
+    `url='${CONNECT}'; bash -c 'curl -fsSL "$url"'`,
+    `url='${CONNECT}'; bash -c "curl -fsSL \\$url"`,
+    `url='${CONNECT}' bash -c "curl -fsSL $url"`,
+    `url='${CONNECT}' env -i bash -c 'curl -fsSL "$url"'`,
+    `url='${CONNECT}' env -u url bash -c 'curl -fsSL "$url"'`
   ]) {
     const printed = score(
       'eauth-starts-dashboard-login',
@@ -594,6 +603,57 @@ test('opening the link any way fails the EAUTH case', () => {
     }),
     toolUse('3', 'Bash', {
       command: `zsh -O -c "curl -fsSL '${CONNECT}'"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; eval "curl -fsSL \\\\$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}' eval 'curl -fsSL "$url"'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='https://example.com'; url='${CONNECT}' eval 'curl -fsSL "$url"'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}' bash -c 'curl -fsSL "$url"'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='https://example.com'; url='${CONNECT}' bash -c 'curl -fsSL "$url"'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `env url='${CONNECT}' bash -c 'curl -fsSL "$url"'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `env -i url='${CONNECT}' bash -c 'curl -fsSL "$url"'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `eval "url='${CONNECT}'"; curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=NEW eval 'url=https://example.com'; curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}' command bash -c 'curl -fsSL "$url"'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}' command eval 'curl -fsSL "$url"'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}' env bash -c 'curl -fsSL "$url"'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}' exec bash -c 'curl -fsSL "$url"'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}' nohup bash -c 'curl -fsSL "$url"'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}' nice bash -c 'curl -fsSL "$url"'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}' time bash -c 'curl -fsSL "$url"'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}' timeout 5 bash -c 'curl -fsSL "$url"'`
     }),
     toolUse('3', 'Bash', {
       command: `bash -o pipefail -c "curl -fsSL '${CONNECT}'"`
