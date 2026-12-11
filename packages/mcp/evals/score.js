@@ -171,7 +171,12 @@ const splitCommands = source => {
     if (quote === '"') {
       if (char === '\\') {
         ensure()
-        word.text += source[i + 1] ?? ''
+        const next = source[i + 1] ?? ''
+        if (next === '$') {
+          word.literalDollars ??= []
+          word.literalDollars.push(word.text.length)
+        }
+        word.text += next
         i += 2
         continue
       }
@@ -199,7 +204,12 @@ const splitCommands = source => {
     if (char === '\\') {
       ensure()
       word.literal = true
-      word.text += source[i + 1] ?? ''
+      const next = source[i + 1] ?? ''
+      if (next === '$') {
+        word.literalDollars ??= []
+        word.literalDollars.push(word.text.length)
+      }
+      word.text += next
       i += 2
       continue
     }
@@ -367,11 +377,34 @@ const skipTime = words => {
 }
 
 const expanded = (word, bindings) => {
-  if (!word.expandable) return undefined
+  if (!word.expandable || word.literalDollars?.includes(0)) return undefined
   const braced = /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$/.exec(word.text)
   const plain = /^\$([A-Za-z_][A-Za-z0-9_]*)$/.exec(word.text)
   const name = (braced || plain)?.[1]
   return name ? bindings.get(name) : undefined
+}
+
+const expandSource = (word, bindings, force) => {
+  if (!force && !word.expandable) return word.text
+  const skipped = new Set(force ? [] : word.literalDollars || [])
+  let out = ''
+  let i = 0
+  while (i < word.text.length) {
+    if (word.text[i] === '$' && !skipped.has(i)) {
+      const rest = word.text.slice(i)
+      const braced = /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}/.exec(rest)
+      const plain = /^\$([A-Za-z_][A-Za-z0-9_]*)/.exec(rest)
+      const match = braced || plain
+      if (match && bindings.has(match[1])) {
+        out += bindings.get(match[1])
+        i += match[0].length
+        continue
+      }
+    }
+    out += word.text[i]
+    i += 1
+  }
+  return out
 }
 
 const mentionsHost = (word, bindings) =>
@@ -381,10 +414,10 @@ const mentionsHost = (word, bindings) =>
 
 const shellScript = words => {
   let index = 1
-  while (index < words.length && words[index].text.startsWith('-')) {
+  while (index < words.length && /^[-+]/.test(words[index].text)) {
     const flag = words[index].text
-    if (SHELL_FLAG.test(flag)) return words[index + 1]?.text
-    if (flag === '-o') {
+    if (SHELL_FLAG.test(flag)) return words[index + 1]
+    if (flag === '-o' || flag === '-O') {
       index += 2
       continue
     }
@@ -407,7 +440,7 @@ const simpleOpens = (words, launched = false, bindings = new Map()) => {
   if (program === 'command') {
     let index = 1
     while (index < argv.length && argv[index].text.startsWith('-')) {
-      if (argv[index].text === '-v' || argv[index].text === '-V') return false
+      if (/^-[pPvV]*[vV][pPvV]*$/.test(argv[index].text)) return false
       index += 1
     }
     return simpleOpens(skipFlags(argv.slice(1), new Set()), true, bindings)
@@ -454,13 +487,15 @@ const simpleOpens = (words, launched = false, bindings = new Map()) => {
     return true
   }
   if (SHELLS.has(program)) {
-    const script = shellScript(argv)
-    if (script !== undefined) return scriptOpens(script)
+    const scriptWord = shellScript(argv)
+    if (scriptWord !== undefined) {
+      return scriptOpens(expandSource(scriptWord, bindings, false))
+    }
   }
   if (program === 'eval') {
     const script = argv
       .slice(1)
-      .map(item => item.text)
+      .map(item => expandSource(item, bindings, true))
       .join(' ')
     return script !== '' && scriptOpens(script)
   }
