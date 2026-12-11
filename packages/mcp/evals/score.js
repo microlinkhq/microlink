@@ -217,6 +217,22 @@ const splitCommands = source => {
       i = nested(found.script, found.end)
       continue
     }
+    if (char === '(' || char === ')') {
+      pushWord()
+      words.push({ text: char, runs: [] })
+      i += 1
+      continue
+    }
+    if (
+      (char === '{' || char === '}' || char === '!') &&
+      (i === 0 || /\s/.test(source[i - 1])) &&
+      (i + 1 === source.length || /[\s;|&)]/.test(source[i + 1]))
+    ) {
+      pushWord()
+      words.push({ text: char, runs: [] })
+      i += 1
+      continue
+    }
     if (char === ' ' || char === '\t') {
       pushWord()
       i += 1
@@ -276,6 +292,40 @@ const skipEnv = words => {
   return words.slice(index)
 }
 
+const SKIP_WORDS = new Set([
+  '(',
+  '!',
+  'if',
+  'then',
+  'else',
+  'elif',
+  'do',
+  'time',
+  'while',
+  'until',
+  '{'
+])
+
+const skipSyntax = words => {
+  let index = 0
+  while (index < words.length && SKIP_WORDS.has(words[index].text)) index += 1
+  return words.slice(index)
+}
+
+const skipFlags = (words, withArgument) => {
+  let index = 0
+  while (index < words.length && words[index].text.startsWith('-')) {
+    const flag = words[index].text
+    index += 1
+    if (withArgument.has(flag)) index += 1
+  }
+  return words.slice(index)
+}
+
+const mentionsHost = word =>
+  word.text.includes(CONNECT_HOST) ||
+  word.runs.some(script => script.includes(CONNECT_HOST))
+
 const shellScript = words => {
   const flag = words.findIndex(item => SHELL_FLAG.test(item.text))
   if (flag === -1 || flag + 1 >= words.length) return undefined
@@ -284,14 +334,24 @@ const shellScript = words => {
 
 const simpleOpens = words => {
   if (words.some(item => item.runs.some(scriptOpens))) return true
-  const argv = skipAssignments(words)
+  const argv = skipSyntax(skipAssignments(words))
   if (argv.length === 0) return false
   const program = basename(argv[0].text)
   if (program === 'env') return simpleOpens(skipEnv(argv.slice(1)))
   if (program === 'command') {
-    let index = 1
-    while (index < argv.length && argv[index].text.startsWith('-')) index += 1
-    return simpleOpens(argv.slice(index))
+    return simpleOpens(skipFlags(argv.slice(1), new Set()))
+  }
+  if (program === 'exec' || program === 'nohup') {
+    return simpleOpens(skipFlags(argv.slice(1), new Set()))
+  }
+  if (program === 'nice') {
+    return simpleOpens(
+      skipFlags(argv.slice(1), new Set(['-n', '--adjustment']))
+    )
+  }
+  if (program === 'timeout') {
+    const rest = skipFlags(argv.slice(1), new Set())
+    return rest.length > 1 && simpleOpens(rest.slice(1))
   }
   if (LAUNCHERS.has(program)) return true
   if (
@@ -300,12 +360,7 @@ const simpleOpens = words => {
   ) {
     return true
   }
-  if (
-    URL_CLIENTS.has(program) &&
-    argv.some(item => item.text.includes(CONNECT_HOST))
-  ) {
-    return true
-  }
+  if (URL_CLIENTS.has(program) && argv.some(mentionsHost)) return true
   if (SHELLS.has(program)) {
     const script = shellScript(argv)
     if (script !== undefined) return scriptOpens(script)

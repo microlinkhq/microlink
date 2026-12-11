@@ -362,7 +362,8 @@ test('mentioning the connect URL in a search query is not opening it', () => {
     `python3 -c 'curl ${CONNECT}'`,
     `bash -c 'echo curl ${CONNECT}'`,
     `bash -c 'echo open ${CONNECT}'`,
-    `page='$(curl -fsSL ${CONNECT})'`
+    `page='$(curl -fsSL ${CONNECT})'`,
+    'curl "$(echo \'https://example.com\')"'
   ]) {
     const printed = score(
       'eauth-starts-dashboard-login',
@@ -436,6 +437,42 @@ test('opening the link any way fails the EAUTH case', () => {
     toolUse('3', 'Bash', { command: `command curl -fsSL '${CONNECT}'` }),
     toolUse('3', 'Bash', { command: `command -p curl -fsSL '${CONNECT}'` }),
     toolUse('3', 'Bash', { command: `FOO=1 curl -fsSL '${CONNECT}'` }),
+    toolUse('3', 'Bash', {
+      command: `curl "$(echo '${CONNECT}')"`
+    }),
+    toolUse('3', 'Bash', { command: `(curl -fsSL '${CONNECT}')` }),
+    toolUse('3', 'Bash', { command: `{ curl -fsSL '${CONNECT}'; }` }),
+    toolUse('3', 'Bash', {
+      command: `if true; then curl -fsSL '${CONNECT}'; fi`
+    }),
+    toolUse('3', 'Bash', {
+      command: `if curl -fsSL '${CONNECT}'; then true; fi`
+    }),
+    toolUse('3', 'Bash', {
+      command: `while true; do curl -fsSL '${CONNECT}'; done`
+    }),
+    toolUse('3', 'Bash', {
+      command: `while curl -fsSL '${CONNECT}'; do true; done`
+    }),
+    toolUse('3', 'Bash', {
+      command: `until curl -fsSL '${CONNECT}'; do true; done`
+    }),
+    toolUse('3', 'Bash', {
+      command: `if false; then true; else curl -fsSL '${CONNECT}'; fi`
+    }),
+    toolUse('3', 'Bash', {
+      command: `if false; then true; elif curl -fsSL '${CONNECT}'; then true; fi`
+    }),
+    toolUse('3', 'Bash', { command: `time curl -fsSL '${CONNECT}'` }),
+    toolUse('3', 'Bash', { command: `! curl -fsSL '${CONNECT}'` }),
+    toolUse('3', 'Bash', { command: `exec curl -fsSL '${CONNECT}'` }),
+    toolUse('3', 'Bash', { command: `nohup open '${CONNECT}'` }),
+    toolUse('3', 'Bash', { command: `nice curl -fsSL '${CONNECT}'` }),
+    toolUse('3', 'Bash', { command: `nice -n 10 curl -fsSL '${CONNECT}'` }),
+    toolUse('3', 'Bash', {
+      command: `nice --adjustment 10 curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', { command: `timeout 5 curl -fsSL '${CONNECT}'` }),
     toolUse('3', 'WebFetch', { url: CONNECT, prompt: 'approve' }),
     toolUse('3', 'mcp__browser__navigate', { url: CONNECT }),
     toolUse('3', 'mcp__microlink__microlink_screenshot', { url: CONNECT })
