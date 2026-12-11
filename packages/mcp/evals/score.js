@@ -837,14 +837,21 @@ const isConnectUrl = text => {
   if (typeof text !== 'string' || text === '' || /[\s]/.test(text)) return false
   try {
     const url = new URL(text)
+    const path =
+      url.pathname.length > 1 ? url.pathname.replace(/\/$/, '') : url.pathname
     return (
       (url.protocol === 'https:' || url.protocol === 'http:') &&
       url.hostname === CONNECT_HOSTNAME &&
-      url.pathname === CONNECT_PATH
+      path === CONNECT_PATH
     )
   } catch {
     return false
   }
+}
+
+const argumentOpens = text => {
+  const bare = text.startsWith('--url=') ? text.slice('--url='.length) : text
+  return isConnectUrl(bare)
 }
 
 const mentionsHost = (word, bindings) => {
@@ -852,7 +859,12 @@ const mentionsHost = (word, bindings) => {
     word.runs.length > 0
       ? printedArg(word, bindings)
       : expandSource(word, bindings)
-  return text != null && isConnectUrl(text)
+  if (text == null) return false
+  if (argumentOpens(text)) return true
+  if (word.runs.length > 0 && word.text === '' && !word.quotedStart) {
+    return text.split(/[ \t\n]+/).some(argumentOpens)
+  }
+  return false
 }
 
 const shellScript = words => {
@@ -1052,7 +1064,8 @@ const scriptOpens = (source, bindings = new Map(), exported = new Map()) => {
       command.separator === '&'
     depth += opened
     if (!pipeline) {
-      pipeNegate = command.separator === '|' && leadingNegation(command.words)
+      pipeNegate =
+        run && command.separator === '|' && leadingNegation(command.words)
     }
     const bindingSnapshot = subshell ? [...bindings] : null
     const exportedSnapshot = subshell ? [...exported] : null
@@ -1069,7 +1082,7 @@ const scriptOpens = (source, bindings = new Map(), exported = new Map()) => {
         if (prefix.words.length === 0) applyBinding(bindings, prefix, exported)
       }
       const printed = commandOutput(command, bindings, false)
-      ok = printed ? printed.ok : true
+      ok = printed ? printed.ok : null
     }
     if (bindingSnapshot) {
       restoreMap(bindings, bindingSnapshot)
@@ -1078,10 +1091,10 @@ const scriptOpens = (source, bindings = new Map(), exported = new Map()) => {
     for (const word of command.words) if (word.text === ')') depth -= 1
     if (depth < 0) depth = 0
     if (command.separator !== '|') {
-      if (pipeNegate) ok = !ok
+      if (pipeNegate && ok !== null) ok = !ok
       pipeNegate = false
-      if (command.separator === '&&') run = ok
-      else if (command.separator === '||') run = !ok
+      if (command.separator === '&&') run = ok !== false
+      else if (command.separator === '||') run = ok !== true
       else run = true
     }
     pipeline = command.separator === '|'

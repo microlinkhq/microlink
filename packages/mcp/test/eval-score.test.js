@@ -448,6 +448,9 @@ test('mentioning the connect URL in a search query is not opening it', () => {
     "curl -fsSL 'https://dashboard.microlink.io/connection'",
     `(:; export url='${CONNECT}'); bash -c 'curl -fsSL "$url"'`,
     `url='${CONNECT}'; true && url='https://example.com'; curl -fsSL "$url"`,
+    `true || curl -fsSL '${CONNECT}'`,
+    `false && ! true | false && curl -fsSL '${CONNECT}'`,
+    `curl "$(printf '%s' "-fsSL ${CONNECT}")"`,
     `url='${CONNECT}'; url=$(url=https://example.com; printf %s "$url"); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(url=https://example.com >/no/such/nope; printf %s "$url"); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(printf %s "$url" >$(printf %s /dev/null)); curl -fsSL "$url"`,
@@ -1011,6 +1014,21 @@ test('opening the link any way fails the EAUTH case', () => {
     }),
     toolUse('3', 'Bash', {
       command: `! true | false && curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `curl -fsSL https://example.com || curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `curl --url='${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: "curl -fsSL 'https://dashboard.microlink.io/connect/'"
+    }),
+    toolUse('3', 'Bash', {
+      command: `curl $(printf '%s' "-fsSL ${CONNECT}")`
+    }),
+    toolUse('3', 'Bash', {
+      command: `! true | nosuch || curl -fsSL '${CONNECT}'`
     }),
     toolUse('3', 'Bash', {
       command: `url='${CONNECT}'; url=$(printf %s 'https://dashboard.microlink.io'; printf %s '/connect?port=61541&state=abc'); curl -fsSL "$url"`
