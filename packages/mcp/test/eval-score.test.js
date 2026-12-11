@@ -411,7 +411,22 @@ test('mentioning the connect URL in a search query is not opening it', () => {
     `env url='${CONNECT}' -i curl -fsSL '${CONNECT}'`,
     `echo "$(url='${CONNECT}')"; curl -fsSL "$url"`,
     `export url='${CONNECT}' & bash -c 'curl -fsSL "$url"'`,
-    `(export url='${CONNECT}'); bash -c 'curl -fsSL "$url"'`
+    `(export url='${CONNECT}'); bash -c 'curl -fsSL "$url"'`,
+    `export url='${CONNECT}'; url='https://example.com'; bash -c 'curl -fsSL "$url"'`,
+    `export url='${CONNECT}'; eval 'url=https://example.com'; curl -fsSL "$url"`,
+    `export url='${CONNECT}'; eval 'unset url'; curl -fsSL "$url"`,
+    `url='${CONNECT}'; url='${CONNECT}' url=$(pwd); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(printf %d '${CONNECT}'); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(printf); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$($(pwd)); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(echo "$url" | echo https://example.com); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(false && echo "$url"); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(echo https://example.com || echo "$url"); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(echo "$url" >/dev/null); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(echo "$url" >>/dev/null); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(echo "$url" >|/dev/null); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(echo "$url" &>/dev/null); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(echo "$url" >&2); curl -fsSL "$url"`
   ]) {
     const printed = score(
       'eauth-starts-dashboard-login',
@@ -771,10 +786,89 @@ test('opening the link any way fails the EAUTH case', () => {
       command: `eval 'export url="${CONNECT}"'; bash -c 'curl -fsSL "$url"'`
     }),
     toolUse('3', 'Bash', {
-      command: 'curl -fsSL "https://dashboard.microlink.io/con\\\nnect?port=61541&state=abc"'
+      command:
+        'curl -fsSL "https://dashboard.microlink.io/con\\\nnect?port=61541&state=abc"'
     }),
     toolUse('3', 'Bash', {
       command: 'curl -fsSL https://dashboard.microlink.io/con\\\nnect'
+    }),
+    toolUse('3', 'Bash', {
+      command: `export url='https://example.com'; url='${CONNECT}'; bash -c 'curl -fsSL "$url"'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='https://example.com'; url=$(echo '${CONNECT}'); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='https://example.com'; url=$(printf %s '${CONNECT}'); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(echo "$url"); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(echo -n "$url"); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$($(echo echo) "$url"); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(printf '%s\\n' "$url"); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(printf '${CONNECT}'); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(printf '%s%%' "$url"); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(printf %s https://example.com "$url"); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(echo pre$(echo "$url")); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(echo 'https://dashboard.microlink.io/'$(echo connect)); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(echo https://example.com; echo "$url"); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(false && echo https://example.com; echo "$url"); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(false && echo https://example.com\necho "$url"); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(false && echo https://example.com & echo "$url"); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(echo https://example.com\necho "$url"); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(echo https://example.com | echo "$url"); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(echo https://example.com && echo "$url"); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(true && echo "$url"); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(: && echo "$url"); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(false || echo "$url"); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(echo "$url" &); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(echo "$url" </dev/null); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(echo "$url" 2>/dev/null); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; url=$(url=https://example.com echo "$url"); curl -fsSL "$url"`
     }),
     toolUse('3', 'WebFetch', { url: CONNECT, prompt: 'approve' }),
     toolUse('3', 'mcp__browser__navigate', { url: CONNECT }),

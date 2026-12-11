@@ -174,6 +174,8 @@ const splitCommands = source => {
   }
   const nested = (script, end) => {
     ensure()
+    word.runAt ??= []
+    word.runAt.push(word.text.length)
     word.runs.push(script)
     return end
   }
@@ -382,9 +384,160 @@ const redirectionSpan = (words, index) => {
   return match[3] === '' ? 2 : 1
 }
 
+const stealsStdout = word => {
+  const match = REDIR.exec(word.text)
+  if (!match) return false
+  const fd = match[1]
+  const op = match[2]
+  if (op === '<') return false
+  if (fd === '2' && op !== '&>') return false
+  return true
+}
+
+const printfText = args => {
+  if (args.length === 0) return null
+  const format = args[0]
+  const data = args.slice(1)
+  const apply = start => {
+    let out = ''
+    let index = start
+    let used = 0
+    for (let i = 0; i < format.length; i += 1) {
+      if (format[i] !== '%') {
+        out += format[i]
+        continue
+      }
+      const next = format[i + 1]
+      i += 1
+      if (next === '%') {
+        out += '%'
+        continue
+      }
+      if (next !== 's') return null
+      out += data[index] ?? ''
+      if (index < data.length) index += 1
+      used += 1
+    }
+    return { out, index, used }
+  }
+  const first = apply(0)
+  if (!first) return null
+  if (first.used === 0) return first.out
+  let out = first.out
+  let index = first.index
+  while (index < data.length) {
+    const step = apply(index)
+    out += step.out
+    index = step.index
+  }
+  return out
+}
+
+const printedArg = (word, bindings) => {
+  if (word.runs.length === 0) return expandSource(word, bindings)
+  const parent = new Set(word.parentDollars || [])
+  const at = word.runAt || []
+  let out = ''
+  let i = 0
+  let run = 0
+  const flush = index => {
+    while (run < word.runs.length && at[run] === index) {
+      const value = printedValue(word.runs[run], bindings)
+      if (value === null) return null
+      out += value
+      run += 1
+    }
+    return true
+  }
+  while (i < word.text.length) {
+    if (flush(i) === null) return null
+    if (word.text[i] === '$' && parent.has(i)) {
+      const found = substitute(word, i, bindings)
+      if (found) {
+        out += found.value
+        i += found.length
+        continue
+      }
+    }
+    out += word.text[i]
+    i += 1
+  }
+  if (flush(word.text.length) === null) return null
+  if (run !== word.runs.length) return null
+  return out
+}
+
+const commandOutput = (command, bindings) => {
+  const prefix = skipPrefix(command.words, bindings)
+  const words = prefix.words
+  const source = bindings
+  if (words.length === 0) return null
+  const programText =
+    words[0].runs.length > 0 ? printedArg(words[0], source) : words[0].text
+  if (programText === null) return null
+  const program = basename(programText)
+  if (program === 'true' || program === ':') return { text: '', ok: true }
+  if (program === 'false') return { text: '', ok: false }
+  const args = []
+  let stdout = true
+  for (let index = 1; index < words.length;) {
+    const span = redirectionSpan(words, index)
+    if (span > 0) {
+      if (stealsStdout(words[index])) stdout = false
+      index += span
+      continue
+    }
+    const text = printedArg(words[index], source)
+    if (text === null) return null
+    args.push(text)
+    index += 1
+  }
+  let text = null
+  if (program === 'echo') text = args.join(' ')
+  else if (program === 'printf') text = printfText(args)
+  else return null
+  if (text === null) return null
+  return { text: stdout ? text : '', ok: true }
+}
+
+const printedValue = (script, bindings) => {
+  const commands = splitCommands(script)
+  const groups = []
+  let pipe = []
+  for (const command of commands) {
+    pipe.push(command)
+    if (command.separator !== '|') {
+      groups.push({ commands: pipe, separator: command.separator })
+      pipe = []
+    }
+  }
+  let run = true
+  let ok = true
+  const chunks = []
+  for (const group of groups) {
+    if (run) {
+      const last = group.commands[group.commands.length - 1]
+      const printed = commandOutput(last, bindings)
+      if (!printed) return null
+      chunks.push(printed.text)
+      ok = printed.ok
+    }
+    const separator = group.separator
+    if (separator === '&&') run = ok
+    else if (separator === '||') run = !ok
+    else if (separator === ';' || separator === '\n' || separator === '&') {
+      run = true
+    }
+  }
+  return chunks.join('\n')
+}
+
 const literalBinding = (word, bindings) => {
   const match = /^([A-Za-z_][A-Za-z0-9_]*)=([\s\S]*)$/.exec(word.text)
   if (!match) return null
+  if (word.runs.length === 1 && match[2] === '') {
+    return [match[1], printedValue(word.runs[0], bindings)]
+  }
   if (word.runs.length > 0) return [match[1], null]
   const eq = match[1].length
   return [
@@ -404,8 +557,7 @@ const literalBinding = (word, bindings) => {
 const skipPrefix = (words, bindings = new Map()) => {
   let index = 0
   let assigned = false
-  const bound = []
-  const cleared = []
+  const ops = []
   while (index < words.length) {
     const span = redirectionSpan(words, index)
     if (span > 0) {
@@ -420,21 +572,23 @@ const skipPrefix = (words, bindings = new Map()) => {
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(text)) {
       assigned = true
       const bind = literalBinding(words[index], bindings)
-      if (bind) {
-        if (bind[1] === null) cleared.push(bind[0])
-        else bound.push(bind)
-      }
+      if (bind) ops.push(bind)
       index += 1
       continue
     }
     break
   }
-  return { words: words.slice(index), assigned, bound, cleared }
+  return { words: words.slice(index), assigned, ops }
 }
 
-const applyBinding = (target, prefix) => {
-  for (const name of prefix.cleared) target.delete(name)
-  for (const [name, value] of prefix.bound) target.set(name, value)
+const applyBinding = (target, prefix, exported) => {
+  for (const [name, value] of prefix.ops) {
+    if (value === null) target.delete(name)
+    else target.set(name, value)
+    if (!exported?.has(name)) continue
+    if (value === null) exported.delete(name)
+    else exported.set(name, value)
+  }
 }
 
 const skipFlags = (words, withArgument) => {
@@ -653,11 +807,16 @@ const simpleOpens = (
       .join(' ')
     if (script === '') return false
     const opened = scriptOpens(script, local, exported)
-    for (const name of [...bindings.keys()]) {
-      if (!local.has(name) && !commandEnv.has(name)) bindings.delete(name)
-    }
+    const prefixed = new Set(prefix.ops.map(([name]) => name))
     for (const [name, value] of local) {
-      if (!commandEnv.has(name)) bindings.set(name, value)
+      if (prefixed.has(name)) continue
+      bindings.set(name, value)
+      if (exported.has(name)) exported.set(name, value)
+    }
+    for (const name of [...bindings.keys()]) {
+      if (local.has(name) || prefixed.has(name)) continue
+      bindings.delete(name)
+      exported.delete(name)
     }
     return opened
   }
@@ -682,7 +841,7 @@ const scriptOpens = (source, bindings = new Map(), exported = new Map()) => {
       for (const [name, value] of exportedSnapshot) exported.set(name, value)
     } else {
       const prefix = skipPrefix(command.words, bindings)
-      if (prefix.words.length === 0) applyBinding(bindings, prefix)
+      if (prefix.words.length === 0) applyBinding(bindings, prefix, exported)
     }
     pipeline = command.separator === '|'
   }
