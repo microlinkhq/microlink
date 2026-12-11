@@ -1018,7 +1018,7 @@ const argumentFields = (word, bindings) => {
   }
   for (const piece of pieces) {
     if (piece.quoted && piece.text === '') {
-      pendingEmpty = true
+      if (!active) pendingEmpty = true
       continue
     }
     if (!piece.split) {
@@ -1039,7 +1039,7 @@ const argumentFields = (word, bindings) => {
     }
   }
   finish()
-  if (pendingEmpty && fields.length === 0) fields.push('')
+  if (pendingEmpty) fields.push('')
   else if (fields.length === 0 && (word.quotedStart || word.quotedEmpty)) {
     fields.push('')
   }
