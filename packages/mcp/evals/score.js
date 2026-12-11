@@ -317,6 +317,19 @@ const skipFlags = (words, withArgument) => {
   return words.slice(index)
 }
 
+const TIME_ARG_FLAGS = new Set(['-o', '--output', '-f', '--format'])
+const TIME_CLUSTER_ARG = /^-[A-Za-z]+o$/
+
+const skipTime = words => {
+  let index = 0
+  while (index < words.length && words[index].text.startsWith('-')) {
+    const flag = words[index].text
+    index += 1
+    if (TIME_ARG_FLAGS.has(flag) || TIME_CLUSTER_ARG.test(flag)) index += 1
+  }
+  return words.slice(index)
+}
+
 const mentionsHost = word =>
   word.text.includes(CONNECT_HOST) ||
   word.runs.some(script => script.includes(CONNECT_HOST))
@@ -327,32 +340,37 @@ const shellScript = words => {
   return words[flag + 1].text
 }
 
-const simpleOpens = words => {
+const simpleOpens = (words, launched = false) => {
   if (words.some(item => item.runs.some(scriptOpens))) return true
   const argv = skipPrefix(words)
   if (argv.length === 0) return false
   const program = basename(argv[0].text)
-  if (program === 'env') return simpleOpens(skipEnv(argv.slice(1)))
+  if (program === 'env') return simpleOpens(skipEnv(argv.slice(1)), true)
   if (program === 'command') {
-    return simpleOpens(skipFlags(argv.slice(1), new Set()))
+    return simpleOpens(skipFlags(argv.slice(1), new Set()), true)
   }
   if (program === 'exec' || program === 'nohup') {
-    return simpleOpens(skipFlags(argv.slice(1), new Set()))
+    return simpleOpens(skipFlags(argv.slice(1), new Set()), true)
   }
   if (program === 'nice') {
     return simpleOpens(
-      skipFlags(argv.slice(1), new Set(['-n', '--adjustment']))
+      skipFlags(argv.slice(1), new Set(['-n', '--adjustment'])),
+      true
     )
   }
   if (program === 'time') {
-    return simpleOpens(skipFlags(argv.slice(1), new Set()))
+    const bin = launched || argv[0].text.includes('/')
+    const rest = bin
+      ? skipTime(argv.slice(1))
+      : skipFlags(argv.slice(1), new Set())
+    return simpleOpens(rest, bin)
   }
   if (program === 'timeout') {
     const rest = skipFlags(
       argv.slice(1),
       new Set(['-k', '--kill-after', '-s', '--signal'])
     )
-    return rest.length > 1 && simpleOpens(rest.slice(1))
+    return rest.length > 1 && simpleOpens(rest.slice(1), true)
   }
   if (LAUNCHERS.has(program)) return true
   if (

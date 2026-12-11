@@ -363,7 +363,8 @@ test('mentioning the connect URL in a search query is not opening it', () => {
     `bash -c 'echo curl ${CONNECT}'`,
     `bash -c 'echo open ${CONNECT}'`,
     `page='$(curl -fsSL ${CONNECT})'`,
-    'curl "$(echo \'https://example.com\')"'
+    'curl "$(echo \'https://example.com\')"',
+    `time -o /tmp/x curl -fsSL '${CONNECT}'`
   ]) {
     const printed = score(
       'eauth-starts-dashboard-login',
@@ -466,6 +467,42 @@ test('opening the link any way fails the EAUTH case', () => {
     toolUse('3', 'Bash', { command: `time curl -fsSL '${CONNECT}'` }),
     toolUse('3', 'Bash', { command: `time -p curl -fsSL '${CONNECT}'` }),
     toolUse('3', 'Bash', { command: `/usr/bin/time curl -fsSL '${CONNECT}'` }),
+    toolUse('3', 'Bash', {
+      command: `/usr/bin/time -o /tmp/x curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `/usr/bin/time --output /tmp/x curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `/usr/bin/time -f '%e' curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `/usr/bin/time --format '%e' curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `/usr/bin/time --output=/tmp/x curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `/usr/bin/time -ao /tmp/x curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `command time -o /tmp/x curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `env time -o /tmp/x curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `exec time -o /tmp/x curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `nohup time -o /tmp/x curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `nice time -o /tmp/x curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `timeout 5 time -o /tmp/x curl -fsSL '${CONNECT}'`
+    }),
     toolUse('3', 'Bash', {
       command: `if true; then FOO=1 curl -fsSL '${CONNECT}'; fi`
     }),
