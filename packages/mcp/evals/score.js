@@ -384,13 +384,62 @@ const redirectionSpan = (words, index) => {
   return match[3] === '' ? 2 : 1
 }
 
-const stealsStdout = word => {
+const redirectRest = (word, next, bindings) => {
+  const match = REDIR.exec(word.text)
+  if (!match) return null
+  if (match[3] === '') return next ? printedArg(next, bindings) : ''
+  const start = word.text.length - match[3].length
+  return printedArg(
+    {
+      text: match[3],
+      runs: [],
+      runAt: [],
+      parentDollars: (word.parentDollars || [])
+        .filter(index => index >= start)
+        .map(index => index - start)
+    },
+    bindings
+  )
+}
+
+const STDOUT_SINK = new Set(['1', '/dev/stdout', '/dev/fd/1'])
+const OPENABLE = new Set([
+  '1',
+  '2',
+  '/dev/null',
+  '/dev/stdout',
+  '/dev/stderr',
+  '/dev/fd/1',
+  '/dev/fd/2'
+])
+
+const stealsStdout = (word, next, bindings) => {
   const match = REDIR.exec(word.text)
   if (!match) return false
   const fd = match[1]
   const op = match[2]
+  const rest = redirectRest(word, next, bindings)
   if (op === '<') return false
   if (fd === '2' && op !== '&>') return false
+  if (STDOUT_SINK.has(rest)) return false
+  return true
+}
+
+const redirectsOk = (words, bindings) => {
+  for (let index = 0; index < words.length;) {
+    const span = redirectionSpan(words, index)
+    if (span === 0) {
+      index += 1
+      continue
+    }
+    const rest = redirectRest(
+      words[index],
+      span === 2 ? words[index + 1] : null,
+      bindings
+    )
+    if (rest === null || !OPENABLE.has(rest)) return false
+    index += span
+  }
   return true
 }
 
@@ -468,22 +517,37 @@ const printedArg = (word, bindings) => {
 }
 
 const commandOutput = (command, bindings) => {
-  const prefix = skipPrefix(command.words, bindings)
+  let start = 0
+  let negated = false
+  while (start < command.words.length && command.words[start].text === '!') {
+    negated = !negated
+    start += 1
+  }
+  const body = command.words.slice(start)
+  const prefix = skipPrefix(body, bindings)
   const words = prefix.words
   const source = bindings
-  if (words.length === 0) return null
-  const programText =
-    words[0].runs.length > 0 ? printedArg(words[0], source) : words[0].text
+  const finish = result => {
+    if (!result) return null
+    if (!negated) return result
+    return { text: result.text, ok: !result.ok }
+  }
+  if (words.length === 0) { return finish({ text: '', ok: redirectsOk(body, source) }) }
+  const programText = printedArg(words[0], source)
   if (programText === null) return null
   const program = basename(programText)
-  if (program === 'true' || program === ':') return { text: '', ok: true }
-  if (program === 'false') return { text: '', ok: false }
+  if (program === 'true' || program === ':') { return finish({ text: '', ok: true }) }
+  if (program === 'false') return finish({ text: '', ok: false })
   const args = []
   let stdout = true
   for (let index = 1; index < words.length;) {
     const span = redirectionSpan(words, index)
     if (span > 0) {
-      if (stealsStdout(words[index])) stdout = false
+      if (
+        stealsStdout(words[index], span === 2 ? words[index + 1] : null, source)
+      ) {
+        stdout = false
+      }
       index += span
       continue
     }
@@ -497,7 +561,7 @@ const commandOutput = (command, bindings) => {
   else if (program === 'printf') text = printfText(args)
   else return null
   if (text === null) return null
-  return { text: stdout ? text : '', ok: true }
+  return finish({ text: stdout ? text : '', ok: true })
 }
 
 const printedValue = (script, bindings) => {
