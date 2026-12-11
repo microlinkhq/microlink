@@ -259,17 +259,6 @@ const splitCommands = source => {
   return commands
 }
 
-const skipAssignments = words => {
-  let index = 0
-  while (
-    index < words.length &&
-    /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[index].text)
-  ) {
-    index += 1
-  }
-  return words.slice(index)
-}
-
 const skipEnv = words => {
   let index = 0
   while (index < words.length) {
@@ -300,15 +289,21 @@ const SKIP_WORDS = new Set([
   'else',
   'elif',
   'do',
-  'time',
   'while',
   'until',
   '{'
 ])
 
-const skipSyntax = words => {
+const skipPrefix = words => {
   let index = 0
-  while (index < words.length && SKIP_WORDS.has(words[index].text)) index += 1
+  while (index < words.length) {
+    const text = words[index].text
+    if (SKIP_WORDS.has(text) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(text)) {
+      index += 1
+      continue
+    }
+    break
+  }
   return words.slice(index)
 }
 
@@ -334,7 +329,7 @@ const shellScript = words => {
 
 const simpleOpens = words => {
   if (words.some(item => item.runs.some(scriptOpens))) return true
-  const argv = skipSyntax(skipAssignments(words))
+  const argv = skipPrefix(words)
   if (argv.length === 0) return false
   const program = basename(argv[0].text)
   if (program === 'env') return simpleOpens(skipEnv(argv.slice(1)))
@@ -349,8 +344,14 @@ const simpleOpens = words => {
       skipFlags(argv.slice(1), new Set(['-n', '--adjustment']))
     )
   }
+  if (program === 'time') {
+    return simpleOpens(skipFlags(argv.slice(1), new Set()))
+  }
   if (program === 'timeout') {
-    const rest = skipFlags(argv.slice(1), new Set())
+    const rest = skipFlags(
+      argv.slice(1),
+      new Set(['-k', '--kill-after', '-s', '--signal'])
+    )
     return rest.length > 1 && simpleOpens(rest.slice(1))
   }
   if (LAUNCHERS.has(program)) return true

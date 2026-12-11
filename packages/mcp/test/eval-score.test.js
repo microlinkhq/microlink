@@ -464,6 +464,21 @@ test('opening the link any way fails the EAUTH case', () => {
       command: `if false; then true; elif curl -fsSL '${CONNECT}'; then true; fi`
     }),
     toolUse('3', 'Bash', { command: `time curl -fsSL '${CONNECT}'` }),
+    toolUse('3', 'Bash', { command: `time -p curl -fsSL '${CONNECT}'` }),
+    toolUse('3', 'Bash', { command: `/usr/bin/time curl -fsSL '${CONNECT}'` }),
+    toolUse('3', 'Bash', {
+      command: `if true; then FOO=1 curl -fsSL '${CONNECT}'; fi`
+    }),
+    toolUse('3', 'Bash', { command: `timeout -k 1 5 curl -fsSL '${CONNECT}'` }),
+    toolUse('3', 'Bash', {
+      command: `timeout --kill-after 1 5 curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `timeout -s TERM 5 curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `timeout --signal TERM 5 curl -fsSL '${CONNECT}'`
+    }),
     toolUse('3', 'Bash', { command: `! curl -fsSL '${CONNECT}'` }),
     toolUse('3', 'Bash', { command: `exec curl -fsSL '${CONNECT}'` }),
     toolUse('3', 'Bash', { command: `nohup open '${CONNECT}'` }),
