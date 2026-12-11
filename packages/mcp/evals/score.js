@@ -197,6 +197,7 @@ const splitCommands = source => {
     }
     if (char === '\\') {
       ensure()
+      word.literal = true
       word.text += source[i + 1] ?? ''
       i += 2
       continue
@@ -204,6 +205,7 @@ const splitCommands = source => {
     if (char === "'" || char === '"') {
       quote = char
       ensure()
+      word.literal = true
       i += 1
       continue
     }
@@ -296,15 +298,21 @@ const SKIP_WORDS = new Set([
 
 const skipPrefix = words => {
   let index = 0
+  let assigned = false
   while (index < words.length) {
     const text = words[index].text
-    if (SKIP_WORDS.has(text) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(text)) {
+    if (SKIP_WORDS.has(text)) {
+      index += 1
+      continue
+    }
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(text)) {
+      assigned = true
       index += 1
       continue
     }
     break
   }
-  return words.slice(index)
+  return { words: words.slice(index), assigned }
 }
 
 const skipFlags = (words, withArgument) => {
@@ -318,7 +326,7 @@ const skipFlags = (words, withArgument) => {
 }
 
 const TIME_ARG_FLAGS = new Set(['-o', '--output', '-f', '--format'])
-const TIME_CLUSTER_ARG = /^-[A-Za-z]+o$/
+const TIME_CLUSTER_ARG = /^-[^of]+[of]$/
 
 const skipTime = words => {
   let index = 0
@@ -342,7 +350,8 @@ const shellScript = words => {
 
 const simpleOpens = (words, launched = false) => {
   if (words.some(item => item.runs.some(scriptOpens))) return true
-  const argv = skipPrefix(words)
+  const prefix = skipPrefix(words)
+  const argv = prefix.words
   if (argv.length === 0) return false
   const program = basename(argv[0].text)
   if (program === 'env') return simpleOpens(skipEnv(argv.slice(1)), true)
@@ -359,7 +368,11 @@ const simpleOpens = (words, launched = false) => {
     )
   }
   if (program === 'time') {
-    const bin = launched || argv[0].text.includes('/')
+    const bin =
+      launched ||
+      argv[0].text.includes('/') ||
+      argv[0].literal ||
+      prefix.assigned
     const rest = bin
       ? skipTime(argv.slice(1))
       : skipFlags(argv.slice(1), new Set())

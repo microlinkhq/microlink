@@ -486,6 +486,30 @@ test('opening the link any way fails the EAUTH case', () => {
       command: `/usr/bin/time -ao /tmp/x curl -fsSL '${CONNECT}'`
     }),
     toolUse('3', 'Bash', {
+      command: `/usr/bin/time -af '%e' curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `"time" -o /tmp/x curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `'time' -o /tmp/x curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `\\time -o /tmp/x curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `t\\ime -o /tmp/x curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `ti"me" -o /tmp/x curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `FOO=1 time -o /tmp/x curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `if true; then FOO=1 time -o /tmp/x curl -fsSL '${CONNECT}'; fi`
+    }),
+    toolUse('3', 'Bash', {
       command: `command time -o /tmp/x curl -fsSL '${CONNECT}'`
     }),
     toolUse('3', 'Bash', {
