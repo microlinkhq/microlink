@@ -724,9 +724,10 @@ const literalBinding = (word, bindings) => {
   if (!match) return null
   if (word.runs.length === 1 && match[2] === '') {
     const printed = printedValue(word.runs[0], bindings)
-    return [match[1], printed === null ? null : printed.text]
+    if (printed === null) return [match[1], null, null]
+    return [match[1], printed.text, printed.ok]
   }
-  if (word.runs.length > 0) return [match[1], null]
+  if (word.runs.length > 0) return [match[1], null, null]
   const eq = match[1].length
   return [
     match[1],
@@ -738,13 +739,15 @@ const literalBinding = (word, bindings) => {
           .map(index => index - eq - 1)
       },
       bindings
-    )
+    ),
+    true
   ]
 }
 
 const skipPrefix = (words, bindings = new Map()) => {
   let index = 0
   let assigned = false
+  let substitutionOk = true
   const ops = []
   const local = new Map(bindings)
   while (index < words.length) {
@@ -763,6 +766,7 @@ const skipPrefix = (words, bindings = new Map()) => {
       const bind = literalBinding(words[index], local)
       if (bind) {
         ops.push(bind)
+        if (words[index].runs.length > 0) substitutionOk = bind[2]
         if (bind[1] === null) local.delete(bind[0])
         else local.set(bind[0], bind[1])
       }
@@ -771,7 +775,7 @@ const skipPrefix = (words, bindings = new Map()) => {
     }
     break
   }
-  return { words: words.slice(index), assigned, ops }
+  return { words: words.slice(index), assigned, ops, substitutionOk }
 }
 
 const applyBinding = (target, prefix, exported) => {
@@ -934,6 +938,7 @@ const argumentFields = (word, bindings) => {
     }
   }
   finish()
+  if (fields.length === 0 && word.quotedStart) fields.push('')
   return fields
 }
 
@@ -1118,20 +1123,6 @@ const simpleOpens = (
   return false
 }
 
-const lastSubstitutionOk = (words, bindings) => {
-  let saw = false
-  let ok = true
-  for (const word of words) {
-    for (const script of word.runs || []) {
-      const printed = printedValue(script, bindings)
-      if (printed === null) return null
-      ok = printed.ok
-      saw = true
-    }
-  }
-  return saw ? ok : true
-}
-
 const restoreMap = (target, entries) => {
   target.clear()
   for (const [name, value] of entries) target.set(name, value)
@@ -1168,16 +1159,13 @@ const scriptOpens = (source, bindings = new Map(), exported = new Map()) => {
         return true
       }
       const prefix = skipPrefix(command.words, bindings)
-      const substitution =
-        prefix.words.length === 0
-          ? lastSubstitutionOk(command.words, bindings)
-          : true
       if (!subshell && prefix.words.length === 0) {
         applyBinding(bindings, prefix, exported)
       }
       const printed = commandOutput(command, bindings, false)
       if (!printed) ok = null
       else if (prefix.words.length === 0) {
+        const substitution = prefix.substitutionOk
         ok = substitution === null ? null : substitution && printed.ok
       } else ok = printed.ok
     }
