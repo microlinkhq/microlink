@@ -295,7 +295,10 @@ const splitCommands = source => {
       continue
     }
     const gluedRedirect =
-      (char === '&' && (source[i + 1] === '>' || word?.text.endsWith('>'))) ||
+      (char === '&' &&
+        (source[i + 1] === '>' ||
+          word?.text.endsWith('>') ||
+          word?.text.endsWith('<'))) ||
       (char === '|' && word?.text.endsWith('>'))
     if (
       !gluedRedirect &&
@@ -376,7 +379,7 @@ const SKIP_WORDS = new Set([
   '{'
 ])
 
-const REDIR = /^([0-9]*)?(&>|>>|>&|>\||<|>)(.*)$/
+const REDIR = /^([0-9]*)?(&>|>>|>&|>\||<&|<|>)(.*)$/
 
 const redirectionSpan = (words, index) => {
   const word = words[index]
@@ -431,6 +434,7 @@ const statOf = path => {
 }
 
 const canRead = path => {
+  if (!path.startsWith('/')) return false
   if (!statOf(path)) return false
   try {
     accessSync(path, constants.R_OK)
@@ -441,6 +445,12 @@ const canRead = path => {
 }
 
 const canWrite = path => {
+  if (!path.startsWith('/')) {
+    const slash = path.lastIndexOf('/')
+    if (slash === -1) return true
+    const parent = path.slice(0, slash)
+    return parent.split('/').every(part => part === '' || part === '.')
+  }
   const stat = statOf(path)
   if (stat) {
     if (stat.isDirectory()) return false
@@ -464,9 +474,13 @@ const canWrite = path => {
 }
 
 const targetOk = (op, rest) => {
+  if (rest === '-' && (op === '>&' || op === '<&')) return true
   if (!rest) return false
-  if (/^\d+$/.test(rest)) return OPEN_FD.has(rest)
-  if (op === '<') return canRead(rest)
+  if (/^\d+$/.test(rest)) {
+    if (op === '<&') return rest === '0' || OPEN_FD.has(rest)
+    return OPEN_FD.has(rest)
+  }
+  if (op === '<' || op === '<&') return canRead(rest)
   return canWrite(rest)
 }
 
@@ -476,7 +490,8 @@ const stealsStdout = (word, next, bindings) => {
   const fd = match[1]
   const op = match[2]
   const rest = redirectRest(word, next, bindings)
-  if (op === '<') return false
+  if (op === '<' || op === '<&') return false
+  if (op === '>&' && rest === '-') return false
   if (fd === '2' && op !== '&>') return false
   if (STDOUT_SINK.has(rest)) return false
   return true
@@ -485,6 +500,7 @@ const stealsStdout = (word, next, bindings) => {
 const redirectEffect = (words, bindings) => {
   let stdout = true
   let ok = true
+  let closedStdout = false
   for (let index = 0; index < words.length;) {
     const span = redirectionSpan(words, index)
     if (span === 0) {
@@ -495,10 +511,11 @@ const redirectEffect = (words, bindings) => {
     const match = REDIR.exec(words[index].text)
     const rest = redirectRest(words[index], next, bindings)
     if (stealsStdout(words[index], next, bindings)) stdout = false
+    if (match && match[2] === '>&' && rest === '-') closedStdout = true
     if (!match || rest === null || !targetOk(match[2], rest)) ok = false
     index += span
   }
-  return { stdout, ok }
+  return { stdout, ok, closedStdout }
 }
 
 const printfText = args => {
@@ -510,6 +527,11 @@ const printfText = args => {
     let index = start
     let used = 0
     for (let i = 0; i < format.length; i += 1) {
+      if (format[i] === '\\' && format[i + 1] === 'n') {
+        out += '\n'
+        i += 1
+        continue
+      }
       if (format[i] !== '%') {
         out += format[i]
         continue
@@ -574,7 +596,7 @@ const printedArg = (word, bindings) => {
   return out
 }
 
-const commandOutput = (command, bindings) => {
+const commandOutput = (command, bindings, persist = true) => {
   let start = 0
   let negated = false
   while (start < command.words.length && command.words[start].text === '!') {
@@ -592,13 +614,15 @@ const commandOutput = (command, bindings) => {
     return { text: result.text, ok: !result.ok }
   }
   if (words.length === 0) {
-    applyBinding(bindings, prefix)
+    if (persist) applyBinding(bindings, prefix)
     return finish({ text: '', ok: effect.ok })
   }
   const programText = printedArg(words[0], source)
   if (programText === null) return null
   const program = basename(programText)
-  if (program === 'true' || program === ':') { return finish({ text: '', ok: effect.ok }) }
+  if (program === 'true' || program === ':') {
+    return finish({ text: '', ok: effect.ok })
+  }
   if (program === 'false') return finish({ text: '', ok: false })
   const args = []
   for (let index = 1; index < words.length;) {
@@ -617,7 +641,9 @@ const commandOutput = (command, bindings) => {
   else if (program === 'printf') text = printfText(args)
   else return null
   if (text === null) return null
-  return finish({ text: effect.ok && effect.stdout ? text : '', ok: effect.ok })
+  const writes = program === 'echo' || program === 'printf'
+  const status = effect.ok && !(writes && effect.closedStdout)
+  return finish({ text: effect.ok && effect.stdout ? text : '', ok: status })
 }
 
 const printedValue = (script, bindings) => {
@@ -638,7 +664,8 @@ const printedValue = (script, bindings) => {
   for (const group of groups) {
     if (run) {
       const last = group.commands[group.commands.length - 1]
-      const printed = commandOutput(last, bindings)
+      const persist = group.commands.length === 1 && last.separator !== '&'
+      const printed = commandOutput(last, bindings, persist)
       if (!printed) return null
       chunks.push(printed.text)
       ok = printed.ok
@@ -650,7 +677,7 @@ const printedValue = (script, bindings) => {
       run = true
     }
   }
-  return chunks.join('\n')
+  return chunks.join('\n').replace(/\n+$/, '')
 }
 
 const literalBinding = (word, bindings) => {
