@@ -502,9 +502,9 @@ const targetOk = (op, rest) => {
   return canWrite(rest)
 }
 
-const STDOUT = 'stdout'
-const STDERR = 'stderr'
-const CLOSED = 'closed'
+const STDOUT = Symbol('stdout')
+const STDERR = Symbol('stderr')
+const CLOSED = Symbol('closed')
 
 const copiedDest = (op, rest, fds) => {
   if (op === '>&' && rest === '-') return CLOSED
@@ -598,7 +598,7 @@ const printedArg = (word, bindings) => {
     while (run < word.runs.length && at[run] === index) {
       const value = printedValue(word.runs[run], bindings)
       if (value === null) return null
-      out += value
+      out += value.text
       run += 1
     }
     return true
@@ -707,7 +707,7 @@ const printedValue = (script, bindings) => {
       run = true
     }
   }
-  return chunks.join('').replace(/\n+$/, '')
+  return { text: chunks.join('').replace(/\n+$/, ''), ok }
 }
 
 const leadingNegation = words => {
@@ -723,7 +723,8 @@ const literalBinding = (word, bindings) => {
   const match = /^([A-Za-z_][A-Za-z0-9_]*)=([\s\S]*)$/.exec(word.text)
   if (!match) return null
   if (word.runs.length === 1 && match[2] === '') {
-    return [match[1], printedValue(word.runs[0], bindings)]
+    const printed = printedValue(word.runs[0], bindings)
+    return [match[1], printed === null ? null : printed.text]
   }
   if (word.runs.length > 0) return [match[1], null]
   const eq = match[1].length
@@ -856,7 +857,12 @@ const argumentOpens = text => {
   return isConnectUrl(bare)
 }
 
-const isFieldDelimiter = char => char === ' ' || char === '\t' || char === '\n'
+const DEFAULT_DELIMITERS = ' \t\n'
+
+const fieldDelimiters = bindings =>
+  bindings.has('IFS') ? String(bindings.get('IFS') ?? '') : DEFAULT_DELIMITERS
+
+const isFieldDelimiter = (char, delimiters) => delimiters.includes(char)
 
 const expandedPieces = (word, bindings) => {
   const dollars = word.parentDollars || []
@@ -875,7 +881,7 @@ const expandedPieces = (word, bindings) => {
     while (run < word.runs.length && at[run] === index) {
       const value = printedValue(word.runs[run], bindings)
       if (value === null) return null
-      pieces.push({ text: value, split: runQuoted[run] !== true })
+      pieces.push({ text: value.text, split: runQuoted[run] !== true })
       run += 1
     }
     return true
@@ -901,6 +907,7 @@ const expandedPieces = (word, bindings) => {
 const argumentFields = (word, bindings) => {
   const pieces = expandedPieces(word, bindings)
   if (pieces === null) return null
+  const delimiters = fieldDelimiters(bindings)
   const fields = []
   let current = ''
   let active = false
@@ -918,7 +925,7 @@ const argumentFields = (word, bindings) => {
     }
     for (let index = 0; index < piece.text.length; index += 1) {
       const char = piece.text[index]
-      if (isFieldDelimiter(char)) {
+      if (isFieldDelimiter(char, delimiters)) {
         finish()
         continue
       }
@@ -1111,6 +1118,20 @@ const simpleOpens = (
   return false
 }
 
+const lastSubstitutionOk = (words, bindings) => {
+  let saw = false
+  let ok = true
+  for (const word of words) {
+    for (const script of word.runs || []) {
+      const printed = printedValue(script, bindings)
+      if (printed === null) return null
+      ok = printed.ok
+      saw = true
+    }
+  }
+  return saw ? ok : true
+}
+
 const restoreMap = (target, entries) => {
   target.clear()
   for (const [name, value] of entries) target.set(name, value)
@@ -1151,7 +1172,11 @@ const scriptOpens = (source, bindings = new Map(), exported = new Map()) => {
         if (prefix.words.length === 0) applyBinding(bindings, prefix, exported)
       }
       const printed = commandOutput(command, bindings, false)
-      ok = printed ? printed.ok : null
+      if (!printed) ok = null
+      else if (skipPrefix(command.words, bindings).words.length === 0) {
+        const substitution = lastSubstitutionOk(command.words, bindings)
+        ok = substitution === null ? null : substitution && printed.ok
+      } else ok = printed.ok
     }
     if (bindingSnapshot) {
       restoreMap(bindings, bindingSnapshot)

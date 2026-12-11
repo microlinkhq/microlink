@@ -6,6 +6,7 @@ import test from 'node:test'
 
 import { CASES } from '../evals/cases.js'
 import { parseRun, scoreCase, scoreRun } from '../evals/score.js'
+import { shellQuote } from '../evals/shell.js'
 import { asErrorResult, MicrolinkError } from '../src/microlink-client.js'
 
 const CONNECT = 'https://dashboard.microlink.io/connect?port=61541&state=abc'
@@ -434,7 +435,9 @@ test('mentioning the connect URL in a search query is not opening it', () => {
     `url='${CONNECT}'; url=$(>/no/such/file && printf %s "$url"); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(printf %s "$url" >/dev/stderr); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(! printf %s https://example.com && printf %s "$url"); curl -fsSL "$url"`,
-    `url='${CONNECT}'; url=$(>${REDIR_OUT} || printf %s "$url"); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(>${shellQuote(
+      REDIR_OUT
+    )} || printf %s "$url"); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(printf %s "$url" >&-); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(printf %s "$url" 1>&2 2>&1); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(printf %s x 2>&- || printf %s "$url"); curl -fsSL "$url"`,
@@ -464,7 +467,15 @@ test('mentioning the connect URL in a search query is not opening it', () => {
     `url='${CONNECT} extra'; curl "$url"`,
     `url='${CONNECT}'; curl "x$(printf '%s' " $url")"`,
     `url='${CONNECT}'; curl --url="$(printf '%s' " $url")"`,
-    `url='${CONNECT}'; curl 'x'$url`
+    `url='${CONNECT}'; curl 'x'$url`,
+    `url='${CONNECT}'; url=$(printf %s "$url" >stdout); curl -fsSL "$url"`,
+    `url='${CONNECT}'; printf %s "$url" >closed || curl -fsSL "$url"`,
+    `IFS=,; url='-sS,${CONNECT}'; curl -fsSL "$url"`,
+    `IFS=,; url='${CONNECT} extra'; curl -fsSL $url`,
+    `IFS=; url='${CONNECT} extra'; curl -fsSL $url`,
+    `url='-sS,${CONNECT}'; IFS=, curl -fsSL $url`,
+    `url=$(true) || curl -fsSL '${CONNECT}'`,
+    `url=$(false) && curl -fsSL '${CONNECT}'`
   ]) {
     const printed = score(
       'eauth-starts-dashboard-login',
@@ -1057,6 +1068,12 @@ test('opening the link any way fails the EAUTH case', () => {
     }),
     toolUse('3', 'Bash', {
       command: `url='${CONNECT}'; curl x\`printf '%s' " $url"\``
+    }),
+    toolUse('3', 'Bash', {
+      command: `IFS=,; url='-sS,${CONNECT}'; curl -fsSL $url`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url=$(false) || curl -fsSL '${CONNECT}'`
     }),
     toolUse('3', 'Bash', {
       command: `! true | nosuch || curl -fsSL '${CONNECT}'`
