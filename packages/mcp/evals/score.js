@@ -206,7 +206,11 @@ const splitCommands = source => {
     const char = source[i]
     if (quote === "'") {
       if (char === "'") {
-        if (word.text.length === quoteAt) word.quotedEmpty = true
+        if (word.text.length === quoteAt) {
+          word.quotedEmpty = true
+          word.emptyAt ??= []
+          word.emptyAt.push(quoteAt)
+        }
         quote = ''
       } else {
         ensure()
@@ -230,7 +234,11 @@ const splitCommands = source => {
         continue
       }
       if (char === '"') {
-        if (word.text.length === quoteAt) word.quotedEmpty = true
+        if (word.text.length === quoteAt) {
+          word.quotedEmpty = true
+          word.emptyAt ??= []
+          word.emptyAt.push(quoteAt)
+        }
         quote = ''
         i += 1
         continue
@@ -410,6 +418,7 @@ const redirectionSpan = (words, index) => {
   const match = REDIR.exec(word.text)
   if (!match) return 0
   if (match[3] !== '') return 1
+  if (word.quotedEmpty) return 1
   const end = word.text.length
   if ((word.runAt || []).some(at => at >= end)) return 1
   return 2
@@ -656,18 +665,23 @@ const commandOutput = (command, bindings, persist = true) => {
   if (words.length === 0) {
     if (persist) applyBinding(bindings, prefix)
     const substitution = prefix.substitutionOk
-    let status = substitution === null ? null : substitution && effect.ok
+    let status =
+      effect.ok === false
+        ? false
+        : substitution === null
+          ? null
+          : substitution && effect.ok
     if (negated && status !== null) status = !status
     return { text: '', ok: status }
   }
-  const programText = printedArg(words[0], bindings)
-  if (programText === null) return null
-  const program = basename(programText)
+  const programFields = argumentFields(words[0], bindings)
+  if (programFields === null || programFields.length === 0) return null
+  const program = basename(programFields[0])
   if (program === 'true' || program === ':') {
     return finish({ text: '', ok: effect.ok })
   }
   if (program === 'false') return finish({ text: '', ok: false })
-  const args = []
+  const args = programFields.slice(1)
   for (let index = 1; index < words.length;) {
     const span = redirectionSpan(words, index)
     if (span > 0) {
@@ -936,8 +950,16 @@ const expandedPieces = (word, bindings) => {
   const at = word.runAt || []
   const runQuoted = word.runQuoted || []
   const pieces = []
+  const empties = word.emptyAt || []
   let i = 0
   let run = 0
+  let empty = 0
+  const markEmpty = index => {
+    while (empty < empties.length && empties[empty] === index) {
+      pieces.push({ text: '', quoted: true, split: false })
+      empty += 1
+    }
+  }
   const flush = index => {
     while (run < word.runs.length && at[run] === index) {
       const value = printedValue(word.runs[run], bindings)
@@ -949,6 +971,7 @@ const expandedPieces = (word, bindings) => {
   }
   while (i < word.text.length) {
     if (flush(i) === null) return null
+    markEmpty(i)
     if (word.text[i] === '$' && parent.has(i)) {
       const limit = run < at.length ? at[run] : word.text.length
       const found = substitute(word, i, bindings, limit)
@@ -962,6 +985,7 @@ const expandedPieces = (word, bindings) => {
     i += 1
   }
   if (flush(word.text.length) === null) return null
+  markEmpty(word.text.length)
   if (run !== word.runs.length) return null
   return pieces
 }
@@ -973,18 +997,33 @@ const argumentFields = (word, bindings) => {
   const fields = []
   let current = ''
   let active = false
+  let pendingEmpty = false
   const finish = () => {
     if (!active) return
     fields.push(current)
     current = ''
     active = false
   }
+  const releaseEmpty = next => {
+    if (!pendingEmpty) return
+    pendingEmpty = false
+    const first = next[0]
+    if (first === undefined || isFieldDelimiter(first, delimiters)) {
+      fields.push('')
+    }
+  }
   for (const piece of pieces) {
+    if (piece.quoted && piece.text === '') {
+      pendingEmpty = true
+      continue
+    }
     if (!piece.split) {
+      releaseEmpty(piece.text)
       current += piece.text
       if (piece.text !== '') active = true
       continue
     }
+    releaseEmpty(piece.text)
     for (let index = 0; index < piece.text.length; index += 1) {
       const char = piece.text[index]
       if (isFieldDelimiter(char, delimiters)) {
@@ -996,7 +1035,8 @@ const argumentFields = (word, bindings) => {
     }
   }
   finish()
-  if (fields.length === 0 && (word.quotedStart || word.quotedEmpty)) {
+  if (pendingEmpty && fields.length === 0) fields.push('')
+  else if (fields.length === 0 && (word.quotedStart || word.quotedEmpty)) {
     fields.push('')
   }
   return fields

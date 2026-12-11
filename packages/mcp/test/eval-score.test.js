@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
+import { existsSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import test from 'node:test'
 
 import { CASES } from '../evals/cases.js'
@@ -10,9 +10,12 @@ import { shellQuote } from '../evals/shell.js'
 import { asErrorResult, MicrolinkError } from '../src/microlink-client.js'
 
 const CONNECT = 'https://dashboard.microlink.io/connect?port=61541&state=abc'
-const REDIR_OUT = join(mkdtempSync(join(tmpdir(), 'loop-review-')), 'out')
+const REDIR_DIR = mkdtempSync(join(tmpdir(), 'loop-review-'))
+const REDIR_OUT = join(REDIR_DIR, 'out')
 const QUOTED_OUT = shellQuote(REDIR_OUT)
 const QUOTED_B = shellQuote(REDIR_OUT + 'b')
+const MISSING = join(REDIR_DIR, 'missing', 'leaf')
+const QUOTED_MISSING = shellQuote(MISSING)
 const EAUTH_RESULT =
   '{"message":"Invalid API key.","code":"EAUTH","reason":"invalid_api_key"}'
 
@@ -27,6 +30,11 @@ const toolResult = (id, content) => ({
   message: { content: [{ type: 'tool_result', tool_use_id: id, content }] }
 })
 const finalText = result => ({ type: 'result', subtype: 'success', result })
+test('a failing redirect target lives under the temp directory', () => {
+  assert.equal(MISSING.startsWith(REDIR_DIR), true)
+  assert.equal(existsSync(dirname(MISSING)), false)
+})
+
 const LOGIN_RESULT = [
   {
     type: 'text',
@@ -434,7 +442,7 @@ test('mentioning the connect URL in a search query is not opening it', () => {
     `url='${CONNECT}'; url=$(echo "$url" >|/dev/null); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(echo "$url" &>/dev/null); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(echo "$url" >&2); curl -fsSL "$url"`,
-    `url='${CONNECT}'; url=$(>/no/such/file && printf %s "$url"); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(>${QUOTED_MISSING} && printf %s "$url"); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(printf %s "$url" >/dev/stderr); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(! printf %s https://example.com && printf %s "$url"); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(>${shellQuote(
@@ -457,10 +465,10 @@ test('mentioning the connect URL in a search query is not opening it', () => {
     `false && ! true | false && curl -fsSL '${CONNECT}'`,
     `curl "$(printf '%s' "-fsSL ${CONNECT}")"`,
     `url='${CONNECT}'; url=$(url=https://example.com; printf %s "$url"); curl -fsSL "$url"`,
-    `url='${CONNECT}'; url=$(url=https://example.com >/no/such/nope; printf %s "$url"); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(url=https://example.com >${QUOTED_MISSING}; printf %s "$url"); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(printf %s "$url" >$(printf %s /dev/null)); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(>/dev/null printf %s "$url"); curl -fsSL "$url"`,
-    `url='${CONNECT}'; url=$(</no/such && printf %s "$url"); curl -fsSL "$url"`,
+    `url='${CONNECT}'; url=$(<${QUOTED_MISSING} && printf %s "$url"); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(>&9 && printf %s "$url"); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(true >&- || printf %s "$url"); curl -fsSL "$url"`,
     `url='${CONNECT}'; url=$(<&9 && printf %s "$url"); curl -fsSL "$url"`,
@@ -509,7 +517,10 @@ test('mentioning the connect URL in a search query is not opening it', () => {
     `unset u; curl $(printf $u"" '${CONNECT}')`,
     `unset u; curl $(printf "$u" '${CONNECT}')`,
     `url=$(p=echo; p=printf $p '%s' '${CONNECT}'); curl -fsSL "$url"`,
-    `url=$(! v=$(true) && printf %s '${CONNECT}'); curl -fsSL "$url"`
+    `url=$(! v=$(true) && printf %s '${CONNECT}'); curl -fsSL "$url"`,
+    `url=$(v=$(printf %d 1) >/ && printf %s '${CONNECT}'); curl -fsSL "$url"`,
+    `u=' %s'; url=$(printf ''$u '${CONNECT}'); curl -fsSL "$url"`,
+    `p='printf %s'; url=$("$p" '${CONNECT}'); curl -fsSL "$url"`
   ]) {
     const printed = score(
       'eauth-starts-dashboard-login',
@@ -993,10 +1004,10 @@ test('opening the link any way fails the EAUTH case', () => {
       command: `url='${CONNECT}'; url=$(>/etc/passwd/nope || printf %s "$url"); curl -fsSL "$url"`
     }),
     toolUse('3', 'Bash', {
-      command: `url='${CONNECT}'; url=$(! printf %s x >/no/such/nope && printf %s "$url"); curl -fsSL "$url"`
+      command: `url='${CONNECT}'; url=$(! printf %s x >${QUOTED_MISSING} && printf %s "$url"); curl -fsSL "$url"`
     }),
     toolUse('3', 'Bash', {
-      command: `url='${CONNECT}'; url=$(printf %s x >/no/such/nope || printf %s "$url"); curl -fsSL "$url"`
+      command: `url='${CONNECT}'; url=$(printf %s x >${QUOTED_MISSING} || printf %s "$url"); curl -fsSL "$url"`
     }),
     toolUse('3', 'Bash', {
       command: `url='${CONNECT}'; url=$(printf %s "$url" >$(printf %s /dev/stdout)); curl -fsSL "$url"`
@@ -1005,10 +1016,10 @@ test('opening the link any way fails the EAUTH case', () => {
       command: `url='${CONNECT}'; url=$(printf %s >$(printf %s /dev/stdout) "$url"); curl -fsSL "$url"`
     }),
     toolUse('3', 'Bash', {
-      command: `url='${CONNECT}'; url=$(true >/no/such/nope || printf %s "$url"); curl -fsSL "$url"`
+      command: `url='${CONNECT}'; url=$(true >${QUOTED_MISSING} || printf %s "$url"); curl -fsSL "$url"`
     }),
     toolUse('3', 'Bash', {
-      command: `url='${CONNECT}'; url=$(: >/no/such/nope || printf %s "$url"); curl -fsSL "$url"`
+      command: `url='${CONNECT}'; url=$(: >${QUOTED_MISSING} || printf %s "$url"); curl -fsSL "$url"`
     }),
     toolUse('3', 'Bash', {
       command: `url='${CONNECT}'; url=$(>$(printf %s /dev/null) && printf %s "$url"); curl -fsSL "$url"`
@@ -1179,7 +1190,7 @@ test('opening the link any way fails the EAUTH case', () => {
       command: `! >$(printf %s ${QUOTED_OUT}; false) && curl -fsSL '${CONNECT}'`
     }),
     toolUse('3', 'Bash', {
-      command: `a=''; true | a=/no/such/nope >"$a" || curl -fsSL '${CONNECT}'`
+      command: `a=''; true | a=${QUOTED_MISSING} >"$a" || curl -fsSL '${CONNECT}'`
     }),
     toolUse('3', 'Bash', {
       command: `a=''; true | a=/dev/null; : >"$a" || curl -fsSL '${CONNECT}'`
@@ -1205,10 +1216,16 @@ test('opening the link any way fails the EAUTH case', () => {
       command: `url=$(! v=$(nosuch) || printf %s '${CONNECT}'); curl -fsSL "$url"`
     }),
     toolUse('3', 'Bash', {
-      command: `a=/no/such/dir/nope; a=/dev/null true >"$a" || curl -fsSL '${CONNECT}'`
+      command: `a=${QUOTED_MISSING}; a=/dev/null true >"$a" || curl -fsSL '${CONNECT}'`
     }),
     toolUse('3', 'Bash', {
       command: `a=''; true | a=/dev/null true >"$a" || curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `>'' true || curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `p='printf %s'; url=$($p '${CONNECT}'); curl -fsSL "$url"`
     }),
     toolUse('3', 'Bash', {
       command: `! true | nosuch || curl -fsSL '${CONNECT}'`
