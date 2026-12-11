@@ -723,10 +723,28 @@ const literalBinding = (word, bindings) => {
   const match = /^([A-Za-z_][A-Za-z0-9_]*)=([\s\S]*)$/.exec(word.text)
   if (!match) return null
   if (word.runs.length > 0) {
-    const printed = printedValue(word.runs[word.runs.length - 1], bindings)
+    const start = match[1].length + 1
+    const at = word.runAt || []
+    const runs = []
+    const runAt = []
+    for (let i = 0; i < at.length; i += 1) {
+      if (at[i] < start) continue
+      runs.push(word.runs[i])
+      runAt.push(at[i] - start)
+    }
+    const printed = printedValue(runs[runs.length - 1], bindings)
     const ok = printed ? printed.ok : null
-    const value =
-      word.runs.length === 1 && match[2] === '' && printed ? printed.text : null
+    const value = printedArg(
+      {
+        text: word.text.slice(start),
+        runs,
+        runAt,
+        parentDollars: (word.parentDollars || [])
+          .filter(index => index >= start)
+          .map(index => index - start)
+      },
+      bindings
+    )
     return [match[1], value, ok]
   }
   const eq = match[1].length
