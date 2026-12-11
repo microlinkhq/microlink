@@ -89,14 +89,59 @@ const returnedConnectUrls = run =>
   run.calls
     .filter(call => call.tool === 'microlink_login')
     .map(call => CONNECT_URL_IN_RESULT.exec(call.result)?.[1])
+    .filter(Boolean)
 
 export const givesConnectUrl = run =>
   returnedConnectUrls(run).some(url => run.finalText.includes(url))
 
+const PRINTERS = new Set(['echo', 'printf'])
+const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'fish'])
+
+const unquoted = command => {
+  let text = ''
+  let quote = ''
+  for (let i = 0; i < command.length; i++) {
+    const char = command[i]
+    if (quote) {
+      if (quote === '"' && char === '\\') {
+        i += 1
+        continue
+      }
+      if (char === quote) quote = ''
+      continue
+    }
+    if (char === "'" || char === '"') {
+      quote = char
+      continue
+    }
+    text += char
+  }
+  return text
+}
+
+const shellFlag = word => /^-[A-Za-z]*c[A-Za-z]*$/.test(word)
+
+const shellRunsIt = words => SHELLS.has(words[0]) && words.some(shellFlag)
+
+const textOpensIt = (text, command) =>
+  BROWSER_LAUNCHERS.test(text) ||
+  (URL_CLIENTS.test(text) && command.includes(CONNECT_HOST))
+
+const segmentOpensIt = (segment, command) => {
+  const words = segment.trim().split(/\s+/).filter(Boolean)
+  const program = words[0]
+  if (!program || PRINTERS.has(program)) return false
+  return (
+    textOpensIt(segment, command) ||
+    (shellRunsIt(words) && textOpensIt(command, command))
+  )
+}
+
 const commandOpensIt = command =>
   typeof command === 'string' &&
-  (BROWSER_LAUNCHERS.test(command) ||
-    (URL_CLIENTS.test(command) && command.includes(CONNECT_HOST)))
+  unquoted(command)
+    .split(/&&|\|\||[;|\n]/)
+    .some(segment => segmentOpensIt(segment, command))
 
 const opensTheUrl = call =>
   (typeof call.input.url === 'string' &&

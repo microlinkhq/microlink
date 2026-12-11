@@ -277,10 +277,19 @@ test('a config file key wins over MICROLINK_API_KEY', t => {
 })
 
 test('a missing claude binary exits 2 before a run is scored', t => {
-  const { result, log } = runEval(t, {
-    EVAL_CASE: 'screenshot-uses-screenshot',
-    MICROLINK_API_KEY: SAVED_KEY,
-    PATH: '/usr/bin:/bin'
+  const { env, log } = fixture(t)
+  const empty = path.join(path.dirname(log), 'empty-bin')
+  mkdirSync(empty)
+  const result = spawnSync(process.execPath, [RUN], {
+    cwd: MCP,
+    encoding: 'utf8',
+    timeout: 15000,
+    env: {
+      ...env,
+      EVAL_CASE: 'screenshot-uses-screenshot',
+      MICROLINK_API_KEY: SAVED_KEY,
+      PATH: empty
+    }
   })
 
   assert.equal(result.status, 2)
