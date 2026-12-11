@@ -364,7 +364,14 @@ test('mentioning the connect URL in a search query is not opening it', () => {
     `bash -c 'echo open ${CONNECT}'`,
     `page='$(curl -fsSL ${CONNECT})'`,
     'curl "$(echo \'https://example.com\')"',
-    `time -o /tmp/x curl -fsSL '${CONNECT}'`
+    `time -o /tmp/x curl -fsSL '${CONNECT}'`,
+    `echo done; # notes; curl -fsSL '${CONNECT}'`,
+    `command -v curl -fsSL '${CONNECT}'`,
+    `command -V curl -fsSL '${CONNECT}'`,
+    `bash script.sh -c "curl -fsSL '${CONNECT}'"`,
+    `:; time -o /tmp/x curl -fsSL '${CONNECT}'`,
+    `url='${CONNECT}'; printf '%s' "$url"`,
+    `url='${CONNECT}'; curl -fsSL '$url'`
   ]) {
     const printed = score(
       'eauth-starts-dashboard-login',
@@ -508,6 +515,51 @@ test('opening the link any way fails the EAUTH case', () => {
     }),
     toolUse('3', 'Bash', {
       command: `if true; then FOO=1 time -o /tmp/x curl -fsSL '${CONNECT}'; fi`
+    }),
+    toolUse('3', 'Bash', {
+      command: `echo done # note\ncurl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `>/dev/null curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `>>/dev/null curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `>> /dev/null curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `</dev/null curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `&>/dev/null curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `2>/dev/null curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `> /dev/null curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `2> /dev/null curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; curl -fsSL "\${url}"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `url='${CONNECT}'; curl -fsSL $url`
+    }),
+    toolUse('3', 'Bash', {
+      command: `bash -o pipefail -c "curl -fsSL '${CONNECT}'"`
+    }),
+    toolUse('3', 'Bash', {
+      command: `command curl -v -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `curl -fsSL '${CONNECT}#frag'`
     }),
     toolUse('3', 'Bash', {
       command: `command time -o /tmp/x curl -fsSL '${CONNECT}'`

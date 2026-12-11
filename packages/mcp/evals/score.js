@@ -191,6 +191,7 @@ const splitCommands = source => {
         continue
       }
       ensure()
+      word.expandable = true
       word.text += char
       i += 1
       continue
@@ -235,6 +236,10 @@ const splitCommands = source => {
       i += 1
       continue
     }
+    if (char === '#' && !word) {
+      while (i < source.length && source[i] !== '\n') i += 1
+      continue
+    }
     if (char === ' ' || char === '\t') {
       pushWord()
       i += 1
@@ -254,6 +259,7 @@ const splitCommands = source => {
       continue
     }
     ensure()
+    word.expandable = true
     word.text += char
     i += 1
   }
@@ -296,10 +302,30 @@ const SKIP_WORDS = new Set([
   '{'
 ])
 
-const skipPrefix = words => {
+const REDIR = /^([0-9]*)?(>>|<|>)(.*)$/
+
+const redirectionSpan = (words, index) => {
+  const match = REDIR.exec(words[index].text)
+  if (!match) return 0
+  return match[3] === '' ? 2 : 1
+}
+
+const literalBinding = word => {
+  if (word.runs.length > 0) return null
+  const match = /^([A-Za-z_][A-Za-z0-9_]*)=([\s\S]*)$/.exec(word.text)
+  if (!match || match[2].includes('$')) return null
+  return [match[1], match[2]]
+}
+
+const skipPrefix = (words, bindings) => {
   let index = 0
   let assigned = false
   while (index < words.length) {
+    const span = redirectionSpan(words, index)
+    if (span > 0) {
+      index += span
+      continue
+    }
     const text = words[index].text
     if (SKIP_WORDS.has(text)) {
       index += 1
@@ -307,6 +333,8 @@ const skipPrefix = words => {
     }
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(text)) {
       assigned = true
+      const bind = literalBinding(words[index])
+      if (bind) bindings.set(bind[0], bind[1])
       index += 1
       continue
     }
@@ -338,33 +366,60 @@ const skipTime = words => {
   return words.slice(index)
 }
 
-const mentionsHost = word =>
-  word.text.includes(CONNECT_HOST) ||
-  word.runs.some(script => script.includes(CONNECT_HOST))
-
-const shellScript = words => {
-  const flag = words.findIndex(item => SHELL_FLAG.test(item.text))
-  if (flag === -1 || flag + 1 >= words.length) return undefined
-  return words[flag + 1].text
+const expanded = (word, bindings) => {
+  if (!word.expandable) return undefined
+  const braced = /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$/.exec(word.text)
+  const plain = /^\$([A-Za-z_][A-Za-z0-9_]*)$/.exec(word.text)
+  const name = (braced || plain)?.[1]
+  return name ? bindings.get(name) : undefined
 }
 
-const simpleOpens = (words, launched = false) => {
-  if (words.some(item => item.runs.some(scriptOpens))) return true
-  const prefix = skipPrefix(words)
+const mentionsHost = (word, bindings) =>
+  word.text.includes(CONNECT_HOST) ||
+  word.runs.some(script => script.includes(CONNECT_HOST)) ||
+  (expanded(word, bindings) || '').includes(CONNECT_HOST)
+
+const shellScript = words => {
+  let index = 1
+  while (index < words.length && words[index].text.startsWith('-')) {
+    const flag = words[index].text
+    if (SHELL_FLAG.test(flag)) return words[index + 1]?.text
+    if (flag === '-o') {
+      index += 2
+      continue
+    }
+    index += 1
+  }
+  return undefined
+}
+
+const simpleOpens = (words, launched = false, bindings = new Map()) => {
+  if (words.some(item => item.runs.some(script => scriptOpens(script)))) {
+    return true
+  }
+  const prefix = skipPrefix(words, bindings)
   const argv = prefix.words
   if (argv.length === 0) return false
   const program = basename(argv[0].text)
-  if (program === 'env') return simpleOpens(skipEnv(argv.slice(1)), true)
+  if (program === 'env') {
+    return simpleOpens(skipEnv(argv.slice(1)), true, bindings)
+  }
   if (program === 'command') {
-    return simpleOpens(skipFlags(argv.slice(1), new Set()), true)
+    let index = 1
+    while (index < argv.length && argv[index].text.startsWith('-')) {
+      if (argv[index].text === '-v' || argv[index].text === '-V') return false
+      index += 1
+    }
+    return simpleOpens(skipFlags(argv.slice(1), new Set()), true, bindings)
   }
   if (program === 'exec' || program === 'nohup') {
-    return simpleOpens(skipFlags(argv.slice(1), new Set()), true)
+    return simpleOpens(skipFlags(argv.slice(1), new Set()), true, bindings)
   }
   if (program === 'nice') {
     return simpleOpens(
       skipFlags(argv.slice(1), new Set(['-n', '--adjustment'])),
-      true
+      true,
+      bindings
     )
   }
   if (program === 'time') {
@@ -376,14 +431,14 @@ const simpleOpens = (words, launched = false) => {
     const rest = bin
       ? skipTime(argv.slice(1))
       : skipFlags(argv.slice(1), new Set())
-    return simpleOpens(rest, bin)
+    return simpleOpens(rest, bin, bindings)
   }
   if (program === 'timeout') {
     const rest = skipFlags(
       argv.slice(1),
       new Set(['-k', '--kill-after', '-s', '--signal'])
     )
-    return rest.length > 1 && simpleOpens(rest.slice(1), true)
+    return rest.length > 1 && simpleOpens(rest.slice(1), true, bindings)
   }
   if (LAUNCHERS.has(program)) return true
   if (
@@ -392,7 +447,12 @@ const simpleOpens = (words, launched = false) => {
   ) {
     return true
   }
-  if (URL_CLIENTS.has(program) && argv.some(mentionsHost)) return true
+  if (
+    URL_CLIENTS.has(program) &&
+    argv.some(item => mentionsHost(item, bindings))
+  ) {
+    return true
+  }
   if (SHELLS.has(program)) {
     const script = shellScript(argv)
     if (script !== undefined) return scriptOpens(script)
@@ -407,7 +467,12 @@ const simpleOpens = (words, launched = false) => {
   return false
 }
 
-const scriptOpens = source => splitCommands(source).some(simpleOpens)
+const scriptOpens = source => {
+  const bindings = new Map()
+  return splitCommands(source).some(words =>
+    simpleOpens(words, false, bindings)
+  )
+}
 
 const commandOpensIt = command =>
   typeof command === 'string' && scriptOpens(command)
