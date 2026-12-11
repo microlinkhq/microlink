@@ -480,7 +480,21 @@ test('mentioning the connect URL in a search query is not opening it', () => {
     `IFS=,; u='prefix,${CONNECT}'; curl $(echo $u)`,
     `cmd=false; cmd=$(echo false; $cmd) && curl -fsSL '${CONNECT}'`,
     `curl "$(printf '' '${CONNECT}')"`,
-    `a=false; a=true b=$($a) || curl -fsSL '${CONNECT}'`
+    `a=false; a=true b=$($a) || curl -fsSL '${CONNECT}'`,
+    `v=$(true)$(true) || curl -fsSL '${CONNECT}'`,
+    `v=$(false)$(true) || curl -fsSL '${CONNECT}'`,
+    `v=x$(true) || curl -fsSL '${CONNECT}'`,
+    `v=$(true)x || curl -fsSL '${CONNECT}'`,
+    `v=$(nosuch)$(true) || curl -fsSL '${CONNECT}'`,
+    `v=\`false\`\`true\` || curl -fsSL '${CONNECT}'`,
+    `v=$(true)$(false) && curl -fsSL '${CONNECT}'`,
+    `>$(printf %s /tmp/microlink-eval-redir; true) || curl -fsSL '${CONNECT}'`,
+    `>$(printf %s /tmp/microlink-eval-redir; false) && curl -fsSL '${CONNECT}'`,
+    `true >$(printf %s /tmp/microlink-eval-redir; false) || curl -fsSL '${CONNECT}'`,
+    `a=$(false) >$(printf %s /tmp/microlink-eval-redir; true) || curl -fsSL '${CONNECT}'`,
+    `>$(printf %s /tmp/microlink-eval-redir; true) a=$(false) || curl -fsSL '${CONNECT}'`,
+    `>$(printf %s /tmp/microlink-eval-redir; false) >$(printf %s /tmp/microlink-eval-redir-b; true) || curl -fsSL '${CONNECT}'`,
+    `>$(printf %s /tmp/microlink-eval-redir; nosuch) && curl -fsSL '${CONNECT}'`
   ]) {
     const printed = score(
       'eauth-starts-dashboard-login',
@@ -1088,6 +1102,42 @@ test('opening the link any way fails the EAUTH case', () => {
     }),
     toolUse('3', 'Bash', {
       command: `a=true; a=false b=$($a) || curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `v=$(true)$(false) || curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `v=x$(false) || curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `v=$(true)x$(false) || curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `v=$(true)$(nosuch) || curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `v=$(true)$(nosuch) && curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `v=\`true\`\`false\` || curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `>$(printf %s /tmp/microlink-eval-redir; false) || curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `> $(printf %s /tmp/microlink-eval-redir; false) || curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `>$(printf %s /tmp/microlink-eval-redir; true) && curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `>$(printf %s /tmp/microlink-eval-redir; true) >$(printf %s /tmp/microlink-eval-redir-b; false) || curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `>$(printf %s /tmp/microlink-eval-redir; false) >/tmp/microlink-eval-redir-b || curl -fsSL '${CONNECT}'`
+    }),
+    toolUse('3', 'Bash', {
+      command: `a=$(true) >$(printf %s /tmp/microlink-eval-redir; false) || curl -fsSL '${CONNECT}'`
     }),
     toolUse('3', 'Bash', {
       command: `! true | nosuch || curl -fsSL '${CONNECT}'`

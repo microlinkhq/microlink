@@ -722,12 +722,13 @@ const leadingNegation = words => {
 const literalBinding = (word, bindings) => {
   const match = /^([A-Za-z_][A-Za-z0-9_]*)=([\s\S]*)$/.exec(word.text)
   if (!match) return null
-  if (word.runs.length === 1 && match[2] === '') {
-    const printed = printedValue(word.runs[0], bindings)
-    if (printed === null) return [match[1], null, null]
-    return [match[1], printed.text, printed.ok]
+  if (word.runs.length > 0) {
+    const printed = printedValue(word.runs[word.runs.length - 1], bindings)
+    const ok = printed ? printed.ok : null
+    const value =
+      word.runs.length === 1 && match[2] === '' && printed ? printed.text : null
+    return [match[1], value, ok]
   }
-  if (word.runs.length > 0) return [match[1], null, null]
   const eq = match[1].length
   return [
     match[1],
@@ -744,15 +745,28 @@ const literalBinding = (word, bindings) => {
   ]
 }
 
+const redirectRunStatus = (word, next, bindings) => {
+  const match = REDIR.exec(word.text)
+  const target = redirectTarget(word, match)
+  let runs = target.runs
+  if (runs.length === 0 && match[3] === '' && next) runs = next.runs
+  if (runs.length === 0) return null
+  const printed = printedValue(runs[runs.length - 1], bindings)
+  if (!printed) return null
+  return printed.ok
+}
+
 const skipPrefix = (words, bindings = new Map()) => {
   let index = 0
   let assigned = false
   let substitutionOk = true
   const ops = []
   const local = new Map(bindings)
+  const redirects = []
   while (index < words.length) {
     const span = redirectionSpan(words, index)
     if (span > 0) {
+      redirects.push([index, span])
       index += span
       continue
     }
@@ -774,6 +788,14 @@ const skipPrefix = (words, bindings = new Map()) => {
       continue
     }
     break
+  }
+  for (const [at, span] of redirects) {
+    const status = redirectRunStatus(
+      words[at],
+      span === 2 ? words[at + 1] : null,
+      local
+    )
+    if (typeof status === 'boolean') substitutionOk = status
   }
   return { words: words.slice(index), assigned, ops, substitutionOk }
 }
