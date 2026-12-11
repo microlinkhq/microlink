@@ -647,7 +647,7 @@ const commandOutput = (command, bindings, persist = true) => {
   const words = prefix.words
   const assigned = new Map(bindings)
   applyBinding(assigned, prefix)
-  const effect = redirectEffect(body, assigned)
+  const effect = redirectEffect(body, words.length === 0 ? assigned : bindings)
   const finish = result => {
     if (!result) return null
     if (!negated) return result
@@ -655,7 +655,10 @@ const commandOutput = (command, bindings, persist = true) => {
   }
   if (words.length === 0) {
     if (persist) applyBinding(bindings, prefix)
-    return { text: '', ok: effect.ok }
+    const substitution = prefix.substitutionOk
+    let status = substitution === null ? null : substitution && effect.ok
+    if (negated && status !== null) status = !status
+    return { text: '', ok: status }
   }
   const programText = printedArg(words[0], bindings)
   if (programText === null) return null
@@ -716,7 +719,7 @@ const printedValue = (script, bindings) => {
       ok = negatePipeline ? !printed.ok : printed.ok
     }
     const separator = group.separator
-    if (separator === '&&') run = ok
+    if (separator === '&&') run = ok !== false
     else if (separator === '||') run = !ok
     else if (separator === ';' || separator === '\n' || separator === '&') {
       run = true
@@ -1216,17 +1219,12 @@ const scriptOpens = (source, bindings = new Map(), exported = new Map()) => {
         return true
       }
       const prefix = skipPrefix(command.words, bindings)
+      const printed = commandOutput(command, bindings, false)
       if (!subshell && prefix.words.length === 0) {
         applyBinding(bindings, prefix, exported)
       }
-      const printed = commandOutput(command, bindings, false)
       if (!printed) ok = null
-      else if (prefix.words.length === 0) {
-        const substitution = prefix.substitutionOk
-        let status = substitution === null ? null : substitution && printed.ok
-        if (leadingNegation(command.words) && status !== null) status = !status
-        ok = status
-      } else ok = printed.ok
+      else ok = printed.ok
     }
     if (bindingSnapshot) {
       restoreMap(bindings, bindingSnapshot)
