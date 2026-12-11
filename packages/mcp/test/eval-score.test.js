@@ -1229,6 +1229,9 @@ test('opening the link any way fails the EAUTH case', () => {
       command: `p='printf %s'; url=$($p '${CONNECT}'); curl -fsSL "$url"`
     }),
     toolUse('3', 'Bash', {
+      command: `u=''; url=$(printf %s''$u '${CONNECT}'); curl -fsSL "$url"`
+    }),
+    toolUse('3', 'Bash', {
       command: `! true | nosuch || curl -fsSL '${CONNECT}'`
     }),
     toolUse('3', 'Bash', {

@@ -1007,6 +1007,7 @@ const argumentFields = (word, bindings) => {
   const releaseEmpty = next => {
     if (!pendingEmpty) return
     pendingEmpty = false
+    if (active) return
     const first = next[0]
     if (first === undefined || isFieldDelimiter(first, delimiters)) {
       fields.push('')
