@@ -304,6 +304,7 @@ interface ContextOptions {
   endpoint?: string
   timeout?: number
   headers?: Record<string, string>
+  signal?: AbortSignal
 }
 
 declare function createGoogleClient(options?: ContextOptions): GoogleClient

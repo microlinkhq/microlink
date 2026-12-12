@@ -88,6 +88,18 @@ test('context headers apply when the call passes none', async t => {
   t.deepEqual(calls[0].httpOpts, { headers })
 })
 
+test('a context signal aborts every request of the call', async t => {
+  const calls = []
+  const { signal } = new AbortController()
+  const google = createModule(mqlStub(calls))({ signal })
+
+  const page = await google('test')
+  await page.next()
+
+  t.is(calls.length, 2)
+  for (const call of calls) t.deepEqual(call.httpOpts, { signal })
+})
+
 test('sends empty HTTP options when there are no headers or signal', async t => {
   const calls = []
   const google = createModule(mqlStub(calls))({})

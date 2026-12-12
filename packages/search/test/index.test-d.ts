@@ -3,6 +3,9 @@ import createGoogleClient from '../src/index.js'
 
 const google = createGoogleClient({ apiKey: 'MyApiToken' })
 expectType<typeof google>(createGoogleClient())
+expectType<typeof google>(
+  createGoogleClient({ headers: { 'x-foo': 'bar' }, signal: new AbortController().signal })
+)
 
 async function search (): Promise<void> {
   const page = await google('coffee')
