@@ -56,10 +56,30 @@ const runInstallStep = async (
   return { status, commands: log.split('\n').filter(Boolean) }
 }
 
-test('the registry workflow only runs by hand and publishes the approved master commit', () => {
-  assert.match(workflow, /^on:\n {2}workflow_dispatch:\n\n/m)
+test('the registry workflow runs when server.json changes on master, or by hand', () => {
+  assert.match(
+    workflow,
+    /^on:\n {2}push:\n {4}branches:\n {6}- master\n {4}paths:\n {6}- packages\/mcp\/server\.json\n {2}workflow_dispatch:\n\n/m
+  )
   assert.match(workflow, /^ {4}if: github\.ref == 'refs\/heads\/master'$/m)
   assert.doesNotMatch(workflow, /\bref:/)
+})
+
+test('never cancels a release waiting for approval, because the registry orders versions by semver', () => {
+  assert.doesNotMatch(workflow, /concurrency:|cancel-in-progress/)
+})
+
+test('only asks for approval when the check finds a version to publish', () => {
+  const [, check] = workflow.match(/( {2}check:\n(?: {4}.*\n|\n(?= {4}))+)/)
+  const [, publish] = workflow.match(/( {2}publish:\n(?: {4}.*\n)+)/)
+
+  assert.doesNotMatch(check, /environment:|secrets/)
+  assert.match(
+    check,
+    /^ {6}publish: \$\{\{ steps\.check\.outputs\.publish \}\}$/m
+  )
+  assert.match(publish, /^ {4}needs: check$/m)
+  assert.match(publish, /^ {4}if: needs\.check\.outputs\.publish == 'true'$/m)
 })
 
 test('the registry workflow can only read the repository', () => {
@@ -86,18 +106,21 @@ test('the registry workflow pins its actions and mcp-publisher', () => {
 
   assert.deepEqual(
     actions.map(([, name]) => name),
-    ['actions/checkout', 'sigstore/cosign-installer']
+    ['actions/checkout', 'actions/checkout', 'sigstore/cosign-installer']
   )
   for (const [, , ref] of actions) assert.match(ref, /^[0-9a-f]{40}$/)
   assert.match(workflow, /^ {6}MCP_PUBLISHER_VERSION: v\d+\.\d+\.\d+$/m)
 })
 
 test('the registry workflow runs its commands in order and stops at the first failed step', () => {
-  assert.match(workflow, /^ {8}working-directory: packages\/mcp$/m)
+  assert.equal(
+    [...workflow.matchAll(/^ {8}working-directory: packages\/mcp$/gm)].length,
+    2
+  )
   assert.deepEqual(
     [...workflow.matchAll(/ run: (.+)/g)].map(([, command]) => command),
     [
-      'node ../../.github/workflows/set-registry-version.mjs',
+      'node ../../.github/workflows/mcp-registry-check.mjs',
       '|',
       './mcp-publisher validate',
       './mcp-publisher login http --domain microlink.io',
@@ -105,7 +128,7 @@ test('the registry workflow runs its commands in order and stops at the first fa
     ]
   )
   assert.doesNotMatch(workflow, /continue-on-error/)
-  assert.equal([...workflow.matchAll(/\bif:/g)].length, 1)
+  assert.equal([...workflow.matchAll(/\bif:/g)].length, 2)
 })
 
 test('the registry workflow verifies mcp-publisher before it extracts it', async t => {

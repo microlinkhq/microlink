@@ -26,8 +26,8 @@ test('server.json describes the npm package', async () => {
   assert.equal(npmPackage.identifier, pkg.name)
   assert.equal(npmPackage.registryType, 'npm')
   assert.equal(npmPackage.transport.type, 'stdio')
-  assert.match(server.version, /^\d+\.\d+\.\d+$/)
-  assert.equal(npmPackage.version, server.version)
+  assert.equal(server.version, pkg.version)
+  assert.equal(npmPackage.version, pkg.version)
   assert.ok(server.description.length <= REGISTRY_DESCRIPTION_MAX_LENGTH)
 })
 
@@ -38,4 +38,14 @@ test('server.json asks for the API key as an optional secret', async () => {
   assert.equal(apiKey.name, 'MICROLINK_API_KEY')
   assert.equal(apiKey.isRequired, false)
   assert.equal(apiKey.isSecret, true)
+})
+
+test('server.json lists only the npm package, with no hosted endpoint', async () => {
+  const server = await readJson('../server.json')
+
+  assert.equal(server.remotes, undefined)
+  assert.deepEqual(
+    server.packages.map(({ transport }) => transport.type),
+    ['stdio']
+  )
 })

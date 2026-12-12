@@ -579,11 +579,18 @@ They add no new data source: there is no telemetry endpoint, and tool arguments 
 The server is listed as `io.microlink/mcp`. To use that name, the workflow proves that we control `microlink.io`. This setup is needed once:
 
 1. Create a GitHub environment named `mcp-registry`. Require a reviewer, allow only the `master` branch, and don't let administrators bypass the rules. Do this before you add the key.
-2. Outside this repository, create an Ed25519 key pair with OpenSSL 3 or later. Follow the [HTTP authentication steps](https://github.com/modelcontextprotocol/registry/blob/v1.8.21/docs/modelcontextprotocol-io/authentication.mdx#http-authentication). Never commit the private key.
+2. Outside this repository, create an Ed25519 key pair with OpenSSL 3 or later. Follow the [HTTP authentication steps](https://github.com/modelcontextprotocol/registry/blob/v1.8.26/docs/modelcontextprotocol-io/authentication.mdx#http-authentication). Never commit the private key.
 3. Add the private key to the environment as the `MCP_PRIVATE_KEY` secret. Use its 64-character hex value, not the PEM file. Don't add it as a repository or organization secret.
 4. Serve the public key at `https://microlink.io/.well-known/mcp-registry-auth`. The file must contain `v=MCPv1; k=ed25519; p=<base64 public key>`. The URL must return `200` without a redirect.
 
-To publish, first release a version to npm with `mcpName` set to `io.microlink/mcp`. Then run the `mcp-registry` workflow from `master`. Check the commit and workflow before you approve the run. The workflow publishes `server.json` with the latest npm version. It doesn't run when you merge to `master`.
+Every release publishes itself. When lerna bumps `@microlink/mcp`, the package's `version` script writes the new version into `server.json`, so the `chore(release): publish` commit changes it. That push starts the `mcp-registry` workflow:
+
+1. The `check` job asks the registry whether that version is already listed. If it is, the workflow stops. Otherwise it waits up to 15 minutes for the version to appear on npm with `mcpName` set to `io.microlink/mcp`. It has no access to the private key.
+2. The `publish` job runs only when there is a version to publish. It runs in the `mcp-registry` environment, so a reviewer approves it before it can read the key. Then it validates `server.json`, logs in and publishes.
+
+To retry a failed run, run the `mcp-registry` workflow from `master`. It publishes the version in `server.json` on `master`, or does nothing if the registry already lists it.
+
+`server.json` lists only the npm package over stdio. Microlink doesn't host this server over HTTP, so it has no `remotes`.
 
 ## License
 
