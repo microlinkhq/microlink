@@ -494,6 +494,28 @@ Limits results to a recent time window. Useful for news monitoring and freshness
 await google('tech news', { period: 'week' })
 ```
 
+##### headers
+
+Type: `object`<br>
+Default: `undefined`
+
+HTTP headers sent with every API request the call makes, including `next()`, `html()` and `markdown()`. They never go into the query string.
+
+```js
+await google('tech news', { headers: { 'user-agent': 'my-agent/1.0' } })
+```
+
+##### signal
+
+Type: `AbortSignal`<br>
+Default: `undefined`
+
+Aborts every API request the call makes, including `next()`, `html()` and `markdown()`.
+
+```js
+await google('tech news', { signal: AbortSignal.timeout(5000) })
+```
+
 ## Disclosure
 
 This library interacts with publicly available Google services and normalizes the resulting data.
