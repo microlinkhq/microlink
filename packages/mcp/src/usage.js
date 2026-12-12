@@ -17,6 +17,12 @@ export function toAgentTag (clientName) {
   return tag || undefined
 }
 
+const USAGE_HEADER_NAMES = [
+  'user-agent',
+  'x-microlink-tool',
+  'x-microlink-agent'
+]
+
 function usageHeaders ({ tool, clientName }) {
   const agent = toAgentTag(clientName)
   return {
@@ -27,9 +33,8 @@ function usageHeaders ({ tool, clientName }) {
 }
 
 export function withUsageHeaders (headers, usage) {
-  const tags = usageHeaders(usage)
   const kept = Object.entries(headers ?? {}).filter(
-    ([name]) => !Object.hasOwn(tags, name.toLowerCase())
+    ([name]) => !USAGE_HEADER_NAMES.includes(name.toLowerCase())
   )
-  return { ...Object.fromEntries(kept), ...tags }
+  return { ...Object.fromEntries(kept), ...usageHeaders(usage) }
 }

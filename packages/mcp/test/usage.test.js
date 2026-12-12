@@ -13,6 +13,29 @@ import { USER_AGENT, toAgentTag, withUsageHeaders } from '../src/usage.js'
 const require = createRequire(import.meta.url)
 const { version } = require('../package.json')
 
+const API_TOOLS = [
+  'audio',
+  'audios',
+  'emails',
+  'embed',
+  'extract',
+  'function',
+  'html',
+  'images',
+  'lighthouse',
+  'links',
+  'logo',
+  'markdown',
+  'metadata',
+  'pdf',
+  'screenshot',
+  'search',
+  'technologies',
+  'text',
+  'video',
+  'videos'
+]
+
 function stubFetch (t, data = {}) {
   const originalFetch = globalThis.fetch
   const originalEnvKey = process.env.MICROLINK_API_KEY
@@ -94,6 +117,13 @@ test('usage headers omit the agent when the client is unknown', () => {
   })
 })
 
+test('a caller agent header is dropped even when the client is unknown', () => {
+  assert.deepEqual(
+    withUsageHeaders({ 'X-Microlink-Agent': 'forged' }, { tool: 'pdf' }),
+    { 'user-agent': USER_AGENT, 'x-microlink-tool': 'pdf' }
+  )
+})
+
 test('a tool call tags its API request with user agent, tool and agent', async t => {
   const requests = stubFetch(t, { title: 'Example' })
   const client = await connect(t, { name: 'Claude Code', version: '1.0.0' })
@@ -111,17 +141,34 @@ test('a tool call tags its API request with user agent, tool and agent', async t
   assert.equal(headers.get('x-microlink-agent'), 'claude-code')
 })
 
-test('capability tools are tagged by their own name', async t => {
-  const requests = stubFetch(t, { screenshot: { url: 'https://x/y.png' } })
+const API_TOOL_ARGUMENTS = {
+  search: { query: 'lotus elise' },
+  function: { url: 'https://example.com', code: '() => 1' },
+  extract: {
+    url: 'https://example.com',
+    data: { title: { selector: 'title' } }
+  }
+}
+
+test('every API tool tags its request with its own name', async t => {
+  const requests = stubFetch(t)
+  process.env.MICROLINK_API_KEY = 'test-key'
   const client = await connect(t, { name: 'cursor', version: '1.0.0' })
 
-  await client.callTool({
-    name: 'microlink_screenshot',
-    arguments: { url: 'https://example.com', screenshot: { type: 'png' } }
-  })
-
-  assert.equal(requests[0].headers.get('x-microlink-tool'), 'screenshot')
-  assert.equal(requests[0].headers.get('x-microlink-agent'), 'cursor')
+  for (const tool of API_TOOLS) {
+    const before = requests.length
+    await client.callTool({
+      name: `microlink_${tool}`,
+      arguments: API_TOOL_ARGUMENTS[tool] ?? { url: 'https://example.com' }
+    })
+    const sent = requests.slice(before)
+    assert.ok(sent.length > 0, `${tool} sent no request`)
+    for (const { headers } of sent) {
+      assert.equal(headers.get('user-agent'), USER_AGENT, tool)
+      assert.equal(headers.get('x-microlink-tool'), tool, tool)
+      assert.equal(headers.get('x-microlink-agent'), 'cursor', tool)
+    }
+  }
 })
 
 test('search requests carry the usage headers', async t => {
@@ -176,27 +223,8 @@ test('the API tags exactly these tools; a new one must be added to MCP_API_TOOLS
     'create_checkout_session',
     'get_checkout_session'
   ]
-  const apiTools = names.filter(name => !offline.includes(name)).sort()
-  assert.deepEqual(apiTools, [
-    'audio',
-    'audios',
-    'emails',
-    'embed',
-    'extract',
-    'function',
-    'html',
-    'images',
-    'lighthouse',
-    'links',
-    'logo',
-    'markdown',
-    'metadata',
-    'pdf',
-    'screenshot',
-    'search',
-    'technologies',
-    'text',
-    'video',
-    'videos'
-  ])
+  assert.deepEqual(
+    names.filter(name => !offline.includes(name)).sort(),
+    API_TOOLS
+  )
 })
