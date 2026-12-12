@@ -1,5 +1,7 @@
 import { appendFile, readFile } from 'node:fs/promises'
-import { setTimeout as sleep } from 'node:timers/promises'
+
+const sleep = milliseconds =>
+  new Promise(resolve => globalThis.setTimeout(resolve, milliseconds))
 
 const MCP_REGISTRY_URL = 'https://registry.modelcontextprotocol.io'
 const NPM_REGISTRY_URL = 'https://registry.npmjs.org'

@@ -37,6 +37,11 @@ const stubFetch = routes =>
   `data:text/javascript,${encodeURIComponent(`
     import { appendFileSync } from 'node:fs'
     const routes = ${JSON.stringify(routes)}
+    const wait = globalThis.setTimeout
+    globalThis.setTimeout = (fn, ms, ...args) => {
+      appendFileSync('sleep.log', String(ms) + '\\n')
+      return wait(fn, ms, ...args)
+    }
     globalThis.fetch = async url => {
       appendFileSync('fetch.log', url + '\\n')
       const queue = routes[url]
@@ -55,6 +60,7 @@ const runCheck = async (
     await writeFile(join(cwd, name), JSON.stringify(content))
   }
   await writeFile(join(cwd, 'fetch.log'), '')
+  await writeFile(join(cwd, 'sleep.log'), '')
   await writeFile(join(cwd, 'output'), '')
   const { status, stderr } = spawnSync(
     process.execPath,
@@ -76,7 +82,8 @@ const runCheck = async (
     status,
     stderr,
     output: await read('output'),
-    fetched: await read('fetch.log')
+    fetched: await read('fetch.log'),
+    sleeps: await read('sleep.log')
   }
 }
 
@@ -84,27 +91,29 @@ const NOT_LISTED = { [REGISTRY_URL]: [{ status: 404 }] }
 const ON_NPM = { status: 200, body: { mcpName: 'io.microlink/mcp' } }
 
 test('skips a version the registry already lists, without waiting for npm', async t => {
-  const { status, output, fetched } = await runCheck(t, {
+  const { status, output, fetched, sleeps } = await runCheck(t, {
     routes: { [REGISTRY_URL]: [{ status: 200 }] }
   })
 
   assert.equal(status, 0)
   assert.deepEqual(output, ['publish=false'])
   assert.deepEqual(fetched, [REGISTRY_URL])
+  assert.deepEqual(sleeps, [])
 })
 
 test('publishes a new version once it is on npm', async t => {
-  const { status, output, fetched } = await runCheck(t, {
+  const { status, output, fetched, sleeps } = await runCheck(t, {
     routes: { ...NOT_LISTED, [NPM_URL]: [ON_NPM] }
   })
 
   assert.equal(status, 0)
   assert.deepEqual(output, ['publish=true'])
   assert.deepEqual(fetched, [REGISTRY_URL, NPM_URL])
+  assert.deepEqual(sleeps, [])
 })
 
 test('waits for npm when the release commit lands before the npm publish', async t => {
-  const { status, output, fetched } = await runCheck(t, {
+  const { status, output, fetched, sleeps } = await runCheck(t, {
     routes: {
       ...NOT_LISTED,
       [NPM_URL]: [{ status: 404 }, { status: 404 }, ON_NPM]
@@ -114,52 +123,57 @@ test('waits for npm when the release commit lands before the npm publish', async
   assert.equal(status, 0)
   assert.deepEqual(output, ['publish=true'])
   assert.deepEqual(fetched, [REGISTRY_URL, NPM_URL, NPM_URL, NPM_URL])
+  assert.deepEqual(sleeps, ['1', '1'])
 })
 
-for (const [name, { routes, files, message, fetched }] of Object.entries({
-  'a version that never reaches npm': {
-    routes: { ...NOT_LISTED, [NPM_URL]: [{ status: 404 }] },
-    message: /did not appear on npm/,
-    fetched: [REGISTRY_URL, ...Array(NPM_POLL_ATTEMPTS).fill(NPM_URL)]
-  },
-  'an npm release with another mcpName': {
-    routes: {
-      ...NOT_LISTED,
-      [NPM_URL]: [{ status: 200, body: { mcpName: 'io.github.someone/mcp' } }]
+for (const [
+  name,
+  { routes, files, message, fetched, sleeps = [] }
+] of Object.entries({
+    'a version that never reaches npm': {
+      routes: { ...NOT_LISTED, [NPM_URL]: [{ status: 404 }] },
+      message: /did not appear on npm/,
+      fetched: [REGISTRY_URL, ...Array(NPM_POLL_ATTEMPTS).fill(NPM_URL)],
+      sleeps: Array(NPM_POLL_ATTEMPTS - 1).fill('1')
     },
-    message: /must have mcpName io\.microlink\/mcp/,
-    fetched: [REGISTRY_URL, NPM_URL]
-  },
-  'an npm error': {
-    routes: { ...NOT_LISTED, [NPM_URL]: [{ status: 500 }] },
-    message: /returned 500/,
-    fetched: [REGISTRY_URL, NPM_URL]
-  },
-  'a registry error': {
-    routes: { [REGISTRY_URL]: [{ status: 503 }] },
-    message: /returned 503/,
-    fetched: [REGISTRY_URL]
-  },
-  'a server.json behind package.json': {
-    routes: {},
-    files: {
-      'package.json': { ...pkg, version: '2.1.0' },
-      'server.json': server
+    'an npm release with another mcpName': {
+      routes: {
+        ...NOT_LISTED,
+        [NPM_URL]: [{ status: 200, body: { mcpName: 'io.github.someone/mcp' } }]
+      },
+      message: /must have mcpName io\.microlink\/mcp/,
+      fetched: [REGISTRY_URL, NPM_URL]
     },
-    message:
+    'an npm error': {
+      routes: { ...NOT_LISTED, [NPM_URL]: [{ status: 500 }] },
+      message: /returned 500/,
+      fetched: [REGISTRY_URL, NPM_URL]
+    },
+    'a registry error': {
+      routes: { [REGISTRY_URL]: [{ status: 503 }] },
+      message: /returned 503/,
+      fetched: [REGISTRY_URL]
+    },
+    'a server.json behind package.json': {
+      routes: {},
+      files: {
+        'package.json': { ...pkg, version: '2.1.0' },
+        'server.json': server
+      },
+      message:
       /server\.json lists 2\.0\.0, 2\.0\.0 but package\.json is at 2\.1\.0/,
-    fetched: []
-  },
-  'a server.json with another name': {
-    routes: {},
-    files: {
-      'package.json': pkg,
-      'server.json': { ...server, name: 'io.github.someone/mcp' }
+      fetched: []
     },
-    message: /has mcpName io\.microlink\/mcp/,
-    fetched: []
-  }
-})) {
+    'a server.json with another name': {
+      routes: {},
+      files: {
+        'package.json': pkg,
+        'server.json': { ...server, name: 'io.github.someone/mcp' }
+      },
+      message: /has mcpName io\.microlink\/mcp/,
+      fetched: []
+    }
+  })) {
   test(`fails on ${name} and publishes nothing`, async t => {
     const result = await runCheck(t, { routes, files })
 
@@ -168,10 +182,35 @@ for (const [name, { routes, files, message, fetched }] of Object.entries({
     assert.match(result.stderr, message)
     assert.deepEqual(result.output, [])
     assert.deepEqual(result.fetched, fetched)
+    assert.deepEqual(result.sleeps, sleeps)
   })
 }
 
-test('the version lifecycle moves server.json to the bumped version and stages it', async t => {
+test('any one version in server.json that differs from package.json publishes nothing', async t => {
+  const [npmPackage] = server.packages
+  const mismatched = [
+    { ...server, version: '1.9.0' },
+    { ...server, packages: [{ ...npmPackage, version: '1.9.0' }] },
+    {
+      ...server,
+      packages: [npmPackage, { ...npmPackage, version: '1.9.0' }]
+    }
+  ]
+
+  for (const serverJson of mismatched) {
+    const result = await runCheck(t, {
+      routes: {},
+      files: { 'package.json': pkg, 'server.json': serverJson }
+    })
+
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /server\.json lists/)
+    assert.deepEqual(result.output, [])
+    assert.deepEqual(result.fetched, [])
+  }
+})
+
+const versionRepo = async t => {
   const root = await tempDir(t, 'registry-sync-')
   const cwd = join(root, 'packages/mcp')
   const git = (...args) =>
@@ -182,28 +221,51 @@ test('the version lifecycle moves server.json to the bumped version and stages i
     join(root, '.github/workflows/sync-server-version.mjs'),
     await readFile(workflowScript('sync-server-version.mjs'))
   )
-  await writeFile(join(cwd, 'server.json'), JSON.stringify(server))
-  await writeFile(
-    join(cwd, 'package.json'),
-    JSON.stringify({ ...pkg, version: '2.1.0' })
-  )
   git('init', '-q')
   const { scripts } = JSON.parse(
     await readFile(new URL('../package.json', import.meta.url), 'utf8')
   )
+  return { cwd, git, scripts }
+}
+
+test('the version lifecycle moves server.json to the bumped version and stages it', async t => {
+  const { cwd, git, scripts } = await versionRepo(t)
+  const source = JSON.parse(
+    await readFile(new URL('../server.json', import.meta.url), 'utf8')
+  )
+  source.version = '2.0.0'
+  for (const item of source.packages) item.version = '2.0.0'
+  await writeFile(join(cwd, 'server.json'), JSON.stringify(source))
+  await writeFile(
+    join(cwd, 'package.json'),
+    JSON.stringify({ ...pkg, version: '2.1.0' })
+  )
 
   execFileSync('sh', ['-c', scripts.version], { cwd })
 
+  const expected = JSON.parse(JSON.stringify(source))
+  expected.version = '2.1.0'
+  for (const item of expected.packages) item.version = '2.1.0'
   assert.deepEqual(
     JSON.parse(await readFile(join(cwd, 'server.json'), 'utf8')),
-    {
-      ...server,
-      version: '2.1.0',
-      packages: [{ identifier: '@microlink/mcp', version: '2.1.0' }]
-    }
+    expected
   )
   assert.equal(
     git('diff', '--cached', '--name-only').trim(),
     'packages/mcp/server.json'
   )
+})
+
+test('a failed version sync does not stage server.json', async t => {
+  const { cwd, git, scripts } = await versionRepo(t)
+  await writeFile(
+    join(cwd, 'server.json'),
+    JSON.stringify({ ...server, version: '9.9.9' })
+  )
+  await writeFile(join(cwd, 'package.json'), '{')
+
+  const { status } = spawnSync('sh', ['-c', scripts.version], { cwd })
+
+  assert.notEqual(status, 0)
+  assert.equal(git('diff', '--cached', '--name-only').trim(), '')
 })
