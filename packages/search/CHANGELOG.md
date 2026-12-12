@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.3.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fgoogle%401.2.16...%40microlink%2Fgoogle%401.3.0) (2026-12-12)
+
+### Features
+
+* **mcp:** measure tool usage by tagging API requests ([#109](https://github.com/microlinkhq/microlink/issues/109)) ([84ad48a](https://github.com/microlinkhq/microlink/commit/84ad48a3f18d213ad43d8d220b72696d8e072fe3))
+
 ## [1.2.16](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fgoogle%401.2.15...%40microlink%2Fgoogle%401.2.16) (2026-12-07)
 
 **Note:** Version bump only for package @microlink/google

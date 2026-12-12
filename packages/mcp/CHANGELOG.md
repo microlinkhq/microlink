@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.16.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.15.3...%40microlink%2Fmcp%402.16.0) (2026-12-12)
+
+### Features
+
+* **mcp:** measure tool usage by tagging API requests ([#109](https://github.com/microlinkhq/microlink/issues/109)) ([84ad48a](https://github.com/microlinkhq/microlink/commit/84ad48a3f18d213ad43d8d220b72696d8e072fe3))
+
 ## [2.15.3](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.15.2...%40microlink%2Fmcp%402.15.3) (2026-12-11)
 
 **Note:** Version bump only for package @microlink/mcp
