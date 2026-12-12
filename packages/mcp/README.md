@@ -18,6 +18,7 @@ See the [MCP integration page](https://microlink.io/integrations/mcp) for a guid
 - [Usage](#usage)
 - [Tools](#tools)
 - [Authentication](#authentication)
+- [Usage data](#usage-data)
 - [Development](#development)
 - [License](#license)
 
@@ -558,6 +559,18 @@ When a key is rejected (`EAUTH`), the error tells the assistant to run `microlin
 If an API key is present, requests are sent to `https://pro.microlink.io`; otherwise they go to `https://api.microlink.io` (free endpoint).
 
 When the free endpoint returns `429`, this MCP adds a clear hint in the tool error message: free daily quota reached, plus upgrade/API key guidance at [microlink.io/#pricing](https://microlink.io/#pricing). With an API key, the hint points at the quota on that key instead: wait a second and retry once (too many concurrent requests), and if it fails again, wait for the reset or upgrade.
+
+## Usage data
+
+Every request a tool sends to the Microlink API carries these HTTP headers, so Microlink can count requests per tool and per MCP client:
+
+| Header | Value | Example |
+| --- | --- | --- |
+| `user-agent` | This server and its version | `microlink-mcp/2.15.3` |
+| `x-microlink-tool` | The tool name without the `microlink_` prefix | `screenshot` |
+| `x-microlink-agent` | The `clientInfo.name` your MCP client sent at startup: lowercased, every run of other characters turned into `-`, capped at 64 characters, with leading and trailing `-` removed. Left out when nothing remains | `claude-code` |
+
+They add no new data source: there is no telemetry endpoint, and tool arguments and results are not part of these headers. The API does not forward them to the target website. The count is per API request, so a `detach` call that waits for its result counts twice (the first try and the one that gets it). `microlink_docs`, `microlink_login`, `microlink_list_plans` and the checkout tools do not call the Microlink API, so they send nothing.
 
 ## Development
 

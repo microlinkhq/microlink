@@ -572,9 +572,19 @@ test('search delegates to @microlink/google with the routed options', async t =>
     apiKey: 'secret',
     limit: 3,
     html: true,
-    markdown: true
+    markdown: true,
+    headers: { 'x-foo': 'bar' }
   })
   t.is(client.last.response.headers['content-length'], '128')
+})
+
+test('search forwards per-call headers and signal to @microlink/google', async t => {
+  const { create, googleCalls } = setup()
+  const { signal } = new AbortController()
+  const headers = { 'x-microlink-tool': 'search' }
+  await create().search('coffee', { headers, signal })
+  t.is(googleCalls[0].opts.headers, headers)
+  t.is(googleCalls[0].opts.signal, signal)
 })
 
 test('search next() keeps last.response in sync', async t => {

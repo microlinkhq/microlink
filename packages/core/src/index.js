@@ -269,9 +269,9 @@ const create = (ctx = {}) => {
       )
     },
     search: (query, options) => {
-      const { top } = route(options)
+      const { top, got } = route(options)
       const { detach, ...searchOptions } = top
-      return googleClient(query, searchOptions)
+      return googleClient(query, { ...searchOptions, ...got })
     },
     function: async (url, code, options) => {
       const { top, got } = route(options)

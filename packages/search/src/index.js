@@ -19,18 +19,31 @@ const buildUrl = (query, { limit, location, type, period, page } = {}) => {
 
 const resultUrl = result => result.url
 
-const fetchDataField = async (url, mqlOpts, field, attr) => {
-  const { data } = await mql(url, {
-    ...mqlOpts,
-    data: { [field]: { attr } }
-  })
+const splitHttpOptions = ({ headers, signal, ...mqlOpts }) => ({
+  mqlOpts,
+  httpOpts: {
+    ...(headers !== undefined && { headers }),
+    ...(signal !== undefined && { signal })
+  }
+})
+
+const fetchDataField = async (url, { mqlOpts, httpOpts }, field, attr) => {
+  const { data } = await mql(
+    url,
+    { ...mqlOpts, data: { [field]: { attr } } },
+    httpOpts
+  )
   return data[field]
 }
 
-const fetchPage = async (url, mqlOpts, page, query, last) => {
+const fetchPage = async (url, opts, page, query, last) => {
   if (page > 1) url.searchParams.set('page', String(page))
   else url.searchParams.delete('page')
-  const { data, response } = await mql(url.toString(), mqlOpts)
+  const { data, response } = await mql(
+    url.toString(),
+    opts.mqlOpts,
+    opts.httpOpts
+  )
   last.response = response
   const { results, ...extra } = data
 
@@ -39,14 +52,14 @@ const fetchPage = async (url, mqlOpts, page, query, last) => {
     html: () =>
       fetchDataField(
         `https://www.google.com/search?q=${encodeURIComponent(query)}`,
-        mqlOpts,
+        opts,
         'content',
         'html'
       ),
     markdown: () =>
       fetchDataField(
         `https://www.google.com/search?q=${encodeURIComponent(query)}`,
-        mqlOpts,
+        opts,
         'markdown',
         'markdown'
       ),
@@ -55,13 +68,12 @@ const fetchPage = async (url, mqlOpts, page, query, last) => {
       return {
         ...result,
         ...(url && {
-          html: () => fetchDataField(url, mqlOpts, 'content', 'html'),
-          markdown: () => fetchDataField(url, mqlOpts, 'markdown', 'markdown')
+          html: () => fetchDataField(url, opts, 'content', 'html'),
+          markdown: () => fetchDataField(url, opts, 'markdown', 'markdown')
         })
       }
     }),
-    next: () =>
-      fetchPage(new URL(url.toString()), mqlOpts, page + 1, query, last)
+    next: () => fetchPage(new URL(url.toString()), opts, page + 1, query, last)
   }
 }
 
@@ -78,7 +90,7 @@ const createGoogleClient = ctxOpts => {
     const url = buildUrl(query, { limit, location, type, period, page })
     const result = await fetchPage(
       url,
-      { ...ctxOpts, ...opts },
+      splitHttpOptions({ ...ctxOpts, ...opts }),
       page,
       query,
       last
