@@ -11,6 +11,12 @@ async function search (): Promise<void> {
 
   const news = await google('coffee', { type: 'news', limit: 3 })
   expectType<string>(news.results[0].publisher)
+
+  const tagged = await google('coffee', {
+    headers: { 'x-microlink-tool': 'search' },
+    signal: new AbortController().signal
+  })
+  expectType<string>(tagged.results[0].url)
 }
 void search()
 

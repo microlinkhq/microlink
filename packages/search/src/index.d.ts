@@ -59,6 +59,8 @@ interface Options {
   page?: number
   html?: boolean
   markdown?: boolean
+  headers?: Record<string, string>
+  signal?: AbortSignal
 }
 
 interface Sitelink {
@@ -301,6 +303,7 @@ interface ContextOptions {
   apiKey?: string
   endpoint?: string
   timeout?: number
+  headers?: Record<string, string>
 }
 
 declare function createGoogleClient(options?: ContextOptions): GoogleClient

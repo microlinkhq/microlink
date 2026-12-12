@@ -7,8 +7,8 @@ const createModule = mqlFn => proxyquire('../src', { '@microlink/mql': mqlFn })
 
 const mqlStub =
   (capturedCalls = []) =>
-    async (url, opts) => {
-      capturedCalls.push({ url, opts })
+    async (url, opts, httpOpts) => {
+      capturedCalls.push({ url, opts, httpOpts })
       if (opts && opts.data && opts.data.markdown) {
         return { data: { markdown: '# page' } }
       }
@@ -54,6 +54,47 @@ test('merges context opts with per-call opts', async t => {
   await google('test', { timeout: 5000 })
 
   t.like(calls[0].opts, { endpoint: 'https://custom.api', timeout: 5000 })
+})
+
+test('headers and signal travel as HTTP options on every request, never as query params', async t => {
+  const calls = []
+  const google = createModule(mqlStub(calls))({
+    headers: { 'x-context': 'ctx' }
+  })
+  const { signal } = new AbortController()
+  const headers = { 'x-microlink-tool': 'search' }
+
+  const page = await google('test', { headers, signal })
+  await page.html()
+  await page.markdown()
+  await page.results[0].html()
+  await page.next()
+
+  t.is(calls.length, 5)
+  for (const call of calls) {
+    t.deepEqual(call.httpOpts, { headers, signal })
+    t.false('headers' in call.opts)
+    t.false('signal' in call.opts)
+  }
+})
+
+test('context headers apply when the call passes none', async t => {
+  const calls = []
+  const headers = { 'x-context': 'ctx' }
+  const google = createModule(mqlStub(calls))({ headers })
+
+  await google('test')
+
+  t.deepEqual(calls[0].httpOpts, { headers })
+})
+
+test('sends empty HTTP options when there are no headers or signal', async t => {
+  const calls = []
+  const google = createModule(mqlStub(calls))({})
+
+  await google('test')
+
+  t.deepEqual(calls[0].httpOpts, {})
 })
 
 test('per-call opts override context opts', async t => {
