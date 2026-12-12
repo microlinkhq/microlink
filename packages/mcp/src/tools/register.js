@@ -5,6 +5,7 @@ import {
   resolveApiKey
 } from '../microlink-client.js'
 import { outputSchemas } from '../output-schemas.js'
+import { withUsageHeaders } from '../usage.js'
 
 function getHeaderValueCaseInsensitive (headers, headerName) {
   if (!headers || typeof headers !== 'object') {
@@ -145,6 +146,10 @@ export function register (
         apiKey = resolveApiKey(parsed.data.apiKey, headerApiKey)
         const params = {
           ...parsed.data,
+          headers: withUsageHeaders(parsed.data.headers, {
+            tool: key,
+            clientName: server.server?.getClientVersion()?.name
+          }),
           ...(apiKey && { apiKey }),
           ...(extra?.signal && { signal: extra.signal })
         }
