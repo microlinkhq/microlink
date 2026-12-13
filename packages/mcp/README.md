@@ -63,6 +63,8 @@ Open the config from Claude Desktop with **Settings → Developer → Edit Confi
 }
 ```
 
+On Windows, if the server does not start, launch `npx` through `cmd`: set `"command": "cmd"` and `"args": ["/c", "npx", "-y", "@microlink/mcp"]`.
+
 Quit Claude Desktop completely and open it again. It reads the config only at startup.
 
 ### VS Code
