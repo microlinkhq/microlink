@@ -66,14 +66,6 @@ jobs:
         run: pnpm install --dangerously-allow-all-builds
       - name: Test
         run: pnpm --filter "${{ matrix.package.filter }}" exec c8 pnpm test
-      - name: Use the Node.js that Claude Desktop bundles
-        if: matrix.package.name == '@microlink/mcp'
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - name: Test the Claude Desktop extension
-        if: matrix.package.name == '@microlink/mcp'
-        run: pnpm --filter @microlink/mcp run test:mcpb
       - name: Coverage
         run: pnpm --filter "${{ matrix.package.filter }}" exec c8 report --reporter=lcov --report-dir=coverage
       - name: Upload

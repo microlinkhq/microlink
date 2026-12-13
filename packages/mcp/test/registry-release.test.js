@@ -228,26 +228,18 @@ const versionRepo = async t => {
   return { cwd, git, scripts }
 }
 
-const readSource = async path =>
-  JSON.parse(await readFile(new URL(`../${path}`, import.meta.url), 'utf8'))
-
-const writeAt = async (cwd, path, value) => {
-  execFileSync('mkdir', ['-p', join(cwd, path, '..')])
-  await writeFile(join(cwd, path), JSON.stringify(value))
-}
-
-test('the version lifecycle moves server.json and the MCPB manifest to the bumped version and stages both', async t => {
+test('the version lifecycle moves server.json to the bumped version and stages it', async t => {
   const { cwd, git, scripts } = await versionRepo(t)
-  const source = await readSource('server.json')
+  const source = JSON.parse(
+    await readFile(new URL('../server.json', import.meta.url), 'utf8')
+  )
   source.version = '2.0.0'
   for (const item of source.packages) item.version = '2.0.0'
-  const manifest = {
-    ...(await readSource('mcpb/manifest.json')),
-    version: '2.0.0'
-  }
-  await writeAt(cwd, 'server.json', source)
-  await writeAt(cwd, 'mcpb/manifest.json', manifest)
-  await writeAt(cwd, 'package.json', { ...pkg, version: '2.1.0' })
+  await writeFile(join(cwd, 'server.json'), JSON.stringify(source))
+  await writeFile(
+    join(cwd, 'package.json'),
+    JSON.stringify({ ...pkg, version: '2.1.0' })
+  )
 
   execFileSync('sh', ['-c', scripts.version], { cwd })
 
@@ -258,14 +250,10 @@ test('the version lifecycle moves server.json and the MCPB manifest to the bumpe
     JSON.parse(await readFile(join(cwd, 'server.json'), 'utf8')),
     expected
   )
-  assert.deepEqual(
-    JSON.parse(await readFile(join(cwd, 'mcpb/manifest.json'), 'utf8')),
-    { ...manifest, version: '2.1.0' }
-  )
-  assert.deepEqual(git('diff', '--cached', '--name-only').trim().split('\n'), [
-    'packages/mcp/mcpb/manifest.json',
+  assert.equal(
+    git('diff', '--cached', '--name-only').trim(),
     'packages/mcp/server.json'
-  ])
+  )
 })
 
 test('a failed version sync does not stage server.json', async t => {

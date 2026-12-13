@@ -62,17 +62,12 @@
     "test": "node --import ./test/isolate-config.js --test test/*.test.js",
     "test:live": "LIVE=1 node --import ./test/isolate-config.js --test test/live.test.js",
     "eval": "node evals/run.js",
-    "version": "node ../../.github/workflows/sync-server-version.mjs && git add server.json mcpb/manifest.json",
-    "build:mcpb": "node mcpb/build.js",
-    "test:mcpb": "node --test test/mcpb-bundle.e2e.js"
+    "version": "node ../../.github/workflows/sync-server-version.mjs && git add server.json"
   },
   "license": "MIT",
   "mcpName": "io.microlink/mcp",
   "publishConfig": {
     "access": "public"
   },
-  "type": "module",
-  "devDependencies": {
-    "@anthropic-ai/mcpb": "2.1.2"
-  }
+  "type": "module"
 }
