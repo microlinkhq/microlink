@@ -440,31 +440,8 @@ const API_ERRORS = {
   }
 }
 
-async function errorPayloads (t, options) {
-  const payloads = {}
-  for (const [name, { status, body }] of Object.entries(API_ERRORS)) {
-    const { fetch } = recordingFetch(() => ({ httpStatus: status, ...body }))
-    const client = await connect(t, { ...options, fetch })
-    const result = await client.callTool({
-      name: 'microlink_metadata',
-      arguments: { url: 'https://example.com' }
-    })
-    payloads[name] = result.content[0].text
-  }
-  return payloads
-}
-
-test('no remote error payload mentions an upgrade anywhere', async t => {
-  isolateFromHost(t)
-  for (const [name, text] of Object.entries(
-    await errorPayloads(t, REMOTE_OPTIONS)
-  )) {
-    assert.doesNotMatch(text, UPGRADE_PROMPTS, name)
-  }
-})
-
-async function errorHints (t, options) {
-  const hints = {}
+async function errorResults (t, options) {
+  const errors = {}
   for (const [name, { status, body }] of Object.entries(API_ERRORS)) {
     const { fetch } = recordingFetch(() => ({ httpStatus: status, ...body }))
     const client = await connect(t, { ...options, fetch })
@@ -473,9 +450,25 @@ async function errorHints (t, options) {
       arguments: { url: 'https://example.com' }
     })
     assert.equal(result.isError, true, name)
-    hints[name] = JSON.parse(result.content[0].text).hint
+    errors[name] = JSON.parse(result.content[0].text)
   }
-  return hints
+  return errors
+}
+
+test('no remote error payload mentions an upgrade anywhere', async t => {
+  isolateFromHost(t)
+  for (const [name, error] of Object.entries(
+    await errorResults(t, REMOTE_OPTIONS)
+  )) {
+    assert.doesNotMatch(JSON.stringify(error), UPGRADE_PROMPTS, name)
+  }
+})
+
+async function errorHints (t, options) {
+  const errors = await errorResults(t, options)
+  return Object.fromEntries(
+    Object.entries(errors).map(([name, { hint }]) => [name, hint])
+  )
 }
 
 test('remote hints state the limit and point at the pricing page, never at an upgrade, login, apiKey or checkout', async t => {
@@ -495,20 +488,9 @@ test('remote hints state the limit and point at the pricing page, never at an up
   }
 })
 
-async function capabilityError (t, options) {
-  const { status, body } = API_ERRORS.EPROXYNEEDED
-  const { fetch } = recordingFetch(() => ({ httpStatus: status, ...body }))
-  const client = await connect(t, { ...options, fetch })
-  const result = await client.callTool({
-    name: 'microlink_metadata',
-    arguments: { url: 'https://example.com' }
-  })
-  return JSON.parse(result.content[0].text)
-}
-
 test('a remote capability error links the pricing page instead of carrying an upgrade offer', async t => {
   isolateFromHost(t)
-  const error = await capabilityError(t, REMOTE_OPTIONS)
+  const { EPROXYNEEDED: error } = await errorResults(t, REMOTE_OPTIONS)
   assert.equal(error.reason, 'not_in_plan')
   assert.equal(error.capability, 'proxy')
   assert.equal(error.pricing, PRICING_URL)
@@ -517,7 +499,7 @@ test('a remote capability error links the pricing page instead of carrying an up
 
 test('a local capability error keeps its upgrade object', async t => {
   isolateFromHost(t)
-  const error = await capabilityError(t)
+  const { EPROXYNEEDED: error } = await errorResults(t)
   assert.equal(error.reason, 'upgrade_required')
   assert.deepEqual(error.upgrade, {
     plan: 'pro',
