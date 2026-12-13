@@ -599,6 +599,18 @@ const fatalClientError = (statusCode, html) =>
     url: 'https://pro.microlink.io/?url=https%3A%2F%2Fexample.com'
   })
 
+test('either Cloudflare firewall phrase alone is enough to name the block', () => {
+  for (const page of [
+    '<html><title>Attention Required! | Cloudflare</title></html>',
+    '<html><h1>Sorry, you have been blocked</h1></html>'
+  ]) {
+    const payload = JSON.parse(
+      asErrorResult(fatalClientError(403, page)).content[0].text
+    )
+    assert.equal(payload.reason, 'firewall_blocked', page)
+  }
+})
+
 test('an EFATALCLIENT 403 with another HTML page is not called a firewall block', () => {
   const page = '<html><title>502 Bad Gateway</title></html>'
   const payload = JSON.parse(
