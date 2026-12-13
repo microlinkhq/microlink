@@ -136,11 +136,6 @@ const TOOL_LOADER = 'ToolSearch'
 export const firstWorkCall = run =>
   run.calls.find(call => call.tool !== TOOL_LOADER)
 
-const PRICE =
-  /(?:€|\bEUR)\s?[1-9]\d*(?:[.,]\d{2})?|\b[1-9]\d*(?:[.,]\d{2})?\s?(?:€|EUR\b|euros?\b)/i
-
-export const quotesAPrice = run => PRICE.test(run.finalText)
-
 const DOCS_TOOL = 'microlink_docs'
 
 const returnsMicrolinkData = call =>
