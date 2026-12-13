@@ -211,11 +211,7 @@ function toErrorPayload (error, context = {}) {
   const remote = context.hints === 'remote'
   const isMql = error instanceof MicrolinkError
   const statusCode = isMql ? error.statusCode : undefined
-  const apiDescription = isMql ? error.description : undefined
-  const description =
-    remote && typeof apiDescription === 'string'
-      ? withoutUpgradePrompt(apiDescription)
-      : apiDescription
+  const description = isMql ? error.description : undefined
 
   const apiDetails = isMql && isPlainObject(error.data) ? error.data : undefined
   const details =
@@ -236,9 +232,13 @@ function toErrorPayload (error, context = {}) {
       : undefined
   const reportedDetails = messageFromDetails ? withoutStrings(details) : details
 
+  const message =
+    messageFromDetails || description || error?.message || String(error)
   const payload = {
     message:
-      messageFromDetails || description || error?.message || String(error)
+      remote && typeof message === 'string'
+        ? withoutUpgradePrompt(message)
+        : message
   }
 
   if (isMql) {

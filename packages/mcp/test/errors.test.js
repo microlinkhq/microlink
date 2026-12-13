@@ -489,6 +489,14 @@ test('remote errors keep the limit the API states and drop its upgrade prompt', 
   }
 })
 
+test('a remote error whose whole message is an upgrade prompt does not fall back to it', () => {
+  const error = errorPayload(
+    { status: 'fail', code: 'EFAIL', message: 'Upgrade to a PRO plan.' },
+    { hints: 'remote' }
+  )
+  assert.doesNotMatch(error.message, /upgrade/i)
+})
+
 test('remote errors keep a sentence that only mentions an upgrade in passing', () => {
   const message = 'The site upgrade to HTTP/2 broke the page. Retry later.'
   const error = errorPayload(
