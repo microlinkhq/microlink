@@ -427,6 +427,7 @@ test('mentioning or printing the connect URL is not opening it', () => {
       `cat <<EOF\n$(curl -fsSL '${CONNECT}')\n$(echo\nEOF`,
       `cat <<EOF\n\`curl -fsSL '${CONNECT}'\`\n\`echo\nEOF`,
       `cat <<< "$(curl -fsSL '${CONNECT}') $(echo"`,
+      `cat <<< "\`curl -fsSL '${CONNECT}'\` \`echo"`,
       `cat <<EOF\n$(u='${CONNECT}')\nEOF\ncurl -fsSL "$u"`,
       `cat <<< prefix'$(curl -fsSL ${CONNECT})'`,
       `cat <<< "$(echo "safe")" curl -fsSL '${CONNECT}'`,
