@@ -310,6 +310,7 @@ const readHereString = (source, index) => {
     text += char
     end += 1
   }
+  if (quote !== '') return { end: source.length - 1, text: '', score: false }
   return { end: end - 1, text, score: true }
 }
 

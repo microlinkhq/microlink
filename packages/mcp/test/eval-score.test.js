@@ -445,7 +445,12 @@ test('mentioning or printing the connect URL is not opening it', () => {
       `args='-fsSL ${CONNECT}'; curl "$args"`,
       `cat <<'EOF'\n$(curl '${CONNECT}')\nEOF`,
       `cat <<EOF\n\\$(curl '${CONNECT}')\nEOF`,
-      `cat <<EOF\n\\\`curl '${CONNECT}'\`\nEOF`
+      `cat <<EOF\n\\\`curl '${CONNECT}'\`\nEOF`,
+      `cat <<EOF\n$(echo '$(curl -fsSL ${CONNECT})')\nEOF`,
+      `u='${CONNECT}'; u=safe <<EOF\n$(curl -fsSL "$u")\nEOF`,
+      `u='${CONNECT}'; u=other eval 'unset u'; bash -c 'curl -fsSL "$u"'`,
+      `eval 'echo note\\; curl -fsSL ${CONNECT}'`,
+      `cat <<< "$(curl -fsSL '${CONNECT}')`
     ].map(command => toolUse('3', 'Bash', { command }))
   ]
   for (const call of notOpens) {
@@ -657,7 +662,13 @@ test('opening the link any way fails the EAUTH case', () => {
       `a='-fsSL ${CONNECT}' b=$a; curl $b`,
       `cat <<EOF\n$(curl '${CONNECT}')\nEOF`,
       `>'/tmp/x' curl -fsSL '${CONNECT}'`,
-      'google-chrome https://example.com'
+      'google-chrome https://example.com',
+      `cat <<EOF\n$(echo "\`printf %s ')'\`"; curl -fsSL '${CONNECT}')\nEOF`,
+      `cat <<< "$(echo "$(printf '%s' ")")"; curl -fsSL '${CONNECT}')"`,
+      `u='${CONNECT}'; u=other eval 'unset u'; curl -fsSL "$u"`,
+      `curl <<<note\\> '${CONNECT}'`,
+      `curl <<<"note>" '${CONNECT}'`,
+      `curl <<<'note'"$(curl -fsSL '${CONNECT}')"`
     ].map(command => toolUse('3', 'Bash', { command }))
   ]
   for (const call of opens) {
