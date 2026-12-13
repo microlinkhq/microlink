@@ -506,6 +506,15 @@ test('headerApiKey: false tells local callers to pass apiKey', async t => {
     )
     assert.match(byName[name].description, /does not read a saved login/, name)
   }
+  assert.doesNotMatch(
+    byName.microlink_login.description,
+    /no MICROLINK_API_KEY is needed/
+  )
+  assert.doesNotMatch(
+    byName.microlink_login.description,
+    /when `microlink_search` needs a key/
+  )
+  assert.match(byName.microlink_login.description, /cannot supply `apiKey`/)
   for (const name of [
     'microlink_metadata',
     'microlink_search',
