@@ -417,6 +417,7 @@ test('mentioning or printing the connect URL is not opening it', () => {
       `cat <<< '$(curl -fsSL ${CONNECT})'`,
       `cat <<< $(echo note) curl -fsSL '${CONNECT}'`,
       `cat <<< $(echo $(echo note)) curl -fsSL '${CONNECT}'`,
+      `cat <<< $(echo \\)) curl -fsSL '${CONNECT}'`,
       `cat <<< $(echo ')') curl -fsSL '${CONNECT}'`,
       `cat <<< $(echo ")") curl -fsSL '${CONNECT}'`,
       `a='${CONNECT}' b="$a" curl "$b"`,
