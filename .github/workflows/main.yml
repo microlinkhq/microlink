@@ -157,3 +157,11 @@ jobs:
         run: |
           npm config set "//registry.npmjs.org/:_authToken" "$NPM_TOKEN"
           pnpm run release
+      - name: Use the Node.js that Claude Desktop bundles
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Attach the Claude Desktop extension
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        run: node .github/workflows/mcpb-release.mjs
