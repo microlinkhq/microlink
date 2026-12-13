@@ -492,6 +492,22 @@ test('remote hints state the limit and point at the pricing page, never at an up
   }
 })
 
+test('remote errors say not_in_plan only for capability errors', async t => {
+  isolateFromHost(t)
+  const errors = await errorResults(t, REMOTE_OPTIONS)
+  assert.deepEqual(
+    Object.fromEntries(
+      Object.entries(errors).map(([name, { reason }]) => [name, reason])
+    ),
+    {
+      EPROXYNEEDED: 'not_in_plan',
+      EINTEGRATION: 'not_in_plan',
+      EAUTH: 'invalid_api_key',
+      QUOTA: 'quota_exceeded'
+    }
+  )
+})
+
 test('a remote capability error links the pricing page instead of carrying an upgrade offer', async t => {
   isolateFromHost(t)
   const { EPROXYNEEDED: error } = await errorResults(t, REMOTE_OPTIONS)

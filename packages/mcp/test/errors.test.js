@@ -459,8 +459,14 @@ const API_UPGRADE_MESSAGES = {
     'The URL `https://example.com` shows its price and availability only to visitors in ES, so it needs a proxy there.',
   'Too many concurrent requests (limit: 2). Wait for one to finish or upgrade to a PRO plan.':
     'Too many concurrent requests (limit: 2). Wait for one to finish.',
+  'Too many concurrent requests (limit: 2). Wait for one to finish or upgrade to pro for up to 1.5x throughput.':
+    'Too many concurrent requests (limit: 2). Wait for one to finish.',
   'Your daily rate limit has been reached. Upgrade to a PRO plan.':
     'Your daily rate limit has been reached.',
+  'Your daily rate limit has been reached. Upgrade to a PRO plan. It resets at midnight UTC.':
+    'Your daily rate limit has been reached. It resets at midnight UTC.',
+  'Wait for one to finish or upgrade to a PRO plan. Retry in a second.':
+    'Wait for one to finish. Retry in a second.',
   'The animated screenshot did not finish within the 30s free plan limit. Upgrade to a plan.':
     'The animated screenshot did not finish within the 30s free plan limit.'
 }
@@ -497,13 +503,28 @@ test('a remote error whose whole message is an upgrade prompt does not fall back
   assert.doesNotMatch(error.message, /upgrade/i)
 })
 
-test('remote errors keep a sentence that only mentions an upgrade in passing', () => {
-  const message = 'The site upgrade to HTTP/2 broke the page. Retry later.'
+test('remote errors keep a sentence about an upgrade that is not a plan', () => {
+  for (const message of [
+    'The site upgrade to HTTP/2 broke the page. Retry later.',
+    'Upgrade to HTTP/2 failed. Retry later.',
+    'The page asks visitors to upgrade to a premium browser.',
+    'The server refused HTTP/1.1. Retry or upgrade to HTTP/2.'
+  ]) {
+    const error = errorPayload(
+      { status: 'fail', code: 'EFAIL', message },
+      { hints: 'remote' }
+    )
+    assert.equal(error.message, message)
+  }
+})
+
+test('a remote error keeps a message the API sends as an object', () => {
+  const message = { cause: 'Upgrade to a PRO plan.' }
   const error = errorPayload(
     { status: 'fail', code: 'EFAIL', message },
     { hints: 'remote' }
   )
-  assert.equal(error.message, message)
+  assert.deepEqual(error.message, message)
 })
 
 test('local errors keep the upgrade prompt the API sends', () => {
