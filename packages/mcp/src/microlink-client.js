@@ -43,7 +43,7 @@ const UPGRADE_SENTENCE = /\s*\bupgrade to (?:a )?pro\b.*?\.(?=\s|$)/gi
 const withoutUpgradePrompt = text =>
   text.replace(UPGRADE_CLAUSE, '').replace(UPGRADE_SENTENCE, '')
 
-const withoutUpgradePrompts = details =>
+const detailsWithoutUpgradePrompt = details =>
   Object.fromEntries(
     Object.entries(details).map(([key, value]) => [
       key,
@@ -219,7 +219,7 @@ function toErrorPayload (error, context = {}) {
 
   const apiDetails = isMql && isPlainObject(error.data) ? error.data : undefined
   const details =
-    apiDetails && remote ? withoutUpgradePrompts(apiDetails) : apiDetails
+    apiDetails && remote ? detailsWithoutUpgradePrompt(apiDetails) : apiDetails
   const detailMessage =
     details &&
     Object.values(details)
