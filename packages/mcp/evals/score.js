@@ -405,7 +405,10 @@ function splitCommands (source, shell, onCommand, depth) {
   }
   const endWord = () => {
     if (word !== null) {
-      const assignment = !sawCommand && ASSIGNMENT.exec(word)
+      const assignment =
+        !sawCommand &&
+        !takesRedirectTarget(words.at(-1)) &&
+        ASSIGNMENT.exec(word)
       if (assignment) {
         if (!prefixSaved) prefixSaved = new Map()
         if (!prefixSaved.has(assignment[1])) {
