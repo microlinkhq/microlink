@@ -407,6 +407,7 @@ test('mentioning or printing the connect URL is not opening it', () => {
       `url='${CONNECT}' eval true; curl -fsSL "$url"`,
       `curl >>| '${CONNECT}'`,
       `"">/dev/null curl -fsSL '${CONNECT}'`,
+      `url='${CONNECT}' "">/dev/null; curl -fsSL "$url"`,
       `curl&>/x> '${CONNECT}'`,
       `'>x' curl '${CONNECT}'`,
       `cat <<EOF\n\tEOF\ncurl -fsSL '${CONNECT}'`,

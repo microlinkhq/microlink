@@ -22,7 +22,7 @@ const SHELL_COMMAND_FLAG = /^-[A-Za-z]*c[A-Za-z]*$/
 const SHELL_OPTIONS_WITH_VALUE = new Set(['-o', '-O', '+o', '+O'])
 const VARIABLE = /\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/y
 const COMMAND_SEPARATORS = new Set([';', '&', '|', '\n', '(', ')'])
-const REDIRECT_OPERATOR = /(?:&>>?|>>\||>&|>\||<&|<|>)/y
+const REDIRECT_OPERATOR = /(?:&>>?|>&|>\||<&|<|>)/y
 const HEREDOC = /<<-?[ \t]*(['"]?)([A-Za-z_][\w-]*)\1/y
 const matchAt = (pattern, source, index) => {
   pattern.lastIndex = index
