@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.17.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.16.1...%40microlink%2Fmcp%402.17.0) (2026-12-13)
+
+### Features
+
+* **mcp:** ship a Claude Desktop extension (.mcpb) ([#111](https://github.com/microlinkhq/microlink/issues/111)) ([3a55f44](https://github.com/microlinkhq/microlink/commit/3a55f44c4562072cf5f0fe56c1601ce26f492b6e))
+
 ## [2.16.1](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.16.0...%40microlink%2Fmcp%402.16.1) (2026-12-12)
 
 ### Bug Fixes

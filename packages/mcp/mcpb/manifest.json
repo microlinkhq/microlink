@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "microlink",
   "display_name": "Microlink",
-  "version": "2.16.1",
+  "version": "2.17.0",
   "description": "Screenshots, PDFs, Markdown, metadata and structured data from any public URL.",
   "long_description": "Turn any public URL into the result you need: a screenshot or PDF hosted on a CDN, clean Markdown, HTML or text, normalized metadata, the logo, every link, image, video or email on the page, the detected tech stack, a Lighthouse report, Google search results, or custom fields extracted with MQL rules.\n\nWorks without an API key (5 requests/day). Add your Microlink API key in the extension settings, or ask Claude to run microlink_login to sign in, for a free (25 requests/day) or paid plan.",
   "author": {
