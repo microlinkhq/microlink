@@ -42,7 +42,7 @@ const HEADERLESS_INSTRUCTIONS = [
 export const REMOTE_INSTRUCTIONS = [
   ...PRODUCT_INSTRUCTIONS,
   'search takes a query.',
-  'Every call runs on the API keys of the signed-in Microlink account. When a plan limit or the quota stops a call, tell the user and give them the upgrade URL from the error hint.',
+  'Every call runs on the API keys of the signed-in Microlink account. When a plan limit or the quota stops a call, tell the user which limit stopped it and share the pricing page from the error hint.',
   FAILURE_INSTRUCTIONS
 ].join(' ')
 
@@ -115,9 +115,9 @@ function assertOptions ({ unknownOptions, ...options }) {
  * @param {string} [options.agent] Client name for `x-microlink-agent`, used
  *   instead of the `clientInfo.name` sent at initialize.
  * @param {'local'|'remote'} [options.hints='local'] `'remote'` makes error
- *   hints and tool descriptions point at the upgrade URL, never at
- *   `microlink_login`, `apiKey` or checkout. It removes no tool: list the
- *   login and checkout tools in `exclude` too.
+ *   hints and tool descriptions state the limit and point at the pricing
+ *   page, never at an upgrade, `microlink_login`, `apiKey` or checkout. It
+ *   removes no tool: list the login and checkout tools in `exclude` too.
  */
 export function createMicrolinkServer ({
   name = 'microlink-mcp-server',

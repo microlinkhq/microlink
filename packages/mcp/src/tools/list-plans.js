@@ -11,7 +11,7 @@ export function plans (server, settings) {
         local:
           'List the Microlink plans available to a new customer. Use an `id` from this result as `planId` in `microlink_create_checkout_session`.',
         remote:
-          'List the Microlink plans and their quotas. To change plan, the user upgrades at https://dashboard.microlink.io/plans.'
+          'List the Microlink plans and their quotas. Plans are described at https://microlink.io/pricing.'
       },
       inputSchema: listPlansInputSchema,
       invoke: (_client, { fetch }) => listPlans({ fetch })

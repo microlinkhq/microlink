@@ -13,6 +13,7 @@ import {
 } from './free-tier.js'
 
 const UPGRADE_URL = 'https://microlink.io/#pricing'
+const PRICING_URL = 'https://microlink.io/pricing'
 
 const LOGIN_STEPS =
   'call `microlink_login` without arguments, give its `connectUrl` to the human to sign in at the dashboard, and poll it with `sessionId` until `ready`'
@@ -32,7 +33,7 @@ const FREE_QUOTA_EXCEEDED_HINT = `Free daily quota reached (${KEYLESS_REQUESTS_P
 
 const API_KEY_QUOTA_EXCEEDED_HINT = `Rate limit reached on your API key. Too many concurrent requests clear in a second: wait a second and retry once. If it fails again, the quota on your key is spent: wait for the reset or upgrade at ${UPGRADE_URL}.`
 
-const ACCOUNT_QUOTA_EXCEEDED_HINT = `Rate limit reached on the Microlink account. Too many concurrent requests clear in a second: wait a second and retry once. If it fails again, the quota of the account is spent: wait for the reset, or ask the user to upgrade at ${UPGRADE_URL}.`
+const ACCOUNT_QUOTA_EXCEEDED_HINT = `Rate limit reached on the Microlink account. Too many concurrent requests clear in a second: wait a second and retry once. If it fails again, the quota of the account is spent until it resets: tell the user. Plans and their quotas are described at ${PRICING_URL}.`
 
 export const HINT_MODES = ['local', 'remote']
 
@@ -49,7 +50,7 @@ const ERROR_GUIDANCE = {
         `The target website is behind antibot protection and needs the Microlink proxy network, included in PRO plans. The request is correct: get an API key at ${UPGRADE_URL}, ${localRecovery(
           context
         )}`,
-      remote: `The target website is behind antibot protection and needs the Microlink proxy network, included in PRO plans. The request is correct: ask the user to upgrade at ${UPGRADE_URL}, then repeat the same call.`
+      remote: `The target website is behind antibot protection and needs the Microlink proxy network, which the plan of this account does not include. The request is correct: tell the user. Plans are described at ${PRICING_URL}.`
     }
   },
   EINTEGRATION: {
@@ -60,7 +61,7 @@ const ERROR_GUIDANCE = {
         `This capability requires a PRO plan. Get an API key at ${UPGRADE_URL}, ${localRecovery(
           context
         )}`,
-      remote: `This capability requires a PRO plan. Ask the user to upgrade at ${UPGRADE_URL}, then repeat the same call.`
+      remote: `This capability is not included in the plan of this account: tell the user. Plans are described at ${PRICING_URL}.`
     }
   },
   EAUTH: {
@@ -77,7 +78,8 @@ const ERROR_GUIDANCE = {
               .filter(Boolean)
               .join(' ')
           : `The API key was rejected. Pass a valid key as \`apiKey\` and repeat the same call. ${NO_STORED_KEY}`,
-      remote: `The API key of the Microlink account was rejected, so retrying will not help. Ask the user to check their plan at ${UPGRADE_URL}.`
+      remote:
+        'The API key of the Microlink account was rejected, so retrying will not help: tell the user that their Microlink account could not authorize the call.'
     }
   }
 }
@@ -229,11 +231,14 @@ function toErrorPayload (error, context = {}) {
 
   const guidance = isMql && ERROR_GUIDANCE[error.code]
   if (guidance) {
-    payload.reason = guidance.reason
+    const remote = context.hints === 'remote'
+    payload.reason =
+      remote && guidance.capability ? 'not_in_plan' : guidance.reason
     payload.hint = toHint(guidance, context)
     if (guidance.capability) {
       payload.capability = guidance.capability
-      payload.upgrade = { plan: 'pro', url: UPGRADE_URL }
+      if (remote) payload.pricing = PRICING_URL
+      else payload.upgrade = { plan: 'pro', url: UPGRADE_URL }
     }
   }
 

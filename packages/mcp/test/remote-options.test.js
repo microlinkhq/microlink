@@ -26,7 +26,9 @@ const REMOTE_OPTIONS = {
 
 const LOCAL_ONLY_REFERENCES = /microlink_login|apiKey|checkout/i
 
-const UPGRADE_URL = 'https://microlink.io/#pricing'
+const PRICING_URL = 'https://microlink.io/pricing'
+
+const UPGRADE_PROMPTS = /upgrade|#pricing|dashboard\.microlink\.io\/plans/i
 
 const OAUTH_TOKEN = 'secret-oauth-token'
 
@@ -438,6 +440,29 @@ const API_ERRORS = {
   }
 }
 
+async function errorPayloads (t, options) {
+  const payloads = {}
+  for (const [name, { status, body }] of Object.entries(API_ERRORS)) {
+    const { fetch } = recordingFetch(() => ({ httpStatus: status, ...body }))
+    const client = await connect(t, { ...options, fetch })
+    const result = await client.callTool({
+      name: 'microlink_metadata',
+      arguments: { url: 'https://example.com' }
+    })
+    payloads[name] = result.content[0].text
+  }
+  return payloads
+}
+
+test('no remote error payload mentions an upgrade anywhere', async t => {
+  isolateFromHost(t)
+  for (const [name, text] of Object.entries(
+    await errorPayloads(t, REMOTE_OPTIONS)
+  )) {
+    assert.doesNotMatch(text, UPGRADE_PROMPTS, name)
+  }
+})
+
 async function errorHints (t, options) {
   const hints = {}
   for (const [name, { status, body }] of Object.entries(API_ERRORS)) {
@@ -453,14 +478,82 @@ async function errorHints (t, options) {
   return hints
 }
 
-test('remote hints point at the upgrade URL, never at login, apiKey or checkout', async t => {
+test('remote hints state the limit and point at the pricing page, never at an upgrade, login, apiKey or checkout', async t => {
   isolateFromHost(t)
   const hints = await errorHints(t, REMOTE_OPTIONS)
 
+  assert.deepEqual(hints, {
+    EPROXYNEEDED: `The target website is behind antibot protection and needs the Microlink proxy network, which the plan of this account does not include. The request is correct: tell the user. Plans are described at ${PRICING_URL}.`,
+    EINTEGRATION: `This capability is not included in the plan of this account: tell the user. Plans are described at ${PRICING_URL}.`,
+    EAUTH:
+      'The API key of the Microlink account was rejected, so retrying will not help: tell the user that their Microlink account could not authorize the call.',
+    QUOTA: `Rate limit reached on the Microlink account. Too many concurrent requests clear in a second: wait a second and retry once. If it fails again, the quota of the account is spent until it resets: tell the user. Plans and their quotas are described at ${PRICING_URL}.`
+  })
   for (const [name, hint] of Object.entries(hints)) {
-    assert.equal(typeof hint, 'string', `${name} has a hint`)
-    assert.ok(hint.includes(UPGRADE_URL), `${name}: ${hint}`)
+    assert.doesNotMatch(hint, UPGRADE_PROMPTS, name)
     assert.doesNotMatch(hint, LOCAL_ONLY_REFERENCES, name)
+  }
+})
+
+async function capabilityError (t, options) {
+  const { status, body } = API_ERRORS.EPROXYNEEDED
+  const { fetch } = recordingFetch(() => ({ httpStatus: status, ...body }))
+  const client = await connect(t, { ...options, fetch })
+  const result = await client.callTool({
+    name: 'microlink_metadata',
+    arguments: { url: 'https://example.com' }
+  })
+  return JSON.parse(result.content[0].text)
+}
+
+test('a remote capability error links the pricing page instead of carrying an upgrade offer', async t => {
+  isolateFromHost(t)
+  const error = await capabilityError(t, REMOTE_OPTIONS)
+  assert.equal(error.reason, 'not_in_plan')
+  assert.equal(error.capability, 'proxy')
+  assert.equal(error.pricing, PRICING_URL)
+  assert.equal(error.upgrade, undefined)
+})
+
+test('a local capability error keeps its upgrade object', async t => {
+  isolateFromHost(t)
+  const error = await capabilityError(t)
+  assert.equal(error.reason, 'upgrade_required')
+  assert.deepEqual(error.upgrade, {
+    plan: 'pro',
+    url: 'https://microlink.io/#pricing'
+  })
+  assert.equal(error.pricing, undefined)
+})
+
+test('remote instructions and the plans tool never prompt an upgrade', async t => {
+  isolateFromHost(t)
+  const client = await connect(t, {
+    apiKeyArgument: false,
+    headerApiKey: false,
+    hints: 'remote'
+  })
+
+  assert.doesNotMatch(client.getInstructions(), UPGRADE_PROMPTS)
+  assert.match(
+    client.getInstructions(),
+    /share the pricing page from the error hint/
+  )
+  const { tools } = await client.listTools()
+  const plans = tools.find(tool => tool.name === 'microlink_list_plans')
+  assert.equal(
+    plans.description,
+    `List the Microlink plans and their quotas. Plans are described at ${PRICING_URL}.`
+  )
+  for (const tool of tools.filter(
+    ({ name }) =>
+      ![
+        'microlink_login',
+        'microlink_create_checkout_session',
+        'microlink_get_checkout_session'
+      ].includes(name)
+  )) {
+    assert.doesNotMatch(tool.description, UPGRADE_PROMPTS, tool.name)
   }
 })
 
