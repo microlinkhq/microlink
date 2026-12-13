@@ -1,5 +1,4 @@
 import { getMcpConfigForManifest } from '@anthropic-ai/mcpb'
-import { sep } from 'node:path'
 
 export async function resolveDesktopLaunch ({
   manifest,
@@ -9,9 +8,7 @@ export async function resolveDesktopLaunch ({
   const { command, args, env } = await getMcpConfigForManifest({
     manifest,
     extensionPath,
-    userConfig,
-    systemDirs: {},
-    pathSeparator: sep
+    userConfig
   })
   return { command, args, env }
 }
