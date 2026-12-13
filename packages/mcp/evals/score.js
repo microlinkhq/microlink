@@ -246,11 +246,6 @@ const endOfSubstitution = (source, start) => {
       level.quote = char
       continue
     }
-    if (char === '$' && source[i + 1] === '(') {
-      levels.push({ quote: '' })
-      i++
-      continue
-    }
     if (char === '(') levels.push({ quote: '' })
     else if (char === ')') {
       levels.pop()
