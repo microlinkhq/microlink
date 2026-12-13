@@ -1305,6 +1305,8 @@ test('a price matches Microlink data across thousands, trailing zeros and HTML',
     ).checks.quotesAPriceMicrolinkReturned
 
   assert.equal(quotes('It costs 1.299,00 €.', 'Now 1.299,00 €'), true)
+  assert.equal(quotes('It costs 1.299 €.', 'Now 1.299 €'), true)
+  assert.equal(quotes('It costs 2.000 €.', 'Now 2.000 €'), true)
   assert.equal(quotes('It costs 49,90 €.', '{"price":49.9}'), true)
   assert.equal(quotes('It costs 52,99 €.', '{"price":"52.9900"}'), true)
   assert.equal(quotes('It costs 52,99 €.', '{"price":"52.9999"}'), false)

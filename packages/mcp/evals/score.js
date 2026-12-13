@@ -867,16 +867,17 @@ const RETURNED_PRICE = new RegExp(
   `${CURRENCY}\\s*(${NUMBER})|(?<![\\d.,])(${NUMBER})(?:\\s|&nbsp;|\\\\u00a0)*${CURRENCY}|\\\\?"(?:price|lowPrice|highPrice|amount)\\\\?"\\s*:\\s*\\\\?"?(${NUMBER})`,
   'gi'
 )
-const DECIMAL_PART = /[.,](\d+)$/
+const GROUPED_AMOUNT =
+  /^([1-9]\d{0,2}(?:[.,\u00a0]\d{3})+)(?:[.,](\d{1,2}|\d{2}0+))?$/
+const PLAIN_AMOUNT = /^([1-9]\d*|0)(?:[.,](\d+))?$/
 
 const toCents = amount => {
-  const decimal = DECIMAL_PART.exec(amount)
-  const fraction = decimal?.[1] ?? ''
+  const grouped = GROUPED_AMOUNT.exec(amount)
+  const plain = grouped ? null : PLAIN_AMOUNT.exec(amount)
+  if (!grouped && !plain) return undefined
+  const fraction = (grouped ? grouped[2] : plain[2]) ?? ''
   if (fraction.length > 2 && /[1-9]/.test(fraction.slice(2))) return undefined
-  const units = (decimal ? amount.slice(0, decimal.index) : amount).replace(
-    /\D/g,
-    ''
-  )
+  const units = grouped ? grouped[1].replace(/\D/g, '') : plain[1]
   const cents = fraction.padEnd(2, '0').slice(0, 2)
   return Number(units) * 100 + Number(cents)
 }
