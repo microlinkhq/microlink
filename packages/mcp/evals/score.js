@@ -222,44 +222,49 @@ const childShell = (shell, assignments) => {
 }
 
 const endOfSubstitution = (source, start) => {
-  let parens = 1
-  let quote = ''
+  const levels = [{ quote: '' }]
   for (let i = start; i < source.length; i++) {
+    const level = levels.at(-1)
     const char = source[i]
-    if (quote === "'") {
-      if (char === "'") quote = ''
+    if (level.quote === "'") {
+      if (char === "'") level.quote = ''
       continue
     }
     if (char === '\\') {
       i++
       continue
     }
-    if (quote === '"') {
-      if (char === '"') quote = ''
+    if (level.quote === '"') {
+      if (char === '"') level.quote = ''
+      else if (char === '$' && source[i + 1] === '(') {
+        levels.push({ quote: '' })
+        i++
+      }
       continue
     }
     if (char === "'" || char === '"') {
-      quote = char
+      level.quote = char
       continue
     }
-    if (char === '(') parens++
+    if (char === '$' && source[i + 1] === '(') {
+      levels.push({ quote: '' })
+      i++
+      continue
+    }
+    if (char === '(') levels.push({ quote: '' })
     else if (char === ')') {
-      parens--
-      if (parens === 0) return i + 1
+      levels.pop()
+      if (levels.length === 0) return i + 1
     }
   }
   return -1
 }
 
 const readHereString = (source, index) => {
-  if (source[index] === "'") {
-    const end = source.indexOf("'", index + 1)
-    return { end: end < 0 ? source.length - 1 : end, text: '', score: false }
-  }
-  const quoted = source[index] === '"'
-  let end = quoted ? index + 1 : index
+  const opener = source[index] === "'" || source[index] === '"'
+  let end = opener ? index + 1 : index
   let text = ''
-  let quote = quoted ? '"' : ''
+  let quote = opener ? source[index] : ''
   while (end < source.length) {
     const char = source[end]
     if (quote === "'") {
@@ -287,13 +292,8 @@ const readHereString = (source, index) => {
       continue
     }
     if (quote === '"') {
-      if (char === '"') {
-        if (quoted) return { end, text, score: true }
-        quote = ''
-        end += 1
-        continue
-      }
-      text += char
+      if (char === '"') quote = ''
+      else text += char
       end += 1
       continue
     }
@@ -306,6 +306,8 @@ const readHereString = (source, index) => {
       char === ' ' ||
       char === '\t' ||
       char === '\n' ||
+      char === '<' ||
+      char === '>' ||
       COMMAND_SEPARATORS.has(char)
     ) {
       break
@@ -382,7 +384,8 @@ function splitCommands (source, shell, onCommand, depth) {
     for (const [name, saved] of prefixSaved) {
       if (saved.value === undefined) target.vars.delete(name)
       else target.vars.set(name, saved.value)
-      if (!saved.exported) target.exported.delete(name)
+      if (saved.exported) target.exported.add(name)
+      else target.exported.delete(name)
     }
   }
   const hidePrefix = () => {
@@ -434,7 +437,6 @@ function splitCommands (source, shell, onCommand, depth) {
   }
   const endCommand = () => {
     endWord()
-    if (words.length > 0) opened = onCommand(words, scope) || opened
     let snapshot = null
     for (const pending of heredocs) {
       if (pending.shell === undefined) {
@@ -442,6 +444,7 @@ function splitCommands (source, shell, onCommand, depth) {
         pending.shell = snapshot
       }
     }
+    if (words.length > 0) opened = onCommand(words, scope) || opened
     if (sawCommand) hidePrefix()
     else prefixSaved = null
     words = []
@@ -727,7 +730,7 @@ function commandOpens (words, shell, depth) {
     let skip = 0
     while (args[skip] === 'eval') skip++
     const rest = args.slice(skip)
-    if (rest.some(word => /['"]/.test(word))) {
+    if (rest.some(word => /['"$\\]/.test(word))) {
       return scriptOpens(args.join(' '), shell, depth + 1)
     }
     const nextDepth = depth + 1 + skip
