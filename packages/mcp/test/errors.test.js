@@ -460,7 +460,9 @@ const API_UPGRADE_MESSAGES = {
   'Too many concurrent requests (limit: 2). Wait for one to finish or upgrade to a PRO plan.':
     'Too many concurrent requests (limit: 2). Wait for one to finish.',
   'Your daily rate limit has been reached. Upgrade to a PRO plan.':
-    'Your daily rate limit has been reached.'
+    'Your daily rate limit has been reached.',
+  'The animated screenshot did not finish within the 30s free plan limit. Upgrade to a plan.':
+    'The animated screenshot did not finish within the 30s free plan limit.'
 }
 
 const errorPayload = (body, context) =>
@@ -485,6 +487,15 @@ test('remote errors keep the limit the API states and drop its upgrade prompt', 
     )
     assert.deepEqual(fromDetails.details, { url: limit, attempts: 2 })
   }
+})
+
+test('remote errors keep a sentence that only mentions an upgrade in passing', () => {
+  const message = 'The site upgrade to HTTP/2 broke the page. Retry later.'
+  const error = errorPayload(
+    { status: 'fail', code: 'EFAIL', message },
+    { hints: 'remote' }
+  )
+  assert.equal(error.message, message)
 })
 
 test('local errors keep the upgrade prompt the API sends', () => {

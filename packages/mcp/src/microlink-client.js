@@ -37,8 +37,8 @@ const ACCOUNT_QUOTA_EXCEEDED_HINT = `Rate limit reached on the Microlink account
 
 export const HINT_MODES = ['local', 'remote']
 
-const UPGRADE_CLAUSE = / or upgrade to (?:a )?pro\b.*?(?=\.(?:\s|$))/gi
-const UPGRADE_SENTENCE = /\s*\bupgrade to (?:a )?pro\b.*?\.(?=\s|$)/gi
+const UPGRADE_CLAUSE = / or upgrade to\b.*?(?=\.(?:\s|$))/g
+const UPGRADE_SENTENCE = /\s*\bUpgrade to\b.*?\.(?=\s|$)/g
 
 const withoutUpgradePrompt = text =>
   text.replace(UPGRADE_CLAUSE, '').replace(UPGRADE_SENTENCE, '')
