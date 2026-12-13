@@ -52,7 +52,7 @@ const readWorkspacePackages = async () => {
   return packages
 }
 
-const workspaceDependencies = (name, packages, found = new Set()) => {
+export const workspaceDependencies = (name, packages, found = new Set()) => {
   for (const [dependency, range] of Object.entries(
     packages.get(name).dependencies
   )) {

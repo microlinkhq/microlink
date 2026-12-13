@@ -143,6 +143,8 @@ test(
     assert.doesNotMatch(result.content[0].text, /EAUTH/)
     if (result.isError) {
       assert.match(result.content[0].text, /quota_exceeded|429/)
+    } else {
+      assert.match(result.structuredContent.data.title, /example/i)
     }
   }
 )

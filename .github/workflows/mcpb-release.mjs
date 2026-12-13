@@ -23,7 +23,7 @@ const releaseAssets = tag => {
     '--jq',
     '.assets[].name'
   ])
-  return output.split('\n').filter(Boolean)
+  return output.split('\n')
 }
 
 const main = async () => {
