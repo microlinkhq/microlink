@@ -65,10 +65,10 @@ test('the registry workflow runs when server.json changes on master, or by hand'
   assert.doesNotMatch(workflow, /\bref:/)
 })
 
-test('releases publish one at a time, and a newer release replaces an older one still queued', () => {
+test('releases publish one at a time, and every queued release waits its turn instead of being cancelled', () => {
   assert.match(
     workflow,
-    /^concurrency:\n {2}group: mcp-registry\n {2}cancel-in-progress: false\n\n/m
+    /^concurrency:\n {2}group: mcp-registry\n {2}cancel-in-progress: false\n {2}queue: max\n\n/m
   )
   assert.equal([...workflow.matchAll(/concurrency:/g)].length, 1)
 })

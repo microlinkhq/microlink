@@ -638,7 +638,7 @@ Every release publishes itself. When lerna bumps `@microlink/mcp`, the package's
 1. The `check` job asks the registry whether that version is already listed. If it is, the workflow stops. Otherwise it waits up to 15 minutes for the version to appear on npm with `mcpName` set to `io.microlink/mcp`. It has no access to the private key.
 2. The `publish` job runs only when there is a version to publish. It runs in the `mcp-registry` environment, the only place the key is readable. Then it validates `server.json`, logs in and publishes, with no approval step.
 
-Runs share one concurrency group, so only one publishes at a time. A release that lands while another is running waits its turn. If a newer release arrives while one is still waiting, GitHub cancels the waiting run and keeps the newest, so that intermediate version is never listed. Re-run the cancelled run to list it.
+Runs share one concurrency group, so only one publishes at a time. A release or manual run that lands while another is running waits its turn, and every waiting run is kept (`queue: max`), so no intermediate version is skipped. GitHub does not guarantee the order of waiting runs, which is fine because the registry orders versions by semver.
 
 To retry a failed run, re-run that workflow. It checks out the commit that failed, so a later release does not take its place. Running the workflow by hand from `master` publishes the version in `server.json` on `master`, or does nothing if the registry already lists that version.
 
