@@ -378,24 +378,23 @@ function splitCommands (source, shell, onCommand, depth) {
   const append = text => {
     word = (word ?? '') + text
   }
+  const restorePrefix = target => {
+    for (const [name, saved] of prefixSaved) {
+      if (saved.value === undefined) target.vars.delete(name)
+      else target.vars.set(name, saved.value)
+      if (!saved.exported) target.exported.delete(name)
+    }
+  }
   const hidePrefix = () => {
     if (!prefixSaved) return
-    for (const [name, saved] of prefixSaved) {
-      if (saved.value === undefined) scope.vars.delete(name)
-      else scope.vars.set(name, saved.value)
-      if (!saved.exported) scope.exported.delete(name)
-    }
+    restorePrefix(scope)
     prefixSaved = null
   }
   const assignmentValue = () => !sawCommand && /^[A-Za-z_]\w*=/.test(word ?? '')
   const expansionScope = () => {
     if (assignmentValue() || !prefixSaved) return scope
     const view = copyShell(scope)
-    for (const [name, saved] of prefixSaved) {
-      if (saved.value === undefined) view.vars.delete(name)
-      else view.vars.set(name, saved.value)
-      if (!saved.exported) view.exported.delete(name)
-    }
+    restorePrefix(view)
     return view
   }
   const lookup = name => {
