@@ -770,3 +770,68 @@ test('headers and signal both reach the HTTP layer', async t => {
   t.false('headers' in calls[0].mqlOpts)
   t.false('signal' in calls[0].mqlOpts)
 })
+
+const searchResults = page => [
+  {
+    url: `https://example.com/page-${page}`,
+    title: `Result ${page}`,
+    description: `Snippet ${page}`
+  }
+]
+
+const searchFetch = () => {
+  const requests = []
+  const fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    requests.push(request)
+    const target = new globalThis.URL(
+      new globalThis.URL(request.url).searchParams.get('url')
+    )
+    const data =
+      target.hostname === 'microlink.google'
+        ? { results: searchResults(target.searchParams.get('page') ?? '1') }
+        : { markdown: `# ${target.href}`, content: `<p>${target.href}</p>` }
+    return new Response(JSON.stringify({ status: 'success', data }), {
+      headers: { 'content-type': 'application/json; charset=utf-8' }
+    })
+  }
+  return { requests, fetch }
+}
+
+test.serial('search sends every request through the injected fetch', async t => {
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async input => {
+    throw new Error(`global fetch called for ${input?.url ?? input}`)
+  }
+  t.teardown(() => {
+    globalThis.fetch = originalFetch
+  })
+  const create = require('../src/index.js')
+  const { requests, fetch } = searchFetch()
+
+  const page = await create().search('coffee', { fetch })
+  const [result] = page.results
+  const markdown = await result.markdown()
+  const html = await result.html()
+  const nextPage = await page.next()
+
+  t.is(markdown, '# https://example.com/page-1')
+  t.is(html, '<p>https://example.com/page-1</p>')
+  t.is(nextPage.results[0].title, 'Result 2')
+  const targets = requests.map(
+    request => new globalThis.URL(request.url).searchParams.get('url')
+  )
+  t.deepEqual(targets, [
+    'https://microlink.google/coffee',
+    'https://example.com/page-1',
+    'https://example.com/page-1',
+    'https://microlink.google/coffee?page=2'
+  ])
+  for (const request of requests) {
+    const params = [...new globalThis.URL(request.url).searchParams.keys()]
+    t.false(
+      params.some(name => name.toLowerCase().includes('fetch')),
+      request.url
+    )
+  }
+})
