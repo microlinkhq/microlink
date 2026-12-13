@@ -1,6 +1,7 @@
 import createClient, { MicrolinkError } from 'microlink.io'
 import { storedApiKey } from './credentials.js'
 import {
+  fitErrorPayload,
   fitResult,
   MAX_TEXT_RESULT_LENGTH,
   toResultText
@@ -114,6 +115,12 @@ function toToolResponse (isError, field, value) {
   return result
 }
 
+const RESULT_TOO_LARGE_PAYLOAD = {
+  message: `The error is over the ${MAX_TEXT_RESULT_LENGTH} characters a tool result can carry, and could not be cut to fit.`,
+  reason: 'result_too_large',
+  truncated: true
+}
+
 function asResultTooLarge (fullLength) {
   return asErrorResult({
     message: `The result has ${fullLength} characters, over the ${MAX_TEXT_RESULT_LENGTH} a tool result can carry, and could not be cut to fit.`,
@@ -139,10 +146,7 @@ export function asToolResult (value, dataSchema) {
     return asResultTooLarge(fitted.fullLength)
   }
   result.structuredContent.truncated = true
-  result.content.push({
-    type: 'text',
-    text: `Truncated: the full result was ${fitted.fullLength} characters as JSON, cut to fit the ${MAX_TEXT_RESULT_LENGTH}-character tool result limit. Narrow the request, for example with \`selector\`, to get the part you need.`
-  })
+  result.content.push({ type: 'text', text: fitted.note })
   return result
 }
 
@@ -152,6 +156,13 @@ export function asToolResult (value, dataSchema) {
 // specific description is the real cause and must not be hidden by
 // auxiliary strings in `data`.
 const GENERIC_API_MESSAGE = 'The request has been not processed.'
+
+const MAX_MESSAGE_LENGTH = 1_000
+
+const capMessage = message =>
+  message.length > MAX_MESSAGE_LENGTH
+    ? `${message.slice(0, MAX_MESSAGE_LENGTH)}…`
+    : message
 
 function toErrorPayload (error, context = {}) {
   const isMql = error instanceof MicrolinkError
@@ -170,11 +181,12 @@ function toErrorPayload (error, context = {}) {
     description.startsWith(GENERIC_API_MESSAGE)
 
   const payload = {
-    message:
+    message: capMessage(
       (isGenericDescription ? detailMessage : undefined) ||
-      description ||
-      error?.message ||
-      String(error)
+        description ||
+        error?.message ||
+        String(error)
+    )
   }
 
   if (isMql) {
@@ -213,5 +225,9 @@ export function asErrorResult (error, context) {
       ? error
       : toErrorPayload(error, context)
 
-  return toToolResponse(true, 'error', payload)
+  return toToolResponse(
+    true,
+    'error',
+    fitErrorPayload(payload) ?? RESULT_TOO_LARGE_PAYLOAD
+  )
 }

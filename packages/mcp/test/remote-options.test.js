@@ -551,11 +551,20 @@ async function callWithData (t, name, data, args) {
   return { result, requests }
 }
 
-const assertFits = result => {
+const MIN_KEPT_LENGTH = 140_000
+
+const totalTextLength = result =>
+  result.content.reduce((total, { text }) => total + text.length, 0)
+
+const assertFits = (result, { minKept = MIN_KEPT_LENGTH } = {}) => {
   assert.equal(result.isError, false)
   assert.ok(
-    result.content[0].text.length <= MAX_TEXT_RESULT_LENGTH,
-    `text has ${result.content[0].text.length} characters`
+    totalTextLength(result) <= MAX_TEXT_RESULT_LENGTH,
+    `content has ${totalTextLength(result)} characters`
+  )
+  assert.ok(
+    result.content[0].text.length >= minKept,
+    `kept only ${result.content[0].text.length} characters`
   )
   assert.deepEqual(
     JSON.parse(result.content[0].text),
@@ -592,13 +601,108 @@ test('a text result whose JSON is exactly at the limit is returned whole', async
 
 test('truncation never splits a surrogate pair', async t => {
   isolateFromHost(t)
-  const markdown = `${'x'.repeat(MAX_TEXT_RESULT_LENGTH - 4)}${'😀'.repeat(10)}`
+  const markdown = '😀'.repeat(MAX_TEXT_RESULT_LENGTH)
 
   const { result } = await callWithData(t, 'microlink_markdown', { markdown })
 
   assertFits(result)
   const { data } = result.structuredContent
-  assert.equal(data, `${'x'.repeat(MAX_TEXT_RESULT_LENGTH - 4)}😀`)
+  assert.equal(data.length % 2, 0)
+  assert.equal(data, '😀'.repeat(data.length / 2))
+})
+
+test('strings that escape differently get an equal share of the limit', async t => {
+  isolateFromHost(t)
+  const data = { quotes: '"'.repeat(200_000), plain: 'x'.repeat(200_000) }
+
+  const { result } = await callWithData(t, 'microlink_extract', data, {
+    url: 'https://example.com',
+    data: { quotes: { selector: 'q' }, plain: { selector: 'p' } }
+  })
+
+  assertFits(result)
+  const { quotes, plain } = result.structuredContent.data
+  const quotesWidth = JSON.stringify(quotes).length
+  const plainWidth = JSON.stringify(plain).length
+  assert.ok(
+    Math.abs(quotesWidth - plainWidth) <= 2,
+    `${quotesWidth} vs ${plainWidth}`
+  )
+})
+
+test('every key of a many-key object survives, each value cut evenly', async t => {
+  isolateFromHost(t)
+  const data = Object.fromEntries(
+    Array.from({ length: 100 }, (_, index) => [`k${index}`, 'v'.repeat(3_000)])
+  )
+
+  const { result } = await callWithData(t, 'microlink_extract', data, {
+    url: 'https://example.com',
+    data: { k0: { selector: 'p' } }
+  })
+
+  assertFits(result)
+  const kept = result.structuredContent.data
+  assert.deepEqual(Object.keys(kept), Object.keys(data))
+  assert.equal(new Set(Object.values(kept).map(value => value.length)).size, 1)
+})
+
+test('a lighthouse report with 150 audits is cut, not refused', async t => {
+  isolateFromHost(t)
+  const audits = Object.fromEntries(
+    Array.from({ length: 150 }, (_, audit) => [
+      `audit-${audit}`,
+      {
+        id: `audit-${audit}`,
+        title: 'Reduce unused JavaScript',
+        score: 0.5,
+        details: {
+          items: Array.from({ length: 30 }, (_, item) => ({
+            url: `https://example.com/${audit}/${item}.js`,
+            wastedBytes: item
+          }))
+        }
+      }
+    ])
+  )
+
+  const { result } = await callWithData(t, 'microlink_lighthouse', {
+    insights: { lighthouse: { audits } }
+  })
+
+  assertFits(result)
+  assert.equal(result.structuredContent.truncated, true)
+  const kept = result.structuredContent.data.audits
+  assert.deepEqual(Object.keys(kept), Object.keys(audits))
+  for (const audit of Object.values(kept)) {
+    assert.equal(audit.score, 0.5)
+    assert.ok(audit.details.items.length > 0)
+  }
+})
+
+test('a huge error payload is cut in its details and stays under the limit', async t => {
+  isolateFromHost(t)
+  const { fetch } = recordingFetch(() => ({
+    httpStatus: 400,
+    status: 'fail',
+    code: 'EFAILED',
+    message: 'The request has been not processed. See the errors above.',
+    data: { function: 'x'.repeat(300_000) }
+  }))
+  const client = await connect(t, { fetch })
+
+  const result = await client.callTool({
+    name: 'microlink_function',
+    arguments: { url: 'https://example.com', code: '() => 1' }
+  })
+
+  assert.equal(result.isError, true)
+  assert.ok(totalTextLength(result) <= MAX_TEXT_RESULT_LENGTH)
+  const error = JSON.parse(result.content[0].text)
+  assert.equal(error.truncated, true)
+  assert.equal(error.code, 'EFAILED')
+  assert.ok(error.message.length <= 1_001)
+  assert.ok(error.details.function.length >= MIN_KEPT_LENGTH - 2_000)
 })
 
 test('a large chunk array keeps whole chunks that fit', async t => {
