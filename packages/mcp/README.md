@@ -19,7 +19,6 @@ See the [MCP integration page](https://microlink.io/integrations/mcp) for a guid
 - [Tools](#tools)
 - [Authentication](#authentication)
 - [Usage data](#usage-data)
-- [Privacy policy](#privacy-policy)
 - [Development](#development)
 - [License](#license)
 
@@ -48,15 +47,7 @@ During installation, the package prints a console reminder about the free Microl
 
 ### Claude Desktop
 
-Install the Microlink extension. It bundles the server and its dependencies and runs on the Node.js built into Claude Desktop, so nothing else needs to be installed:
-
-1. Download `microlink.mcpb` from the latest [`@microlink/mcp` release](https://github.com/microlinkhq/microlink/releases?q=%40microlink%2Fmcp&expanded=true).
-2. Double-click it, or drag it into Claude Desktop, and click **Install**.
-3. Optional: paste your API key in the extension settings. Leave it empty to run without a key (5 requests/day), or ask Claude to run `microlink_login` later. A saved login takes priority over this setting (see [Authentication](#authentication)).
-
-The extension updates only when you install a newer `microlink.mcpb`.
-
-To run the npm package instead, edit `~/Library/Application\ Support/Claude/claude_desktop_config.json`:
+Edit `~/Library/Application\ Support/Claude/claude_desktop_config.json`:
 
 ```json
 {
@@ -581,22 +572,7 @@ Every request a tool sends to the Microlink API carries these HTTP headers, so M
 
 They add no new data source: there is no telemetry endpoint, and tool arguments and results are not part of these headers. The API does not forward them to the target website. The count is per API request, so a `detach` call that waits for its result counts twice (the first try and the one that gets it). `microlink_docs`, `microlink_login`, `microlink_list_plans` and the checkout tools do not call the Microlink API, so they send nothing.
 
-## Privacy policy
-
-This server runs on your machine and sends the URL and options of each tool call to the Microlink API, which fetches the page and returns the result. Requests carry the [usage headers](#usage-data) above and, when you have one, your API key. The API key you save with `microlink_login`, checkout or the Claude Desktop extension settings stays on your machine. Microlink processes the requests under the [Microlink privacy policy](https://microlink.io/privacy).
-
 ## Development
-
-### Build the Claude Desktop extension
-
-```bash
-pnpm --filter @microlink/mcp build:mcpb   # writes packages/mcp/dist/microlink.mcpb
-pnpm --filter @microlink/mcp test:mcpb    # builds, unpacks and drives the bundle like Claude Desktop
-```
-
-`mcpb/manifest.json` is the [MCPB](https://github.com/modelcontextprotocol/mcpb) manifest. The build packs `@microlink/mcp` and its workspace dependencies from this checkout, installs their production dependencies into `server/`, and packs the result with `@anthropic-ai/mcpb`. The API key setting has `default: ""`: without it, Claude Desktop passes the literal `${user_config.api_key}` as `MICROLINK_API_KEY` when the field is empty, and every request fails with `EAUTH`.
-
-The `version` script keeps the manifest version in step with `package.json`. After every release, the `main` workflow builds the bundle, runs `test:mcpb` against that file, and attaches it to the `@microlink/mcp@<version>` GitHub release as `microlink.mcpb`. A release that already has the file is skipped, so re-running the workflow uploads nothing twice. Pull requests run `test:mcpb` as well, so a broken bundle fails before it reaches a release.
 
 ### Publish to the MCP Registry
 
