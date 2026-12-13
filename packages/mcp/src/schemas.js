@@ -746,10 +746,27 @@ export const getCheckoutSessionInputSchema = z
   })
   .strict()
 
+const EXPLICIT_API_KEY =
+  'Microlink PRO API key. This server does not read a saved login or MICROLINK_API_KEY. Pass the key here, or omit it to use the free endpoint.'
+
+const EXPLICIT_SEARCH_API_KEY =
+  'Microlink API key. Required for this tool: Google search runs on the PRO endpoint. This server does not read a saved login or MICROLINK_API_KEY: pass the key here.'
+
 const KEYLESS_REFINED_SCHEMAS = new Map([
   [
     markdownInputSchema,
     refuseTocWithChunk(markdownShapeSchema.omit({ apiKey: true }))
+  ]
+])
+
+const EXPLICIT_REFINED_SCHEMAS = new Map([
+  [
+    markdownInputSchema,
+    refuseTocWithChunk(
+      markdownShapeSchema.omit({ apiKey: true }).extend({
+        apiKey: optionalApiKey(EXPLICIT_API_KEY)
+      })
+    )
   ]
 ])
 
@@ -761,4 +778,20 @@ export function withoutApiKey (schema) {
   const refined = KEYLESS_REFINED_SCHEMAS.get(schema)
   if (refined) return refined
   return 'apiKey' in schema.shape ? schema.omit({ apiKey: true }) : schema
+}
+
+export function withExplicitApiKey (schema) {
+  const refined = EXPLICIT_REFINED_SCHEMAS.get(schema)
+  if (refined) return refined
+  if (!('apiKey' in schema.shape)) return schema
+  const description = schema.shape.apiKey.description ?? ''
+  const next = description.includes('Google search')
+    ? EXPLICIT_SEARCH_API_KEY
+    : description.includes('microlink_login')
+      ? EXPLICIT_API_KEY
+      : null
+  if (!next) return schema
+  return schema.omit({ apiKey: true }).extend({
+    apiKey: optionalApiKey(next)
+  })
 }

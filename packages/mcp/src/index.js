@@ -3,7 +3,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 
-import { HINT_MODES } from './microlink-client.js'
+import { HINT_MODES, NO_STORED_KEY } from './microlink-client.js'
 import { tools } from './tools/index.js'
 import {
   FREE_PLAN_REQUESTS_PER_DAY,
@@ -27,6 +27,14 @@ const DEFAULT_INSTRUCTIONS = [
   ...PRODUCT_INSTRUCTIONS,
   'search takes a query and requires an API key.',
   'API keys come from the Microlink dashboard: microlink_login signs the human in and saves their key for every later call; checkout tools buy a plan and save its key. On EAUTH (invalid key) or a missing key, run microlink_login.',
+  `Without an API key, requests use the free endpoint (${KEYLESS_REQUESTS_PER_DAY} requests/day); a free API key gives ${FREE_PLAN_REQUESTS_PER_DAY} requests/day.`,
+  FAILURE_INSTRUCTIONS
+].join(' ')
+
+const HEADERLESS_INSTRUCTIONS = [
+  ...PRODUCT_INSTRUCTIONS,
+  'search takes a query and requires an API key passed as `apiKey`.',
+  `${NO_STORED_KEY} Pass \`apiKey\` on the call.`,
   `Without an API key, requests use the free endpoint (${KEYLESS_REQUESTS_PER_DAY} requests/day); a free API key gives ${FREE_PLAN_REQUESTS_PER_DAY} requests/day.`,
   FAILURE_INSTRUCTIONS
 ].join(' ')
@@ -89,10 +97,11 @@ function assertOptions ({ unknownOptions, ...options }) {
  * @param {string} [options.version] Server version sent at initialize.
  * @param {string} [options.instructions] Instructions for the model. Defaults
  *   to `REMOTE_INSTRUCTIONS` when `hints` is `'remote'`.
- * @param {typeof globalThis.fetch} [options.fetch] Sends every request the
- *   tools make, usage headers included. Keyless requests target
- *   `api.microlink.io`; a fetch that adds a key must also move them to
- *   `pro.microlink.io`.
+ * @param {typeof globalThis.fetch} [options.fetch] Sends Microlink API
+ *   requests, the `microlink_docs` page, and the `microlink_list_plans`
+ *   dashboard call. `microlink_login` and the checkout tools keep the
+ *   default request. Keyless API requests target `api.microlink.io`; a
+ *   fetch that adds a key must also move them to `pro.microlink.io`.
  * @param {string[]} [options.exclude] Tool names not to register. An unknown
  *   name throws, and so does an unknown option or a value of the wrong type.
  * @param {boolean} [options.apiKeyArgument] Defaults to `true`, or `false`
@@ -114,13 +123,15 @@ export function createMicrolinkServer ({
   name = 'microlink-mcp-server',
   version = pkgVersion,
   hints = 'local',
+  headerApiKey = true,
   instructions = hints === 'remote'
     ? REMOTE_INSTRUCTIONS
-    : DEFAULT_INSTRUCTIONS,
+    : headerApiKey
+      ? DEFAULT_INSTRUCTIONS
+      : HEADERLESS_INSTRUCTIONS,
   fetch,
   exclude = [],
   apiKeyArgument = hints !== 'remote',
-  headerApiKey = true,
   agent,
   ...unknownOptions
 } = {}) {

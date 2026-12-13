@@ -17,6 +17,14 @@ const UPGRADE_URL = 'https://microlink.io/#pricing'
 const LOGIN_STEPS =
   'call `microlink_login` without arguments, give its `connectUrl` to the human to sign in at the dashboard, and poll it with `sessionId` until `ready`'
 
+export const NO_STORED_KEY =
+  'This server does not read a saved login or MICROLINK_API_KEY.'
+
+const localRecovery = ({ localKeys = true }) =>
+  localKeys
+    ? `save it with \`microlink_login\` (${LOGIN_STEPS}) or pass it as \`apiKey\`, and repeat the same call.`
+    : `pass it as \`apiKey\`, and repeat the same call. ${NO_STORED_KEY}`
+
 const REMOVE_HEADER_STEP =
   'It came from the `Authorization` or `x-api-key` header in the MCP client config, which overrides the saved key: remove that header first.'
 
@@ -37,7 +45,10 @@ const ERROR_GUIDANCE = {
     reason: 'upgrade_required',
     capability: 'proxy',
     hint: {
-      local: `The target website is behind antibot protection and needs the Microlink proxy network, included in PRO plans. The request is correct: get an API key at ${UPGRADE_URL}, save it with \`microlink_login\` (${LOGIN_STEPS}) or pass it as \`apiKey\`, and repeat the same call.`,
+      local: context =>
+        `The target website is behind antibot protection and needs the Microlink proxy network, included in PRO plans. The request is correct: get an API key at ${UPGRADE_URL}, ${localRecovery(
+          context
+        )}`,
       remote: `The target website is behind antibot protection and needs the Microlink proxy network, included in PRO plans. The request is correct: ask the user to upgrade at ${UPGRADE_URL}, then repeat the same call.`
     }
   },
@@ -45,22 +56,27 @@ const ERROR_GUIDANCE = {
     reason: 'upgrade_required',
     capability: 'integration',
     hint: {
-      local: `This capability requires a PRO plan. Get an API key at ${UPGRADE_URL}, save it with \`microlink_login\` (${LOGIN_STEPS}) or pass it as \`apiKey\`, and repeat the same call.`,
+      local: context =>
+        `This capability requires a PRO plan. Get an API key at ${UPGRADE_URL}, ${localRecovery(
+          context
+        )}`,
       remote: `This capability requires a PRO plan. Ask the user to upgrade at ${UPGRADE_URL}, then repeat the same call.`
     }
   },
   EAUTH: {
     reason: 'invalid_api_key',
     hint: {
-      local: ({ keyFromHeader }) =>
-        [
-          'The API key was rejected.',
-          keyFromHeader && REMOVE_HEADER_STEP,
-          `Get a valid one from the dashboard: ${LOGIN_STEPS}.`,
-          'Then repeat the same call without `apiKey`.'
-        ]
-          .filter(Boolean)
-          .join(' '),
+      local: ({ keyFromHeader, localKeys = true }) =>
+        localKeys
+          ? [
+              'The API key was rejected.',
+              keyFromHeader && REMOVE_HEADER_STEP,
+            `Get a valid one from the dashboard: ${LOGIN_STEPS}.`,
+            'Then repeat the same call without `apiKey`.'
+            ]
+              .filter(Boolean)
+              .join(' ')
+          : `The API key was rejected. Pass a valid key as \`apiKey\` and repeat the same call. ${NO_STORED_KEY}`,
       remote: `The API key of the Microlink account was rejected, so retrying will not help. Ask the user to check their plan at ${UPGRADE_URL}.`
     }
   }

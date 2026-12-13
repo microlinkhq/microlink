@@ -474,6 +474,61 @@ test('local hints keep the login advice', async t => {
   assert.match(hints.QUOTA, /Free daily quota reached/)
 })
 
+test('headerApiKey: false tells local callers to pass apiKey', async t => {
+  isolateFromHost(t)
+  const hints = await errorHints(t, { headerApiKey: false })
+  for (const name of ['EPROXYNEEDED', 'EINTEGRATION', 'EAUTH']) {
+    assert.doesNotMatch(hints[name], /microlink_login/, name)
+    assert.match(
+      hints[name],
+      /pass it as `apiKey`|Pass a valid key as `apiKey`/,
+      name
+    )
+    assert.match(hints[name], /does not read a saved login/, name)
+  }
+
+  const client = await connect(t, { headerApiKey: false })
+  assert.doesNotMatch(client.getInstructions(), /microlink_login/)
+  assert.match(client.getInstructions(), /does not read a saved login/)
+
+  const { tools } = await client.listTools()
+  const byName = Object.fromEntries(tools.map(tool => [tool.name, tool]))
+  for (const name of [
+    'microlink_search',
+    'microlink_login',
+    'microlink_create_checkout_session',
+    'microlink_get_checkout_session'
+  ]) {
+    assert.doesNotMatch(
+      byName[name].description,
+      /every later tool call uses it|saved login, or MICROLINK_API_KEY/,
+      name
+    )
+    assert.match(byName[name].description, /does not read a saved login/, name)
+  }
+  for (const name of [
+    'microlink_metadata',
+    'microlink_search',
+    'microlink_markdown'
+  ]) {
+    assert.match(
+      byName[name].inputSchema.properties.apiKey.description,
+      /does not read a saved login/,
+      name
+    )
+  }
+
+  const badOverlap = await client.callTool({
+    name: 'microlink_markdown',
+    arguments: {
+      url: 'https://example.com',
+      chunk: { tokens: 256, overlap: 129 }
+    }
+  })
+  assert.equal(badOverlap.isError, true)
+  assert.match(badOverlap.content[0].text, /overlap/)
+})
+
 test('remote instructions and tool definitions never mention login, apiKey or checkout', async t => {
   const client = await connect(t, REMOTE_OPTIONS)
   const { tools } = await client.listTools()

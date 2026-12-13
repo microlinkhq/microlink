@@ -7,7 +7,7 @@ import {
 import { z } from 'zod'
 
 import { outputSchemas } from '../output-schemas.js'
-import { withoutApiKey } from '../schemas.js'
+import { withExplicitApiKey, withoutApiKey } from '../schemas.js'
 import { withUsageHeaders } from '../usage.js'
 
 function getHeaderValueCaseInsensitive (headers, headerName) {
@@ -152,7 +152,11 @@ export function register (
   const key = name.replace(/^microlink_/, '')
   const outputSchema = TOOL_OUTPUT_SCHEMAS[key]
   const title = TITLES[key]
-  const schema = apiKeyArgument ? inputSchema : withoutApiKey(inputSchema)
+  const schema = !apiKeyArgument
+    ? withoutApiKey(inputSchema)
+    : headerApiKey
+      ? inputSchema
+      : withExplicitApiKey(inputSchema)
 
   server.registerTool(
     name,
@@ -203,7 +207,8 @@ export function register (
         return asErrorResult(error, {
           hints,
           hasApiKey: Boolean(apiKey),
-          keyFromHeader: !parsed.data.apiKey && Boolean(requestApiKey)
+          keyFromHeader: !parsed.data.apiKey && Boolean(requestApiKey),
+          localKeys: headerApiKey
         })
       }
     }
