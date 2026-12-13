@@ -442,7 +442,11 @@ function commandOpens (words, shell, depth) {
   if (name === 'eval') {
     const evalShell =
       assignments.size > 0 ? withAssignments(shell, assignments) : shell
-    return scriptOpens(args.join(' '), evalShell, depth + 1)
+    let skip = 0
+    while (args[skip] === 'eval') skip++
+    const nextDepth = depth + 1 + skip
+    if (nextDepth > MAX_NESTING) return false
+    return scriptOpens(args.slice(skip).join(' '), evalShell, nextDepth)
   }
   if (SHELLS.has(name)) {
     const script = shellScriptArgument(args)
