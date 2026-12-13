@@ -40,11 +40,11 @@ export const HINT_MODES = ['local', 'remote']
 const REST_OF_SENTENCE = String.raw`(?:[^.!?]|[.!?](?!\s|$))*`
 const UPGRADE_TO_PLAN = String.raw`upgrade to (?:a )?(?:pro|plan)\b`
 const UPGRADE_CLAUSE = new RegExp(
-  ` or ${UPGRADE_TO_PLAN}${REST_OF_SENTENCE}`,
+  `\\sor ${UPGRADE_TO_PLAN}${REST_OF_SENTENCE}`,
   'gi'
 )
 const UPGRADE_SENTENCE = new RegExp(
-  `(?:^| )${UPGRADE_TO_PLAN}${REST_OF_SENTENCE}[.!?]?`,
+  `(?:^|\\s)${UPGRADE_TO_PLAN}${REST_OF_SENTENCE}[.!?]?`,
   'gi'
 )
 

@@ -476,7 +476,10 @@ const API_UPGRADE_MESSAGES = {
   'Your daily rate limit has been reached. Upgrade to a PRO plan':
     'Your daily rate limit has been reached.',
   'Wait for one to finish or upgrade to a PRO plan? Retry in a second.':
-    'Wait for one to finish? Retry in a second.'
+    'Wait for one to finish? Retry in a second.',
+  'Your daily rate limit has been reached.\nUpgrade to a PRO plan.':
+    'Your daily rate limit has been reached.',
+  'Wait for one to finish\nor upgrade to a PRO plan.': 'Wait for one to finish.'
 }
 
 const errorPayload = (body, context) =>
