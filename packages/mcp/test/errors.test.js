@@ -474,13 +474,14 @@ const API_UPGRADE_MESSAGES = {
 const errorPayload = (body, context) =>
   JSON.parse(asErrorResult(apiError(body), context).content[0].text)
 
+const messageOf = (message, context) =>
+  errorPayload({ status: 'fail', code: 'EFAIL', message }, context).message
+
+const remoteMessageOf = message => messageOf(message, { hints: 'remote' })
+
 test('remote errors keep the limit the API states and drop its upgrade prompt', () => {
   for (const [message, limit] of Object.entries(API_UPGRADE_MESSAGES)) {
-    const fromMessage = errorPayload(
-      { status: 'fail', code: 'EFAIL', message },
-      { hints: 'remote' }
-    )
-    assert.equal(fromMessage.message, limit)
+    assert.equal(remoteMessageOf(message), limit)
 
     const fromDetails = errorPayload(
       {
@@ -496,11 +497,7 @@ test('remote errors keep the limit the API states and drop its upgrade prompt', 
 })
 
 test('a remote error whose whole message is an upgrade prompt does not fall back to it', () => {
-  const error = errorPayload(
-    { status: 'fail', code: 'EFAIL', message: 'Upgrade to a PRO plan.' },
-    { hints: 'remote' }
-  )
-  assert.doesNotMatch(error.message, /upgrade/i)
+  assert.doesNotMatch(remoteMessageOf('Upgrade to a PRO plan.'), /upgrade/i)
 })
 
 test('remote errors keep a sentence about an upgrade that is not a plan', () => {
@@ -510,26 +507,17 @@ test('remote errors keep a sentence about an upgrade that is not a plan', () => 
     'The page asks visitors to upgrade to a premium browser.',
     'The server refused HTTP/1.1. Retry or upgrade to HTTP/2.'
   ]) {
-    const error = errorPayload(
-      { status: 'fail', code: 'EFAIL', message },
-      { hints: 'remote' }
-    )
-    assert.equal(error.message, message)
+    assert.equal(remoteMessageOf(message), message)
   }
 })
 
 test('a remote error keeps a message the API sends as an object', () => {
   const message = { cause: 'Upgrade to a PRO plan.' }
-  const error = errorPayload(
-    { status: 'fail', code: 'EFAIL', message },
-    { hints: 'remote' }
-  )
-  assert.deepEqual(error.message, message)
+  assert.deepEqual(remoteMessageOf(message), message)
 })
 
 test('local errors keep the upgrade prompt the API sends', () => {
   for (const message of Object.keys(API_UPGRADE_MESSAGES)) {
-    const error = errorPayload({ status: 'fail', code: 'EFAIL', message })
-    assert.equal(error.message, message)
+    assert.equal(messageOf(message), message)
   }
 })
