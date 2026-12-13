@@ -458,7 +458,16 @@ function commandOpens (words, shell, depth) {
   return false
 }
 
+let scriptScans = 0
+
+export const takeScriptScans = () => {
+  const count = scriptScans
+  scriptScans = 0
+  return count
+}
+
 function scriptOpens (source, shell = newShell(), depth = 0) {
+  scriptScans++
   if (depth > MAX_NESTING) return false
   let opens = false
   splitCommands(source, shell, (words, scope) => {

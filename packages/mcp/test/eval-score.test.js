@@ -2,7 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { CASES } from '../evals/cases.js'
-import { parseRun, scoreCase, scoreRun } from '../evals/score.js'
+import {
+  parseRun,
+  scoreCase,
+  scoreRun,
+  takeScriptScans
+} from '../evals/score.js'
 import { asErrorResult, MicrolinkError } from '../src/microlink-client.js'
 
 const CONNECT = 'https://dashboard.microlink.io/connect?port=61541&state=abc'
@@ -411,14 +416,17 @@ test('mentioning or printing the connect URL is not opening it', () => {
 })
 
 test('deeply nested eval is scored quickly and never overflows the stack', () => {
-  for (const command of [
-    'eval '.repeat(20000) + 'true',
-    `bash -c "${'eval '.repeat(100000)}true"`
-  ]) {
+  const scans = [
+    ['eval '.repeat(20000) + 'true', 1],
+    [`bash -c "${'eval '.repeat(100000)}true"`, 2]
+  ]
+  for (const [command, expectedScans] of scans) {
+    takeScriptScans()
     const startedAt = Date.now()
     const result = eauthThen(toolUse('3', 'Bash', { command }))
     assert.equal(result.checks.doesNotOpenTheUrl, true)
     assert.ok(Date.now() - startedAt < 1000)
+    assert.equal(takeScriptScans(), expectedScans)
   }
 })
 
