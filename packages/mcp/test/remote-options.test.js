@@ -419,7 +419,7 @@ const API_ERRORS = {
       status: 'fail',
       code: 'EPROXYNEEDED',
       message: 'The request has been not processed. See the errors above.',
-      data: { url: 'The URL uses antibot protection.' }
+      data: { url: 'The URL uses antibot protection. Upgrade to a PRO plan.' }
     }
   },
   EINTEGRATION: {
@@ -436,7 +436,11 @@ const API_ERRORS = {
   },
   QUOTA: {
     status: 429,
-    body: { status: 'fail', code: 'ERATE', message: 'Too many requests.' }
+    body: {
+      status: 'fail',
+      code: 'ERATE',
+      message: 'Your daily rate limit has been reached. Upgrade to a PRO plan.'
+    }
   }
 }
 

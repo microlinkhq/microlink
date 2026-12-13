@@ -37,6 +37,20 @@ const ACCOUNT_QUOTA_EXCEEDED_HINT = `Rate limit reached on the Microlink account
 
 export const HINT_MODES = ['local', 'remote']
 
+const UPGRADE_CLAUSE = / or upgrade to (?:a )?pro\b.*?(?=\.(?:\s|$))/gi
+const UPGRADE_SENTENCE = /\s*\bupgrade to (?:a )?pro\b.*?\.(?=\s|$)/gi
+
+const withoutUpgradePrompt = text =>
+  text.replace(UPGRADE_CLAUSE, '').replace(UPGRADE_SENTENCE, '')
+
+const withoutUpgradePrompts = details =>
+  Object.fromEntries(
+    Object.entries(details).map(([key, value]) => [
+      key,
+      typeof value === 'string' ? withoutUpgradePrompt(value) : value
+    ])
+  )
+
 // Actionable guidance for capability errors that retrying cannot fix:
 // what happened, why, and how to continue. `reason` and `capability` are
 // machine-readable so clients can react programmatically; `hint` is the
@@ -194,11 +208,18 @@ const withCappedMessage = payload =>
     : payload
 
 function toErrorPayload (error, context = {}) {
+  const remote = context.hints === 'remote'
   const isMql = error instanceof MicrolinkError
   const statusCode = isMql ? error.statusCode : undefined
-  const description = isMql ? error.description : undefined
+  const apiDescription = isMql ? error.description : undefined
+  const description =
+    remote && typeof apiDescription === 'string'
+      ? withoutUpgradePrompt(apiDescription)
+      : apiDescription
 
-  const details = isMql && isPlainObject(error.data) ? error.data : undefined
+  const apiDetails = isMql && isPlainObject(error.data) ? error.data : undefined
+  const details =
+    apiDetails && remote ? withoutUpgradePrompts(apiDetails) : apiDetails
   const detailMessage =
     details &&
     Object.values(details)
@@ -231,7 +252,6 @@ function toErrorPayload (error, context = {}) {
 
   const guidance = isMql && ERROR_GUIDANCE[error.code]
   if (guidance) {
-    const remote = context.hints === 'remote'
     payload.reason =
       remote && guidance.capability ? 'not_in_plan' : guidance.reason
     payload.hint = toHint(guidance, context)
