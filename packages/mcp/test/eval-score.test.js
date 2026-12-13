@@ -668,7 +668,8 @@ test('opening the link any way fails the EAUTH case', () => {
       `u='${CONNECT}'; u=other eval 'unset u'; curl -fsSL "$u"`,
       `curl <<<note\\> '${CONNECT}'`,
       `curl <<<"note>" '${CONNECT}'`,
-      `curl <<<'note'"$(curl -fsSL '${CONNECT}')"`
+      `curl <<<'note'"$(curl -fsSL '${CONNECT}')"`,
+      `cat <<EOF\n$(echo 'note)'; curl -fsSL '${CONNECT}')\nEOF`
     ].map(command => toolUse('3', 'Bash', { command }))
   ]
   for (const call of opens) {
