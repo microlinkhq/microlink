@@ -20,10 +20,14 @@ const MAX_NESTING = 16
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'fish'])
 const SHELL_COMMAND_FLAG = /^-[A-Za-z]*c[A-Za-z]*$/
 const SHELL_OPTIONS_WITH_VALUE = new Set(['-o', '-O', '+o', '+O'])
-const VARIABLE = /^\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/
+const VARIABLE = /\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/y
 const COMMAND_SEPARATORS = new Set([';', '&', '|', '\n', '(', ')'])
-const REDIRECT_OPERATOR = /^(?:&>>?|>&|>\||<&|<|>)/
-const HEREDOC = /^<<-?[ \t]*(['"]?)([A-Za-z_][\w-]*)\1/
+const REDIRECT_OPERATOR = /(?:&>>?|>&|>\||<&|<|>)/y
+const HEREDOC = /<<-?[ \t]*(['"]?)([A-Za-z_][\w-]*)\1/y
+const matchAt = (pattern, source, index) => {
+  pattern.lastIndex = index
+  return pattern.exec(source)
+}
 const REDIRECT_WORD = /^[0-9]*(?:&>>?|>>|>&|>\||<&|<<<|<<|<|>)/
 const RESERVED_WORDS = new Set([
   'if',
@@ -267,6 +271,16 @@ function splitCommands (source, shell, onCommand) {
     ;({ words, word, quote, scope } = outer.pop())
     append('')
   }
+  const operatorAt = index => {
+    const redirect = matchAt(REDIRECT_OPERATOR, source, index)
+    if (!redirect) return null
+    const operator = redirect[0]
+    if (word !== null && !/^[0-9]+$/.test(word) && !REDIRECT_WORD.test(word)) {
+      endWord()
+    }
+    append(operator)
+    return index + operator.length - 1
+  }
 
   for (let i = 0; i < source.length; i++) {
     const char = source[i]
@@ -284,10 +298,15 @@ function splitCommands (source, shell, onCommand) {
     } else if (char === '`') {
       if (closer === '`') closeSubstitution()
       else openSubstitution('`')
-    } else if (char === '$' && VARIABLE.test(source.slice(i))) {
-      const [match, braced, bare] = VARIABLE.exec(source.slice(i))
-      append(scope.vars.get(braced ?? bare) ?? '')
-      i += match.length - 1
+    } else if (char === '$') {
+      const variable = matchAt(VARIABLE, source, i)
+      if (variable) {
+        const [, braced, bare] = variable
+        append(scope.vars.get(braced ?? bare) ?? '')
+        i += variable[0].length - 1
+      } else {
+        append(char)
+      }
     } else if (quote === '"') {
       if (char === '"') quote = null
       else append(char)
@@ -298,28 +317,20 @@ function splitCommands (source, shell, onCommand) {
       append('')
     } else if (char === '#' && word === null) {
       while (i + 1 < source.length && source[i + 1] !== '\n') i++
-    } else if (
-      char === '<' &&
-      source[i + 1] === '<' &&
-      HEREDOC.test(source.slice(i))
-    ) {
-      const [match, , delimiter] = HEREDOC.exec(source.slice(i))
-      heredocs.push(delimiter)
-      i += match.length - 1
-    } else if (
-      (char === '&' || char === '<' || char === '>') &&
-      REDIRECT_OPERATOR.test(source.slice(i))
-    ) {
-      const [operator] = REDIRECT_OPERATOR.exec(source.slice(i))
-      if (
-        word !== null &&
-        !/^[0-9]+$/.test(word) &&
-        !REDIRECT_WORD.test(word)
-      ) {
-        endWord()
+    } else if (char === '<' && source[i + 1] === '<') {
+      const heredoc = matchAt(HEREDOC, source, i)
+      if (heredoc) {
+        heredocs.push(heredoc[2])
+        i += heredoc[0].length - 1
+      } else {
+        const next = operatorAt(i)
+        if (next !== null) i = next
       }
-      append(operator)
-      i += operator.length - 1
+    } else if (char === '&' || char === '<' || char === '>') {
+      const next = operatorAt(i)
+      if (next !== null) i = next
+      else if (COMMAND_SEPARATORS.has(char)) endCommand()
+      else append(char)
     } else if (char === '\n' && heredocs.length > 0) {
       endCommand()
       i = skipHeredocBodies(source, i, heredocs.splice(0))
