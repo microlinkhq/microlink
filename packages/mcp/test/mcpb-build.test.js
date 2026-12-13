@@ -43,6 +43,15 @@ const commandEnv = (binDir, log) => ({
   LOG: log
 })
 
+const stubBin = async (t, prefix) => {
+  const binDir = await mkdtemp(join(tmpdir(), prefix))
+  t.after(() => rm(binDir, { recursive: true, force: true }))
+  await writeFile(join(binDir, 'pnpm'), STUB, { mode: 0o755 })
+  const log = join(binDir, 'commands.log')
+  await writeFile(log, '')
+  return { log, env: commandEnv(binDir, log) }
+}
+
 test('a workspace cycle is packed once', () => {
   const packages = new Map([
     ['a', { dependencies: { b: 'workspace:*' } }],
@@ -53,17 +62,13 @@ test('a workspace cycle is packed once', () => {
 })
 
 test('node mcpb/build.js packs this package and each workspace dependency once', async t => {
-  const cwd = await mkdtemp(join(tmpdir(), 'mcpb-build-'))
-  t.after(() => rm(cwd, { recursive: true, force: true }))
-  await writeFile(join(cwd, 'pnpm'), STUB, { mode: 0o755 })
-  const log = join(cwd, 'commands.log')
-  await writeFile(log, '')
+  const { log, env } = await stubBin(t, 'mcpb-build-')
 
   const { status } = spawnSync(process.execPath, [BUILD_SCRIPT], {
     cwd: PACKAGE_DIR,
     encoding: 'utf8',
     timeout: 30_000,
-    env: commandEnv(cwd, log)
+    env
   })
   const commands = (await readFile(log, 'utf8')).split('\n').filter(Boolean)
   const packed = commands
@@ -80,11 +85,7 @@ test('node mcpb/build.js packs this package and each workspace dependency once',
 })
 
 test('importing the builder does not pack a bundle', async t => {
-  const cwd = await mkdtemp(join(tmpdir(), 'mcpb-import-'))
-  t.after(() => rm(cwd, { recursive: true, force: true }))
-  await writeFile(join(cwd, 'pnpm'), STUB, { mode: 0o755 })
-  const log = join(cwd, 'commands.log')
-  await writeFile(log, '')
+  const { log, env } = await stubBin(t, 'mcpb-import-')
 
   const { status, stderr } = spawnSync(
     process.execPath,
@@ -97,7 +98,7 @@ test('importing the builder does not pack a bundle', async t => {
       cwd: PACKAGE_DIR,
       encoding: 'utf8',
       timeout: 15_000,
-      env: commandEnv(cwd, log)
+      env
     }
   )
 

@@ -42,7 +42,7 @@ const bundledFiles = (
   )
 
 const connect = async (t, userConfig) => {
-  const { args, env } = resolveDesktopLaunch({
+  const { args, env } = await resolveDesktopLaunch({
     manifest,
     extensionPath,
     userConfig

@@ -78,13 +78,13 @@ test('the entry point is the published bin, launched with the bundled node', asy
   await access(new URL(`../${bin}`, import.meta.url))
 })
 
-test('the API key is an optional secret that reaches the server as MICROLINK_API_KEY', () => {
+test('the API key is an optional secret that reaches the server as MICROLINK_API_KEY', async () => {
   const { api_key: apiKey } = manifest.user_config
   assert.equal(apiKey.type, 'string')
   assert.equal(apiKey.sensitive, true)
   assert.equal(apiKey.required, false)
 
-  const launch = resolveDesktopLaunch({
+  const launch = await resolveDesktopLaunch({
     manifest,
     extensionPath: EXTENSION_PATH,
     userConfig: { api_key: 'my-key' }
@@ -95,8 +95,8 @@ test('the API key is an optional secret that reaches the server as MICROLINK_API
   ])
 })
 
-test('an empty API key setting launches keyless instead of sending the placeholder as a key', () => {
-  const launch = resolveDesktopLaunch({
+test('an empty API key setting launches keyless instead of sending the placeholder as a key', async () => {
+  const launch = await resolveDesktopLaunch({
     manifest,
     extensionPath: EXTENSION_PATH
   })
