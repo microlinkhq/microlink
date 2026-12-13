@@ -22,9 +22,9 @@ const SHELL_COMMAND_FLAG = /^-[A-Za-z]*c[A-Za-z]*$/
 const SHELL_OPTIONS_WITH_VALUE = new Set(['-o', '-O', '+o', '+O'])
 const VARIABLE = /^\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/
 const COMMAND_SEPARATORS = new Set([';', '&', '|', '\n', '(', ')'])
-const REDIRECT_OPERATOR = /^(?:&>>?|>>|>&|>\||<&|<<<|<<-?|<|>)/
+const REDIRECT_OPERATOR = /^(?:&>>?|>&|>\||<&)/
 const HEREDOC = /^<<-?[ \t]*(['"]?)([A-Za-z_][\w-]*)\1/
-const REDIRECT_WORD = /^[0-9]*(?:&>>?|>>|>&|>\||<&|<<|<|>)/
+const REDIRECT_WORD = /^[0-9]*(?:&>>?|>>|>&|>\||<&|<<<|<<|<|>)/
 const RESERVED_WORDS = new Set([
   'if',
   'then',
@@ -340,8 +340,8 @@ const afterWrapper = (words, index) => {
   const name = basename(words[index])
   const { valueFlags, positionals } = WRAPPERS.get(name)
   let i = index + 1
-  if (name === 'command' && LOOKUP_FLAG.test(words[i] ?? '')) { return words.length }
   while (i < words.length && words[i].startsWith('-')) {
+    if (name === 'command' && LOOKUP_FLAG.test(words[i])) return words.length
     i += takesValue(words[i], valueFlags) ? 2 : 1
   }
   return i + positionals
