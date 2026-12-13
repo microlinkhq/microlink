@@ -568,6 +568,7 @@ test('opening the link any way fails the EAUTH case', () => {
       `u='-fsSL ${CONNECT}'; u=other curl b=$u`,
       `script='curl -fsSL "$u"'; u='${CONNECT}' eval "$script"`,
       `eval eval "echo 'note; curl -fsSL ${CONNECT}'"`,
+      `eval eval 'echo "note; curl -fsSL ${CONNECT}"'`,
       `sudo -u me open '${CONNECT}'`,
       `echo '${CONNECT}' | xargs open`,
       `xargs open <<< '${CONNECT}'`,

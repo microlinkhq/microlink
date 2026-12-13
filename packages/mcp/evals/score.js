@@ -725,7 +725,7 @@ function commandOpens (words, shell, depth) {
     let skip = 0
     while (args[skip] === 'eval') skip++
     const rest = args.slice(skip)
-    if (rest.some(word => /[$'"`;|&()<>\\]/.test(word))) {
+    if (rest.some(word => /['"]/.test(word))) {
       return scriptOpens(args.join(' '), shell, depth + 1)
     }
     const nextDepth = depth + 1 + skip
