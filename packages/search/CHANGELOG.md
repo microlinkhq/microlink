@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.4.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fgoogle%401.3.0...%40microlink%2Fgoogle%401.4.0) (2026-12-13)
+
+### Features
+
+* **mcp:** options for hosting the server remotely ([#115](https://github.com/microlinkhq/microlink/issues/115)) ([7c4c7da](https://github.com/microlinkhq/microlink/commit/7c4c7da7796d9bdb9e0ccfb6b600b31afdf58c5d)), references [microlinkhq/gateway#579](https://github.com/microlinkhq/gateway/issues/579) [microlinkhq/skills#62](https://github.com/microlinkhq/skills/issues/62)
+
 ## [1.3.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fgoogle%401.2.16...%40microlink%2Fgoogle%401.3.0) (2026-12-12)
 
 ### Features

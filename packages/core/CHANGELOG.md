@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.10.0](https://github.com/microlinkhq/microlink/compare/microlink.io%401.9.0...microlink.io%401.10.0) (2026-12-13)
+
+### Features
+
+* **mcp:** options for hosting the server remotely ([#115](https://github.com/microlinkhq/microlink/issues/115)) ([7c4c7da](https://github.com/microlinkhq/microlink/commit/7c4c7da7796d9bdb9e0ccfb6b600b31afdf58c5d)), references [microlinkhq/gateway#579](https://github.com/microlinkhq/gateway/issues/579) [microlinkhq/skills#62](https://github.com/microlinkhq/skills/issues/62)
+
 ## [1.9.0](https://github.com/microlinkhq/microlink/compare/microlink.io%401.8.1...microlink.io%401.9.0) (2026-12-12)
 
 ### Features
