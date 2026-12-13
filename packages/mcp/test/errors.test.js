@@ -468,7 +468,15 @@ const API_UPGRADE_MESSAGES = {
   'Wait for one to finish or upgrade to a PRO plan. Retry in a second.':
     'Wait for one to finish. Retry in a second.',
   'The animated screenshot did not finish within the 30s free plan limit. Upgrade to a plan.':
-    'The animated screenshot did not finish within the 30s free plan limit.'
+    'The animated screenshot did not finish within the 30s free plan limit.',
+  'Your daily rate limit has been reached. Upgrade to a PRO plan!':
+    'Your daily rate limit has been reached.',
+  'Your daily rate limit has been reached. Upgrade to a PRO plan! It resets at midnight UTC.':
+    'Your daily rate limit has been reached. It resets at midnight UTC.',
+  'Your daily rate limit has been reached. Upgrade to a PRO plan':
+    'Your daily rate limit has been reached.',
+  'Wait for one to finish or upgrade to a PRO plan? Retry in a second.':
+    'Wait for one to finish? Retry in a second.'
 }
 
 const errorPayload = (body, context) =>
@@ -516,6 +524,20 @@ test('remote errors keep a sentence about an upgrade that is not a plan', () => 
 test('a remote error keeps a message the API sends as an object', () => {
   const message = { cause: 'Upgrade to a PRO plan.' }
   assert.deepEqual(remoteMessageOf(message), message)
+})
+
+const SCRUB_BUDGET_MS = 250
+
+test('a long remote error with no sentence end is scrubbed in linear time', () => {
+  for (const message of [
+    ' or upgrade to pro'.repeat(8000),
+    ' Upgrade to pro'.repeat(10000),
+    `${' '.repeat(150_000)}x`
+  ]) {
+    const started = performance.now()
+    remoteMessageOf(message)
+    assert.ok(performance.now() - started < SCRUB_BUDGET_MS)
+  }
 })
 
 test('local errors keep the upgrade prompt the API sends', () => {
