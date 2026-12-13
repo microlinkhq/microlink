@@ -167,10 +167,7 @@ function withoutStrings (details) {
   return kept.length > 0 ? Object.fromEntries(kept) : undefined
 }
 
-const capMessage = message =>
-  message.length > MAX_MESSAGE_LENGTH
-    ? `${cutToLength(message, MAX_MESSAGE_LENGTH)}…`
-    : message
+const capMessage = message => `${cutToLength(message, MAX_MESSAGE_LENGTH)}…`
 
 const withCappedMessage = payload =>
   typeof payload.message === 'string' &&

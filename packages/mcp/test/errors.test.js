@@ -205,6 +205,40 @@ test('a data string too long for the message stays whole in details', () => {
   assert.deepEqual(error.details, { function: output })
 })
 
+test('a data string of exactly 1,000 characters becomes the message', () => {
+  const output = 'x'.repeat(1_000)
+  const error = JSON.parse(
+    asErrorResult(
+      apiError({
+        status: 'fail',
+        code: 'EFAILED',
+        message: 'The request has been not processed. See the errors above.',
+        data: { function: output, line: 3 }
+      })
+    ).content[0].text
+  )
+
+  assert.equal(error.message, output)
+  assert.deepEqual(error.details, { line: 3 })
+})
+
+test('a data string of 1,001 characters stays in details', () => {
+  const output = 'x'.repeat(1_001)
+  const error = JSON.parse(
+    asErrorResult(
+      apiError({
+        status: 'fail',
+        code: 'EFAILED',
+        message: 'The request has been not processed. See the errors above.',
+        data: { function: output, line: 3 }
+      })
+    ).content[0].text
+  )
+
+  assert.match(error.message, /^The request has been not processed/)
+  assert.deepEqual(error.details, { function: output, line: 3 })
+})
+
 test('non-Error thrown values fall back to String(error)', () => {
   const result = asErrorResult('plain failure')
 

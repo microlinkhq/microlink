@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
+import { z } from 'zod'
+
 import { asToolResult } from '../src/microlink-client.js'
 import { outputSchemas } from '../src/output-schemas.js'
 import {
@@ -266,4 +268,13 @@ test('error payloads keep hint, reason and code ahead of message and details', (
     'details'
   ])
   assert.ok(toResultText(fitted).length <= MAX_TEXT_RESULT_LENGTH)
+})
+
+test('a cut that no longer matches the output schema is refused', () => {
+  const schema = z.string().min(MAX_TEXT_RESULT_LENGTH)
+  const value = 'x'.repeat(MAX_TEXT_RESULT_LENGTH + 10_000)
+  const result = asToolResult(value, schema)
+
+  assert.equal(result.isError, true)
+  assert.equal(JSON.parse(result.content[0].text).reason, 'result_too_large')
 })

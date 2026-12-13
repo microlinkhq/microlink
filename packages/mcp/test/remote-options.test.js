@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { rmSync } from 'node:fs'
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
@@ -8,6 +9,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { createMicrolinkServer, REMOTE_INSTRUCTIONS } from '../src/index.js'
 import { USER_AGENT } from '../src/usage.js'
 import { asErrorResult, MicrolinkError } from '../src/microlink-client.js'
+import { configFile, writeSavedApiKey } from './saved-config.js'
 
 const REMOTE_EXCLUDED_TOOLS = [
   'microlink_login',
@@ -287,6 +289,16 @@ test('apiKeyArgument: false refuses an apiKey argument and keeps other checks', 
   })
   assert.equal(tocWithChunk.isError, true)
   assert.match(tocWithChunk.content[0].text, /toc/)
+
+  const badOverlap = await client.callTool({
+    name: 'microlink_markdown',
+    arguments: {
+      url: 'https://example.com',
+      chunk: { tokens: 256, overlap: 129 }
+    }
+  })
+  assert.equal(badOverlap.isError, true)
+  assert.match(badOverlap.content[0].text, /overlap/)
 })
 
 test('headerApiKey: false keeps the MCP Authorization token away from the API', async t => {
@@ -495,6 +507,7 @@ test('a misspelled or mistyped option throws instead of keeping the default', ()
     [{ fetch: 'https://example.com' }, /fetch/],
     [{ agent: 42 }, /agent/],
     [{ exclude: 'microlink_login' }, /exclude/],
+    [{ exclude: [1] }, /Invalid `exclude` option/],
     [{ name: 123 }, /name/],
     [{ version: null }, /version/],
     [{ instructions: 5 }, /instructions/]
@@ -881,14 +894,20 @@ test('a large error payload never cuts the hint, reason or code', async t => {
 })
 
 test('an error message is capped at 1,000 characters on every path', () => {
-  const message = 'x'.repeat(5_000)
-  for (const error of [
+  const paths = message => [
     { message },
     Object.assign(new Error('boom'), { payload: { message } }),
     new Error(message)
-  ]) {
+  ]
+  for (const error of paths('x'.repeat(1_000))) {
     const fitted = JSON.parse(asErrorResult(error).content[0].text)
-    assert.equal(fitted.message, `${'x'.repeat(1_000)}…`)
+    assert.equal(fitted.message, 'x'.repeat(1_000))
+  }
+  for (const length of [1_001, 5_000]) {
+    for (const error of paths('x'.repeat(length))) {
+      const fitted = JSON.parse(asErrorResult(error).content[0].text)
+      assert.equal(fitted.message, `${'x'.repeat(1_000)}…`)
+    }
   }
 })
 
@@ -976,6 +995,45 @@ test('fetch also sends the microlink_docs and microlink_list_plans requests', as
   assert.deepEqual(plans.structuredContent.data, { plans: [] })
   assert.ok(requests.some(url => url.includes('screenshot')))
   assert.ok(requests.some(url => url.includes('/api/v1/plans')))
+})
+
+test('by default the headers argument still sends x-api-key and authorization', async t => {
+  forbidGlobalFetch(t)
+  const { requests, fetch } = recordingFetch()
+  const client = await connect(t, { fetch })
+
+  const result = await client.callTool({
+    name: 'microlink_metadata',
+    arguments: {
+      url: 'https://example.com',
+      headers: {
+        'x-api-key': 'key-secret',
+        authorization: 'Bearer auth-secret'
+      }
+    }
+  })
+
+  assert.equal(result.isError, false)
+  const [request] = requests
+  assert.equal(request.headers.get('x-api-key'), 'key-secret')
+  assert.equal(request.headers.get('authorization'), 'Bearer auth-secret')
+})
+
+test('headerApiKey: false never falls back to a saved login', async t => {
+  forbidGlobalFetch(t)
+  writeSavedApiKey('saved-login-key')
+  t.after(() => rmSync(configFile(), { force: true }))
+  const { requests, fetch } = recordingFetch()
+  const client = await connect(t, { fetch, headerApiKey: false })
+
+  await client.callTool({
+    name: 'microlink_metadata',
+    arguments: { url: 'https://example.com' }
+  })
+
+  assert.equal(requests[0].headers.get('x-api-key'), null)
+  assert.ok(!allHeaderValues(requests[0]).includes('saved-login-key'))
+  assert.equal(new URL(requests[0].url).origin, 'https://api.microlink.io')
 })
 
 test('headerApiKey: false never falls back to MICROLINK_API_KEY', async t => {
