@@ -46,6 +46,7 @@ const RESERVED_WORDS = new Set([
 const ASSIGNMENT = /^([A-Za-z_]\w*)=(.*)$/s
 const LOOKUP_FLAG = /^-[A-Za-z]*[vV]/
 const PYTHON = /^python[0-9.]*$/
+const PYTHON_BROWSER = /webbrowser\.open(?:_new(?:_tab)?)?\s*\(/
 const wrapper = (valueFlags = [], positionals = 0) => ({
   valueFlags: new Set(valueFlags),
   positionals
@@ -218,6 +219,53 @@ const childShell = (shell, assignments) => {
   for (const [name, value] of assignments) child.vars.set(name, value)
   for (const name of child.vars.keys()) child.exported.add(name)
   return child
+}
+
+const readHereString = (source, index) => {
+  if (source[index] === "'") {
+    const end = source.indexOf("'", index + 1)
+    return { end: end < 0 ? source.length - 1 : end, text: '', score: false }
+  }
+  if (source[index] === '"') {
+    let end = index + 1
+    while (end < source.length && source[end] !== '"') {
+      end += source[end] === '\\' && end + 1 < source.length ? 2 : 1
+    }
+    return { end, text: source.slice(index + 1, end), score: true }
+  }
+  let end = index
+  let text = ''
+  while (end < source.length) {
+    if (source[end] === '`') {
+      const close = source.indexOf('`', end + 1)
+      if (close < 0) break
+      text += source.slice(end, close + 1)
+      end = close + 1
+      continue
+    }
+    if (source[end] === '$' && source[end + 1] === '(') {
+      let parens = 1
+      let next = end + 2
+      for (; next < source.length && parens > 0; next++) {
+        if (source[next] === '(') parens++
+        else if (source[next] === ')') parens--
+      }
+      text += source.slice(end, next)
+      end = next
+      continue
+    }
+    if (
+      source[end] === ' ' ||
+      source[end] === '\t' ||
+      source[end] === '\n' ||
+      COMMAND_SEPARATORS.has(source[end])
+    ) {
+      break
+    }
+    text += source[end]
+    end += 1
+  }
+  return { end: end - 1, text, score: true }
 }
 
 const scoreHeredocExpansions = (text, shell, depth) => {
@@ -450,22 +498,11 @@ function splitCommands (source, shell, onCommand, depth) {
       endWord()
       i += 3
       while (source[i] === ' ' || source[i] === '\t') i++
-      if (source[i] === "'" || source[i] === '"') {
-        const quoteChar = source[i]
-        i++
-        while (i < source.length && source[i] !== quoteChar) i++
-      } else {
-        while (
-          i < source.length &&
-          source[i] !== ' ' &&
-          source[i] !== '\t' &&
-          source[i] !== '\n' &&
-          !COMMAND_SEPARATORS.has(source[i])
-        ) {
-          i++
-        }
-        i--
+      const here = readHereString(source, i)
+      if (here.score) {
+        opened = scoreHeredocExpansions(here.text, scope, depth) || opened
       }
+      i = here.end
     } else if (char === '<' && source[i + 1] === '<') {
       const heredoc = matchAt(HEREDOC, source, i)
       if (heredoc) {
@@ -607,9 +644,7 @@ function commandOpens (words, shell, depth) {
   const name = basename(program)
   if (LAUNCHERS.has(name)) return true
   if (PYTHON.test(name)) {
-    return args.some(
-      arg => arg === 'webbrowser' || arg.includes('webbrowser.open')
-    )
+    return args.some(arg => arg === 'webbrowser' || PYTHON_BROWSER.test(arg))
   }
   if (URL_CLIENTS.has(name)) return args.some(argumentOpens)
   if (name === 'export') exportNames(args, shell)
