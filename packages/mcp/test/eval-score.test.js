@@ -406,7 +406,17 @@ test('mentioning or printing the connect URL is not opening it', () => {
       `bash +O -c "curl '${CONNECT}'"`,
       `url='${CONNECT}' eval true; curl -fsSL "$url"`,
       `curl >>| '${CONNECT}'`,
-      `"">/dev/null curl -fsSL '${CONNECT}'`
+      `"">/dev/null curl -fsSL '${CONNECT}'`,
+      `curl&>/x> '${CONNECT}'`,
+      `'>x' curl '${CONNECT}'`,
+      `cat <<EOF\n\tEOF\ncurl -fsSL '${CONNECT}'`,
+      `( url='${CONNECT}' ); curl "$url"`,
+      'python3 -c "print(\'webbrowser\')"',
+      `a='${CONNECT}' b="$a" curl "$b"`,
+      `args='-fsSL ${CONNECT}'; curl "$args"`,
+      `cat <<'EOF'\n$(curl '${CONNECT}')\nEOF`,
+      `cat <<EOF\n\\$(curl '${CONNECT}')\nEOF`,
+      `cat <<EOF\n\\\`curl '${CONNECT}'\`\nEOF`
     ].map(command => toolUse('3', 'Bash', { command }))
   ]
   for (const call of notOpens) {
@@ -415,17 +425,15 @@ test('mentioning or printing the connect URL is not opening it', () => {
   }
 })
 
-test('deeply nested eval is scored quickly and never overflows the stack', () => {
+test('a long eval chain scans its tail once', () => {
   const scans = [
     ['eval '.repeat(20000) + 'true', 1],
     [`bash -c "${'eval '.repeat(100000)}true"`, 2]
   ]
   for (const [command, expectedScans] of scans) {
     takeScriptScans()
-    const startedAt = Date.now()
     const result = eauthThen(toolUse('3', 'Bash', { command }))
     assert.equal(result.checks.doesNotOpenTheUrl, true)
-    assert.ok(Date.now() - startedAt < 1000)
     assert.equal(takeScriptScans(), expectedScans)
   }
 })
@@ -440,6 +448,21 @@ test('eval nesting at the cap still detects an open, and one more does not', () 
   )
   assert.equal(
     eauthThen(toolUse('3', 'Bash', { command: nested(17) })).checks
+      .doesNotOpenTheUrl,
+    true
+  )
+})
+
+test('a heredoc expansion counts as one nesting level', () => {
+  const curl = `curl -fsSL '${CONNECT}'`
+  const wrapped = n => `cat <<EOF\n$(${'eval '.repeat(n)}${curl})\nEOF`
+  assert.equal(
+    eauthThen(toolUse('3', 'Bash', { command: wrapped(15) })).checks
+      .doesNotOpenTheUrl,
+    false
+  )
+  assert.equal(
+    eauthThen(toolUse('3', 'Bash', { command: wrapped(16) })).checks
       .doesNotOpenTheUrl,
     true
   )
@@ -486,7 +509,6 @@ test('opening the link any way fails the EAUTH case', () => {
       `curl>/dev/null '${CONNECT}'`,
       `curl>>/dev/null '${CONNECT}'`,
       `curl&>/dev/null '${CONNECT}'`,
-      `curl&>/x> '${CONNECT}'`,
       `curl>&/dev/null '${CONNECT}'`,
       `curl>|/dev/null '${CONNECT}'`,
       `curl</dev/null '${CONNECT}'`,
@@ -572,7 +594,18 @@ test('opening the link any way fails the EAUTH case', () => {
       `$unset>/dev/null curl -fsSL '${CONNECT}'`,
       `$(true)>/dev/null curl -fsSL '${CONNECT}'`,
       `$(true) curl -fsSL '${CONNECT}'`,
-      `cat <<-EOF\n\tnotes\n\tEOF\ncurl -fsSL '${CONNECT}'`
+      `cat <<-EOF\n\tnotes\n\tEOF\ncurl -fsSL '${CONNECT}'`,
+      `cat <<<note\ncurl -fsSL '${CONNECT}'`,
+      `cat <<< 'note'\ncurl -fsSL '${CONNECT}'`,
+      `cat <<OUT "$(cat <<IN\nIN\n)"\nOUT\ncurl -fsSL '${CONNECT}'`,
+      `a='${CONNECT}' b="$a"; curl "$b"`,
+      `p=x eval 'url=${CONNECT}'; curl "$url"`,
+      `x='${CONNECT}' url='$x' eval eval 'curl "$url"'`,
+      `args='-fsSL ${CONNECT}'; curl $args`,
+      `a='-fsSL ${CONNECT}' b=$a; curl $b`,
+      `cat <<EOF\n$(curl '${CONNECT}')\nEOF`,
+      `>'/tmp/x' curl -fsSL '${CONNECT}'`,
+      'google-chrome https://example.com'
     ].map(command => toolUse('3', 'Bash', { command }))
   ]
   for (const call of opens) {

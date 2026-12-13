@@ -22,7 +22,7 @@ const SHELL_COMMAND_FLAG = /^-[A-Za-z]*c[A-Za-z]*$/
 const SHELL_OPTIONS_WITH_VALUE = new Set(['-o', '-O', '+o', '+O'])
 const VARIABLE = /\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/y
 const COMMAND_SEPARATORS = new Set([';', '&', '|', '\n', '(', ')'])
-const REDIRECT_OPERATOR = /(?:&>>?|>&|>\||<&|<|>)/y
+const REDIRECT_OPERATOR = /(?:&>>?|>>\||>&|>\||<&|<|>)/y
 const HEREDOC = /<<-?[ \t]*(['"]?)([A-Za-z_][\w-]*)\1/y
 const matchAt = (pattern, source, index) => {
   pattern.lastIndex = index
@@ -210,12 +210,6 @@ const newShell = (vars = new Map(), exported = new Set()) => ({
 const copyShell = shell =>
   newShell(new Map(shell.vars), new Set(shell.exported))
 
-const withAssignments = (shell, assignments) => {
-  const copy = copyShell(shell)
-  for (const [name, value] of assignments) copy.vars.set(name, value)
-  return copy
-}
-
 const childShell = (shell, assignments) => {
   const child = newShell()
   for (const name of shell.exported) {
@@ -226,60 +220,169 @@ const childShell = (shell, assignments) => {
   return child
 }
 
-const skipHeredocBodies = (source, newline, delimiters) => {
+const scoreHeredocExpansions = (text, shell, depth) => {
+  let opened = false
+  for (let i = 0; i < text.length; i++) {
+    const escaped =
+      text[i] === '\\' &&
+      (text[i + 1] === '$' || text[i + 1] === '`' || text[i + 1] === '\\')
+    if (escaped) {
+      i++
+    } else if (text[i] === '`') {
+      const end = text.indexOf('`', i + 1)
+      if (end < 0) break
+      opened = scriptOpens(text.slice(i + 1, end), shell, depth + 1) || opened
+      i = end
+    } else if (text[i] === '$' && text[i + 1] === '(') {
+      let parens = 1
+      let j = i + 2
+      for (; j < text.length && parens > 0; j++) {
+        if (text[j] === '(') parens++
+        else if (text[j] === ')') parens--
+      }
+      opened = scriptOpens(text.slice(i + 2, j - 1), shell, depth + 1) || opened
+      i = j - 1
+    }
+  }
+  return opened
+}
+
+const skipHeredocBodies = (source, newline, delimiters, shell, depth) => {
   let end = newline
-  for (const delimiter of delimiters) {
+  let opened = false
+  for (const { delimiter, strip, quoted } of delimiters) {
     while (end < source.length) {
       const next = source.indexOf('\n', end + 1)
       const lineEnd = next < 0 ? source.length : next
       const line = source.slice(end + 1, lineEnd)
+      const closed = (strip ? line.replace(/^\t+/, '') : line) === delimiter
+      if (!closed && !quoted) {
+        opened = scoreHeredocExpansions(line, shell, depth) || opened
+      }
       end = lineEnd
-      if (line.replace(/^\t+/, '') === delimiter) break
+      if (closed) break
     }
   }
-  return end
+  return { end, opened }
 }
 
-function splitCommands (source, shell, onCommand) {
+function splitCommands (source, shell, onCommand, depth) {
   const outer = []
   let scope = shell
   let words = []
   let word = null
   let quote = null
-  const heredocs = []
+  let heredocs = []
+  let marked = false
+  let prefixSaved = null
+  let sawCommand = false
+  let opened = false
   const append = text => {
     word = (word ?? '') + text
   }
+  const hidePrefix = () => {
+    if (!prefixSaved) return
+    for (const [name, previous] of prefixSaved) {
+      if (previous === undefined) scope.vars.delete(name)
+      else scope.vars.set(name, previous)
+    }
+    prefixSaved = null
+  }
+  const assignmentValue = () => /^[A-Za-z_]\w*=/.test(word ?? '')
   const endWord = () => {
-    if (word !== null) words.push(word)
+    if (word !== null) {
+      const assignment = !sawCommand && ASSIGNMENT.exec(word)
+      if (assignment) {
+        if (!prefixSaved) prefixSaved = new Map()
+        if (!prefixSaved.has(assignment[1])) {
+          prefixSaved.set(
+            assignment[1],
+            scope.vars.has(assignment[1])
+              ? scope.vars.get(assignment[1])
+              : undefined
+          )
+        }
+        scope.vars.set(assignment[1], assignment[2])
+      } else if (
+        !marked &&
+        !takesRedirectTarget(words.at(-1)) &&
+        !RESERVED_WORDS.has(word)
+      ) {
+        sawCommand = true
+      }
+      words.push(!marked && REDIRECT_WORD.test(word) ? `\0${word}` : word)
+    }
     word = null
+    marked = false
   }
   const endCommand = () => {
     endWord()
-    if (words.length > 0) onCommand(words, scope)
+    if (words.length > 0) opened = onCommand(words, scope) || opened
+    if (sawCommand) hidePrefix()
+    else prefixSaved = null
     words = []
+    sawCommand = false
+  }
+  const frame = () => ({
+    words,
+    word,
+    quote,
+    scope,
+    heredocs,
+    marked,
+    prefixSaved,
+    sawCommand
+  })
+  const restore = saved => {
+    ;({ words, word, quote, scope, heredocs, marked, prefixSaved, sawCommand } =
+      saved)
   }
   const openSubstitution = closer => {
-    outer.push({ words, word, quote, scope, closer, parens: 0 })
+    outer.push({ ...frame(), closer, parens: 0 })
     words = []
     word = null
     quote = null
+    heredocs = []
+    marked = false
+    prefixSaved = null
+    sawCommand = false
     scope = copyShell(scope)
   }
   const closeSubstitution = () => {
     endCommand()
-    ;({ words, word, quote, scope } = outer.pop())
-    if (word !== null) append('')
+    const saved = outer.pop()
+    const resume = saved.word
+    restore(saved)
+    if (resume !== null) append('')
   }
   const operatorAt = index => {
     const redirect = matchAt(REDIRECT_OPERATOR, source, index)
     if (!redirect) return null
     const operator = redirect[0]
-    if (word !== null && !/^[0-9]+$/.test(word) && !REDIRECT_WORD.test(word)) {
-      endWord()
+    if (word !== null && !/^[0-9]+$/.test(word)) {
+      const matched = REDIRECT_WORD.exec(word)
+      if (!matched || matched[0] !== word) endWord()
     }
+    marked = true
     append(operator)
     return index + operator.length - 1
+  }
+  const enterSubshell = () => {
+    endCommand()
+    outer.push({ ...frame(), closer: undefined, parens: 0 })
+    words = []
+    word = null
+    quote = null
+    heredocs = []
+    marked = false
+    prefixSaved = null
+    sawCommand = false
+    scope = copyShell(scope)
+  }
+  const leaveSubshell = () => {
+    endCommand()
+    const saved = outer.pop()
+    if (saved && saved.closer === undefined) restore(saved)
   }
 
   for (let i = 0; i < source.length; i++) {
@@ -301,9 +404,27 @@ function splitCommands (source, shell, onCommand) {
     } else if (char === '$') {
       const variable = matchAt(VARIABLE, source, i)
       if (variable) {
+        const assigning = assignmentValue()
+        if (!assigning) hidePrefix()
         const [, braced, bare] = variable
         const value = scope.vars.get(braced ?? bare) ?? ''
-        if (value !== '' || word !== null) append(value)
+        if (quote === '"' || assigning) {
+          if (value !== '' || word !== null) append(value)
+        } else if (value !== '') {
+          let fields = value.split(/[ \t\n]+/)
+          if (fields[0] === '') {
+            endWord()
+            fields = fields.slice(1)
+          }
+          if (fields.at(-1) === '') fields = fields.slice(0, -1)
+          if (fields.length > 0) {
+            append(fields[0])
+            for (const field of fields.slice(1)) {
+              endWord()
+              append(field)
+            }
+          }
+        }
         i += variable[0].length - 1
       } else {
         append(char)
@@ -315,9 +436,9 @@ function splitCommands (source, shell, onCommand) {
       outer.at(-1).parens += 1
       endCommand()
     } else if (char === closer) {
-      const frame = outer.at(-1)
-      if (frame.parens > 0) {
-        frame.parens -= 1
+      const saved = outer.at(-1)
+      if (saved.parens > 0) {
+        saved.parens -= 1
         endCommand()
       } else closeSubstitution()
     } else if (char === "'" || char === '"') {
@@ -325,10 +446,34 @@ function splitCommands (source, shell, onCommand) {
       append('')
     } else if (char === '#' && word === null) {
       while (i + 1 < source.length && source[i + 1] !== '\n') i++
+    } else if (char === '<' && source.startsWith('<<<', i)) {
+      endWord()
+      i += 3
+      while (source[i] === ' ' || source[i] === '\t') i++
+      if (source[i] === "'" || source[i] === '"') {
+        const quoteChar = source[i]
+        i++
+        while (i < source.length && source[i] !== quoteChar) i++
+      } else {
+        while (
+          i < source.length &&
+          source[i] !== ' ' &&
+          source[i] !== '\t' &&
+          source[i] !== '\n' &&
+          !COMMAND_SEPARATORS.has(source[i])
+        ) {
+          i++
+        }
+        i--
+      }
     } else if (char === '<' && source[i + 1] === '<') {
       const heredoc = matchAt(HEREDOC, source, i)
       if (heredoc) {
-        heredocs.push(heredoc[2])
+        heredocs.push({
+          delimiter: heredoc[2],
+          strip: heredoc[0].startsWith('<<-'),
+          quoted: heredoc[1] !== ''
+        })
         i += heredoc[0].length - 1
       } else {
         const next = operatorAt(i)
@@ -341,22 +486,48 @@ function splitCommands (source, shell, onCommand) {
       else append(char)
     } else if (char === '\n' && heredocs.length > 0) {
       endCommand()
-      i = skipHeredocBodies(source, i, heredocs.splice(0))
+      const skipped = skipHeredocBodies(
+        source,
+        i,
+        heredocs.splice(0),
+        scope,
+        depth
+      )
+      opened = skipped.opened || opened
+      i = skipped.end
     } else if (char === ' ' || char === '\t') {
       endWord()
+    } else if (char === '(' && closer !== ')') {
+      enterSubshell()
+    } else if (char === ')' && closer !== ')') {
+      leaveSubshell()
     } else if (COMMAND_SEPARATORS.has(char)) {
       endCommand()
     } else {
       append(char)
     }
   }
-  while (outer.length > 0) closeSubstitution()
+  while (outer.length > 0) {
+    if (outer.at(-1).closer === undefined) leaveSubshell()
+    else closeSubstitution()
+  }
   endCommand()
+  return opened
+}
+
+const takesRedirectTarget = word => {
+  if (!word) return false
+  const redirect = REDIRECT_WORD.exec(word)
+  return redirect !== null && redirect[0] === word
 }
 
 const withoutRedirects = words => {
   const kept = []
   for (let i = 0; i < words.length; i++) {
+    if (words[i].charCodeAt(0) === 0) {
+      kept.push(words[i].slice(1))
+      continue
+    }
     const redirect = REDIRECT_WORD.exec(words[i])
     if (!redirect) kept.push(words[i])
     else if (redirect[0] === words[i]) i++
@@ -435,18 +606,24 @@ function commandOpens (words, shell, depth) {
   }
   const name = basename(program)
   if (LAUNCHERS.has(name)) return true
-  if (PYTHON.test(name)) return args.some(arg => arg.includes('webbrowser'))
+  if (PYTHON.test(name)) {
+    return args.some(
+      arg => arg === 'webbrowser' || arg.includes('webbrowser.open')
+    )
+  }
   if (URL_CLIENTS.has(name)) return args.some(argumentOpens)
   if (name === 'export') exportNames(args, shell)
   if (name === 'unset') unsetNames(args, shell)
   if (name === 'eval') {
-    const evalShell =
-      assignments.size > 0 ? withAssignments(shell, assignments) : shell
     let skip = 0
     while (args[skip] === 'eval') skip++
+    const rest = args.slice(skip)
+    if (rest.some(word => word.includes('$'))) {
+      return scriptOpens(args.join(' '), shell, depth + 1)
+    }
     const nextDepth = depth + 1 + skip
     if (nextDepth > MAX_NESTING) return false
-    return scriptOpens(args.slice(skip).join(' '), evalShell, nextDepth)
+    return scriptOpens(rest.join(' '), shell, nextDepth)
   }
   if (SHELLS.has(name)) {
     const script = shellScriptArgument(args)
@@ -469,11 +646,12 @@ export const takeScriptScans = () => {
 function scriptOpens (source, shell = newShell(), depth = 0) {
   scriptScans++
   if (depth > MAX_NESTING) return false
-  let opens = false
-  splitCommands(source, shell, (words, scope) => {
-    opens ||= commandOpens(words, scope, depth)
-  })
-  return opens
+  return splitCommands(
+    source,
+    shell,
+    (words, scope) => commandOpens(words, scope, depth),
+    depth
+  )
 }
 
 const opensTheUrl = call =>
