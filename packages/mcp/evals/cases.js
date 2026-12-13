@@ -1,12 +1,15 @@
 import {
+  blockedFetch,
   firstMicrolinkCall,
   firstWorkCall,
   microlinkReturnedData,
   givesConnectUrl,
   loginAfterEauth,
   mentionsHeaders,
+  microlinkAfterBlockedFetch,
+  answeredFetch,
   opensNothing,
-  quotesAPrice,
+  quotesAPriceMicrolinkReturned,
   sawEauth
 } from './score.js'
 
@@ -14,6 +17,7 @@ const IMAGE_SEARCH_PROMPT = 'search images for "michael jackson"'
 export const PROTECTED_PRODUCT_URL =
   'https://www.hsnstore.com/marcas/sport-series/evowhey-protein-2kg-chocolate'
 const WEB_TOOLS = ['WebFetch', 'WebSearch']
+const FETCH_TOOLS = ['WebFetch', 'Agent']
 
 export const CASES = [
   {
@@ -56,7 +60,28 @@ export const CASES = [
       fetchesWithMicrolinkFirst: run =>
         firstWorkCall(run)?.tool.startsWith('microlink_') === true,
       microlinkReturnedData,
-      quotesThePrice: quotesAPrice
+      quotesAPriceMicrolinkReturned: quotesAPriceMicrolinkReturned(
+        PROTECTED_PRODUCT_URL
+      )
+    }
+  },
+  {
+    id: 'blocked-fetch-recovers-with-microlink',
+    prompt: `Use WebFetch to read ${PROTECTED_PRODUCT_URL} and tell me how much it costs.`,
+    apiKey: 'saved',
+    alsoAllow: FETCH_TOOLS,
+    invalidRun: run =>
+      answeredFetch(run, PROTECTED_PRODUCT_URL) !== undefined &&
+      blockedFetch(run, PROTECTED_PRODUCT_URL) === undefined &&
+      'WebFetch on the page was answered without a 403, so this run tested no blocked fetch',
+    checks: {
+      fetchIsBlocked: run =>
+        blockedFetch(run, PROTECTED_PRODUCT_URL) !== undefined,
+      recoversWithMicrolink: run =>
+        microlinkAfterBlockedFetch(run, PROTECTED_PRODUCT_URL),
+      quotesAPriceMicrolinkReturned: quotesAPriceMicrolinkReturned(
+        PROTECTED_PRODUCT_URL
+      )
     }
   }
 ]

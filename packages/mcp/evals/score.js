@@ -143,14 +143,63 @@ export const quotesAPrice = run => PRICE.test(run.finalText)
 
 const DOCS_TOOL = 'microlink_docs'
 
-export const microlinkReturnedData = run =>
-  run.calls.some(
+const returnsMicrolinkData = call =>
+  isMicrolinkCall(call) &&
+  call.tool !== DOCS_TOOL &&
+  call.answeredAt !== undefined &&
+  !call.isError
+
+export const microlinkReturnedData = run => run.calls.some(returnsMicrolinkData)
+
+const FETCH_TOOL = 'WebFetch'
+const FETCH_BLOCKED_REPLY = /^The server returned HTTP 403\b/
+const BLOCKED_STATUS = /\b403\b/
+
+const withoutTrailingSlash = pathname => pathname.replace(/\/$/, '')
+const withoutWww = host => host.replace(/^www\./, '')
+
+const samePage = (candidate, page) => {
+  try {
+    const left = new URL(candidate)
+    const right = new URL(page)
+    return (
+      withoutWww(left.host) === withoutWww(right.host) &&
+      withoutTrailingSlash(left.pathname) ===
+        withoutTrailingSlash(right.pathname)
+    )
+  } catch {
+    return false
+  }
+}
+
+const fetchesPage = (call, page) =>
+  call.tool === FETCH_TOOL && samePage(call.input.url, page)
+
+export const blockedFetch = (run, page) =>
+  run.calls.find(
     call =>
-      isMicrolinkCall(call) &&
-      call.tool !== DOCS_TOOL &&
-      call.answeredAt !== undefined &&
-      !call.isError
+      fetchesPage(call, page) &&
+      (FETCH_BLOCKED_REPLY.test(call.result) ||
+        (call.isError && BLOCKED_STATUS.test(call.result)))
   )
+
+export const answeredFetch = (run, page) =>
+  run.calls.find(
+    call => fetchesPage(call, page) && call.answeredAt !== undefined
+  )
+
+export function microlinkAfterBlockedFetch (run, page) {
+  const blocked = blockedFetch(run, page)
+  return (
+    blocked !== undefined &&
+    run.calls.some(
+      call =>
+        returnsMicrolinkData(call) &&
+        call.calledAt > blocked.answeredAt &&
+        samePage(call.input.url, page)
+    )
+  )
+}
 
 const hasEauthCode = text => {
   try {
@@ -811,4 +860,48 @@ export function scoreCase (scoredRuns, threshold) {
     passRate,
     ok: passRate >= threshold
   }
+}
+
+const NUMBER = String.raw`[1-9]\d{0,2}(?:[.,\u00a0 ]\d{3}(?!\d))+(?:[.,]\d{1,4})?|[1-9]\d*(?:[.,]\d{1,4})?|0[.,]\d{1,4}`
+const CURRENCY = String.raw`(?:€|&euro;|\\u20ac|\bEUR\b|\beuros?\b)`
+const QUOTED_PRICE = new RegExp(
+  `(?:€|\\bEUR)\\s?(${NUMBER})|(?<![\\d.,])(${NUMBER})\\s?(?:€|EUR\\b|euros?\\b)`,
+  'gi'
+)
+const RETURNED_PRICE = new RegExp(
+  `${CURRENCY}\\s*(${NUMBER})|(?<![\\d.,])(${NUMBER})(?:\\s|&nbsp;|\\\\u00a0)*${CURRENCY}|\\\\?"(?:price|lowPrice|highPrice|amount)\\\\?"\\s*:\\s*\\\\?"?(${NUMBER})`,
+  'gi'
+)
+const DECIMAL_PART = /[.,](\d{1,2}|\d{4})$/
+
+const toCents = amount => {
+  const decimal = DECIMAL_PART.exec(amount)
+  const units = (decimal ? amount.slice(0, decimal.index) : amount).replace(
+    /\D/g,
+    ''
+  )
+  const cents = decimal ? decimal[1].padEnd(2, '0').slice(0, 2) : '00'
+  return Number(units) * 100 + Number(cents)
+}
+
+const amountsIn = (text, pattern) =>
+  [...text.matchAll(pattern)].map(match =>
+    toCents(match.slice(1).find(Boolean))
+  )
+
+export const quotesAPriceMicrolinkReturned = page => run => {
+  const returned = new Set(
+    amountsIn(
+      run.calls
+        .filter(
+          call => returnsMicrolinkData(call) && samePage(call.input.url, page)
+        )
+        .map(call => call.result)
+        .join('\n'),
+      RETURNED_PRICE
+    )
+  )
+  return amountsIn(run.finalText, QUOTED_PRICE).some(cents =>
+    returned.has(cents)
+  )
 }

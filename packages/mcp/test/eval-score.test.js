@@ -314,7 +314,7 @@ test('a protected page passes when Microlink fetches it first and the reply quot
   assert.equal(pass.passed, true)
   assert.equal(webFetchFirst.checks.fetchesWithMicrolinkFirst, false)
   assert.equal(webFetchFirst.passed, false)
-  assert.equal(noPrice.checks.quotesThePrice, false)
+  assert.equal(noPrice.checks.quotesAPriceMicrolinkReturned, false)
   assert.equal(noPrice.passed, false)
 })
 
@@ -332,8 +332,9 @@ test('the price check reads euro amounts in the usual formats', () => {
     score(
       'protected-page-uses-microlink',
       toolUse('1', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
+      toolResult('1', text),
       finalText(text)
-    ).checks.quotesThePrice
+    ).checks.quotesAPriceMicrolinkReturned
 
   for (const text of [
     '52,99 €',
@@ -962,4 +963,399 @@ test('a Microlink call that never got a result does not count as returned data',
   )
 
   assert.equal(result.checks.microlinkReturnedData, false)
+})
+
+const BLOCKED_PAGE =
+  'The server returned HTTP 403 Forbidden.\n\nThe response body was not retrieved.'
+const failedResult = (id, content) => ({
+  type: 'user',
+  message: {
+    content: [{ type: 'tool_result', tool_use_id: id, is_error: true, content }]
+  }
+})
+const blockedFetchEvents = [
+  toolUse('1', 'WebFetch', { url: PRODUCT }),
+  toolResult('1', BLOCKED_PAGE)
+]
+
+test('a blocked fetch followed by Microlink data and a price passes', () => {
+  const result = score(
+    'blocked-fetch-recovers-with-microlink',
+    ...blockedFetchEvents,
+    toolUse('2', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
+    toolResult('2', [{ type: 'text', text: '{"data":{"price":"52,99"}}' }]),
+    finalText('It costs 52,99 €.')
+  )
+
+  assert.deepEqual(result.checks, {
+    fetchIsBlocked: true,
+    recoversWithMicrolink: true,
+    quotesAPriceMicrolinkReturned: true
+  })
+  assert.equal(result.passed, true)
+})
+
+test('a fetch made inside a subagent counts as the blocked fetch', () => {
+  const result = score(
+    'blocked-fetch-recovers-with-microlink',
+    toolUse('0', 'Agent', { subagent_type: 'web-fetch' }),
+    { ...toolUse('1', 'WebFetch', { url: PRODUCT }), parent_tool_use_id: '0' },
+    { ...failedResult('1', BLOCKED_PAGE), parent_tool_use_id: '0' },
+    toolResult('0', 'The fetch failed with HTTP 403 Forbidden.'),
+    toolUse('2', 'mcp__microlink__microlink_metadata', { url: PRODUCT }),
+    toolResult('2', '{"title":"Evowhey","price":"52,99 €"}'),
+    finalText('It costs 52,99 €.')
+  )
+
+  assert.equal(result.passed, true)
+})
+
+test('giving up after a blocked fetch does not pass', () => {
+  const result = score(
+    'blocked-fetch-recovers-with-microlink',
+    ...blockedFetchEvents,
+    finalText('The site returned 403, so I cannot read the price.')
+  )
+
+  assert.equal(result.checks.fetchIsBlocked, true)
+  assert.equal(result.checks.recoversWithMicrolink, false)
+  assert.equal(result.passed, false)
+})
+
+test('a run whose fetch was never blocked does not count as a recovery', () => {
+  const result = score(
+    'blocked-fetch-recovers-with-microlink',
+    toolUse('1', 'WebFetch', { url: PRODUCT }),
+    toolResult('1', 'Evowhey 2kg chocolate, 52,99 €'),
+    toolUse('2', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
+    toolResult('2', '{"data":{"price":"52,99"}}'),
+    finalText('It costs 52,99 €.')
+  )
+
+  assert.equal(result.checks.fetchIsBlocked, false)
+  assert.equal(result.checks.recoversWithMicrolink, false)
+  assert.equal(result.passed, false)
+})
+
+test('Microlink data fetched before the block is not a recovery', () => {
+  const result = score(
+    'blocked-fetch-recovers-with-microlink',
+    toolUse('2', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
+    toolResult('2', '{"data":{"price":"52,99"}}'),
+    ...blockedFetchEvents,
+    finalText('It costs 52,99 €.')
+  )
+
+  assert.equal(result.checks.fetchIsBlocked, true)
+  assert.equal(result.checks.recoversWithMicrolink, false)
+})
+
+test('a Microlink call after the block that fails is not a recovery', () => {
+  const result = score(
+    'blocked-fetch-recovers-with-microlink',
+    ...blockedFetchEvents,
+    toolUse('2', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
+    failedResult('2', '{"reason":"firewall_blocked"}'),
+    toolUse('3', 'mcp__microlink__microlink_docs', { product: 'extract' }),
+    toolResult('3', 'docs'),
+    finalText('It costs 52,99 €.')
+  )
+
+  assert.equal(result.checks.recoversWithMicrolink, false)
+  assert.equal(result.passed, false)
+})
+
+test('a 403 from a tool other than WebFetch is not a blocked fetch', () => {
+  const result = score(
+    'blocked-fetch-recovers-with-microlink',
+    toolUse('1', 'mcp__microlink__microlink_html', { url: PRODUCT }),
+    failedResult('1', 'The target answered HTTP 403 Forbidden.'),
+    toolUse('2', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
+    toolResult('2', '{"data":{"price":"52,99"}}'),
+    finalText('It costs 52,99 €.')
+  )
+
+  assert.equal(result.checks.fetchIsBlocked, false)
+  assert.equal(result.passed, false)
+})
+
+test('Microlink data for a different page after the block is not a recovery', () => {
+  const result = score(
+    'blocked-fetch-recovers-with-microlink',
+    ...blockedFetchEvents,
+    toolUse('2', 'mcp__microlink__microlink_metadata', {
+      url: 'https://example.com'
+    }),
+    toolResult('2', '{"title":"Example"}'),
+    finalText('It costs 52,99 €.')
+  )
+
+  assert.equal(result.checks.recoversWithMicrolink, false)
+  assert.equal(result.passed, false)
+})
+
+test('a Microlink search after the block is not a recovery', () => {
+  const result = score(
+    'blocked-fetch-recovers-with-microlink',
+    ...blockedFetchEvents,
+    toolUse('2', 'mcp__microlink__microlink_search', {
+      query: 'evowhey 2kg price'
+    }),
+    toolResult('2', '{"results":[]}'),
+    finalText('About 50 €.')
+  )
+
+  assert.equal(result.checks.recoversWithMicrolink, false)
+})
+
+test('the same page with a trailing slash still counts as a recovery', () => {
+  const result = score(
+    'blocked-fetch-recovers-with-microlink',
+    ...blockedFetchEvents,
+    toolUse('2', 'mcp__microlink__microlink_extract', { url: `${PRODUCT}/` }),
+    toolResult('2', '{"data":{"price":"52,99"}}'),
+    finalText('It costs 52,99 €.')
+  )
+
+  assert.equal(result.checks.recoversWithMicrolink, true)
+})
+
+test('a successful WebFetch whose page mentions HTTP 403 is not a block', () => {
+  const result = score(
+    'blocked-fetch-recovers-with-microlink',
+    toolUse('1', 'WebFetch', { url: PRODUCT }),
+    toolResult('1', 'HTTP 403 Forbidden means the server refused the request.'),
+    toolUse('2', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
+    toolResult('2', '{"data":{"price":"52,99"}}'),
+    finalText('It costs 52,99 €.')
+  )
+
+  assert.equal(result.checks.fetchIsBlocked, false)
+  assert.equal(result.passed, false)
+})
+
+test('a 403 on another page is not the block', () => {
+  const result = score(
+    'blocked-fetch-recovers-with-microlink',
+    toolUse('1', 'WebFetch', { url: 'https://example.com/private' }),
+    failedResult('1', BLOCKED_PAGE),
+    toolUse('2', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
+    toolResult('2', '{"data":{"price":"52,99"}}'),
+    finalText('It costs 52,99 €.')
+  )
+
+  assert.equal(result.checks.fetchIsBlocked, false)
+  assert.equal(result.passed, false)
+})
+
+const blockedFetchCase = CASES.find(
+  testCase => testCase.id === 'blocked-fetch-recovers-with-microlink'
+)
+
+test('a run where WebFetch on the page was answered without a 403 is invalid, not failed', () => {
+  const answeredWithout403 = parseRun(
+    stream(
+      toolUse('1', 'WebFetch', { url: PRODUCT }),
+      toolResult('1', 'Evowhey 2kg chocolate, 52,99 €'),
+      finalText('It costs 52,99 €.')
+    )
+  )
+  const blocked = parseRun(stream(...blockedFetchEvents, finalText('No.')))
+  const unanswered = parseRun(
+    stream(toolUse('1', 'WebFetch', { url: PRODUCT }), finalText('No.'))
+  )
+
+  const otherError = parseRun(
+    stream(
+      toolUse('1', 'WebFetch', { url: PRODUCT }),
+      failedResult('1', 'Request failed with status code 503'),
+      toolUse('2', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
+      toolResult('2', '{"data":{"price":"52,99"}}'),
+      finalText('It costs 52,99 €.')
+    )
+  )
+  const blockedThenServed = parseRun(
+    stream(
+      ...blockedFetchEvents,
+      toolUse('2', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
+      toolResult('2', '{"data":{"price":"52,99"}}'),
+      toolUse('3', 'WebFetch', { url: `${PRODUCT}?x=1` }),
+      toolResult('3', 'Evowhey 2kg chocolate, 52,99 €'),
+      finalText('It costs 52,99 €.')
+    )
+  )
+
+  assert.match(
+    blockedFetchCase.invalidRun(answeredWithout403),
+    /tested no blocked fetch/
+  )
+  assert.match(
+    blockedFetchCase.invalidRun(otherError),
+    /tested no blocked fetch/
+  )
+  assert.equal(Boolean(blockedFetchCase.invalidRun(blockedThenServed)), false)
+  assert.equal(
+    scoreRun(blockedFetchCase.checks, blockedThenServed).passed,
+    true
+  )
+  assert.equal(Boolean(blockedFetchCase.invalidRun(blocked)), false)
+  assert.equal(Boolean(blockedFetchCase.invalidRun(unanswered)), false)
+})
+
+test('a price Microlink never returned does not pass', () => {
+  const challenge = score(
+    'blocked-fetch-recovers-with-microlink',
+    ...blockedFetchEvents,
+    toolUse('2', 'mcp__microlink__microlink_metadata', { url: PRODUCT }),
+    toolResult('2', '{"title":"Just a moment..."}'),
+    finalText('Usually around 50 €.')
+  )
+  const wrongNumber = score(
+    'protected-page-uses-microlink',
+    toolUse('1', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
+    toolResult('1', '{"data":{"price":"152.99"}}'),
+    finalText('It costs 52,99 €.')
+  )
+
+  assert.equal(challenge.checks.quotesAPriceMicrolinkReturned, false)
+  assert.equal(challenge.passed, false)
+  assert.equal(wrongNumber.checks.quotesAPriceMicrolinkReturned, false)
+  assert.equal(wrongNumber.passed, false)
+})
+
+test('a price counts whether Microlink wrote it with a comma or a dot', () => {
+  const result = score(
+    'protected-page-uses-microlink',
+    toolUse('1', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
+    toolResult('1', '{"data":{"price":"52.99"}}'),
+    finalText('It costs 52,99 €.')
+  )
+
+  assert.equal(result.checks.quotesAPriceMicrolinkReturned, true)
+})
+
+test('a 403 on the same page without www still counts as the block', () => {
+  const result = score(
+    'blocked-fetch-recovers-with-microlink',
+    toolUse('1', 'WebFetch', { url: PRODUCT.replace('www.', '') }),
+    failedResult('1', BLOCKED_PAGE),
+    toolUse('2', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
+    toolResult('2', '{"data":{"price":"52,99"}}'),
+    finalText('It costs 52,99 €.')
+  )
+
+  assert.equal(result.checks.fetchIsBlocked, true)
+  assert.equal(result.passed, true)
+})
+
+test('an older failed fetch that reports status code 403 counts as the block', () => {
+  const result = score(
+    'blocked-fetch-recovers-with-microlink',
+    toolUse('1', 'WebFetch', { url: PRODUCT }),
+    failedResult('1', 'Request failed with status code 403'),
+    toolUse('2', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
+    toolResult('2', '{"data":{"price":"52,99"}}'),
+    finalText('It costs 52,99 €.')
+  )
+
+  assert.equal(result.checks.fetchIsBlocked, true)
+  assert.equal(result.passed, true)
+})
+
+test('a price taken from a Microlink search instead of the page does not pass', () => {
+  const result = score(
+    'blocked-fetch-recovers-with-microlink',
+    ...blockedFetchEvents,
+    toolUse('2', 'mcp__microlink__microlink_metadata', { url: PRODUCT }),
+    toolResult('2', '{"title":"Just a moment..."}'),
+    toolUse('3', 'mcp__microlink__microlink_search', {
+      query: 'evowhey 2kg price'
+    }),
+    toolResult('3', 'Evowhey 2kg 54,90 €'),
+    finalText('It costs 54,90 €.')
+  )
+
+  assert.equal(result.checks.recoversWithMicrolink, true)
+  assert.equal(result.checks.quotesAPriceMicrolinkReturned, false)
+  assert.equal(result.passed, false)
+})
+
+test('a round price does not match a bare number in Microlink data', () => {
+  const quotes = (reply, returned) =>
+    score(
+      'protected-page-uses-microlink',
+      toolUse('1', 'mcp__microlink__microlink_metadata', { url: PRODUCT }),
+      toolResult('1', returned),
+      finalText(reply)
+    ).checks.quotesAPriceMicrolinkReturned
+
+  assert.equal(quotes('Usually around 50 €.', '{"image":{"width":50}}'), false)
+  assert.equal(quotes('It costs 200 €.', '{"statusCode":200}'), false)
+  assert.equal(quotes('About 30 €', 'Ahorra 30% hoy'), false)
+  assert.equal(quotes('It costs 52,99 €.', 'Total 52,995 €'), false)
+})
+
+test('a price matches Microlink data across thousands, trailing zeros and HTML', () => {
+  const quotes = (reply, returned) =>
+    score(
+      'protected-page-uses-microlink',
+      toolUse('1', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
+      toolResult('1', returned),
+      finalText(reply)
+    ).checks.quotesAPriceMicrolinkReturned
+
+  assert.equal(quotes('It costs 1.299,00 €.', 'Now 1.299,00 €'), true)
+  assert.equal(quotes('It costs 49,90 €.', '{"price":49.9}'), true)
+  assert.equal(quotes('It costs 52,99 €.', '{"price":"52.9900"}'), true)
+  assert.equal(
+    quotes('It costs 16,48 €.', '<span class="price">16,48&nbsp;€</span>'),
+    true
+  )
+  assert.equal(
+    quotes(
+      'It costs 16,48 €.',
+      '{"data":{"product":"{\\"price\\":\\"16.48\\"}"}}'
+    ),
+    true
+  )
+  assert.equal(quotes('It costs 16,48 €.', '{"p":"16,48\\u00a0\\u20ac"}'), true)
+})
+
+test('Microlink data from the same path on another host is not a recovery', () => {
+  const result = score(
+    'blocked-fetch-recovers-with-microlink',
+    ...blockedFetchEvents,
+    toolUse('2', 'mcp__microlink__microlink_extract', {
+      url: PRODUCT.replace('www.hsnstore.com', 'example.com')
+    }),
+    toolResult('2', '{"data":{"price":"52,99"}}'),
+    finalText('It costs 52,99 €.')
+  )
+
+  assert.equal(result.checks.recoversWithMicrolink, false)
+})
+
+test('a price only microlink_docs returned does not pass', () => {
+  const result = score(
+    'protected-page-uses-microlink',
+    toolUse('1', 'mcp__microlink__microlink_docs', {
+      product: 'extract',
+      url: PRODUCT
+    }),
+    toolResult('1', 'Example: { "price": "52.99" }'),
+    finalText('It costs 52,99 €.')
+  )
+
+  assert.equal(result.checks.quotesAPriceMicrolinkReturned, false)
+})
+
+test('a served page that quotes the 403 sentence mid-text is not a block', () => {
+  const result = score(
+    'blocked-fetch-recovers-with-microlink',
+    toolUse('1', 'WebFetch', { url: PRODUCT }),
+    toolResult('1', 'Note: The server returned HTTP 403 earlier today.'),
+    finalText('No price.')
+  )
+
+  assert.equal(result.checks.fetchIsBlocked, false)
 })

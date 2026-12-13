@@ -44,6 +44,7 @@ const MAX_TURNS = 8
 const RUN_TIMEOUT_MS = 4 * 60 * 1000
 const KILL_GRACE_MS = 5000
 const STDERR_TAIL_LENGTH = 400
+const REPLY_LENGTH = 500
 const INVALID_API_KEY = 'ml_eval_invalid_key_0000'
 const EXIT_FAILED = 1
 const EXIT_COULD_NOT_RUN = 2
@@ -176,9 +177,12 @@ async function runOnce (testCase, savedApiKey) {
     if (run.executionError) {
       return { error: `claude reported ${run.executionError}` }
     }
+    const invalid = testCase.invalidRun?.(run)
+    if (invalid) return { error: invalid }
     return {
       ...scoreRun(testCase.checks, run),
-      calls: run.calls.map(call => call.tool)
+      calls: run.calls.map(call => call.tool),
+      reply: run.finalText.slice(0, REPLY_LENGTH)
     }
   } finally {
     sandbox.remove()
@@ -248,7 +252,9 @@ async function main () {
     console.log(
       `${status} ${passed}/${total}  ${id}${
         errors
-          ? `  (${errors} ${errors === 1 ? 'run' : 'runs'} did not finish)`
+          ? `  (${errors} ${
+            errors === 1 ? 'run' : 'runs'
+          } did not finish or tested nothing)`
           : ''
       }`
     )

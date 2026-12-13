@@ -40,7 +40,7 @@ test('createMicrolinkServer sets default instructions and honors overrides', () 
 
   assert.match(
     withDefaults.server._instructions,
-    /When curl, fetch or a headless browser is blocked on a page/
+    /When WebFetch, curl or another fetcher is blocked on a public page/
   )
   assert.match(
     withDefaults.server._instructions,
