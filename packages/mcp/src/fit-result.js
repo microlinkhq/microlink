@@ -56,12 +56,8 @@ function prefixWithin (text, budget, widthOf = escapedWidth) {
   return { text: end === text.length ? text : text.slice(0, end), width }
 }
 
-export const cutToWidth = (text, width) => prefixWithin(text, width).text
-
 export const cutToLength = (text, length) =>
   prefixWithin(text, length, lengthWidth).text
-
-export const contentWidth = text => JSON.stringify(text).length - 2
 
 function skeletonLength (value, depth, limit) {
   if (typeof value === 'string' || Array.isArray(value)) {
@@ -158,14 +154,7 @@ function withDepthGuard (fit) {
 export const truncationNote = fullLength =>
   `Truncated: the full result was ${fullLength} characters as JSON, cut to fit the ${MAX_TEXT_RESULT_LENGTH}-character tool result limit. Narrow the request, for example with \`selector\`, to get the part you need.`
 
-/**
- * Fits a tool result into the tool result limit.
- *
- * `shareBudget(value, budget)` may return a reshaped value to cut instead,
- * for results whose large fields should split the budget evenly rather than
- * be cut in document order. It only runs when the result is over the limit.
- */
-export function fitResult (value, shareBudget) {
+export function fitResult (value) {
   return withDepthGuard(() => {
     if (exceedsBudget(value, MAX_TEXT_RESULT_LENGTH)) return undefined
     const text = toResultText(value)
@@ -174,8 +163,7 @@ export function fitResult (value, shareBudget) {
     }
     const note = truncationNote(text.length)
     const budget = MAX_TEXT_RESULT_LENGTH - note.length
-    const shared = shareBudget ? shareBudget(value, budget) : value
-    const fitted = fitWithin(shared, budget)
+    const fitted = fitWithin(value, budget)
     return (
       fitted && { ...fitted, truncated: true, note, fullLength: text.length }
     )

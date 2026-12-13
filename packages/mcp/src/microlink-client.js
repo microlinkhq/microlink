@@ -132,8 +132,8 @@ function asResultTooLarge () {
 
 // Every tool returns the library's direct result (a string, array, or object).
 // MCP `structuredContent` must be an object, so wrap the value under `data`.
-export function asToolResult (value, dataSchema, shareBudget) {
-  const fitted = fitResult(value ?? null, shareBudget)
+export function asToolResult (value, dataSchema) {
+  const fitted = fitResult(value ?? null)
   if (!fitted) return asResultTooLarge()
 
   const result = {

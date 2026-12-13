@@ -256,7 +256,7 @@ test('exclude refuses a tool name that does not exist', () => {
 
 test('apiKeyArgument: false removes apiKey from every input schema', async t => {
   const byDefault = await listTools(t)
-  const keyless = await listTools(t, { apiKeyArgument: false })
+  const keyless = await listTools(t, { apiKeyArgument: false, hints: 'remote' })
 
   const withKey = byDefault.filter(
     ({ inputSchema }) => 'apiKey' in (inputSchema.properties ?? {})
@@ -272,7 +272,7 @@ test('apiKeyArgument: false removes apiKey from every input schema', async t => 
 
 test('apiKeyArgument: false refuses an apiKey argument and keeps other checks', async t => {
   forbidGlobalFetch(t)
-  const client = await connect(t, { apiKeyArgument: false })
+  const client = await connect(t, { apiKeyArgument: false, hints: 'remote' })
 
   const withKey = await client.callTool({
     name: 'microlink_metadata',
@@ -1017,4 +1017,16 @@ test("hints: 'remote' drops the apiKey argument unless told otherwise, and refus
     () => createMicrolinkServer({ hints: 'remote', apiKeyArgument: true }),
     { name: 'TypeError', message: /apiKeyArgument/ }
   )
+})
+
+test("apiKeyArgument: false with local hints throws and points at hints: 'remote'", () => {
+  for (const options of [
+    { apiKeyArgument: false },
+    { apiKeyArgument: false, hints: 'local' }
+  ]) {
+    assert.throws(() => createMicrolinkServer(options), {
+      name: 'TypeError',
+      message: /hints: 'remote'/
+    })
+  }
 })

@@ -65,6 +65,11 @@ function assertOptions ({ unknownOptions, ...options }) {
       "`hints: 'remote'` needs `apiKeyArgument: false`: the `apiKey` argument points the model at `microlink_login`"
     )
   }
+  if (options.hints === 'local' && options.apiKeyArgument === false) {
+    throw new TypeError(
+      "`apiKeyArgument: false` needs `hints: 'remote'`: local hints tell the model to pass `apiKey`"
+    )
+  }
   for (const [name, isValid] of Object.entries(OPTION_CHECKS)) {
     if (!isValid(options[name])) {
       throw new TypeError(
@@ -91,7 +96,8 @@ function assertOptions ({ unknownOptions, ...options }) {
  * @param {string[]} [options.exclude] Tool names not to register. An unknown
  *   name throws, and so does an unknown option or a value of the wrong type.
  * @param {boolean} [options.apiKeyArgument] Defaults to `true`, or `false`
- *   with `hints: 'remote'`. `false` drops the per-call
+ *   with `hints: 'remote'`; any other pairing with `hints` throws. `false`
+ *   drops the per-call
  *   `apiKey` argument from every input schema and the `x-api-key` and
  *   `authorization` names from the `headers` argument.
  * @param {boolean} [options.headerApiKey=true] `false` stops reading
