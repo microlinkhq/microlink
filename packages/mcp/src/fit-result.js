@@ -3,14 +3,30 @@ export const MAX_TEXT_RESULT_LENGTH = 150_000
 const INDENT = 2
 const ESCAPED_LENGTH = 2
 const UNICODE_ESCAPE_LENGTH = 6
+const EMPTY_CONTAINER_LENGTH = 2
 const SHORT_ESCAPES = new Set([0x08, 0x09, 0x0a, 0x0c, 0x0d])
 
 export const toResultText = value => JSON.stringify(value, null, INDENT)
 
-const compactLength = value => JSON.stringify(value)?.length ?? 0
-
 const isHighSurrogate = code => code >= 0xd800 && code <= 0xdbff
 const isLowSurrogate = code => code >= 0xdc00 && code <= 0xdfff
+
+const isOmitted = value =>
+  value === undefined ||
+  typeof value === 'function' ||
+  typeof value === 'symbol'
+
+const isObject = value => value !== null && typeof value === 'object'
+
+const indentation = depth => depth * INDENT
+
+const toJsonValue = (value, key) =>
+  typeof value?.toJSON === 'function' ? value.toJSON(key) : value
+
+const toArrayItem = (item, index) => {
+  const value = toJsonValue(item, String(index))
+  return isOmitted(value) ? null : value
+}
 
 function escapedWidth (code) {
   if (code === 0x22 || code === 0x5c) return ESCAPED_LENGTH
@@ -23,102 +39,131 @@ function escapedWidth (code) {
   return 1
 }
 
-function cutString (text, cap) {
-  let used = 0
-  let end = 0
-  while (end < text.length) {
-    const code = text.charCodeAt(end)
-    const isPair =
-      isHighSurrogate(code) && isLowSurrogate(text.charCodeAt(end + 1))
-    const width = isPair ? 2 : escapedWidth(code)
-    if (used + width > cap) break
-    used += width
-    end += isPair ? 2 : 1
+function skeletonLength (value, depth, limit) {
+  if (typeof value === 'string' || Array.isArray(value)) {
+    return EMPTY_CONTAINER_LENGTH
   }
-  return end === text.length ? text : text.slice(0, end)
-}
-
-function capArray (items, cap) {
-  const kept = []
-  let used = 0
-  for (const item of items) {
-    const capped = capValue(item, cap)
-    const size = compactLength(capped) + 1
-    if (kept.length > 0 && used + size > cap) break
-    kept.push(capped)
-    used += size
+  if (!isObject(value)) return JSON.stringify(value ?? null).length
+  let length = EMPTY_CONTAINER_LENGTH + 2 + indentation(depth)
+  let kept = 0
+  for (const key of Object.keys(value)) {
+    const child = toJsonValue(value[key], key)
+    if (isOmitted(child)) continue
+    if (kept++ > 0) length += 2
+    length += indentation(depth + 1) + JSON.stringify(key).length + 2
+    length += skeletonLength(child, depth + 1, limit - length)
+    if (length > limit) return Infinity
   }
-  return kept
+  return kept === 0 ? EMPTY_CONTAINER_LENGTH : length
 }
 
-function capObject (object, cap) {
-  const capped = {}
-  for (const [key, value] of Object.entries(object)) {
-    capped[key] = capValue(value, cap)
-  }
-  return capped
+const exceedsBudget = (value, budget) =>
+  skeletonLength(value, 0, budget) > budget
+
+function arrayItemCost (depth, isFirst) {
+  const opening = isFirst ? 2 + indentation(depth) : 2
+  return opening + indentation(depth + 1)
 }
 
-function capValue (value, cap) {
-  if (typeof value === 'string') return cutString(value, cap)
-  if (Array.isArray(value)) return capArray(value, cap)
-  if (value !== null && typeof value === 'object') return capObject(value, cap)
-  return value
-}
+function createCutter (budget) {
+  let left = budget
 
-function largestFit (build, budget, maxCap) {
-  let low = 0
-  let high = maxCap
-  let best
-  while (low <= high) {
-    const cap = Math.floor((low + high) / 2)
-    const data = build(cap)
-    const text = toResultText(data)
-    if (text.length <= budget) {
-      best = { data, text }
-      low = cap + 1
-    } else {
-      high = cap - 1
+  const cutString = text => {
+    let end = 0
+    while (end < text.length) {
+      const code = text.charCodeAt(end)
+      const isPair =
+        isHighSurrogate(code) && isLowSurrogate(text.charCodeAt(end + 1))
+      const width = isPair ? 2 : escapedWidth(code)
+      if (width > left) break
+      left -= width
+      end += isPair ? 2 : 1
     }
+    return end === text.length ? text : text.slice(0, end)
   }
-  return best
+
+  const cutArray = (items, depth) => {
+    const kept = []
+    for (let index = 0; index < items.length; index++) {
+      const item = toArrayItem(items[index], index)
+      const cost =
+        arrayItemCost(depth, kept.length === 0) +
+        skeletonLength(item, depth + 1, left)
+      if (cost > left) break
+      left -= cost
+      kept.push(cut(item, depth + 1))
+    }
+    return kept
+  }
+
+  const cutObject = (object, depth) => {
+    const kept = {}
+    for (const key of Object.keys(object)) {
+      const child = toJsonValue(object[key], key)
+      if (!isOmitted(child)) kept[key] = cut(child, depth + 1)
+    }
+    return kept
+  }
+
+  const cut = (value, depth) => {
+    if (typeof value === 'string') return cutString(value)
+    if (Array.isArray(value)) return cutArray(value, depth)
+    if (isObject(value)) return cutObject(value, depth)
+    return value
+  }
+
+  return rawValue => {
+    const value = toJsonValue(rawValue, '')
+    const skeleton = skeletonLength(value, 0, left)
+    if (skeleton > left) return undefined
+    left -= skeleton
+    return { data: cut(value, 0) }
+  }
+}
+
+function fitWithin (value, budget) {
+  const fitted = createCutter(budget)(value)
+  if (!fitted) return undefined
+  const text = toResultText(fitted.data)
+  return text.length <= budget ? { data: fitted.data, text } : undefined
+}
+
+const isTooDeep = error => error instanceof RangeError
+
+function withDepthGuard (fit) {
+  try {
+    return fit()
+  } catch (error) {
+    if (isTooDeep(error)) return undefined
+    throw error
+  }
 }
 
 export const truncationNote = fullLength =>
   `Truncated: the full result was ${fullLength} characters as JSON, cut to fit the ${MAX_TEXT_RESULT_LENGTH}-character tool result limit. Narrow the request, for example with \`selector\`, to get the part you need.`
 
 export function fitResult (value) {
-  const text = toResultText(value)
-  if (text.length <= MAX_TEXT_RESULT_LENGTH) {
-    return { data: value, text, truncated: false }
-  }
-  const note = truncationNote(text.length)
-  const serializable = JSON.parse(text)
-  const fitted = largestFit(
-    cap => capValue(serializable, cap),
-    MAX_TEXT_RESULT_LENGTH - note.length,
-    text.length
-  )
-  return fitted && { ...fitted, truncated: true, note, fullLength: text.length }
+  return withDepthGuard(() => {
+    if (exceedsBudget(value, MAX_TEXT_RESULT_LENGTH)) return undefined
+    const text = toResultText(value)
+    if (text.length <= MAX_TEXT_RESULT_LENGTH) {
+      return { data: value, text, truncated: false }
+    }
+    const note = truncationNote(text.length)
+    const fitted = fitWithin(value, MAX_TEXT_RESULT_LENGTH - note.length)
+    return (
+      fitted && { ...fitted, truncated: true, note, fullLength: text.length }
+    )
+  })
 }
 
 export function fitErrorPayload (payload) {
-  const text = toResultText(payload)
-  if (text.length <= MAX_TEXT_RESULT_LENGTH) return payload
-  const { details, ...rest } = JSON.parse(text)
-  const withDetailsCut =
-    details !== undefined &&
-    largestFit(
-      cap => ({ ...rest, details: capValue(details, cap), truncated: true }),
-      MAX_TEXT_RESULT_LENGTH,
-      text.length
-    )
-  const fitted =
-    withDetailsCut ||
-    largestFit(
-      cap => ({ ...capValue(rest, cap), truncated: true }),
-      MAX_TEXT_RESULT_LENGTH,
-      text.length
-    )
-  return fitted?.data
+  return withDepthGuard(() => {
+    if (exceedsBudget(payload, MAX_TEXT_RESULT_LENGTH)) return undefined
+    const text = toResultText(payload)
+    if (text.length <= MAX_TEXT_RESULT_LENGTH) return payload
+    const { details, ...rest } = payload
+    const detailsLast = { ...rest, truncated: true, details }
+    return fitWithin(detailsLast, MAX_TEXT_RESULT_LENGTH)?.data
+  })
 }

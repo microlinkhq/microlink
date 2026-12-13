@@ -121,9 +121,9 @@ const RESULT_TOO_LARGE_PAYLOAD = {
   truncated: true
 }
 
-function asResultTooLarge (fullLength) {
+function asResultTooLarge () {
   return asErrorResult({
-    message: `The result has ${fullLength} characters, over the ${MAX_TEXT_RESULT_LENGTH} a tool result can carry, and could not be cut to fit.`,
+    message: `The result is over the ${MAX_TEXT_RESULT_LENGTH} characters a tool result can carry, and could not be cut to fit.`,
     reason: 'result_too_large',
     hint: 'Narrow the request, for example with `selector` or `filter`, and repeat it.'
   })
@@ -133,7 +133,7 @@ function asResultTooLarge (fullLength) {
 // MCP `structuredContent` must be an object, so wrap the value under `data`.
 export function asToolResult (value, dataSchema) {
   const fitted = fitResult(value ?? null)
-  if (!fitted) return asResultTooLarge(toResultText(value ?? null).length)
+  if (!fitted) return asResultTooLarge()
 
   const result = {
     isError: false,
@@ -143,7 +143,7 @@ export function asToolResult (value, dataSchema) {
   if (!fitted.truncated) return result
 
   if (dataSchema && !dataSchema.safeParse(fitted.data).success) {
-    return asResultTooLarge(fitted.fullLength)
+    return asResultTooLarge()
   }
   result.structuredContent.truncated = true
   result.content.push({ type: 'text', text: fitted.note })
@@ -154,10 +154,17 @@ export function asToolResult (value, dataSchema) {
 // has been not processed…"), while the specific cause travels in `data`
 // (e.g. `data.url`). Only then should the data-derived message lead: a
 // specific description is the real cause and must not be hidden by
-// auxiliary strings in `data`.
+// auxiliary strings in `data`. Strings moved into the message leave `details`.
 const GENERIC_API_MESSAGE = 'The request has been not processed.'
 
 const MAX_MESSAGE_LENGTH = 1_000
+
+function withoutStrings (details) {
+  const kept = Object.entries(details).filter(
+    ([, value]) => typeof value !== 'string'
+  )
+  return kept.length > 0 ? Object.fromEntries(kept) : undefined
+}
 
 const capMessage = message =>
   message.length > MAX_MESSAGE_LENGTH
@@ -180,12 +187,15 @@ function toErrorPayload (error, context = {}) {
     typeof description === 'string' &&
     description.startsWith(GENERIC_API_MESSAGE)
 
+  const messageFromDetails =
+    isGenericDescription && detailMessage?.length <= MAX_MESSAGE_LENGTH
+      ? detailMessage
+      : undefined
+  const reportedDetails = messageFromDetails ? withoutStrings(details) : details
+
   const payload = {
     message: capMessage(
-      (isGenericDescription ? detailMessage : undefined) ||
-        description ||
-        error?.message ||
-        String(error)
+      messageFromDetails || description || error?.message || String(error)
     )
   }
 
@@ -195,7 +205,7 @@ function toErrorPayload (error, context = {}) {
     if (statusCode) payload.statusCode = statusCode
     if (error.url) payload.url = error.url
     if (error.more) payload.more = error.more
-    if (details) payload.details = details
+    if (reportedDetails) payload.details = reportedDetails
   }
 
   const guidance = isMql && ERROR_GUIDANCE[error.code]

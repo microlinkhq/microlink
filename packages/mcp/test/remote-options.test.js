@@ -611,26 +611,23 @@ test('truncation never splits a surrogate pair', async t => {
   assert.equal(data, '😀'.repeat(data.length / 2))
 })
 
-test('strings that escape differently get an equal share of the limit', async t => {
+test('escaped characters are counted at their JSON width', async t => {
   isolateFromHost(t)
-  const data = { quotes: '"'.repeat(200_000), plain: 'x'.repeat(200_000) }
+  const data = { quotes: '"'.repeat(50_000), plain: 'x'.repeat(200_000) }
 
   const { result } = await callWithData(t, 'microlink_extract', data, {
     url: 'https://example.com',
     data: { quotes: { selector: 'q' }, plain: { selector: 'p' } }
   })
 
-  assertFits(result)
+  assertFits(result, { minKept: MAX_TEXT_RESULT_LENGTH - 1_000 })
   const { quotes, plain } = result.structuredContent.data
-  const quotesWidth = JSON.stringify(quotes).length
-  const plainWidth = JSON.stringify(plain).length
-  assert.ok(
-    Math.abs(quotesWidth - plainWidth) <= 2,
-    `${quotesWidth} vs ${plainWidth}`
-  )
+  assert.equal(quotes, data.quotes)
+  assert.ok(data.plain.startsWith(plain))
+  assert.ok(plain.length < MAX_TEXT_RESULT_LENGTH - 2 * quotes.length)
 })
 
-test('every key of a many-key object survives, each value cut evenly', async t => {
+test('every key of a many-key object survives, values cut in document order', async t => {
   isolateFromHost(t)
   const data = Object.fromEntries(
     Array.from({ length: 100 }, (_, index) => [`k${index}`, 'v'.repeat(3_000)])
@@ -644,7 +641,10 @@ test('every key of a many-key object survives, each value cut evenly', async t =
   assertFits(result)
   const kept = result.structuredContent.data
   assert.deepEqual(Object.keys(kept), Object.keys(data))
-  assert.equal(new Set(Object.values(kept).map(value => value.length)).size, 1)
+  const lengths = Object.values(kept).map(value => value.length)
+  const firstCut = lengths.findIndex(length => length < 3_000)
+  assert.ok(firstCut > 0)
+  assert.ok(lengths.slice(firstCut + 1).every(length => length === 0))
 })
 
 test('a lighthouse report with 150 audits is cut, not refused', async t => {
@@ -674,10 +674,10 @@ test('a lighthouse report with 150 audits is cut, not refused', async t => {
   assert.equal(result.structuredContent.truncated, true)
   const kept = result.structuredContent.data.audits
   assert.deepEqual(Object.keys(kept), Object.keys(audits))
-  for (const audit of Object.values(kept)) {
-    assert.equal(audit.score, 0.5)
-    assert.ok(audit.details.items.length > 0)
-  }
+  const keptAudits = Object.values(kept)
+  for (const audit of keptAudits) assert.equal(audit.score, 0.5)
+  assert.deepEqual(keptAudits[0], audits['audit-0'])
+  assert.deepEqual(keptAudits.at(-1).details.items, [])
 })
 
 test('a huge error payload is cut in its details and stays under the limit', async t => {
@@ -701,7 +701,7 @@ test('a huge error payload is cut in its details and stays under the limit', asy
   const error = JSON.parse(result.content[0].text)
   assert.equal(error.truncated, true)
   assert.equal(error.code, 'EFAILED')
-  assert.ok(error.message.length <= 1_001)
+  assert.match(error.message, /^The request has been not processed/)
   assert.ok(error.details.function.length >= MIN_KEPT_LENGTH - 2_000)
 })
 
@@ -724,7 +724,8 @@ test('a large chunk array keeps whole chunks that fit', async t => {
   assert.equal(result.structuredContent.truncated, true)
   const { data } = result.structuredContent
   assert.ok(data.length > 50 && data.length < 300)
-  for (const item of data) assert.deepEqual(item, chunk)
+  for (const item of data.slice(0, -1)) assert.deepEqual(item, chunk)
+  assert.ok(chunk.text.startsWith(data.at(-1).text))
 })
 
 test('a large nested object is cut inside and keeps its shape', async t => {
@@ -744,6 +745,87 @@ test('a large nested object is cut inside and keeps its shape', async t => {
   assert.equal(data.isFulfilled, true)
   assert.equal(data.value.count, 3)
   assert.ok(value.html.startsWith(data.value.html))
+})
+
+test('a lone oversized array item is cut, not dropped', async t => {
+  isolateFromHost(t)
+  const items = ['z'.repeat(400_000)]
+
+  const { result } = await callWithData(
+    t,
+    'microlink_function',
+    { function: { isFulfilled: true, value: items } },
+    { url: 'https://example.com', code: '() => 1' }
+  )
+
+  assertFits(result)
+  const [item] = result.structuredContent.data.value
+  assert.ok(item.length >= MIN_KEPT_LENGTH)
+  assert.ok(items[0].startsWith(item))
+})
+
+const LINKS = Array.from(
+  { length: 20_000 },
+  (_, index) => `https://example.com/page/${index}`
+)
+
+test('an array nested after small siblings fills the rest of the limit', async t => {
+  isolateFromHost(t)
+  const shapes = [
+    ['a', LINKS],
+    { results: [{ title: 'first' }, { title: 'second', links: LINKS }] },
+    [{ links: LINKS }, { title: 'x' }]
+  ]
+
+  for (const value of shapes) {
+    const { result } = await callWithData(
+      t,
+      'microlink_function',
+      { function: { isFulfilled: true, value } },
+      { url: 'https://example.com', code: '() => 1' }
+    )
+    assertFits(result)
+    assert.equal(result.structuredContent.truncated, true)
+  }
+})
+
+const deeplyNestedBody = depth =>
+  '{"a":'.repeat(depth) +
+  JSON.stringify('x'.repeat(200_000)) +
+  '}'.repeat(depth)
+
+function rawFetch (httpStatus, body) {
+  return async () =>
+    new Response(body, {
+      status: httpStatus,
+      headers: { 'content-type': 'application/json; charset=utf-8' }
+    })
+}
+
+test('nesting too deep to serialize is an actionable error, on success and failure', async t => {
+  isolateFromHost(t)
+  const nested = deeplyNestedBody(7_000)
+  const responses = [
+    rawFetch(200, `{"status":"success","data":${nested}}`),
+    rawFetch(
+      400,
+      `{"status":"fail","code":"EFAILED","message":"The request has been not processed. See the errors above.","data":${nested}}`
+    )
+  ]
+
+  for (const fetch of responses) {
+    const client = await connect(t, { fetch })
+    const result = await client.callTool({
+      name: 'microlink_extract',
+      arguments: {
+        url: 'https://example.com',
+        data: { title: { selector: 'title' } }
+      }
+    })
+    assert.equal(result.isError, true)
+    const error = JSON.parse(result.content[0].text)
+    assert.equal(error.reason, 'result_too_large')
+  }
 })
 
 test('a large search result, which carries helper functions, is cut too', async t => {

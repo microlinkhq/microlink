@@ -50,7 +50,7 @@ test('EPROXYNEEDED explains the cause and how to continue', () => {
   assert.equal(error.status, 'fail')
   assert.equal(error.statusCode, 400)
   assert.equal(error.more, 'https://microlink.io/eproxyneeded')
-  assert.deepEqual(error.details, PROXY_ERROR_BODY.data)
+  assert.equal(error.details, undefined)
 
   // Structured fields so clients can react programmatically.
   assert.equal(error.reason, 'upgrade_required')
@@ -172,6 +172,37 @@ test('a specific API description wins over auxiliary data strings', () => {
 
   assert.equal(error.message, 'The target URL is unreachable.')
   assert.deepEqual(error.details, { url: 'https://example.com' })
+})
+
+test('strings moved into the message leave details, other fields stay', () => {
+  const result = asErrorResult(
+    apiError({
+      status: 'fail',
+      code: 'EFAILED',
+      message: 'The request has been not processed. See the errors above.',
+      data: { function: 'ReferenceError: x is not defined', line: 3 }
+    })
+  )
+  const error = JSON.parse(result.content[0].text)
+
+  assert.equal(error.message, 'ReferenceError: x is not defined')
+  assert.deepEqual(error.details, { line: 3 })
+})
+
+test('a data string too long for the message stays whole in details', () => {
+  const output = 'x'.repeat(5_000)
+  const result = asErrorResult(
+    apiError({
+      status: 'fail',
+      code: 'EFAILED',
+      message: 'The request has been not processed. See the errors above.',
+      data: { function: output }
+    })
+  )
+  const error = JSON.parse(result.content[0].text)
+
+  assert.match(error.message, /^The request has been not processed/)
+  assert.deepEqual(error.details, { function: output })
 })
 
 test('non-Error thrown values fall back to String(error)', () => {
