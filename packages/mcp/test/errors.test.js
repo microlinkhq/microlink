@@ -505,7 +505,9 @@ test('remote errors keep a sentence about an upgrade that is not a plan', () => 
     'The site upgrade to HTTP/2 broke the page. Retry later.',
     'Upgrade to HTTP/2 failed. Retry later.',
     'The page asks visitors to upgrade to a premium browser.',
-    'The server refused HTTP/1.1. Retry or upgrade to HTTP/2.'
+    'The server refused HTTP/1.1. Retry or upgrade to HTTP/2.',
+    'Upgrade to professional mode failed. Retry later.',
+    'The window closed. Wait or upgrade to a planned window.'
   ]) {
     assert.equal(remoteMessageOf(message), message)
   }
