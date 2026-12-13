@@ -85,7 +85,9 @@ function assertOptions ({ unknownOptions, ...options }) {
  * @param {string} [options.instructions] Instructions for the model. Defaults
  *   to `REMOTE_INSTRUCTIONS` when `hints` is `'remote'`.
  * @param {typeof globalThis.fetch} [options.fetch] Sends every request the
- *   tools make, usage headers included.
+ *   tools make, usage headers included. Keyless requests target
+ *   `api.microlink.io`; a fetch that adds a key must also move them to
+ *   `pro.microlink.io`.
  * @param {string[]} [options.exclude] Tool names not to register. An unknown
  *   name throws, and so does an unknown option or a value of the wrong type.
  * @param {boolean} [options.apiKeyArgument] Defaults to `true`, or `false`
@@ -99,7 +101,8 @@ function assertOptions ({ unknownOptions, ...options }) {
  *   instead of the `clientInfo.name` sent at initialize.
  * @param {'local'|'remote'} [options.hints='local'] `'remote'` makes error
  *   hints and tool descriptions point at the upgrade URL, never at
- *   `microlink_login`, `apiKey` or checkout.
+ *   `microlink_login`, `apiKey` or checkout. It removes no tool: list the
+ *   login and checkout tools in `exclude` too.
  */
 export function createMicrolinkServer ({
   name = 'microlink-mcp-server',
