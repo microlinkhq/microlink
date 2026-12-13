@@ -47,7 +47,10 @@ During installation, the package prints a console reminder about the free Microl
 
 ### Claude Desktop
 
-Edit `~/Library/Application\ Support/Claude/claude_desktop_config.json`:
+Open the config from Claude Desktop with **Settings → Developer → Edit Config**, or edit the file directly:
+
+- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- Windows: `%APPDATA%\Claude\claude_desktop_config.json`
 
 ```json
 {
@@ -59,6 +62,8 @@ Edit `~/Library/Application\ Support/Claude/claude_desktop_config.json`:
   }
 }
 ```
+
+Quit Claude Desktop completely and open it again. It reads the config only at startup.
 
 ### VS Code
 
