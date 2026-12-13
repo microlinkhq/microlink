@@ -1,6 +1,7 @@
 import createClient, { MicrolinkError } from 'microlink.io'
 import { storedApiKey } from './credentials.js'
 import {
+  cutToLength,
   fitErrorPayload,
   fitResult,
   MAX_TEXT_RESULT_LENGTH,
@@ -168,7 +169,7 @@ function withoutStrings (details) {
 
 const capMessage = message =>
   message.length > MAX_MESSAGE_LENGTH
-    ? `${message.slice(0, MAX_MESSAGE_LENGTH)}…`
+    ? `${cutToLength(message, MAX_MESSAGE_LENGTH)}…`
     : message
 
 const withCappedMessage = payload =>

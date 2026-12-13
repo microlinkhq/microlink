@@ -39,14 +39,16 @@ function escapedWidth (code) {
   return 1
 }
 
-function prefixWithin (text, budget) {
+const lengthWidth = () => 1
+
+function prefixWithin (text, budget, widthOf = escapedWidth) {
   let end = 0
   let width = 0
   while (end < text.length) {
     const code = text.charCodeAt(end)
     const isPair =
       isHighSurrogate(code) && isLowSurrogate(text.charCodeAt(end + 1))
-    const charWidth = isPair ? 2 : escapedWidth(code)
+    const charWidth = isPair ? 2 : widthOf(code)
     if (width + charWidth > budget) break
     width += charWidth
     end += isPair ? 2 : 1
@@ -55,6 +57,9 @@ function prefixWithin (text, budget) {
 }
 
 export const cutToWidth = (text, width) => prefixWithin(text, width).text
+
+export const cutToLength = (text, length) =>
+  prefixWithin(text, length, lengthWidth).text
 
 export const contentWidth = text => JSON.stringify(text).length - 2
 

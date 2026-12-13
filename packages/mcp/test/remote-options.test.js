@@ -7,7 +7,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 
 import { createMicrolinkServer, REMOTE_INSTRUCTIONS } from '../src/index.js'
 import { USER_AGENT } from '../src/usage.js'
-import { asErrorResult } from '../src/microlink-client.js'
+import { asErrorResult, MicrolinkError } from '../src/microlink-client.js'
 
 const REMOTE_EXCLUDED_TOOLS = [
   'microlink_login',
@@ -889,6 +889,28 @@ test('an error message is capped at 1,000 characters on every path', () => {
   ]) {
     const fitted = JSON.parse(asErrorResult(error).content[0].text)
     assert.equal(fitted.message, `${'x'.repeat(1_000)}…`)
+  }
+})
+
+test('the message cap never splits a surrogate pair, on any error path', () => {
+  const message = `${'a'.repeat(999)}😀${'b'.repeat(4_000)}`
+  const mqlError = new MicrolinkError({
+    status: 'fail',
+    code: 'EFAILED',
+    message,
+    statusCode: 400,
+    url: 'https://api.microlink.io/?url=https%3A%2F%2Fexample.com'
+  })
+  for (const error of [
+    { message },
+    Object.assign(new Error('boom'), { payload: { message } }),
+    new Error(message),
+    mqlError
+  ]) {
+    const result = asErrorResult(error)
+    assert.ok(!/\\ud83d/.test(result.content[0].text))
+    const fitted = JSON.parse(result.content[0].text)
+    assert.equal(fitted.message, `${'a'.repeat(999)}…`)
   }
 })
 
