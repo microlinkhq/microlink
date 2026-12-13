@@ -131,8 +131,8 @@ function asResultTooLarge () {
 
 // Every tool returns the library's direct result (a string, array, or object).
 // MCP `structuredContent` must be an object, so wrap the value under `data`.
-export function asToolResult (value, dataSchema) {
-  const fitted = fitResult(value ?? null)
+export function asToolResult (value, dataSchema, shareBudget) {
+  const fitted = fitResult(value ?? null, shareBudget)
   if (!fitted) return asResultTooLarge()
 
   const result = {
@@ -171,6 +171,12 @@ const capMessage = message =>
     ? `${message.slice(0, MAX_MESSAGE_LENGTH)}…`
     : message
 
+const withCappedMessage = payload =>
+  typeof payload.message === 'string' &&
+  payload.message.length > MAX_MESSAGE_LENGTH
+    ? { ...payload, message: capMessage(payload.message) }
+    : payload
+
 function toErrorPayload (error, context = {}) {
   const isMql = error instanceof MicrolinkError
   const statusCode = isMql ? error.statusCode : undefined
@@ -194,9 +200,8 @@ function toErrorPayload (error, context = {}) {
   const reportedDetails = messageFromDetails ? withoutStrings(details) : details
 
   const payload = {
-    message: capMessage(
+    message:
       messageFromDetails || description || error?.message || String(error)
-    )
   }
 
   if (isMql) {
@@ -238,6 +243,6 @@ export function asErrorResult (error, context) {
   return toToolResponse(
     true,
     'error',
-    fitErrorPayload(payload) ?? RESULT_TOO_LARGE_PAYLOAD
+    fitErrorPayload(withCappedMessage(payload)) ?? RESULT_TOO_LARGE_PAYLOAD
   )
 }

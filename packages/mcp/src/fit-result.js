@@ -39,6 +39,25 @@ function escapedWidth (code) {
   return 1
 }
 
+function prefixWithin (text, budget) {
+  let end = 0
+  let width = 0
+  while (end < text.length) {
+    const code = text.charCodeAt(end)
+    const isPair =
+      isHighSurrogate(code) && isLowSurrogate(text.charCodeAt(end + 1))
+    const charWidth = isPair ? 2 : escapedWidth(code)
+    if (width + charWidth > budget) break
+    width += charWidth
+    end += isPair ? 2 : 1
+  }
+  return { text: end === text.length ? text : text.slice(0, end), width }
+}
+
+export const cutToWidth = (text, width) => prefixWithin(text, width).text
+
+export const contentWidth = text => JSON.stringify(text).length - 2
+
 function skeletonLength (value, depth, limit) {
   if (typeof value === 'string' || Array.isArray(value)) {
     return EMPTY_CONTAINER_LENGTH
@@ -69,17 +88,9 @@ function createCutter (budget) {
   let left = budget
 
   const cutString = text => {
-    let end = 0
-    while (end < text.length) {
-      const code = text.charCodeAt(end)
-      const isPair =
-        isHighSurrogate(code) && isLowSurrogate(text.charCodeAt(end + 1))
-      const width = isPair ? 2 : escapedWidth(code)
-      if (width > left) break
-      left -= width
-      end += isPair ? 2 : 1
-    }
-    return end === text.length ? text : text.slice(0, end)
+    const prefix = prefixWithin(text, left)
+    left -= prefix.width
+    return prefix.text
   }
 
   const cutArray = (items, depth) => {
@@ -97,12 +108,12 @@ function createCutter (budget) {
   }
 
   const cutObject = (object, depth) => {
-    const kept = {}
+    const kept = []
     for (const key of Object.keys(object)) {
       const child = toJsonValue(object[key], key)
-      if (!isOmitted(child)) kept[key] = cut(child, depth + 1)
+      if (!isOmitted(child)) kept.push([key, cut(child, depth + 1)])
     }
-    return kept
+    return Object.fromEntries(kept)
   }
 
   const cut = (value, depth) => {
@@ -142,7 +153,14 @@ function withDepthGuard (fit) {
 export const truncationNote = fullLength =>
   `Truncated: the full result was ${fullLength} characters as JSON, cut to fit the ${MAX_TEXT_RESULT_LENGTH}-character tool result limit. Narrow the request, for example with \`selector\`, to get the part you need.`
 
-export function fitResult (value) {
+/**
+ * Fits a tool result into the tool result limit.
+ *
+ * `shareBudget(value, budget)` may return a reshaped value to cut instead,
+ * for results whose large fields should split the budget evenly rather than
+ * be cut in document order. It only runs when the result is over the limit.
+ */
+export function fitResult (value, shareBudget) {
   return withDepthGuard(() => {
     if (exceedsBudget(value, MAX_TEXT_RESULT_LENGTH)) return undefined
     const text = toResultText(value)
@@ -150,11 +168,32 @@ export function fitResult (value) {
       return { data: value, text, truncated: false }
     }
     const note = truncationNote(text.length)
-    const fitted = fitWithin(value, MAX_TEXT_RESULT_LENGTH - note.length)
+    const budget = MAX_TEXT_RESULT_LENGTH - note.length
+    const shared = shareBudget ? shareBudget(value, budget) : value
+    const fitted = fitWithin(shared, budget)
     return (
       fitted && { ...fitted, truncated: true, note, fullLength: text.length }
     )
   })
+}
+
+const GUIDANCE_FIELDS = ['hint', 'reason', 'code']
+const CUT_LAST_FIELDS = ['message', 'details']
+
+const pickEntries = (payload, keys) =>
+  keys
+    .filter(key => Object.hasOwn(payload, key))
+    .map(key => [key, payload[key]])
+
+function guidanceFirst (payload) {
+  const ordered = [...GUIDANCE_FIELDS, ...CUT_LAST_FIELDS]
+  const rest = Object.keys(payload).filter(key => !ordered.includes(key))
+  return Object.fromEntries([
+    ...pickEntries(payload, GUIDANCE_FIELDS),
+    ...pickEntries(payload, rest),
+    ['truncated', true],
+    ...pickEntries(payload, CUT_LAST_FIELDS)
+  ])
 }
 
 export function fitErrorPayload (payload) {
@@ -162,8 +201,6 @@ export function fitErrorPayload (payload) {
     if (exceedsBudget(payload, MAX_TEXT_RESULT_LENGTH)) return undefined
     const text = toResultText(payload)
     if (text.length <= MAX_TEXT_RESULT_LENGTH) return payload
-    const { details, ...rest } = payload
-    const detailsLast = { ...rest, truncated: true, details }
-    return fitWithin(detailsLast, MAX_TEXT_RESULT_LENGTH)?.data
+    return fitWithin(guidanceFirst(payload), MAX_TEXT_RESULT_LENGTH)?.data
   })
 }

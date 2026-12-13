@@ -7,6 +7,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 
 import { createMicrolinkServer, REMOTE_INSTRUCTIONS } from '../src/index.js'
 import { USER_AGENT } from '../src/usage.js'
+import { asErrorResult } from '../src/microlink-client.js'
 
 const REMOTE_EXCLUDED_TOOLS = [
   'microlink_login',
@@ -849,6 +850,64 @@ test('a large search result, which carries helper functions, is cut too', async 
   const { data } = result.structuredContent
   assert.ok(data.results.length > 0 && data.results.length < 400)
   assert.deepEqual(data.results[0], results[0])
+})
+
+test('a large error payload never cuts the hint, reason or code', async t => {
+  isolateFromHost(t)
+  const payload = {
+    message: 'm'.repeat(400_000),
+    details: { output: 'd'.repeat(400_000) },
+    code: 'EBIG',
+    reason: 'big_error',
+    hint: 'Ask for less.'
+  }
+  const errors = [payload, Object.assign(new Error('boom'), { payload })]
+
+  for (const error of errors) {
+    const result = asErrorResult(error)
+    assert.ok(totalTextLength(result) <= MAX_TEXT_RESULT_LENGTH)
+    const fitted = JSON.parse(result.content[0].text)
+    assert.deepEqual(Object.keys(fitted).slice(0, 3), [
+      'hint',
+      'reason',
+      'code'
+    ])
+    assert.equal(fitted.hint, payload.hint)
+    assert.equal(fitted.reason, payload.reason)
+    assert.equal(fitted.code, payload.code)
+    assert.equal(fitted.message.length, 1_001)
+    assert.ok(fitted.details.output.length >= MIN_KEPT_LENGTH)
+  }
+})
+
+test('an error message is capped at 1,000 characters on every path', () => {
+  const message = 'x'.repeat(5_000)
+  for (const error of [
+    { message },
+    Object.assign(new Error('boom'), { payload: { message } }),
+    new Error(message)
+  ]) {
+    const fitted = JSON.parse(asErrorResult(error).content[0].text)
+    assert.equal(fitted.message, `${'x'.repeat(1_000)}…`)
+  }
+})
+
+test('a __proto__ key in page data stays an own key and never sets a prototype', async t => {
+  isolateFromHost(t)
+  const body = `{"status":"success","data":{"a":${JSON.stringify(
+    'x'.repeat(200_000)
+  )},"__proto__":{"polluted":true}}}`
+  const client = await connect(t, { fetch: rawFetch(200, body) })
+  await client.listTools()
+
+  const result = await client.callTool({
+    name: 'microlink_extract',
+    arguments: { url: 'https://example.com', data: { a: { selector: 'p' } } }
+  })
+
+  assertFits(result, { minKept: MIN_KEPT_LENGTH })
+  const text = result.content[0].text
+  assert.match(text, /"__proto__": \{\n\s+"polluted": true/)
 })
 
 test('a result that cannot be cut to fit is an actionable error', async t => {

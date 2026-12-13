@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 
 import { asToolResult } from '../src/microlink-client.js'
 import { outputSchemas } from '../src/output-schemas.js'
+import { shareSearchContent } from '../src/tools/search.js'
 import {
   MAX_TEXT_RESULT_LENGTH,
   fitErrorPayload,
@@ -221,4 +222,94 @@ test('nesting too deep to serialize is refused, never thrown', () => {
       undefined
     )
   }
+})
+
+test('a __proto__ key is kept as an own key, never as the prototype', () => {
+  const big = JSON.stringify('x'.repeat(200_000))
+  for (const json of [
+    `{"a":${big},"__proto__":"x"}`,
+    `{"a":${big},"__proto__":{"polluted":true}}`,
+    `{"nested":{"a":${big},"__proto__":{"polluted":true}}}`
+  ]) {
+    const value = JSON.parse(json)
+    const fitted = fitResult(value)
+    assert.equal(fitted.truncated, true)
+    const owner = fitted.data.nested ?? fitted.data
+    assert.ok(Object.hasOwn(owner, '__proto__'))
+    assert.equal(Object.getPrototypeOf(owner), Object.prototype)
+    assert.equal(owner.polluted, undefined)
+    const kept = Object.getOwnPropertyDescriptor(owner, '__proto__').value
+    const original = Object.getOwnPropertyDescriptor(
+      value.nested ?? value,
+      '__proto__'
+    ).value
+    if (typeof original === 'string') assert.ok(original.startsWith(kept))
+    else assert.deepEqual(kept, original)
+  }
+})
+
+test('error payloads keep hint, reason and code ahead of message and details', () => {
+  const fitted = fitErrorPayload({
+    message: 'boom',
+    details: { output: 'd'.repeat(400_000) },
+    url: 'https://example.com',
+    code: 'EBIG',
+    reason: 'big_error',
+    hint: 'Ask for less.'
+  })
+  assert.deepEqual(Object.keys(fitted), [
+    'hint',
+    'reason',
+    'code',
+    'url',
+    'truncated',
+    'message',
+    'details'
+  ])
+  assert.ok(toResultText(fitted).length <= MAX_TEXT_RESULT_LENGTH)
+})
+
+const searchPage = markdown => ({
+  results: Array.from({ length: 10 }, (_, index) => ({
+    url: `https://example.com/${index}`,
+    title: `Result ${index}`,
+    description: `Snippet ${index}`,
+    markdown,
+    html: () => 'lazy'
+  })),
+  next: () => 'lazy'
+})
+
+test('search markdown is split evenly so every result keeps its title and url', () => {
+  const markdown = 'word "quoted"\n'.repeat(3_572).slice(0, 50_000)
+  const page = searchPage(markdown)
+
+  const result = asToolResult(page, outputSchemas.search, shareSearchContent)
+
+  assert.equal(result.isError, false)
+  assert.ok(resultLength(result) <= MAX_TEXT_RESULT_LENGTH)
+  assert.ok(result.content[0].text.length >= MIN_KEPT_LENGTH)
+  assert.equal(result.structuredContent.truncated, true)
+  const kept = result.structuredContent.data.results
+  assert.equal(kept.length, 10)
+  kept.forEach((item, index) => {
+    assert.equal(item.title, `Result ${index}`)
+    assert.equal(item.url, `https://example.com/${index}`)
+    assert.equal(item.description, `Snippet ${index}`)
+    assert.ok(markdown.startsWith(item.markdown))
+  })
+  const widths = kept.map(item => JSON.stringify(item.markdown).length)
+  assert.ok(Math.max(...widths) - Math.min(...widths) <= 6, widths.join())
+  assert.equal(page.results[0].markdown, markdown)
+})
+
+test('short search content keeps whole and gives its unused share to the rest', () => {
+  const page = searchPage('x'.repeat(50_000))
+  page.results[0].markdown = 'short'
+
+  const result = asToolResult(page, outputSchemas.search, shareSearchContent)
+
+  const kept = result.structuredContent.data.results
+  assert.equal(kept[0].markdown, 'short')
+  assert.ok(result.content[0].text.length >= MIN_KEPT_LENGTH)
 })

@@ -136,6 +136,7 @@ export function register (
     description,
     inputSchema,
     invoke,
+    shareBudget,
     annotations = READ_ONLY_ANNOTATIONS
   },
   {
@@ -198,7 +199,7 @@ export function register (
         }
 
         const value = await invoke(client, params)
-        return asToolResult(value, outputSchema?.data)
+        return asToolResult(value, outputSchema?.data, shareBudget)
       } catch (error) {
         return asErrorResult(error, {
           hints,
