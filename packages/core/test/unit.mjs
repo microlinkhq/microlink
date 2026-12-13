@@ -740,6 +740,26 @@ test('signal is routed to the HTTP layer, never the query string', async t => {
   t.false('signal' in calls[1].mqlOpts)
 })
 
+test('fetch is routed to the HTTP layer, never the query string', async t => {
+  const { create, calls } = setup()
+  const fetch = () => {}
+  await create().metadata(URL, { fetch })
+  await create({ fetch }).screenshot(URL, { detach: true })
+  await create({ fetch }).function(URL, () => 1)
+  for (const call of calls) {
+    t.is(call.gotOpts.fetch, fetch)
+    t.false('fetch' in call.mqlOpts)
+  }
+  t.is(calls.length, 3)
+})
+
+test('search forwards fetch to @microlink/google', async t => {
+  const { create, googleCalls } = setup()
+  const fetch = () => {}
+  await create({ fetch }).search('coffee')
+  t.is(googleCalls[0].opts.fetch, fetch)
+})
+
 test('headers and signal both reach the HTTP layer', async t => {
   const { create, calls } = setup()
   const headers = { 'x-api-header-cookie': 'auth=1' }
@@ -749,4 +769,69 @@ test('headers and signal both reach the HTTP layer', async t => {
   t.is(calls[0].gotOpts.signal, signal)
   t.false('headers' in calls[0].mqlOpts)
   t.false('signal' in calls[0].mqlOpts)
+})
+
+const searchResults = page => [
+  {
+    url: `https://example.com/page-${page}`,
+    title: `Result ${page}`,
+    description: `Snippet ${page}`
+  }
+]
+
+const searchFetch = () => {
+  const requests = []
+  const fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    requests.push(request)
+    const target = new globalThis.URL(
+      new globalThis.URL(request.url).searchParams.get('url')
+    )
+    const data =
+      target.hostname === 'microlink.google'
+        ? { results: searchResults(target.searchParams.get('page') ?? '1') }
+        : { markdown: `# ${target.href}`, content: `<p>${target.href}</p>` }
+    return new Response(JSON.stringify({ status: 'success', data }), {
+      headers: { 'content-type': 'application/json; charset=utf-8' }
+    })
+  }
+  return { requests, fetch }
+}
+
+test.serial('search sends every request through the injected fetch', async t => {
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async input => {
+    throw new Error(`global fetch called for ${input?.url ?? input}`)
+  }
+  t.teardown(() => {
+    globalThis.fetch = originalFetch
+  })
+  const create = require('../src/index.js')
+  const { requests, fetch } = searchFetch()
+
+  const page = await create().search('coffee', { fetch })
+  const [result] = page.results
+  const markdown = await result.markdown()
+  const html = await result.html()
+  const nextPage = await page.next()
+
+  t.is(markdown, '# https://example.com/page-1')
+  t.is(html, '<p>https://example.com/page-1</p>')
+  t.is(nextPage.results[0].title, 'Result 2')
+  const targets = requests.map(
+    request => new globalThis.URL(request.url).searchParams.get('url')
+  )
+  t.deepEqual(targets, [
+    'https://microlink.google/coffee',
+    'https://example.com/page-1',
+    'https://example.com/page-1',
+    'https://microlink.google/coffee?page=2'
+  ])
+  for (const request of requests) {
+    const params = [...new globalThis.URL(request.url).searchParams.keys()]
+    t.false(
+      params.some(name => name.toLowerCase().includes('fetch')),
+      request.url
+    )
+  }
 })

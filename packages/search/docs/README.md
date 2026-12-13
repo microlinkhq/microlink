@@ -516,6 +516,22 @@ Aborts every API request the call makes, including `next()`, `html()` and `markd
 await google('tech news', { signal: AbortSignal.timeout(5000) })
 ```
 
+##### fetch
+
+Type: `function`<br>
+Default: `globalThis.fetch`
+
+The `fetch` implementation that sends every API request the call makes, including `next()`, `html()` and `markdown()`. It never goes into the query string.
+
+```js
+await google('tech news', {
+  fetch: (request, init) => {
+    console.log(request.url)
+    return fetch(request, init)
+  }
+})
+```
+
 ## Disclosure
 
 This library interacts with publicly available Google services and normalizes the resulting data.

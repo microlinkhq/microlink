@@ -4,7 +4,10 @@ import {
   client,
   resolveApiKey
 } from '../microlink-client.js'
+import { z } from 'zod'
+
 import { outputSchemas } from '../output-schemas.js'
+import { withExplicitApiKey, withoutApiKey } from '../schemas.js'
 import { withUsageHeaders } from '../usage.js'
 
 function getHeaderValueCaseInsensitive (headers, headerName) {
@@ -51,14 +54,10 @@ const READ_ONLY_ANNOTATIONS = {
   openWorldHint: true
 }
 
-export const INTERACTIVE_ANNOTATIONS = {
-  readOnlyHint: false,
-  openWorldHint: true
-}
-
 export const NON_DESTRUCTIVE_WRITE_ANNOTATIONS = {
-  ...INTERACTIVE_ANNOTATIONS,
-  destructiveHint: false
+  readOnlyHint: false,
+  destructiveHint: false,
+  openWorldHint: true
 }
 
 // Human-friendly titles shown by MCP clients for each tool.
@@ -108,27 +107,69 @@ export function capabilityMethod (method, key) {
   }
 }
 
+const TRUNCATED_SCHEMA = z
+  .boolean()
+  .optional()
+  .describe('true when `data` was cut to the tool result size limit.')
+
+const CREDENTIAL_HEADER_NAMES = ['x-api-key', 'authorization']
+
+const withoutCredentialHeaders = headers =>
+  headers &&
+  Object.fromEntries(
+    Object.entries(headers).filter(
+      ([name]) => !CREDENTIAL_HEADER_NAMES.includes(name.toLowerCase())
+    )
+  )
+
+const TOOL_OUTPUT_SCHEMAS = Object.fromEntries(
+  Object.entries(outputSchemas).map(([key, dataSchema]) => [
+    key,
+    { data: dataSchema, truncated: TRUNCATED_SCHEMA }
+  ])
+)
+
 export function register (
   server,
-  name,
-  description,
-  inputSchema,
-  invoke,
-  annotations = READ_ONLY_ANNOTATIONS
+  {
+    name,
+    description,
+    inputSchema,
+    invoke,
+    annotations = READ_ONLY_ANNOTATIONS
+  },
+  {
+    exclude = [],
+    apiKeyArgument = true,
+    headerApiKey = true,
+    agent,
+    hints = 'local',
+    fetch
+  } = {}
 ) {
-  // Every tool wraps its result as `structuredContent.data`; the output
-  // schema describes that `data` value (see output-schemas.js). Error
-  // results are exempt: the SDK skips output validation when `isError`.
+  if (exclude.includes(name)) return name
+
   const key = name.replace(/^microlink_/, '')
-  const dataSchema = outputSchemas[key]
-  const outputSchema = dataSchema ? { data: dataSchema } : undefined
+  const outputSchema = TOOL_OUTPUT_SCHEMAS[key]
   const title = TITLES[key]
+  const schema = !apiKeyArgument
+    ? withoutApiKey(inputSchema)
+    : headerApiKey
+      ? inputSchema
+      : withExplicitApiKey(inputSchema)
 
   server.registerTool(
     name,
-    { title, description, inputSchema, outputSchema, annotations },
+    {
+      title,
+      description:
+        typeof description === 'string' ? description : description[hints],
+      inputSchema: schema,
+      outputSchema,
+      annotations
+    },
     async (args, extra) => {
-      const parsed = inputSchema.safeParse(args)
+      const parsed = schema.safeParse(args)
 
       if (!parsed.success) {
         return asErrorResult({
@@ -137,31 +178,41 @@ export function register (
         })
       }
 
-      const headerApiKey = getApiKeyFromRequestHeaders(
-        extra?.requestInfo?.headers
-      )
+      const requestApiKey = headerApiKey
+        ? getApiKeyFromRequestHeaders(extra?.requestInfo?.headers)
+        : undefined
       let apiKey
 
       try {
-        apiKey = resolveApiKey(parsed.data.apiKey, headerApiKey)
+        apiKey = resolveApiKey(parsed.data.apiKey, requestApiKey, {
+          localKeys: headerApiKey
+        })
+        const callerHeaders = apiKeyArgument
+          ? parsed.data.headers
+          : withoutCredentialHeaders(parsed.data.headers)
         const params = {
           ...parsed.data,
-          headers: withUsageHeaders(parsed.data.headers, {
+          headers: withUsageHeaders(callerHeaders, {
             tool: key,
-            clientName: server.server?.getClientVersion()?.name
+            clientName: agent ?? server.server?.getClientVersion()?.name
           }),
           ...(apiKey && { apiKey }),
-          ...(extra?.signal && { signal: extra.signal })
+          ...(extra?.signal && { signal: extra.signal }),
+          ...(fetch && { fetch })
         }
 
         const value = await invoke(client, params)
-        return asToolResult(value)
+        return asToolResult(value, outputSchema?.data)
       } catch (error) {
         return asErrorResult(error, {
+          hints,
           hasApiKey: Boolean(apiKey),
-          keyFromHeader: !parsed.data.apiKey && Boolean(headerApiKey)
+          keyFromHeader: !parsed.data.apiKey && Boolean(requestApiKey),
+          localKeys: headerApiKey
         })
       }
     }
   )
+
+  return name
 }

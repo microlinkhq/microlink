@@ -44,9 +44,9 @@
   ],
   "dependencies": {
     "@microlink/mql": "workspace:*",
-    "@modelcontextprotocol/sdk": "1.30.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "microlink.io": "workspace:*",
-    "zod": "~4.4.3"
+    "zod": "~4.6.7"
   },
   "engines": {
     "node": ">= 24"
@@ -57,11 +57,12 @@
     "src"
   ],
   "scripts": {
+    "bench": "node bench/create-server.js",
+    "eval": "node evals/run.js",
     "postinstall": "node scripts/postinstall.js",
     "start": "node src/index.js",
     "test": "node --import ./test/isolate-config.js --test test/*.test.js",
     "test:live": "LIVE=1 node --import ./test/isolate-config.js --test test/live.test.js",
-    "eval": "node evals/run.js",
     "version": "node ../../.github/workflows/sync-server-version.mjs && git add server.json"
   },
   "license": "MIT",

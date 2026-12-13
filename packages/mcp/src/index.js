@@ -3,6 +3,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 
+import { HINT_MODES, NO_STORED_KEY } from './microlink-client.js'
 import { tools } from './tools/index.js'
 import {
   FREE_PLAN_REQUESTS_PER_DAY,
@@ -12,21 +13,141 @@ import {
 const require = createRequire(import.meta.url)
 const { version: pkgVersion } = require('../package.json')
 
-const DEFAULT_INSTRUCTIONS = [
+const PRODUCT_INSTRUCTIONS = [
   'Product tools turn a public URL into a Microlink result. Always pass full URLs including the protocol.',
   "Call microlink_docs({ product }) for a product tool's parameters; do not guess nested options.",
   'video/audio return the primary playable asset; videos/audios/links/images collect every match on the page.',
-  'extract is custom MQL rules, not full-page markdown/html/text. search takes a query and requires an API key.',
+  'extract is custom MQL rules, not full-page markdown/html/text.'
+]
+
+const FAILURE_INSTRUCTIONS =
+  'On failure, read the error message and the hint/reason fields and adjust the request instead of retrying blindly.'
+
+const DEFAULT_INSTRUCTIONS = [
+  ...PRODUCT_INSTRUCTIONS,
+  'search takes a query and requires an API key.',
   'API keys come from the Microlink dashboard: microlink_login signs the human in and saves their key for every later call; checkout tools buy a plan and save its key. On EAUTH (invalid key) or a missing key, run microlink_login.',
   `Without an API key, requests use the free endpoint (${KEYLESS_REQUESTS_PER_DAY} requests/day); a free API key gives ${FREE_PLAN_REQUESTS_PER_DAY} requests/day.`,
-  'On failure, read the error message and the hint/reason fields and adjust the request instead of retrying blindly.'
+  FAILURE_INSTRUCTIONS
 ].join(' ')
 
+const HEADERLESS_INSTRUCTIONS = [
+  ...PRODUCT_INSTRUCTIONS,
+  'search takes a query and requires an API key passed as `apiKey`.',
+  `${NO_STORED_KEY} Pass \`apiKey\` on the call.`,
+  `Without an API key, requests use the free endpoint (${KEYLESS_REQUESTS_PER_DAY} requests/day); a free API key gives ${FREE_PLAN_REQUESTS_PER_DAY} requests/day.`,
+  FAILURE_INSTRUCTIONS
+].join(' ')
+
+export const REMOTE_INSTRUCTIONS = [
+  ...PRODUCT_INSTRUCTIONS,
+  'search takes a query.',
+  'Every call runs on the API keys of the signed-in Microlink account. When a plan limit or the quota stops a call, tell the user and give them the upgrade URL from the error hint.',
+  FAILURE_INSTRUCTIONS
+].join(' ')
+
+const isString = value => typeof value === 'string'
+
+const OPTION_CHECKS = {
+  name: isString,
+  version: isString,
+  instructions: isString,
+  hints: value => HINT_MODES.includes(value),
+  fetch: value => value === undefined || typeof value === 'function',
+  exclude: value =>
+    Array.isArray(value) && value.every(name => typeof name === 'string'),
+  apiKeyArgument: value => typeof value === 'boolean',
+  headerApiKey: value => typeof value === 'boolean',
+  agent: value => value === undefined || isString(value)
+}
+
+function assertOptions ({ unknownOptions, ...options }) {
+  const unknown = Object.keys(unknownOptions)
+  if (unknown.length > 0) {
+    throw new TypeError(
+      `Unknown createMicrolinkServer options: ${unknown.join(', ')}`
+    )
+  }
+  if (options.hints === 'remote' && options.apiKeyArgument) {
+    throw new TypeError(
+      "`hints: 'remote'` needs `apiKeyArgument: false`: the `apiKey` argument points the model at `microlink_login`"
+    )
+  }
+  if (options.hints === 'local' && options.apiKeyArgument === false) {
+    throw new TypeError(
+      "`apiKeyArgument: false` needs `hints: 'remote'`: local hints tell the model to pass `apiKey`"
+    )
+  }
+  for (const [name, isValid] of Object.entries(OPTION_CHECKS)) {
+    if (!isValid(options[name])) {
+      throw new TypeError(
+        `Invalid \`${name}\` option: ${String(options[name])}`
+      )
+    }
+  }
+}
+
+/**
+ * Builds the Microlink MCP server with every tool registered. Each option
+ * defaults to the stdio server's behaviour; a hosted server sets them to drop
+ * the tools and key sources that only make sense on the user's machine.
+ *
+ * @param {object} [options]
+ * @param {string} [options.name] Server name sent at initialize.
+ * @param {string} [options.version] Server version sent at initialize.
+ * @param {string} [options.instructions] Instructions for the model. Defaults
+ *   to `REMOTE_INSTRUCTIONS` when `hints` is `'remote'`.
+ * @param {typeof globalThis.fetch} [options.fetch] Sends Microlink API
+ *   requests, the `microlink_docs` page, and the `microlink_list_plans`
+ *   dashboard call. `microlink_login` and the checkout tools keep the
+ *   default request. Keyless API requests target `api.microlink.io`; a
+ *   fetch that adds a key must also move them to `pro.microlink.io`.
+ * @param {string[]} [options.exclude] Tool names not to register. An unknown
+ *   name throws, and so does an unknown option or a value of the wrong type.
+ * @param {boolean} [options.apiKeyArgument] Defaults to `true`, or `false`
+ *   with `hints: 'remote'`; any other pairing with `hints` throws. `false`
+ *   drops the per-call
+ *   `apiKey` argument from every input schema and the `x-api-key` and
+ *   `authorization` names from the `headers` argument.
+ * @param {boolean} [options.headerApiKey=true] `false` stops reading
+ *   `Authorization: Bearer` and `x-api-key` off the MCP request as an API key,
+ *   and the saved login and `MICROLINK_API_KEY` fallbacks.
+ * @param {string} [options.agent] Client name for `x-microlink-agent`, used
+ *   instead of the `clientInfo.name` sent at initialize.
+ * @param {'local'|'remote'} [options.hints='local'] `'remote'` makes error
+ *   hints and tool descriptions point at the upgrade URL, never at
+ *   `microlink_login`, `apiKey` or checkout. It removes no tool: list the
+ *   login and checkout tools in `exclude` too.
+ */
 export function createMicrolinkServer ({
   name = 'microlink-mcp-server',
   version = pkgVersion,
-  instructions = DEFAULT_INSTRUCTIONS
+  hints = 'local',
+  headerApiKey = true,
+  instructions = hints === 'remote'
+    ? REMOTE_INSTRUCTIONS
+    : headerApiKey
+      ? DEFAULT_INSTRUCTIONS
+      : HEADERLESS_INSTRUCTIONS,
+  fetch,
+  exclude = [],
+  apiKeyArgument = hints !== 'remote',
+  agent,
+  ...unknownOptions
 } = {}) {
+  assertOptions({
+    unknownOptions,
+    name,
+    version,
+    instructions,
+    hints,
+    fetch,
+    exclude,
+    apiKeyArgument,
+    headerApiKey,
+    agent
+  })
+
   const server = new McpServer(
     {
       name,
@@ -35,7 +156,7 @@ export function createMicrolinkServer ({
     { instructions }
   )
 
-  tools(server)
+  tools(server, { fetch, exclude, apiKeyArgument, headerApiKey, agent, hints })
 
   return server
 }

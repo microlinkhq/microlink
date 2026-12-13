@@ -19,8 +19,8 @@ export class DashboardApiError extends Error {
   }
 }
 
-export async function request (path, options = {}) {
-  const response = await fetch(`${dashboardUrl()}${path}`, options)
+export async function request (path, options = {}, fetchFn = fetch) {
+  const response = await fetchFn(`${dashboardUrl()}${path}`, options)
   const body = await response.json().catch(() => ({}))
 
   if (!response.ok) {

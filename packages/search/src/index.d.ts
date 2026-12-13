@@ -61,6 +61,7 @@ interface Options {
   markdown?: boolean
   headers?: Record<string, string>
   signal?: AbortSignal
+  fetch?: typeof globalThis.fetch
 }
 
 interface Sitelink {
@@ -305,6 +306,7 @@ interface ContextOptions {
   timeout?: number
   headers?: Record<string, string>
   signal?: AbortSignal
+  fetch?: typeof globalThis.fetch
 }
 
 declare function createGoogleClient(options?: ContextOptions): GoogleClient

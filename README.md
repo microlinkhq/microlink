@@ -43,6 +43,7 @@ Whatever you pass to the factory is merged into every call, and per-call options
 Every product method takes a single options object: `product(url, options)`. The library routes each key to the right destination automatically:
 
 - `headers` travels as real HTTP request headers (never in the URL). The API forwards any `x-api-header-<name>` header to the target fetch as `<name>` — the right way to pass secrets like cookies.
+- `fetch` replaces the `fetch` implementation that sends each API request (never in the URL). It receives the final request, headers and API key included, so it can log, route or retry it.
 - Well-known capability keys nest under the product (for example `fullPage` for `screenshot`, `format` for `pdf`, `selector` for `markdown`).
 - Everything else goes as a top-level API query parameter (`device`, `waitUntil`, `prerender`, `ttl`, `proxy`, ...).
 

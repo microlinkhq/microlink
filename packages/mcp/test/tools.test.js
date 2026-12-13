@@ -428,6 +428,7 @@ test('tools declare read-only annotations; microlink_function is the exception',
   })
   assert.deepEqual(configs.microlink_function.annotations, {
     readOnlyHint: false,
+    destructiveHint: false,
     openWorldHint: true
   })
 })
