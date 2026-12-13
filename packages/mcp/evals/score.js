@@ -28,7 +28,7 @@ const matchAt = (pattern, source, index) => {
   pattern.lastIndex = index
   return pattern.exec(source)
 }
-const REDIRECT_WORD = /^[0-9]*(?:&>>?|>>|>&|>\||<&|<<<|<<|<|>)/
+const REDIRECT_WORD = /^[0-9]*(?:&>>?|>>\||>>|>&|>\||<&|<<<|<<|<|>)/
 const RESERVED_WORDS = new Set([
   'if',
   'then',
@@ -260,7 +260,7 @@ function splitCommands (source, shell, onCommand) {
     words = []
   }
   const openSubstitution = closer => {
-    outer.push({ words, word, quote, scope, closer })
+    outer.push({ words, word, quote, scope, closer, parens: 0 })
     words = []
     word = null
     quote = null
@@ -269,7 +269,7 @@ function splitCommands (source, shell, onCommand) {
   const closeSubstitution = () => {
     endCommand()
     ;({ words, word, quote, scope } = outer.pop())
-    append('')
+    if (word !== null) append('')
   }
   const operatorAt = index => {
     const redirect = matchAt(REDIRECT_OPERATOR, source, index)
@@ -302,7 +302,8 @@ function splitCommands (source, shell, onCommand) {
       const variable = matchAt(VARIABLE, source, i)
       if (variable) {
         const [, braced, bare] = variable
-        append(scope.vars.get(braced ?? bare) ?? '')
+        const value = scope.vars.get(braced ?? bare) ?? ''
+        if (value !== '' || word !== null) append(value)
         i += variable[0].length - 1
       } else {
         append(char)
@@ -310,8 +311,15 @@ function splitCommands (source, shell, onCommand) {
     } else if (quote === '"') {
       if (char === '"') quote = null
       else append(char)
+    } else if (char === '(' && closer === ')') {
+      outer.at(-1).parens += 1
+      endCommand()
     } else if (char === closer) {
-      closeSubstitution()
+      const frame = outer.at(-1)
+      if (frame.parens > 0) {
+        frame.parens -= 1
+        endCommand()
+      } else closeSubstitution()
     } else if (char === "'" || char === '"') {
       quote = char
       append('')

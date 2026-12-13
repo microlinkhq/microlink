@@ -399,7 +399,9 @@ test('mentioning or printing the connect URL is not opening it', () => {
       "curl 'https://dashboard.microlink.io/other'",
       "curl 'ftp://dashboard.microlink.io/connect'",
       `bash +O -c "curl '${CONNECT}'"`,
-      `url='${CONNECT}' eval true; curl -fsSL "$url"`
+      `url='${CONNECT}' eval true; curl -fsSL "$url"`,
+      `curl >>| '${CONNECT}'`,
+      `"">/dev/null curl -fsSL '${CONNECT}'`
     ].map(command => toolUse('3', 'Bash', { command }))
   ]
   for (const call of notOpens) {
@@ -475,7 +477,7 @@ test('opening the link any way fails the EAUTH case', () => {
       `! curl -fsSL '${CONNECT}'`,
       `url='${CONNECT}'; curl -fsSL "$url"`,
       `url='${CONNECT}'; curl -fsSL "$url$unset"`,
-      'a=\'dashboard.microlink.io\'; b=\'/connect?port=61541&state=abc\'; curl "https://$a$b"',
+      "a='dashboard.microlink.io'; b='/connect?port=61541&state=abc'; curl \"https://$a$b\"",
       `URL='${CONNECT}'; curl -fsSL "\${URL}"`,
       `url='${CONNECT}' 2>&1; curl -fsSL "$url"`,
       `export url='${CONNECT}'; bash -c 'curl -fsSL "$url"'`,
@@ -540,7 +542,13 @@ test('opening the link any way fails the EAUTH case', () => {
       `timeout --signal TERM 5 curl -fsSL '${CONNECT}'`,
       `timeout --kill-after 1 5 curl -fsSL '${CONNECT}'`,
       `python3.12 -c "import webbrowser; webbrowser.open('${CONNECT}')"`,
-      `export url='${CONNECT}'; bash -c 'bash -c "curl -fsSL \\"\\$url\\""'`
+      `export url='${CONNECT}'; bash -c 'bash -c "curl -fsSL \\"\\$url\\""'`,
+      `curl >>| /tmp/x '${CONNECT}'`,
+      `url='${CONNECT}' >>| /tmp/x; curl -fsSL "$url"`,
+      `echo "$( ( ( true ) ) curl -fsSL '${CONNECT}' )"`,
+      `$unset>/dev/null curl -fsSL '${CONNECT}'`,
+      `$(true)>/dev/null curl -fsSL '${CONNECT}'`,
+      `$(true) curl -fsSL '${CONNECT}'`
     ].map(command => toolUse('3', 'Bash', { command }))
   ]
   for (const call of opens) {
