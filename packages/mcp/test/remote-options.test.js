@@ -642,6 +642,29 @@ test('a large nested object is cut inside and keeps its shape', async t => {
   assert.ok(value.html.startsWith(data.value.html))
 })
 
+test('a large search result, which carries helper functions, is cut too', async t => {
+  isolateFromHost(t)
+  process.env.MICROLINK_API_KEY = 'test-key'
+  const results = Array.from({ length: 400 }, (_, index) => ({
+    url: `https://example.com/${index}`,
+    title: `Result ${index}`,
+    description: 'about lotus elise '.repeat(40)
+  }))
+
+  const { result } = await callWithData(
+    t,
+    'microlink_search',
+    { results },
+    { query: 'lotus elise' }
+  )
+
+  assertFits(result)
+  assert.equal(result.structuredContent.truncated, true)
+  const { data } = result.structuredContent
+  assert.ok(data.results.length > 0 && data.results.length < 400)
+  assert.deepEqual(data.results[0], results[0])
+})
+
 test('a result that cannot be cut to fit is an actionable error', async t => {
   isolateFromHost(t)
   const data = Object.fromEntries(

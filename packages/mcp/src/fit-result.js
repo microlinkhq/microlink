@@ -97,9 +97,10 @@ export function fitResult (value) {
   if (text.length <= MAX_TEXT_RESULT_LENGTH) {
     return { data: value, text, truncated: false }
   }
+  const serializable = JSON.parse(text)
   let budget = MAX_TEXT_RESULT_LENGTH
   for (let pass = 0; pass < MAX_PASSES; pass++) {
-    const data = shrink(value, budget)
+    const data = shrink(serializable, budget)
     const fitted = toResultText(data)
     if (fitted.length <= MAX_TEXT_RESULT_LENGTH) {
       return { data, text: fitted, truncated: true, fullLength: text.length }
