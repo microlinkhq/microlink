@@ -548,3 +548,89 @@ test('local errors keep the upgrade prompt the API sends', () => {
     assert.equal(messageOf(message), message)
   }
 })
+
+const FIREWALL_PAGE =
+  '<!DOCTYPE html>\n<html><head><title>Attention Required! | Cloudflare</title></head><body><h1>Sorry, you have been blocked</h1><span id="cf-footer-ip">203.0.113.7</span></body></html>'
+
+test('a firewall block on the API is named, actionable, and carries no HTML', () => {
+  const error = new MicrolinkError({
+    status: 'error',
+    code: 'EFATALCLIENT',
+    message: FIREWALL_PAGE,
+    data: { url: FIREWALL_PAGE },
+    statusCode: 403,
+    url: 'https://pro.microlink.io/?url=https%3A%2F%2Fexample.com'
+  })
+  const result = asErrorResult(error)
+  const text = result.content[0].text
+  const payload = JSON.parse(text)
+
+  assert.equal(result.isError, true)
+  assert.equal(payload.reason, 'firewall_blocked')
+  assert.match(
+    payload.message,
+    /firewall in front of the Microlink API blocked this request \(403 block page\)/
+  )
+  assert.match(payload.hint, /`catch \{` with no binding/)
+  assert.match(
+    payload.hint,
+    /the trigger is unknown: do not retry the same parameters/
+  )
+  assert.match(payload.hint, /microlink_function/)
+  assert.equal(payload.statusCode, 403)
+  assert.equal(payload.details, undefined)
+  assert.doesNotMatch(text, /DOCTYPE|203\.0\.113\.7/)
+})
+
+test('an EAUTH 403 keeps its invalid-key guidance', () => {
+  const result = asErrorResult(apiError(EAUTH_BODY))
+  const payload = JSON.parse(result.content[0].text)
+
+  assert.equal(payload.reason, 'invalid_api_key')
+})
+
+const fatalClientError = (statusCode, html) =>
+  new MicrolinkError({
+    status: 'error',
+    code: 'EFATALCLIENT',
+    message: html,
+    data: { url: html },
+    statusCode,
+    url: 'https://pro.microlink.io/?url=https%3A%2F%2Fexample.com'
+  })
+
+test('an EFATALCLIENT 403 with another HTML page is not called a firewall block', () => {
+  const page = '<html><title>502 Bad Gateway</title></html>'
+  const payload = JSON.parse(
+    asErrorResult(fatalClientError(403, page)).content[0].text
+  )
+
+  assert.notEqual(payload.reason, 'firewall_blocked')
+  assert.match(payload.message, /502 Bad Gateway/)
+})
+
+test('the firewall page on a status other than 403 is not called a firewall block', () => {
+  const payload = JSON.parse(
+    asErrorResult(fatalClientError(500, FIREWALL_PAGE)).content[0].text
+  )
+
+  assert.notEqual(payload.reason, 'firewall_blocked')
+})
+
+test('a JSON 403 that quotes a Cloudflare title keeps its own guidance', () => {
+  const result = asErrorResult(
+    apiError({
+      ...PROXY_ERROR_BODY,
+      statusCode: 403,
+      message:
+        'The target answered "Attention Required! | Cloudflare". Upgrade to a PRO plan.',
+      data: {
+        url: 'The target answered "Attention Required! | Cloudflare". Upgrade to a PRO plan.'
+      }
+    })
+  )
+  const payload = JSON.parse(result.content[0].text)
+
+  assert.equal(payload.reason, 'upgrade_required')
+  assert.equal(payload.capability, 'proxy')
+})

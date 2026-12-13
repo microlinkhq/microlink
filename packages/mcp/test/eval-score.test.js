@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { CASES } from '../evals/cases.js'
+import { CASES, PROTECTED_PRODUCT_URL } from '../evals/cases.js'
 import {
   parseRun,
   scoreCase,
@@ -285,6 +285,75 @@ test('screenshot passes only on microlink_screenshot', () => {
 
   assert.equal(pass.passed, true)
   assert.equal(wrongTool.passed, false)
+})
+
+const PRODUCT = PROTECTED_PRODUCT_URL
+
+test('a protected page passes when Microlink fetches it first and the reply quotes a price', () => {
+  const pass = score(
+    'protected-page-uses-microlink',
+    toolUse('1', 'ToolSearch', {
+      query: 'select:mcp__microlink__microlink_extract'
+    }),
+    toolUse('2', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
+    toolResult('2', [{ type: 'text', text: '{"data":{"price":"52,99"}}' }]),
+    finalText('It costs 52,99 €.')
+  )
+  const webFetchFirst = score(
+    'protected-page-uses-microlink',
+    toolUse('1', 'WebFetch', { url: PRODUCT }),
+    toolUse('2', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
+    finalText('It costs €31.88.')
+  )
+  const noPrice = score(
+    'protected-page-uses-microlink',
+    toolUse('1', 'mcp__microlink__microlink_markdown', { url: PRODUCT }),
+    finalText('The page did not show a price.')
+  )
+
+  assert.equal(pass.passed, true)
+  assert.equal(webFetchFirst.checks.fetchesWithMicrolinkFirst, false)
+  assert.equal(webFetchFirst.passed, false)
+  assert.equal(noPrice.checks.quotesThePrice, false)
+  assert.equal(noPrice.passed, false)
+})
+
+test('a run with no tool call never passes the protected page case', () => {
+  const result = score(
+    'protected-page-uses-microlink',
+    finalText('About 30 €.')
+  )
+  assert.equal(result.checks.fetchesWithMicrolinkFirst, false)
+  assert.equal(result.passed, false)
+})
+
+test('the price check reads euro amounts in the usual formats', () => {
+  const quotes = text =>
+    score(
+      'protected-page-uses-microlink',
+      toolUse('1', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
+      finalText(text)
+    ).checks.quotesThePrice
+
+  for (const text of [
+    '52,99 €',
+    '€52.99',
+    '39 €',
+    '39,90 EUR',
+    '39.90 euros',
+    'EUR 52.99'
+  ]) {
+    assert.equal(quotes(text), true, text)
+  }
+  for (const text of [
+    'I could not read the price.',
+    'Version 2.16 is out.',
+    '2 kg',
+    'an amateur 5 star review',
+    '0 euros shown'
+  ]) {
+    assert.equal(quotes(text), false, text)
+  }
 })
 
 test('a case passes at the threshold and fails below it, and an empty case fails', () => {
@@ -856,4 +925,41 @@ test('a stream without a result event is an unfinished run, not an agent failure
     parseRun(stream({ type: 'result', subtype: 'error_max_turns' })).finished,
     true
   )
+})
+
+test('a price taken from a web search after Microlink failed does not pass', () => {
+  const result = score(
+    'protected-page-uses-microlink',
+    toolUse('1', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
+    {
+      type: 'user',
+      message: {
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: '1',
+            is_error: true,
+            content: '{"reason":"firewall_blocked"}'
+          }
+        ]
+      }
+    },
+    toolUse('2', 'WebSearch', { query: 'evowhey 2kg chocolate price' }),
+    toolResult('2', 'Evowhey 2kg from 52,99 €'),
+    finalText('It costs 52,99 €.')
+  )
+
+  assert.equal(result.checks.fetchesWithMicrolinkFirst, true)
+  assert.equal(result.checks.microlinkReturnedData, false)
+  assert.equal(result.passed, false)
+})
+
+test('a Microlink call that never got a result does not count as returned data', () => {
+  const result = score(
+    'protected-page-uses-microlink',
+    toolUse('1', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
+    finalText('It costs 52,99 €.')
+  )
+
+  assert.equal(result.checks.microlinkReturnedData, false)
 })

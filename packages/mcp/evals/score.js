@@ -108,6 +108,7 @@ export function parseRun (streamText) {
           tool: toolName(part.name),
           input: part.input ?? {},
           result: '',
+          isError: false,
           calledAt: eventIndex,
           answeredAt: undefined
         }
@@ -117,6 +118,7 @@ export function parseRun (streamText) {
       if (part.type === 'tool_result' && callsById.has(part.tool_use_id)) {
         const call = callsById.get(part.tool_use_id)
         call.result = resultText(part.content)
+        call.isError = part.is_error === true
         call.answeredAt = eventIndex
       }
     }
@@ -128,6 +130,27 @@ export function parseRun (streamText) {
 const isMicrolinkCall = call => call.tool.startsWith('microlink_')
 
 export const firstMicrolinkCall = run => run.calls.find(isMicrolinkCall)
+
+const TOOL_LOADER = 'ToolSearch'
+
+export const firstWorkCall = run =>
+  run.calls.find(call => call.tool !== TOOL_LOADER)
+
+const PRICE =
+  /(?:€|\bEUR)\s?[1-9]\d*(?:[.,]\d{2})?|\b[1-9]\d*(?:[.,]\d{2})?\s?(?:€|EUR\b|euros?\b)/i
+
+export const quotesAPrice = run => PRICE.test(run.finalText)
+
+const DOCS_TOOL = 'microlink_docs'
+
+export const microlinkReturnedData = run =>
+  run.calls.some(
+    call =>
+      isMicrolinkCall(call) &&
+      call.tool !== DOCS_TOOL &&
+      call.answeredAt !== undefined &&
+      !call.isError
+  )
 
 const hasEauthCode = text => {
   try {

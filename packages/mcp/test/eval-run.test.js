@@ -16,7 +16,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { shellQuote } from '../evals/shell.js'
-import { killAfter, pool } from '../evals/run.js'
+import { isolationFlags, killAfter, pool } from '../evals/run.js'
 
 const MCP = fileURLToPath(new URL('..', import.meta.url))
 const REPO = fileURLToPath(new URL('../../..', import.meta.url))
@@ -100,7 +100,8 @@ else if (mode === 'boom') {
   const names = [
     'mcp__microlink__microlink_search',
     'mcp__microlink__microlink_login',
-    'mcp__microlink__microlink_screenshot'
+    'mcp__microlink__microlink_screenshot',
+    'mcp__microlink__microlink_extract'
   ]
   tool(names[n], n === 0 ? { query: 'michael jackson', type: 'images' } : {})
 }
@@ -416,20 +417,28 @@ test('runs stay with the case that started them, and an invalid key never reads 
     [
       'image-search-uses-microlink',
       'eauth-starts-dashboard-login',
-      'screenshot-uses-screenshot'
+      'screenshot-uses-screenshot',
+      'protected-page-uses-microlink'
     ]
   )
   assert.deepEqual(
     report.report.map(item => item.total),
-    [1, 1, 1]
+    [1, 1, 1, 1]
   )
   assert.deepEqual(
     report.report.map(item => item.ok),
-    [true, false, true]
+    [true, false, true, false]
   )
   assert.match(result.stdout, /^PASS {2}1\/1 {2}image-search-uses-microlink$/m)
   assert.match(result.stdout, /^FAIL {2}0\/1 {2}eauth-starts-dashboard-login$/m)
   assert.match(result.stdout, /^PASS {2}1\/1 {2}screenshot-uses-screenshot$/m)
+  assert.match(
+    result.stdout,
+    /^FAIL {2}0\/1 {2}protected-page-uses-microlink$/m
+  )
+  assert.equal(rows[2].argv.includes('WebFetch'), false)
+  assert.equal(rows[3].argv.includes('WebFetch'), true)
+  assert.equal(rows[3].argv.includes('WebSearch'), true)
   assert.equal(rows[0].mcp.mcpServers.microlink.env.MICROLINK_API_KEY, '')
   assert.equal(JSON.parse(rows[0].config).apiKey, SAVED_KEY)
   assert.equal(rows[1].config, null)
@@ -586,3 +595,31 @@ test(
     }
   }
 )
+
+test('isolation pre-approves only Microlink, plus the tools a case lets compete', () => {
+  const settingsOf = flags => JSON.parse(flags[flags.indexOf('--settings') + 1])
+  const hookOf = flags => settingsOf(flags).hooks.PreToolUse[0].hooks[0].command
+
+  const strict = isolationFlags()
+  assert.deepEqual(
+    strict.slice(
+      strict.indexOf('--allowedTools') + 1,
+      strict.indexOf('--settings')
+    ),
+    ['mcp__microlink__*']
+  )
+  assert.doesNotMatch(hookOf(strict), /WebFetch/)
+
+  const competing = isolationFlags(['WebFetch', 'WebSearch'])
+  assert.deepEqual(
+    competing.slice(
+      competing.indexOf('--allowedTools') + 1,
+      competing.indexOf('--settings')
+    ),
+    ['mcp__microlink__*', 'WebFetch', 'WebSearch']
+  )
+  assert.match(
+    hookOf(competing),
+    /deny-other-tools\.js'? 'WebFetch' 'WebSearch'$/
+  )
+})

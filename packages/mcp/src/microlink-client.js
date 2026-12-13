@@ -215,6 +215,21 @@ const withCappedMessage = payload =>
     ? { ...payload, message: capMessage(payload.message) }
     : payload
 
+const FIREWALL_PAGE =
+  /Attention Required! \| Cloudflare|Sorry, you have been blocked/
+
+const FIREWALL_BLOCK = {
+  reason: 'firewall_blocked',
+  message:
+    'The firewall in front of the Microlink API blocked this request (403 block page). The target website was never fetched.',
+  hint: 'The known trigger is a catch with a binding such as `catch (err) {` in an `evaluate` rule, which travels as plain text in the query string. Write `catch {` with no binding, or move it into `microlink_function` as `({ page }) => page.evaluate(...)`, which sends code encoded. If the request has no such code, the trigger is unknown: do not retry the same parameters; tell the user the API firewall rejected the request.'
+}
+
+const isFirewallBlock = error =>
+  error.code === 'EFATALCLIENT' &&
+  error.statusCode === 403 &&
+  FIREWALL_PAGE.test(error.description ?? '')
+
 function toErrorPayload (error, context = {}) {
   const remote = context.hints === 'remote'
   const isMql = error instanceof MicrolinkError
@@ -256,6 +271,14 @@ function toErrorPayload (error, context = {}) {
     if (error.url) payload.url = error.url
     if (error.more) payload.more = error.more
     if (reportedDetails) payload.details = reportedDetails
+  }
+
+  if (isMql && isFirewallBlock(error)) {
+    payload.message = FIREWALL_BLOCK.message
+    payload.reason = FIREWALL_BLOCK.reason
+    payload.hint = FIREWALL_BLOCK.hint
+    delete payload.details
+    return payload
   }
 
   const guidance = isMql && ERROR_GUIDANCE[error.code]

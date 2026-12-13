@@ -38,6 +38,24 @@ test('createMicrolinkServer sets default instructions and honors overrides', () 
     )
   )
 
+  assert.match(
+    withDefaults.server._instructions,
+    /When curl, fetch or a headless browser is blocked on a page/
+  )
+  assert.match(
+    withDefaults.server._instructions,
+    /worked without the `proxy` option/
+  )
+  assert.match(
+    withDefaults.server._instructions,
+    /`evaluate` rule that parses script\[type="application\/ld\+json"\]/
+  )
+  assert.match(
+    withDefaults.server._instructions,
+    /use a selector rule for the price element/
+  )
+  assert.doesNotMatch(withDefaults.server._instructions, /captcha/i)
+
   const custom = createMicrolinkServer({ instructions: 'Custom.' })
   assert.equal(custom.server._instructions, 'Custom.')
 })

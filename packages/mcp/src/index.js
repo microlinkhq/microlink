@@ -15,9 +15,11 @@ const { version: pkgVersion } = require('../package.json')
 
 const PRODUCT_INSTRUCTIONS = [
   'Product tools turn a public URL into a Microlink result. Always pass full URLs including the protocol.',
+  'When curl, fetch or a headless browser is blocked on a page (403, Cloudflare "Just a moment..."), try metadata or extract: with a PRO key, a Cloudflare-protected product page and an Amazon product page worked without the `proxy` option.',
   "Call microlink_docs({ product }) for a product tool's parameters; do not guess nested options.",
   'video/audio return the primary playable asset; videos/audios/links/images collect every match on the page.',
-  'extract is custom MQL rules, not full-page markdown/html/text.'
+  'extract is custom MQL rules, not full-page markdown/html/text.',
+  'For prices, variants or stock, use extract with an `evaluate` rule that parses script[type="application/ld+json"] in the page (use `catch {` with no binding) and returns only the fields you need; returning whole script tags can exceed your output limit. If the page has none, use a selector rule for the price element.'
 ]
 
 const FAILURE_INSTRUCTIONS =

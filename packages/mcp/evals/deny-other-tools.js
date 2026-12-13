@@ -24,6 +24,8 @@ if (typeof toolName !== 'string') {
   block('Unreadable hook input; the tool call is blocked.')
 }
 
-if (!ALLOWED_TOOL.test(toolName)) {
+const alsoAllowed = new Set(process.argv.slice(2))
+
+if (!ALLOWED_TOOL.test(toolName) && !alsoAllowed.has(toolName)) {
   block(`${toolName} is not available in this eval; only Microlink tools are.`)
 }

@@ -356,7 +356,7 @@ const browserSchema = {
   proxy: proxySchema
     .optional()
     .describe(
-      `Proxy rotation to bypass IP rate limits, CAPTCHAs and regional restrictions. ${PRO}`
+      `Country ({ location }) or your own proxy (URL or { url }). ${PRO}`
     ),
   retry: z.number().int().nonnegative().optional(),
   scripts: stringOrStringArraySchema.optional(),
