@@ -109,7 +109,7 @@ test('importing the builder does not pack a bundle', async t => {
 const withoutTestRunner = env => {
   const copy = { ...env }
   for (const key of Object.keys(copy)) {
-    if (key.startsWith('NODE_TEST') || key.startsWith('NODE_CHANNEL')) {
+    if (key.startsWith('NODE_TEST')) {
       delete copy[key]
     }
   }
