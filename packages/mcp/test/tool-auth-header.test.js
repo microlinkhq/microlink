@@ -32,10 +32,12 @@ function createRegisteredHandler (inputSchema) {
         handler = args[2]
       }
     },
-    'microlink.extract',
-    'Test tool',
-    inputSchema,
-    (client, { url, ...options }) => client.metadata(url, options)
+    {
+      name: 'microlink.extract',
+      description: 'Test tool',
+      inputSchema,
+      invoke: (client, { url, ...options }) => client.metadata(url, options)
+    }
   )
 
   return handler

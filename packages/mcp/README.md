@@ -19,6 +19,7 @@ See the [MCP integration page](https://microlink.io/integrations/mcp) for a guid
 - [Tools](#tools)
 - [Authentication](#authentication)
 - [Usage data](#usage-data)
+- [Host the server](#host-the-server)
 - [Development](#development)
 - [License](#license)
 
@@ -166,7 +167,8 @@ URL-processing tools are thin wrappers over a [`microlink.io`](https://github.co
 
 - URL-processing tools return the library's **direct result** under `structuredContent.data` (and the same value as pretty-printed JSON text). For example `microlink_markdown` → `{ data: "# Title\n..." }`, `microlink_screenshot` → `{ data: { url, type, width, height, size } }`, `microlink_links` → `{ data: ["https://...", ...] }`. Onboarding tools return dashboard login and Checkout payloads under the same envelope. `microlink_docs` returns the product markdown string.
 - Every tool also declares an MCP `outputSchema` describing its `structuredContent.data`. URL-processing schemas mirror the TypeScript types shipped by the library (`Asset`, `Metadata`, `Embed`, `FunctionResult`, ...); onboarding schemas mirror the dashboard login and Checkout API; `docs` is a markdown string. Error results are exempt from output validation. Fields that can legitimately be absent are nullable (for example `logo` when no brand logo is detected, or `markdown` when the selector matches nothing).
-- Tools are annotated `readOnlyHint: true` when they only read remote state. `microlink_function` executes user-supplied code, `microlink_create_checkout_session` creates remote Checkout state, and `microlink_login` and `microlink_get_checkout_session` save a key on this machine, so they are not annotated read-only.
+- Every tool declares a `title` and sets `readOnlyHint`, `destructiveHint` and `openWorldHint` explicitly. Tools are annotated `readOnlyHint: true` when they only read remote state. `microlink_function` executes user-supplied code, `microlink_create_checkout_session` creates remote Checkout state, and `microlink_login` and `microlink_get_checkout_session` save a key on this machine, so they are `readOnlyHint: false`. None of them deletes or overwrites anything, so every tool is `destructiveHint: false`.
+- A string result longer than 150,000 characters, the tool result size Claude accepts, is cut to its first 150,000 characters. `structuredContent` then carries `truncated: true` next to `data`, and a second text block says how long the full result was. Narrow the request, for example with `selector`, to get the part you need.
 - On failure the tool sets MCP `isError` and returns `{ error: { message, code?, status?, statusCode?, url?, more?, details? } }`, where `message` carries the specific cause reported by the API. An invalid key (`EAUTH`) includes `reason: "invalid_api_key"` and a `hint` to run `microlink_login`. Capability errors that retrying cannot fix (for example `EPROXYNEEDED` or `EINTEGRATION`) also include machine-readable `reason` (`upgrade_required`), `capability`, an `upgrade` object with the plan and pricing URL, and an agent-facing `hint` with the next step. A `429` includes `reason: "quota_exceeded"` and a `hint`: the keyless daily quota without an API key, or the quota on your key with one.
 
 Parameters that require a paid plan are labeled `PRO` in their own schema descriptions, mirroring the official Microlink docs.
@@ -575,9 +577,50 @@ Every request a tool sends to the Microlink API carries these HTTP headers, so M
 | --- | --- | --- |
 | `user-agent` | This server and its version | `microlink-mcp/2.15.3` |
 | `x-microlink-tool` | The tool name without the `microlink_` prefix | `screenshot` |
-| `x-microlink-agent` | The `clientInfo.name` your MCP client sent at startup: lowercased, every run of other characters turned into `-`, capped at 64 characters, with leading and trailing `-` removed. Left out when nothing remains | `claude-code` |
+| `x-microlink-agent` | The `clientInfo.name` your MCP client sent at startup, or the [`agent` option](#host-the-server) when the server sets one: lowercased, every run of other characters turned into `-`, capped at 64 characters, with leading and trailing `-` removed. Left out when nothing remains | `claude-code` |
 
 They add no new data source: there is no telemetry endpoint, and tool arguments and results are not part of these headers. The API does not forward them to the target website. The count is per API request, so a `detach` call that waits for its result counts twice (the first try and the one that gets it). `microlink_docs`, `microlink_login`, `microlink_list_plans` and the checkout tools do not call the Microlink API, so they send nothing.
+
+## Host the server
+
+`createMicrolinkServer(options)` returns the `McpServer` with every tool registered, ready for any transport. Without options it is the stdio server. An unknown option, or a value of the wrong type, throws. A hosted server, where each user signs in and the server picks their Microlink API key, sets these:
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `fetch` | `globalThis.fetch` | Sends every Microlink API request the tools make. It receives the final request, with the [usage headers](#usage-data) and any API key, so it can add the user's key or retry with another one. `microlink_docs` and `microlink_list_plans` do not call the Microlink API and do not use it. |
+| `exclude` | `[]` | Tool names not to register. An unknown name throws. |
+| `apiKeyArgument` | `true` | `false` removes the `apiKey` argument from every tool, and a call that sends one fails validation. It also drops `x-api-key` and `authorization` from the `headers` argument, so the model cannot choose the key that way. `x-api-header-*` headers for the target website still pass. |
+| `headerApiKey` | `true` | `false` stops reading `Authorization: Bearer` and `x-api-key` from the MCP request as an API key. Set it when that header carries your own auth, such as an OAuth token, so it never reaches the Microlink API. |
+| `agent` | `clientInfo.name` | The client name for `x-microlink-agent`, with the same slug rules. A value that slugs to nothing sends no header. In stateless HTTP, `initialize` and `tools/call` arrive in different requests, so the server never sees `clientInfo`. |
+| `hints` | `'local'` | `'remote'` makes error hints and tool descriptions point at the upgrade URL, and never at `microlink_login`, `apiKey` or checkout. The `apiKey` argument's own description names `microlink_login`, so pair it with `apiKeyArgument: false`. It also makes `REMOTE_INSTRUCTIONS` the default `instructions`. Any other value throws. |
+| `instructions` | The stdio instructions | What the server tells the model at `initialize`. `REMOTE_INSTRUCTIONS`, exported by the package, leaves out login and checkout. |
+
+```js
+import { createMicrolinkServer } from '@microlink/mcp'
+import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
+
+export async function POST (request) {
+  const server = createMicrolinkServer({
+    fetch: (input, init) => fetch(input, init),
+    exclude: [
+      'microlink_login',
+      'microlink_create_checkout_session',
+      'microlink_get_checkout_session'
+    ],
+    apiKeyArgument: false,
+    headerApiKey: false,
+    agent: 'claude-ai',
+    hints: 'remote'
+  })
+  const transport = new WebStandardStreamableHTTPServerTransport({
+    sessionIdGenerator: undefined
+  })
+  await server.connect(transport)
+  return transport.handleRequest(request)
+}
+```
+
+The key fallbacks of the stdio server still apply: a saved login and `MICROLINK_API_KEY`. Leave both unset where the server is hosted, or every user spends that one key.
 
 ## Development
 

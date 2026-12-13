@@ -78,6 +78,23 @@ test('headers and signal travel as HTTP options on every request, never as query
   }
 })
 
+test('fetch travels as an HTTP option on every request, never as a query param', async t => {
+  const calls = []
+  const fetch = () => {}
+  const google = createModule(mqlStub(calls))({ fetch })
+
+  const page = await google('test')
+  await page.html()
+  await page.results[0].markdown()
+  await page.next()
+
+  t.is(calls.length, 4)
+  for (const call of calls) {
+    t.is(call.httpOpts.fetch, fetch)
+    t.false('fetch' in call.opts)
+  }
+})
+
 test('context headers apply when the call passes none', async t => {
   const calls = []
   const headers = { 'x-context': 'ctx' }

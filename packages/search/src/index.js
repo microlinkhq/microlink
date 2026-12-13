@@ -19,11 +19,12 @@ const buildUrl = (query, { limit, location, type, period, page } = {}) => {
 
 const resultUrl = result => result.url
 
-const splitHttpOptions = ({ headers, signal, ...mqlOpts }) => ({
+const splitHttpOptions = ({ headers, signal, fetch, ...mqlOpts }) => ({
   mqlOpts,
   httpOpts: {
     ...(headers !== undefined && { headers }),
-    ...(signal !== undefined && { signal })
+    ...(signal !== undefined && { signal }),
+    ...(fetch !== undefined && { fetch })
   }
 })
 

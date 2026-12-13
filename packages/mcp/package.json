@@ -57,11 +57,12 @@
     "src"
   ],
   "scripts": {
+    "bench": "node bench/create-server.js",
+    "eval": "node evals/run.js",
     "postinstall": "node scripts/postinstall.js",
     "start": "node src/index.js",
     "test": "node --import ./test/isolate-config.js --test test/*.test.js",
     "test:live": "LIVE=1 node --import ./test/isolate-config.js --test test/live.test.js",
-    "eval": "node evals/run.js",
     "version": "node ../../.github/workflows/sync-server-version.mjs && git add server.json"
   },
   "license": "MIT",

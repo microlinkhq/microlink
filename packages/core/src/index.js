@@ -55,6 +55,8 @@ const LOGO_KEYS = ['square']
 
 const LIGHTHOUSE_KEYS = ['onlyCategories', 'onlyAudits', 'skipAudits', 'output']
 
+const HTTP_KEYS = ['headers', 'signal', 'fetch']
+
 const isEmpty = obj => Object.keys(obj).length === 0
 
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
@@ -104,7 +106,7 @@ const create = (ctx = {}) => {
 
   /**
    * Split the single options bag into the three destinations mql has:
-   * `headers` and `signal` (HTTP layer, 3rd arg), `sub` (capability nested keys)
+   * `headers`, `signal` and `fetch` (HTTP layer, 3rd arg), `sub` (capability nested keys)
    * and `top` (top-level query params, 2nd arg). Client context is
    * merged first so per-call options can override it.
    */
@@ -120,7 +122,7 @@ const create = (ctx = {}) => {
           !nested.includes(path[0]) &&
           MARKDOWN_ONLY_KEYS.includes(path[0])
         if (isMarkdownDefault) continue
-        if (key === 'headers' || key === 'signal') {
+        if (HTTP_KEYS.includes(key)) {
           got = { ...got, [key]: value }
         } else if (!nested.includes(path[0])) {
           top[key] = value

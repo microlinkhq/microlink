@@ -1,0 +1,595 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
+
+import { createMicrolinkServer, REMOTE_INSTRUCTIONS } from '../src/index.js'
+import { USER_AGENT } from '../src/usage.js'
+
+const REMOTE_EXCLUDED_TOOLS = [
+  'microlink_login',
+  'microlink_create_checkout_session',
+  'microlink_get_checkout_session'
+]
+
+const REMOTE_OPTIONS = {
+  exclude: REMOTE_EXCLUDED_TOOLS,
+  apiKeyArgument: false,
+  headerApiKey: false,
+  hints: 'remote'
+}
+
+const LOCAL_ONLY_REFERENCES = /microlink_login|apiKey|checkout/i
+
+const UPGRADE_URL = 'https://microlink.io/#pricing'
+
+const OAUTH_TOKEN = 'secret-oauth-token'
+
+const MAX_TEXT_RESULT_LENGTH = 150_000
+
+const API_TOOL_ARGUMENTS = {
+  audio: { url: 'https://example.com' },
+  audios: { url: 'https://example.com' },
+  emails: { url: 'https://example.com' },
+  embed: { url: 'https://example.com' },
+  extract: {
+    url: 'https://example.com',
+    data: { title: { selector: 'title' } }
+  },
+  function: { url: 'https://example.com', code: '() => 1' },
+  html: { url: 'https://example.com' },
+  images: { url: 'https://example.com' },
+  lighthouse: { url: 'https://example.com' },
+  links: { url: 'https://example.com' },
+  logo: { url: 'https://example.com' },
+  markdown: { url: 'https://example.com' },
+  metadata: { url: 'https://example.com' },
+  pdf: { url: 'https://example.com' },
+  screenshot: { url: 'https://example.com' },
+  search: { query: 'lotus elise' },
+  technologies: { url: 'https://example.com' },
+  text: { url: 'https://example.com' },
+  video: { url: 'https://example.com' },
+  videos: { url: 'https://example.com' }
+}
+
+const jsonResponse = (body, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8' }
+  })
+
+function isolateFromHost (t) {
+  const originalFetch = globalThis.fetch
+  const originalEnvKey = process.env.MICROLINK_API_KEY
+  t.after(() => {
+    globalThis.fetch = originalFetch
+    if (originalEnvKey === undefined) delete process.env.MICROLINK_API_KEY
+    else process.env.MICROLINK_API_KEY = originalEnvKey
+  })
+  delete process.env.MICROLINK_API_KEY
+}
+
+function recordingFetch (respond = () => ({ status: 'success', data: {} })) {
+  const requests = []
+  const fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    requests.push(request)
+    const { httpStatus = 200, ...body } = respond(request)
+    return jsonResponse(body, httpStatus)
+  }
+  return { requests, fetch }
+}
+
+function stubGlobalFetch (t, respond) {
+  isolateFromHost(t)
+  const recorder = recordingFetch(respond)
+  globalThis.fetch = recorder.fetch
+  return recorder.requests
+}
+
+function forbidGlobalFetch (t) {
+  isolateFromHost(t)
+  globalThis.fetch = async input => {
+    throw new Error(`global fetch called for ${input?.url ?? input}`)
+  }
+}
+
+async function connect (
+  t,
+  options = {},
+  clientInfo = { name: 'test-client', version: '1.0.0' }
+) {
+  const server = createMicrolinkServer(options)
+  const client = new Client(clientInfo)
+  const [clientTransport, serverTransport] =
+    InMemoryTransport.createLinkedPair()
+  await Promise.all([
+    server.connect(serverTransport),
+    client.connect(clientTransport)
+  ])
+  t.after(() => client.close())
+  return client
+}
+
+async function listTools (t, options) {
+  const client = await connect(t, options)
+  const { tools } = await client.listTools()
+  return tools
+}
+
+async function callStatelessHttp (options, params, headers = {}) {
+  const server = createMicrolinkServer(options)
+  const transport = new WebStandardStreamableHTTPServerTransport({
+    sessionIdGenerator: undefined,
+    enableJsonResponse: true
+  })
+  await server.connect(transport)
+  try {
+    const response = await transport.handleRequest(
+      new Request('http://localhost/mcp', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          ...headers
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params
+        })
+      })
+    )
+    const { result } = await response.json()
+    return result
+  } finally {
+    await server.close()
+  }
+}
+
+const allHeaderValues = request => [...request.headers.values()].join('\n')
+
+test('fetch sends the API request with the usage headers', async t => {
+  forbidGlobalFetch(t)
+  const { requests, fetch } = recordingFetch(() => ({
+    status: 'success',
+    data: { title: 'Example' }
+  }))
+  const client = await connect(
+    t,
+    { fetch },
+    { name: 'Claude Code', version: '1.0.0' }
+  )
+
+  const result = await client.callTool({
+    name: 'microlink_metadata',
+    arguments: { url: 'https://example.com' }
+  })
+
+  assert.ok(!result.isError)
+  assert.deepEqual(result.structuredContent, { data: { title: 'Example' } })
+  assert.equal(requests.length, 1)
+  const [request] = requests
+  assert.equal(new URL(request.url).origin, 'https://api.microlink.io')
+  assert.equal(
+    new URL(request.url).searchParams.get('url'),
+    'https://example.com'
+  )
+  assert.equal(request.headers.get('user-agent'), USER_AGENT)
+  assert.equal(request.headers.get('x-microlink-tool'), 'metadata')
+  assert.equal(request.headers.get('x-microlink-agent'), 'claude-code')
+  assert.doesNotMatch(request.url, /fetch/)
+})
+
+test('fetch sends every API request of every API tool, search included', async t => {
+  forbidGlobalFetch(t)
+  const { requests, fetch } = recordingFetch(request =>
+    new URL(request.url).searchParams.get('url').includes('microlink.google')
+      ? { status: 'success', data: { results: [] } }
+      : { status: 'success', data: {} }
+  )
+  const client = await connect(t, { ...REMOTE_OPTIONS, fetch, agent: 'cursor' })
+
+  for (const [tool, args] of Object.entries(API_TOOL_ARGUMENTS)) {
+    const before = requests.length
+    const result = await client.callTool({
+      name: `microlink_${tool}`,
+      arguments: args
+    })
+    const sent = requests.slice(before)
+    assert.ok(sent.length > 0, `${tool} sent no request through fetch`)
+    assert.ok(
+      !JSON.stringify(result).includes('global fetch called'),
+      `${tool} used the global fetch`
+    )
+    for (const { headers } of sent) {
+      assert.equal(headers.get('user-agent'), USER_AGENT, tool)
+      assert.equal(headers.get('x-microlink-tool'), tool, tool)
+      assert.equal(headers.get('x-microlink-agent'), 'cursor', tool)
+    }
+  }
+})
+
+test('without fetch, API requests use the global fetch as today', async t => {
+  const requests = stubGlobalFetch(t, () => ({
+    status: 'success',
+    data: { title: 'Example' }
+  }))
+  const client = await connect(t)
+
+  await client.callTool({
+    name: 'microlink_metadata',
+    arguments: { url: 'https://example.com' }
+  })
+
+  assert.equal(requests.length, 1)
+})
+
+test('exclude leaves those tools unregistered and keeps the rest', async t => {
+  const all = (await listTools(t)).map(({ name }) => name)
+  const remote = (await listTools(t, { exclude: REMOTE_EXCLUDED_TOOLS })).map(
+    ({ name }) => name
+  )
+
+  assert.equal(all.length, 25)
+  for (const name of REMOTE_EXCLUDED_TOOLS) {
+    assert.ok(all.includes(name), `${name} is registered by default`)
+    assert.ok(!remote.includes(name), `${name} is excluded`)
+  }
+  assert.deepEqual(
+    remote,
+    all.filter(name => !REMOTE_EXCLUDED_TOOLS.includes(name))
+  )
+})
+
+test('exclude refuses a tool name that does not exist', () => {
+  assert.throws(() => createMicrolinkServer({ exclude: ['microlink_logn'] }), {
+    name: 'TypeError',
+    message: /microlink_logn/
+  })
+})
+
+test('apiKeyArgument: false removes apiKey from every input schema', async t => {
+  const byDefault = await listTools(t)
+  const keyless = await listTools(t, { apiKeyArgument: false })
+
+  const withKey = byDefault.filter(
+    ({ inputSchema }) => 'apiKey' in (inputSchema.properties ?? {})
+  )
+  assert.equal(withKey.length, 20)
+  for (const { name, inputSchema } of keyless) {
+    assert.ok(
+      !('apiKey' in (inputSchema.properties ?? {})),
+      `${name} still takes apiKey`
+    )
+  }
+})
+
+test('apiKeyArgument: false refuses an apiKey argument and keeps other checks', async t => {
+  forbidGlobalFetch(t)
+  const client = await connect(t, { apiKeyArgument: false })
+
+  const withKey = await client.callTool({
+    name: 'microlink_metadata',
+    arguments: { url: 'https://example.com', apiKey: 'smuggled' }
+  })
+  assert.equal(withKey.isError, true)
+  assert.match(withKey.content[0].text, /apiKey/)
+
+  const tocWithChunk = await client.callTool({
+    name: 'microlink_markdown',
+    arguments: { url: 'https://example.com', chunk: true, toc: true }
+  })
+  assert.equal(tocWithChunk.isError, true)
+  assert.match(tocWithChunk.content[0].text, /toc/)
+})
+
+test('headerApiKey: false keeps the MCP Authorization token away from the API', async t => {
+  forbidGlobalFetch(t)
+  const { requests, fetch } = recordingFetch(() => ({
+    status: 'success',
+    data: { title: 'Example' }
+  }))
+
+  const result = await callStatelessHttp(
+    { ...REMOTE_OPTIONS, fetch },
+    { name: 'microlink_metadata', arguments: { url: 'https://example.com' } },
+    { authorization: `Bearer ${OAUTH_TOKEN}`, 'x-api-key': OAUTH_TOKEN }
+  )
+
+  assert.equal(result.isError, false)
+  assert.equal(requests.length, 1)
+  const [request] = requests
+  assert.equal(request.headers.get('x-api-key'), null)
+  assert.ok(!allHeaderValues(request).includes(OAUTH_TOKEN))
+  assert.ok(!request.url.includes(OAUTH_TOKEN))
+  assert.equal(new URL(request.url).origin, 'https://api.microlink.io')
+})
+
+test('apiKeyArgument: false drops credential names from the headers argument', async t => {
+  forbidGlobalFetch(t)
+  const { requests, fetch } = recordingFetch()
+  const client = await connect(t, { ...REMOTE_OPTIONS, fetch })
+
+  const result = await client.callTool({
+    name: 'microlink_metadata',
+    arguments: {
+      url: 'https://example.com',
+      headers: {
+        'X-Api-Key': 'smuggled',
+        Authorization: 'Bearer smuggled',
+        'x-api-header-authorization': 'Bearer target-site'
+      }
+    }
+  })
+
+  assert.equal(result.isError, false)
+  const [request] = requests
+  assert.equal(request.headers.get('x-api-key'), null)
+  assert.equal(request.headers.get('authorization'), null)
+  assert.ok(!allHeaderValues(request).includes('smuggled'))
+  assert.equal(
+    request.headers.get('x-api-header-authorization'),
+    'Bearer target-site'
+  )
+})
+
+test('by default the MCP Authorization header is still the API key', async t => {
+  forbidGlobalFetch(t)
+  const { requests, fetch } = recordingFetch(() => ({
+    status: 'success',
+    data: { title: 'Example' }
+  }))
+
+  await callStatelessHttp(
+    { fetch },
+    { name: 'microlink_metadata', arguments: { url: 'https://example.com' } },
+    { authorization: 'Bearer header-key' }
+  )
+
+  assert.equal(requests[0].headers.get('x-api-key'), 'header-key')
+  assert.equal(new URL(requests[0].url).origin, 'https://pro.microlink.io')
+})
+
+test('agent tags requests when the client name is unknown, as in stateless HTTP', async t => {
+  forbidGlobalFetch(t)
+  const { requests, fetch } = recordingFetch()
+  const call = {
+    name: 'microlink_metadata',
+    arguments: { url: 'https://example.com' }
+  }
+
+  await callStatelessHttp({ fetch }, call)
+  await callStatelessHttp({ fetch, agent: 'Claude.ai Connector' }, call)
+
+  assert.equal(requests[0].headers.get('x-microlink-agent'), null)
+  assert.equal(
+    requests[1].headers.get('x-microlink-agent'),
+    'claude-ai-connector'
+  )
+})
+
+test('agent wins over the client name and follows the slug rules', async t => {
+  forbidGlobalFetch(t)
+  const { requests, fetch } = recordingFetch()
+  const call = {
+    name: 'microlink_metadata',
+    arguments: { url: 'https://example.com' }
+  }
+
+  const named = await connect(
+    t,
+    { fetch, agent: 'ChatGPT' },
+    { name: 'cursor', version: '1.0.0' }
+  )
+  await named.callTool(call)
+  const long = await connect(t, { fetch, agent: `${'a'.repeat(63)} b` })
+  await long.callTool(call)
+  const empty = await connect(t, { fetch, agent: '—' })
+  await empty.callTool(call)
+
+  assert.equal(requests[0].headers.get('x-microlink-agent'), 'chatgpt')
+  assert.equal(requests[1].headers.get('x-microlink-agent'), 'a'.repeat(63))
+  assert.equal(requests[2].headers.get('x-microlink-agent'), null)
+})
+
+const API_ERRORS = {
+  EPROXYNEEDED: {
+    status: 400,
+    body: {
+      status: 'fail',
+      code: 'EPROXYNEEDED',
+      message: 'The request has been not processed. See the errors above.',
+      data: { url: 'The URL uses antibot protection.' }
+    }
+  },
+  EINTEGRATION: {
+    status: 400,
+    body: {
+      status: 'fail',
+      code: 'EINTEGRATION',
+      message: 'This feature requires a PRO plan.'
+    }
+  },
+  EAUTH: {
+    status: 403,
+    body: { status: 'fail', code: 'EAUTH', message: 'Invalid API key.' }
+  },
+  QUOTA: {
+    status: 429,
+    body: { status: 'fail', code: 'ERATE', message: 'Too many requests.' }
+  }
+}
+
+async function errorHints (t, options) {
+  const hints = {}
+  for (const [name, { status, body }] of Object.entries(API_ERRORS)) {
+    const { fetch } = recordingFetch(() => ({ httpStatus: status, ...body }))
+    const client = await connect(t, { ...options, fetch })
+    const result = await client.callTool({
+      name: 'microlink_metadata',
+      arguments: { url: 'https://example.com' }
+    })
+    assert.equal(result.isError, true, name)
+    hints[name] = JSON.parse(result.content[0].text).hint
+  }
+  return hints
+}
+
+test('remote hints point at the upgrade URL, never at login, apiKey or checkout', async t => {
+  isolateFromHost(t)
+  const hints = await errorHints(t, REMOTE_OPTIONS)
+
+  for (const [name, hint] of Object.entries(hints)) {
+    assert.equal(typeof hint, 'string', `${name} has a hint`)
+    assert.ok(hint.includes(UPGRADE_URL), `${name}: ${hint}`)
+    assert.doesNotMatch(hint, LOCAL_ONLY_REFERENCES, name)
+  }
+})
+
+test('local hints keep the login advice', async t => {
+  isolateFromHost(t)
+  const hints = await errorHints(t)
+
+  assert.match(hints.EPROXYNEEDED, /microlink_login/)
+  assert.match(hints.EINTEGRATION, /microlink_login/)
+  assert.match(hints.EAUTH, /microlink_login/)
+  assert.match(hints.QUOTA, /Free daily quota reached/)
+})
+
+test('remote instructions and tool definitions never mention login, apiKey or checkout', async t => {
+  const client = await connect(t, REMOTE_OPTIONS)
+  const { tools } = await client.listTools()
+
+  assert.equal(client.getInstructions(), REMOTE_INSTRUCTIONS)
+  assert.doesNotMatch(REMOTE_INSTRUCTIONS, LOCAL_ONLY_REFERENCES)
+  assert.match(REMOTE_INSTRUCTIONS, /microlink_docs/)
+  for (const tool of tools) {
+    assert.doesNotMatch(JSON.stringify(tool), LOCAL_ONLY_REFERENCES, tool.name)
+  }
+})
+
+test('local instructions keep the login advice', async t => {
+  const client = await connect(t)
+  assert.match(client.getInstructions(), /microlink_login/)
+})
+
+test('explicit instructions win over the remote default', async t => {
+  const client = await connect(t, {
+    ...REMOTE_OPTIONS,
+    instructions: 'Custom.'
+  })
+  assert.equal(client.getInstructions(), 'Custom.')
+})
+
+test('a misspelled or mistyped option throws instead of keeping the default', () => {
+  const invalid = [
+    [{ headerApikey: false }, /headerApikey/],
+    [{ headerApiKey: 'false' }, /headerApiKey/],
+    [{ apiKeyArgument: 0 }, /apiKeyArgument/],
+    [{ fetch: 'https://example.com' }, /fetch/],
+    [{ agent: 42 }, /agent/],
+    [{ exclude: 'microlink_login' }, /exclude/],
+    [{ name: 123 }, /name/],
+    [{ version: null }, /version/],
+    [{ instructions: 5 }, /instructions/]
+  ]
+  for (const [options, message] of invalid) {
+    assert.throws(() => createMicrolinkServer(options), {
+      name: 'TypeError',
+      message
+    })
+  }
+})
+
+test('hints refuses an unknown mode', () => {
+  assert.throws(() => createMicrolinkServer({ hints: 'Remote' }), {
+    name: 'TypeError',
+    message: /hints/
+  })
+})
+
+test('every tool declares a title and every hint as an explicit boolean', async t => {
+  const tools = await listTools(t)
+
+  assert.equal(tools.length, 25)
+  for (const { name, title, annotations } of tools) {
+    assert.ok(typeof title === 'string' && title.length > 0, `${name} title`)
+    for (const hint of ['readOnlyHint', 'destructiveHint', 'openWorldHint']) {
+      assert.equal(typeof annotations?.[hint], 'boolean', `${name} ${hint}`)
+    }
+  }
+})
+
+test('microlink_function declares a non-destructive write', async t => {
+  const tools = await listTools(t)
+  const { annotations } = tools.find(
+    ({ name }) => name === 'microlink_function'
+  )
+  assert.deepEqual(annotations, {
+    readOnlyHint: false,
+    destructiveHint: false,
+    openWorldHint: true
+  })
+})
+
+async function callMarkdown (t, markdown) {
+  const { fetch } = recordingFetch(() => ({
+    status: 'success',
+    data: { markdown }
+  }))
+  const client = await connect(t, { fetch })
+  return client.callTool({
+    name: 'microlink_markdown',
+    arguments: { url: 'https://example.com' }
+  })
+}
+
+test('a text result over the limit is cut and marked as truncated', async t => {
+  isolateFromHost(t)
+  const markdown = 'x'.repeat(MAX_TEXT_RESULT_LENGTH + 50_000)
+
+  const result = await callMarkdown(t, markdown)
+
+  assert.ok(!result.isError)
+  assert.equal(result.structuredContent.truncated, true)
+  assert.equal(result.structuredContent.data.length, MAX_TEXT_RESULT_LENGTH)
+  assert.equal(
+    result.structuredContent.data,
+    markdown.slice(0, MAX_TEXT_RESULT_LENGTH)
+  )
+  assert.equal(
+    JSON.parse(result.content[0].text),
+    result.structuredContent.data
+  )
+  assert.match(result.content[1].text, /Truncated/)
+  assert.match(result.content[1].text, /200000 characters/)
+})
+
+test('a text result at the limit is returned whole', async t => {
+  isolateFromHost(t)
+  const markdown = 'x'.repeat(MAX_TEXT_RESULT_LENGTH)
+
+  const result = await callMarkdown(t, markdown)
+
+  assert.deepEqual(result.structuredContent, { data: markdown })
+  assert.equal(result.content.length, 1)
+})
+
+test('truncation never splits a surrogate pair', async t => {
+  isolateFromHost(t)
+  const markdown = `${'x'.repeat(MAX_TEXT_RESULT_LENGTH - 1)}😀tail`
+
+  const result = await callMarkdown(t, markdown)
+
+  assert.equal(result.structuredContent.truncated, true)
+  assert.equal(
+    result.structuredContent.data,
+    'x'.repeat(MAX_TEXT_RESULT_LENGTH - 1)
+  )
+  assert.match(result.content[1].text, /first 149999/)
+})

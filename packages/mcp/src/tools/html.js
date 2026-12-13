@@ -1,12 +1,16 @@
 import { htmlInputSchema } from '../schemas.js'
 import { register, urlMethod } from './register.js'
 
-export function html (server) {
-  register(
+export function html (server, settings) {
+  return register(
     server,
-    'microlink_html',
-    'Page HTML as a string. For custom CSS/MQL fields, use microlink_extract.',
-    htmlInputSchema,
-    urlMethod('html')
+    {
+      name: 'microlink_html',
+      description:
+        'Page HTML as a string. For custom CSS/MQL fields, use microlink_extract.',
+      inputSchema: htmlInputSchema,
+      invoke: urlMethod('html')
+    },
+    settings
   )
 }

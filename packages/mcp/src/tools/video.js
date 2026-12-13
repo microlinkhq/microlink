@@ -1,12 +1,16 @@
 import { videoInputSchema } from '../schemas.js'
 import { register, urlMethod } from './register.js'
 
-export function video (server) {
-  register(
+export function video (server, settings) {
+  return register(
     server,
-    'microlink_video',
-    'Primary playable video asset. For every video URL on the page, use microlink_videos.',
-    videoInputSchema,
-    urlMethod('video')
+    {
+      name: 'microlink_video',
+      description:
+        'Primary playable video asset. For every video URL on the page, use microlink_videos.',
+      inputSchema: videoInputSchema,
+      invoke: urlMethod('video')
+    },
+    settings
   )
 }

@@ -17,6 +17,10 @@ const FREE_QUOTA_EXCEEDED_HINT = `Free daily quota reached (${KEYLESS_REQUESTS_P
 
 const API_KEY_QUOTA_EXCEEDED_HINT = `Rate limit reached on your API key. Too many concurrent requests clear in a second: wait a second and retry once. If it fails again, the quota on your key is spent: wait for the reset or upgrade at ${UPGRADE_URL}.`
 
+const ACCOUNT_QUOTA_EXCEEDED_HINT = `Rate limit reached on the Microlink account. Too many concurrent requests clear in a second: wait a second and retry once. If it fails again, the quota of the account is spent: wait for the reset, or ask the user to upgrade at ${UPGRADE_URL}.`
+
+export const HINT_MODES = ['local', 'remote']
+
 // Actionable guidance for capability errors that retrying cannot fix:
 // what happened, why, and how to continue. `reason` and `capability` are
 // machine-readable so clients can react programmatically; `hint` is the
@@ -25,25 +29,48 @@ const ERROR_GUIDANCE = {
   EPROXYNEEDED: {
     reason: 'upgrade_required',
     capability: 'proxy',
-    hint: `The target website is behind antibot protection and needs the Microlink proxy network, included in PRO plans. The request is correct: get an API key at ${UPGRADE_URL}, save it with \`microlink_login\` (${LOGIN_STEPS}) or pass it as \`apiKey\`, and repeat the same call.`
+    hint: {
+      local: `The target website is behind antibot protection and needs the Microlink proxy network, included in PRO plans. The request is correct: get an API key at ${UPGRADE_URL}, save it with \`microlink_login\` (${LOGIN_STEPS}) or pass it as \`apiKey\`, and repeat the same call.`,
+      remote: `The target website is behind antibot protection and needs the Microlink proxy network, included in PRO plans. The request is correct: ask the user to upgrade at ${UPGRADE_URL}, then repeat the same call.`
+    }
   },
   EINTEGRATION: {
     reason: 'upgrade_required',
     capability: 'integration',
-    hint: `This capability requires a PRO plan. Get an API key at ${UPGRADE_URL}, save it with \`microlink_login\` (${LOGIN_STEPS}) or pass it as \`apiKey\`, and repeat the same call.`
+    hint: {
+      local: `This capability requires a PRO plan. Get an API key at ${UPGRADE_URL}, save it with \`microlink_login\` (${LOGIN_STEPS}) or pass it as \`apiKey\`, and repeat the same call.`,
+      remote: `This capability requires a PRO plan. Ask the user to upgrade at ${UPGRADE_URL}, then repeat the same call.`
+    }
   },
   EAUTH: {
     reason: 'invalid_api_key',
-    hint: ({ keyFromHeader }) =>
-      [
-        'The API key was rejected.',
-        keyFromHeader && REMOVE_HEADER_STEP,
-        `Get a valid one from the dashboard: ${LOGIN_STEPS}.`,
-        'Then repeat the same call without `apiKey`.'
-      ]
-        .filter(Boolean)
-        .join(' ')
+    hint: {
+      local: ({ keyFromHeader }) =>
+        [
+          'The API key was rejected.',
+          keyFromHeader && REMOVE_HEADER_STEP,
+          `Get a valid one from the dashboard: ${LOGIN_STEPS}.`,
+          'Then repeat the same call without `apiKey`.'
+        ]
+          .filter(Boolean)
+          .join(' '),
+      remote: `The API key of the Microlink account was rejected, so retrying will not help. Ask the user to check their plan at ${UPGRADE_URL}.`
+    }
   }
+}
+
+const QUOTA_GUIDANCE = {
+  reason: 'quota_exceeded',
+  hint: {
+    local: ({ hasApiKey }) =>
+      hasApiKey ? API_KEY_QUOTA_EXCEEDED_HINT : FREE_QUOTA_EXCEEDED_HINT,
+    remote: ACCOUNT_QUOTA_EXCEEDED_HINT
+  }
+}
+
+function toHint ({ hint }, context) {
+  const modeHint = hint[context.hints ?? 'local']
+  return typeof modeHint === 'function' ? modeHint(context) : modeHint
 }
 
 // A single shared client; the per-request apiKey travels in the options bag.
@@ -79,9 +106,34 @@ function toToolResponse (isError, field, value) {
   return result
 }
 
+export const MAX_TEXT_RESULT_LENGTH = 150_000
+
+const isHighSurrogate = code => code >= 0xd800 && code <= 0xdbff
+
+function cutText (text) {
+  const end = isHighSurrogate(text.charCodeAt(MAX_TEXT_RESULT_LENGTH - 1))
+    ? MAX_TEXT_RESULT_LENGTH - 1
+    : MAX_TEXT_RESULT_LENGTH
+  return text.slice(0, end)
+}
+
+function asTruncatedResult (text) {
+  const kept = cutText(text)
+  const result = toToolResponse(false, 'data', kept)
+  result.structuredContent.truncated = true
+  result.content.push({
+    type: 'text',
+    text: `Truncated: the result had ${text.length} characters, cut to the first ${kept.length} to fit the tool result size limit. Narrow the request, for example with \`selector\`, to get the part you need.`
+  })
+  return result
+}
+
 // Every tool returns the library's direct result (a string, array, or object).
 // MCP `structuredContent` must be an object, so wrap the value under `data`.
 export function asToolResult (value) {
+  if (typeof value === 'string' && value.length > MAX_TEXT_RESULT_LENGTH) {
+    return asTruncatedResult(value)
+  }
   return toToolResponse(false, 'data', value ?? null)
 }
 
@@ -93,7 +145,6 @@ export function asToolResult (value) {
 const GENERIC_API_MESSAGE = 'The request has been not processed.'
 
 function toErrorPayload (error, context = {}) {
-  const { hasApiKey = false } = context
   const isMql = error instanceof MicrolinkError
   const statusCode = isMql ? error.statusCode : undefined
   const description = isMql ? error.description : undefined
@@ -129,10 +180,7 @@ function toErrorPayload (error, context = {}) {
   const guidance = isMql && ERROR_GUIDANCE[error.code]
   if (guidance) {
     payload.reason = guidance.reason
-    payload.hint =
-      typeof guidance.hint === 'function'
-        ? guidance.hint(context)
-        : guidance.hint
+    payload.hint = toHint(guidance, context)
     if (guidance.capability) {
       payload.capability = guidance.capability
       payload.upgrade = { plan: 'pro', url: UPGRADE_URL }
@@ -140,10 +188,8 @@ function toErrorPayload (error, context = {}) {
   }
 
   if (statusCode === 429) {
-    payload.reason = 'quota_exceeded'
-    payload.hint = hasApiKey
-      ? API_KEY_QUOTA_EXCEEDED_HINT
-      : FREE_QUOTA_EXCEEDED_HINT
+    payload.reason = QUOTA_GUIDANCE.reason
+    payload.hint = toHint(QUOTA_GUIDANCE, context)
   }
 
   return payload

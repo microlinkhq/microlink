@@ -1,12 +1,16 @@
 import { textInputSchema } from '../schemas.js'
 import { register, urlMethod } from './register.js'
 
-export function text (server) {
-  register(
+export function text (server, settings) {
+  return register(
     server,
-    'microlink_text',
-    'Readable page text as a string. For custom CSS/MQL fields, use microlink_extract.',
-    textInputSchema,
-    urlMethod('text')
+    {
+      name: 'microlink_text',
+      description:
+        'Readable page text as a string. For custom CSS/MQL fields, use microlink_extract.',
+      inputSchema: textInputSchema,
+      invoke: urlMethod('text')
+    },
+    settings
   )
 }

@@ -740,6 +740,26 @@ test('signal is routed to the HTTP layer, never the query string', async t => {
   t.false('signal' in calls[1].mqlOpts)
 })
 
+test('fetch is routed to the HTTP layer, never the query string', async t => {
+  const { create, calls } = setup()
+  const fetch = () => {}
+  await create().metadata(URL, { fetch })
+  await create({ fetch }).screenshot(URL, { detach: true })
+  await create({ fetch }).function(URL, () => 1)
+  for (const call of calls) {
+    t.is(call.gotOpts.fetch, fetch)
+    t.false('fetch' in call.mqlOpts)
+  }
+  t.is(calls.length, 3)
+})
+
+test('search forwards fetch to @microlink/google', async t => {
+  const { create, googleCalls } = setup()
+  const fetch = () => {}
+  await create({ fetch }).search('coffee')
+  t.is(googleCalls[0].opts.fetch, fetch)
+})
+
 test('headers and signal both reach the HTTP layer', async t => {
   const { create, calls } = setup()
   const headers = { 'x-api-header-cookie': 'auth=1' }

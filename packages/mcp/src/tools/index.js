@@ -24,30 +24,38 @@ import { text } from './text.js'
 import { video } from './video.js'
 import { videos } from './videos.js'
 
-export function tools (server) {
-  signIn(server)
-  plans(server)
-  checkoutCreate(server)
-  checkoutStatus(server)
-  docs(server)
-  metadata(server)
-  logo(server)
-  markdown(server)
-  html(server)
-  text(server)
-  screenshot(server)
-  pdf(server)
-  embed(server)
-  video(server)
-  audio(server)
-  links(server)
-  images(server)
-  videos(server)
-  audios(server)
-  emails(server)
-  technologies(server)
-  lighthouse(server)
-  search(server)
-  fn(server)
-  extract(server)
+const TOOLS = [
+  signIn,
+  plans,
+  checkoutCreate,
+  checkoutStatus,
+  docs,
+  metadata,
+  logo,
+  markdown,
+  html,
+  text,
+  screenshot,
+  pdf,
+  embed,
+  video,
+  audio,
+  links,
+  images,
+  videos,
+  audios,
+  emails,
+  technologies,
+  lighthouse,
+  search,
+  fn,
+  extract
+]
+
+export function tools (server, settings = {}) {
+  const names = TOOLS.map(tool => tool(server, settings))
+  const unknown = (settings.exclude ?? []).filter(name => !names.includes(name))
+  if (unknown.length > 0) {
+    throw new TypeError(`Cannot exclude unknown tools: ${unknown.join(', ')}`)
+  }
 }

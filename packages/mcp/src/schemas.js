@@ -533,7 +533,7 @@ const chunkSchema = z.union([
   objectLikeSchema(chunkOptionsSchema)
 ])
 
-export const markdownInputSchema = contentSchema
+const markdownShapeSchema = contentSchema
   .extend({
     exclude: z
       .union([
@@ -560,11 +560,15 @@ export const markdownInputSchema = contentSchema
       )
   })
   .strict()
-  .refine(({ chunk, toc }) => !(chunk && toc === true), {
+
+const refuseTocWithChunk = schema =>
+  schema.refine(({ chunk, toc }) => !(chunk && toc === true), {
     message:
       'toc: true does not apply with chunk; chunks leave out the table of contents',
     path: ['toc']
   })
+
+export const markdownInputSchema = refuseTocWithChunk(markdownShapeSchema)
 
 export const htmlInputSchema = contentSchema
 
@@ -741,3 +745,20 @@ export const getCheckoutSessionInputSchema = z
       .describe('Handshake id returned by `microlink_create_checkout_session`.')
   })
   .strict()
+
+const KEYLESS_REFINED_SCHEMAS = new Map([
+  [
+    markdownInputSchema,
+    refuseTocWithChunk(markdownShapeSchema.omit({ apiKey: true }))
+  ]
+])
+
+/**
+ * The same input schema without the per-call `apiKey` property. Zod refuses
+ * `.omit()` on refined objects, so those are rebuilt from their unrefined shape.
+ */
+export function withoutApiKey (schema) {
+  const refined = KEYLESS_REFINED_SCHEMAS.get(schema)
+  if (refined) return refined
+  return 'apiKey' in schema.shape ? schema.omit({ apiKey: true }) : schema
+}

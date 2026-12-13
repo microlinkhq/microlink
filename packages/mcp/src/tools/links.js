@@ -1,12 +1,15 @@
 import { linksInputSchema } from '../schemas.js'
 import { register, urlMethod } from './register.js'
 
-export function links (server) {
-  register(
+export function links (server, settings) {
+  return register(
     server,
-    'microlink_links',
-    'Every absolute link URL on the page.',
-    linksInputSchema,
-    urlMethod('links')
+    {
+      name: 'microlink_links',
+      description: 'Every absolute link URL on the page.',
+      inputSchema: linksInputSchema,
+      invoke: urlMethod('links')
+    },
+    settings
   )
 }

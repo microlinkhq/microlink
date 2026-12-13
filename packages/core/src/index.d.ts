@@ -16,6 +16,7 @@ interface Options {
   endpoint?: string
   headers?: Record<string, string>
   signal?: AbortSignal
+  fetch?: typeof globalThis.fetch
   adblock?: boolean
   animations?: boolean
   audio?: boolean
