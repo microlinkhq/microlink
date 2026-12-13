@@ -65,11 +65,15 @@ test('the registry workflow runs when server.json changes on master, or by hand'
   assert.doesNotMatch(workflow, /\bref:/)
 })
 
-test('never cancels a release waiting for approval, because the registry orders versions by semver', () => {
-  assert.doesNotMatch(workflow, /concurrency:|cancel-in-progress/)
+test('releases publish one at a time, and every queued release waits its turn instead of being cancelled', () => {
+  assert.match(
+    workflow,
+    /^concurrency:\n {2}group: mcp-registry\n {2}cancel-in-progress: false\n {2}queue: max\n\n/m
+  )
+  assert.equal([...workflow.matchAll(/concurrency:/g)].length, 1)
 })
 
-test('only asks for approval when the check finds a version to publish', () => {
+test('only reaches the environment when the check finds a version to publish', () => {
   const [, check] = workflow.match(/( {2}check:\n(?: {4}.*\n|\n(?= {4}))+)/)
   const [, publish] = workflow.match(/( {2}publish:\n(?: {4}.*\n)+)/)
 

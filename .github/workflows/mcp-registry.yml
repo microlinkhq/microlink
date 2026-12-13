@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: mcp-registry
+  cancel-in-progress: false
+  queue: max
+
 jobs:
   check:
     if: github.ref == 'refs/heads/master'
