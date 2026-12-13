@@ -270,7 +270,6 @@ function splitCommands (source, shell, onCommand) {
 
   for (let i = 0; i < source.length; i++) {
     const char = source[i]
-    const rest = source.slice(i)
     const closer = outer.at(-1)?.closer
     if (quote === "'") {
       if (char === "'") quote = null
@@ -279,14 +278,14 @@ function splitCommands (source, shell, onCommand) {
       i++
     } else if (char === '\\') {
       append(source[++i] ?? '')
-    } else if (rest.startsWith('$(')) {
+    } else if (char === '$' && source[i + 1] === '(') {
       openSubstitution(')')
       i++
     } else if (char === '`') {
       if (closer === '`') closeSubstitution()
       else openSubstitution('`')
-    } else if (VARIABLE.test(rest)) {
-      const [match, braced, bare] = VARIABLE.exec(rest)
+    } else if (char === '$' && VARIABLE.test(source.slice(i))) {
+      const [match, braced, bare] = VARIABLE.exec(source.slice(i))
       append(scope.vars.get(braced ?? bare) ?? '')
       i += match.length - 1
     } else if (quote === '"') {
@@ -299,12 +298,19 @@ function splitCommands (source, shell, onCommand) {
       append('')
     } else if (char === '#' && word === null) {
       while (i + 1 < source.length && source[i + 1] !== '\n') i++
-    } else if (HEREDOC.test(rest)) {
-      const [match, , delimiter] = HEREDOC.exec(rest)
+    } else if (
+      char === '<' &&
+      source[i + 1] === '<' &&
+      HEREDOC.test(source.slice(i))
+    ) {
+      const [match, , delimiter] = HEREDOC.exec(source.slice(i))
       heredocs.push(delimiter)
       i += match.length - 1
-    } else if (REDIRECT_OPERATOR.test(rest)) {
-      const [operator] = REDIRECT_OPERATOR.exec(rest)
+    } else if (
+      (char === '&' || char === '<' || char === '>') &&
+      REDIRECT_OPERATOR.test(source.slice(i))
+    ) {
+      const [operator] = REDIRECT_OPERATOR.exec(source.slice(i))
       if (
         word !== null &&
         !/^[0-9]+$/.test(word) &&
