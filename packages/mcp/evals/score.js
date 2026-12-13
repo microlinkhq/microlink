@@ -221,6 +221,36 @@ const childShell = (shell, assignments) => {
   return child
 }
 
+const endOfSubstitution = (source, start) => {
+  let parens = 1
+  let quote = ''
+  for (let i = start; i < source.length; i++) {
+    const char = source[i]
+    if (quote === "'") {
+      if (char === "'") quote = ''
+      continue
+    }
+    if (char === '\\') {
+      i++
+      continue
+    }
+    if (quote === '"') {
+      if (char === '"') quote = ''
+      continue
+    }
+    if (char === "'" || char === '"') {
+      quote = char
+      continue
+    }
+    if (char === '(') parens++
+    else if (char === ')') {
+      parens--
+      if (parens === 0) return i + 1
+    }
+  }
+  return source.length
+}
+
 const readHereString = (source, index) => {
   if (source[index] === "'") {
     const end = source.indexOf("'", index + 1)
@@ -244,12 +274,7 @@ const readHereString = (source, index) => {
       continue
     }
     if (source[end] === '$' && source[end + 1] === '(') {
-      let parens = 1
-      let next = end + 2
-      for (; next < source.length && parens > 0; next++) {
-        if (source[next] === '(') parens++
-        else if (source[next] === ')') parens--
-      }
+      const next = endOfSubstitution(source, end + 2)
       text += source.slice(end, next)
       end = next
       continue
@@ -282,14 +307,10 @@ const scoreHeredocExpansions = (text, shell, depth) => {
       opened = scriptOpens(text.slice(i + 1, end), shell, depth + 1) || opened
       i = end
     } else if (text[i] === '$' && text[i + 1] === '(') {
-      let parens = 1
-      let j = i + 2
-      for (; j < text.length && parens > 0; j++) {
-        if (text[j] === '(') parens++
-        else if (text[j] === ')') parens--
-      }
-      opened = scriptOpens(text.slice(i + 2, j - 1), shell, depth + 1) || opened
-      i = j - 1
+      const end = endOfSubstitution(text, i + 2)
+      opened =
+        scriptOpens(text.slice(i + 2, end - 1), shell, depth + 1) || opened
+      i = end - 1
     }
   }
   return opened
