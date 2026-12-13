@@ -857,7 +857,7 @@ export function scoreCase (scoredRuns, threshold) {
   }
 }
 
-const NUMBER = String.raw`[1-9]\d{0,2}(?:[.,\u00a0 ]\d{3}(?!\d))+(?:[.,]\d{1,4})?|[1-9]\d*(?:[.,]\d{1,4})?|0[.,]\d{1,4}`
+const NUMBER = String.raw`[1-9]\d{0,2}(?:[.,\u00a0]\d{3}(?!\d)){1,3}(?:[.,]\d{1,4})?|[1-9]\d*(?:[.,]\d{1,4})?|0[.,]\d{1,4}`
 const CURRENCY = String.raw`(?:€|&euro;|\\u20ac|\bEUR\b|\beuros?\b)`
 const QUOTED_PRICE = new RegExp(
   `(?:€|\\bEUR)\\s?(${NUMBER})|(?<![\\d.,])(${NUMBER})\\s?(?:€|EUR\\b|euros?\\b)`,
@@ -867,22 +867,24 @@ const RETURNED_PRICE = new RegExp(
   `${CURRENCY}\\s*(${NUMBER})|(?<![\\d.,])(${NUMBER})(?:\\s|&nbsp;|\\\\u00a0)*${CURRENCY}|\\\\?"(?:price|lowPrice|highPrice|amount)\\\\?"\\s*:\\s*\\\\?"?(${NUMBER})`,
   'gi'
 )
-const DECIMAL_PART = /[.,](\d{1,2}|\d{4})$/
+const DECIMAL_PART = /[.,](\d+)$/
 
 const toCents = amount => {
   const decimal = DECIMAL_PART.exec(amount)
+  const fraction = decimal?.[1] ?? ''
+  if (fraction.length > 2 && /[1-9]/.test(fraction.slice(2))) return undefined
   const units = (decimal ? amount.slice(0, decimal.index) : amount).replace(
     /\D/g,
     ''
   )
-  const cents = decimal ? decimal[1].padEnd(2, '0').slice(0, 2) : '00'
+  const cents = fraction.padEnd(2, '0').slice(0, 2)
   return Number(units) * 100 + Number(cents)
 }
 
 const amountsIn = (text, pattern) =>
-  [...text.matchAll(pattern)].map(match =>
-    toCents(match.slice(1).find(Boolean))
-  )
+  [...text.matchAll(pattern)]
+    .map(match => toCents(match.slice(1).find(Boolean)))
+    .filter(cents => cents !== undefined)
 
 export const quotesAPriceMicrolinkReturned = page => run => {
   const returned = new Set(
