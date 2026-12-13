@@ -22,7 +22,7 @@ const SHELL_COMMAND_FLAG = /^-[A-Za-z]*c[A-Za-z]*$/
 const SHELL_OPTIONS_WITH_VALUE = new Set(['-o', '-O', '+o', '+O'])
 const VARIABLE = /^\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/
 const COMMAND_SEPARATORS = new Set([';', '&', '|', '\n', '(', ')'])
-const REDIRECT_OPERATOR = /^(?:&>>?|>&|>\||<&)/
+const REDIRECT_OPERATOR = /^(?:&>>?|>&|>\||<&|<|>)/
 const HEREDOC = /^<<-?[ \t]*(['"]?)([A-Za-z_][\w-]*)\1/
 const REDIRECT_WORD = /^[0-9]*(?:&>>?|>>|>&|>\||<&|<<<|<<|<|>)/
 const RESERVED_WORDS = new Set([
@@ -305,6 +305,13 @@ function splitCommands (source, shell, onCommand) {
       i += match.length - 1
     } else if (REDIRECT_OPERATOR.test(rest)) {
       const [operator] = REDIRECT_OPERATOR.exec(rest)
+      if (
+        word !== null &&
+        !/^[0-9]+$/.test(word) &&
+        !REDIRECT_WORD.test(word)
+      ) {
+        endWord()
+      }
       append(operator)
       i += operator.length - 1
     } else if (char === '\n' && heredocs.length > 0) {
