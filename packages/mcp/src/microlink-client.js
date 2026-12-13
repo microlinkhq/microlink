@@ -1,6 +1,11 @@
 import createClient, { MicrolinkError } from 'microlink.io'
 import { storedApiKey } from './credentials.js'
 import {
+  fitResult,
+  MAX_TEXT_RESULT_LENGTH,
+  toResultText
+} from './fit-result.js'
+import {
   FREE_PLAN_REQUESTS_PER_DAY,
   KEYLESS_REQUESTS_PER_DAY
 } from './free-tier.js'
@@ -78,12 +83,15 @@ export const client = createClient()
 
 export { MicrolinkError }
 
-export function resolveApiKey (inputApiKey, headerApiKey) {
+export function resolveApiKey (
+  inputApiKey,
+  headerApiKey,
+  { localKeys = true } = {}
+) {
   return (
     inputApiKey ||
     headerApiKey ||
-    storedApiKey() ||
-    process.env.MICROLINK_API_KEY ||
+    (localKeys && (storedApiKey() || process.env.MICROLINK_API_KEY)) ||
     undefined
   )
 }
@@ -94,7 +102,7 @@ const isPlainObject = value =>
 function toToolResponse (isError, field, value) {
   const result = {
     isError,
-    content: [{ type: 'text', text: JSON.stringify(value, null, 2) }]
+    content: [{ type: 'text', text: toResultText(value) }]
   }
 
   // A tool's outputSchema describes successful structuredContent. Clients may
@@ -106,35 +114,36 @@ function toToolResponse (isError, field, value) {
   return result
 }
 
-export const MAX_TEXT_RESULT_LENGTH = 150_000
-
-const isHighSurrogate = code => code >= 0xd800 && code <= 0xdbff
-
-function cutText (text) {
-  const end = isHighSurrogate(text.charCodeAt(MAX_TEXT_RESULT_LENGTH - 1))
-    ? MAX_TEXT_RESULT_LENGTH - 1
-    : MAX_TEXT_RESULT_LENGTH
-  return text.slice(0, end)
-}
-
-function asTruncatedResult (text) {
-  const kept = cutText(text)
-  const result = toToolResponse(false, 'data', kept)
-  result.structuredContent.truncated = true
-  result.content.push({
-    type: 'text',
-    text: `Truncated: the result had ${text.length} characters, cut to the first ${kept.length} to fit the tool result size limit. Narrow the request, for example with \`selector\`, to get the part you need.`
+function asResultTooLarge (fullLength) {
+  return asErrorResult({
+    message: `The result has ${fullLength} characters, over the ${MAX_TEXT_RESULT_LENGTH} a tool result can carry, and could not be cut to fit.`,
+    reason: 'result_too_large',
+    hint: 'Narrow the request, for example with `selector` or `filter`, and repeat it.'
   })
-  return result
 }
 
 // Every tool returns the library's direct result (a string, array, or object).
 // MCP `structuredContent` must be an object, so wrap the value under `data`.
-export function asToolResult (value) {
-  if (typeof value === 'string' && value.length > MAX_TEXT_RESULT_LENGTH) {
-    return asTruncatedResult(value)
+export function asToolResult (value, dataSchema) {
+  const fitted = fitResult(value ?? null)
+  if (!fitted) return asResultTooLarge(toResultText(value ?? null).length)
+
+  const result = {
+    isError: false,
+    content: [{ type: 'text', text: fitted.text }],
+    structuredContent: { data: fitted.data }
   }
-  return toToolResponse(false, 'data', value ?? null)
+  if (!fitted.truncated) return result
+
+  if (dataSchema && !dataSchema.safeParse(fitted.data).success) {
+    return asResultTooLarge(fitted.fullLength)
+  }
+  result.structuredContent.truncated = true
+  result.content.push({
+    type: 'text',
+    text: `Truncated: the full result was ${fitted.fullLength} characters as JSON, cut to fit the ${MAX_TEXT_RESULT_LENGTH}-character tool result limit. Narrow the request, for example with \`selector\`, to get the part you need.`
+  })
+  return result
 }
 
 // The API wraps some failures in a generic top-level message ("The request

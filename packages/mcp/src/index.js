@@ -60,6 +60,11 @@ function assertOptions ({ unknownOptions, ...options }) {
       `Unknown createMicrolinkServer options: ${unknown.join(', ')}`
     )
   }
+  if (options.hints === 'remote' && options.apiKeyArgument) {
+    throw new TypeError(
+      "`hints: 'remote'` needs `apiKeyArgument: false`: the `apiKey` argument points the model at `microlink_login`"
+    )
+  }
   for (const [name, isValid] of Object.entries(OPTION_CHECKS)) {
     if (!isValid(options[name])) {
       throw new TypeError(
@@ -79,15 +84,17 @@ function assertOptions ({ unknownOptions, ...options }) {
  * @param {string} [options.version] Server version sent at initialize.
  * @param {string} [options.instructions] Instructions for the model. Defaults
  *   to `REMOTE_INSTRUCTIONS` when `hints` is `'remote'`.
- * @param {typeof globalThis.fetch} [options.fetch] Sends every Microlink API
- *   request the tools make, usage headers included.
+ * @param {typeof globalThis.fetch} [options.fetch] Sends every request the
+ *   tools make, usage headers included.
  * @param {string[]} [options.exclude] Tool names not to register. An unknown
  *   name throws, and so does an unknown option or a value of the wrong type.
- * @param {boolean} [options.apiKeyArgument=true] `false` drops the per-call
+ * @param {boolean} [options.apiKeyArgument] Defaults to `true`, or `false`
+ *   with `hints: 'remote'`. `false` drops the per-call
  *   `apiKey` argument from every input schema and the `x-api-key` and
  *   `authorization` names from the `headers` argument.
  * @param {boolean} [options.headerApiKey=true] `false` stops reading
- *   `Authorization: Bearer` and `x-api-key` off the MCP request as an API key.
+ *   `Authorization: Bearer` and `x-api-key` off the MCP request as an API key,
+ *   and the saved login and `MICROLINK_API_KEY` fallbacks.
  * @param {string} [options.agent] Client name for `x-microlink-agent`, used
  *   instead of the `clientInfo.name` sent at initialize.
  * @param {'local'|'remote'} [options.hints='local'] `'remote'` makes error
@@ -103,7 +110,7 @@ export function createMicrolinkServer ({
     : DEFAULT_INSTRUCTIONS,
   fetch,
   exclude = [],
-  apiKeyArgument = true,
+  apiKeyArgument = hints !== 'remote',
   headerApiKey = true,
   agent,
   ...unknownOptions

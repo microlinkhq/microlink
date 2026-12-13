@@ -11,7 +11,7 @@ export function docs (server, settings) {
       description:
         'Canonical parameter docs for a Microlink product. Same markdown as `microlink <product> docs`.',
       inputSchema: docsInputSchema,
-      invoke: (_client, { product }) => loadProductDocs(product)
+      invoke: (_client, { product, fetch }) => loadProductDocs(product, fetch)
     },
     settings
   )

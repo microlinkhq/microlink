@@ -537,44 +537,54 @@ test('microlink_function declares a non-destructive write', async t => {
   })
 })
 
-async function callMarkdown (t, markdown) {
-  const { fetch } = recordingFetch(() => ({
+async function callWithData (t, name, data, args) {
+  const { requests, fetch } = recordingFetch(() => ({
     status: 'success',
-    data: { markdown }
+    data
   }))
   const client = await connect(t, { fetch })
-  return client.callTool({
-    name: 'microlink_markdown',
-    arguments: { url: 'https://example.com' }
+  await client.listTools()
+  const result = await client.callTool({
+    name,
+    arguments: args ?? { url: 'https://example.com' }
   })
+  return { result, requests }
 }
 
-test('a text result over the limit is cut and marked as truncated', async t => {
-  isolateFromHost(t)
-  const markdown = 'x'.repeat(MAX_TEXT_RESULT_LENGTH + 50_000)
-
-  const result = await callMarkdown(t, markdown)
-
-  assert.ok(!result.isError)
-  assert.equal(result.structuredContent.truncated, true)
-  assert.equal(result.structuredContent.data.length, MAX_TEXT_RESULT_LENGTH)
-  assert.equal(
-    result.structuredContent.data,
-    markdown.slice(0, MAX_TEXT_RESULT_LENGTH)
+const assertFits = result => {
+  assert.equal(result.isError, false)
+  assert.ok(
+    result.content[0].text.length <= MAX_TEXT_RESULT_LENGTH,
+    `text has ${result.content[0].text.length} characters`
   )
-  assert.equal(
+  assert.deepEqual(
     JSON.parse(result.content[0].text),
     result.structuredContent.data
   )
+}
+
+test('heavily escaped text is cut on the JSON the client receives', async t => {
+  isolateFromHost(t)
+  const markdown = 'line "quoted"\n'.repeat(25_000)
+
+  const { result } = await callWithData(t, 'microlink_markdown', { markdown })
+
+  assertFits(result)
+  assert.equal(result.structuredContent.truncated, true)
+  assert.ok(markdown.startsWith(result.structuredContent.data))
+  assert.ok(result.structuredContent.data.length > 100_000)
   assert.match(result.content[1].text, /Truncated/)
-  assert.match(result.content[1].text, /200000 characters/)
+  assert.match(
+    result.content[1].text,
+    new RegExp(`${JSON.stringify(markdown).length} characters`)
+  )
 })
 
-test('a text result at the limit is returned whole', async t => {
+test('a text result whose JSON is exactly at the limit is returned whole', async t => {
   isolateFromHost(t)
-  const markdown = 'x'.repeat(MAX_TEXT_RESULT_LENGTH)
+  const markdown = 'x'.repeat(MAX_TEXT_RESULT_LENGTH - 2)
 
-  const result = await callMarkdown(t, markdown)
+  const { result } = await callWithData(t, 'microlink_markdown', { markdown })
 
   assert.deepEqual(result.structuredContent, { data: markdown })
   assert.equal(result.content.length, 1)
@@ -582,14 +592,139 @@ test('a text result at the limit is returned whole', async t => {
 
 test('truncation never splits a surrogate pair', async t => {
   isolateFromHost(t)
-  const markdown = `${'x'.repeat(MAX_TEXT_RESULT_LENGTH - 1)}😀tail`
+  const markdown = `${'x'.repeat(MAX_TEXT_RESULT_LENGTH - 4)}${'😀'.repeat(10)}`
 
-  const result = await callMarkdown(t, markdown)
+  const { result } = await callWithData(t, 'microlink_markdown', { markdown })
 
-  assert.equal(result.structuredContent.truncated, true)
-  assert.equal(
-    result.structuredContent.data,
-    'x'.repeat(MAX_TEXT_RESULT_LENGTH - 1)
+  assertFits(result)
+  const { data } = result.structuredContent
+  assert.equal(data, `${'x'.repeat(MAX_TEXT_RESULT_LENGTH - 4)}😀`)
+})
+
+test('a large chunk array keeps whole chunks that fit', async t => {
+  isolateFromHost(t)
+  const chunk = { text: 'word '.repeat(400), tokens: 400, headings: ['Intro'] }
+  const markdown = Array.from({ length: 300 }, () => chunk)
+
+  const { result } = await callWithData(
+    t,
+    'microlink_markdown',
+    { markdown },
+    {
+      url: 'https://example.com',
+      chunk: true
+    }
   )
-  assert.match(result.content[1].text, /first 149999/)
+
+  assertFits(result)
+  assert.equal(result.structuredContent.truncated, true)
+  const { data } = result.structuredContent
+  assert.ok(data.length > 50 && data.length < 300)
+  for (const item of data) assert.deepEqual(item, chunk)
+})
+
+test('a large nested object is cut inside and keeps its shape', async t => {
+  isolateFromHost(t)
+  const value = { html: 'y'.repeat(400_000), count: 3 }
+
+  const { result } = await callWithData(
+    t,
+    'microlink_function',
+    { function: { isFulfilled: true, value } },
+    { url: 'https://example.com', code: '() => 1' }
+  )
+
+  assertFits(result)
+  assert.equal(result.structuredContent.truncated, true)
+  const { data } = result.structuredContent
+  assert.equal(data.isFulfilled, true)
+  assert.equal(data.value.count, 3)
+  assert.ok(value.html.startsWith(data.value.html))
+})
+
+test('a result that cannot be cut to fit is an actionable error', async t => {
+  isolateFromHost(t)
+  const data = Object.fromEntries(
+    Array.from({ length: 30_000 }, (_, index) => [`field${index}`, index])
+  )
+
+  const { result } = await callWithData(t, 'microlink_extract', data, {
+    url: 'https://example.com',
+    data: { title: { selector: 'title' } }
+  })
+
+  assert.equal(result.isError, true)
+  const error = JSON.parse(result.content[0].text)
+  assert.equal(error.reason, 'result_too_large')
+  assert.match(error.hint, /Narrow the request/)
+})
+
+test('fetch also sends the microlink_docs and microlink_list_plans requests', async t => {
+  forbidGlobalFetch(t)
+  const requests = []
+  const fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    requests.push(request.url)
+    return request.url.includes('/api/v1/plans')
+      ? jsonResponse({ plans: [] })
+      : new Response('# Screenshot docs', { status: 200 })
+  }
+  const client = await connect(t, { ...REMOTE_OPTIONS, fetch })
+
+  const docs = await client.callTool({
+    name: 'microlink_docs',
+    arguments: { product: 'screenshot' }
+  })
+  const plans = await client.callTool({
+    name: 'microlink_list_plans',
+    arguments: {}
+  })
+
+  assert.equal(docs.isError, false)
+  assert.equal(docs.structuredContent.data, '# Screenshot docs')
+  assert.equal(plans.isError, false)
+  assert.deepEqual(plans.structuredContent.data, { plans: [] })
+  assert.ok(requests.some(url => url.includes('screenshot')))
+  assert.ok(requests.some(url => url.includes('/api/v1/plans')))
+})
+
+test('headerApiKey: false never falls back to MICROLINK_API_KEY', async t => {
+  forbidGlobalFetch(t)
+  process.env.MICROLINK_API_KEY = 'operator-key'
+  const { requests, fetch } = recordingFetch()
+  const client = await connect(t, { ...REMOTE_OPTIONS, fetch })
+
+  await client.callTool({
+    name: 'microlink_metadata',
+    arguments: { url: 'https://example.com' }
+  })
+
+  assert.equal(requests[0].headers.get('x-api-key'), null)
+  assert.ok(!allHeaderValues(requests[0]).includes('operator-key'))
+  assert.equal(new URL(requests[0].url).origin, 'https://api.microlink.io')
+})
+
+test('by default MICROLINK_API_KEY is still the fallback key', async t => {
+  forbidGlobalFetch(t)
+  process.env.MICROLINK_API_KEY = 'operator-key'
+  const { requests, fetch } = recordingFetch()
+  const client = await connect(t, { fetch })
+
+  await client.callTool({
+    name: 'microlink_metadata',
+    arguments: { url: 'https://example.com' }
+  })
+
+  assert.equal(requests[0].headers.get('x-api-key'), 'operator-key')
+})
+
+test("hints: 'remote' drops the apiKey argument unless told otherwise, and refuses to keep it", async t => {
+  const tools = await listTools(t, { hints: 'remote' })
+  for (const { name, inputSchema } of tools) {
+    assert.ok(!('apiKey' in (inputSchema.properties ?? {})), name)
+  }
+  assert.throws(
+    () => createMicrolinkServer({ hints: 'remote', apiKeyArgument: true }),
+    { name: 'TypeError', message: /apiKeyArgument/ }
+  )
 })

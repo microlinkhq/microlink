@@ -122,14 +122,10 @@ const withoutCredentialHeaders = headers =>
     )
   )
 
-const returnsText = dataSchema => dataSchema.safeParse('').success
-
 const TOOL_OUTPUT_SCHEMAS = Object.fromEntries(
   Object.entries(outputSchemas).map(([key, dataSchema]) => [
     key,
-    returnsText(dataSchema)
-      ? { data: dataSchema, truncated: TRUNCATED_SCHEMA }
-      : { data: dataSchema }
+    { data: dataSchema, truncated: TRUNCATED_SCHEMA }
   ])
 )
 
@@ -184,7 +180,9 @@ export function register (
       let apiKey
 
       try {
-        apiKey = resolveApiKey(parsed.data.apiKey, requestApiKey)
+        apiKey = resolveApiKey(parsed.data.apiKey, requestApiKey, {
+          localKeys: headerApiKey
+        })
         const callerHeaders = apiKeyArgument
           ? parsed.data.headers
           : withoutCredentialHeaders(parsed.data.headers)
@@ -200,7 +198,7 @@ export function register (
         }
 
         const value = await invoke(client, params)
-        return asToolResult(value)
+        return asToolResult(value, outputSchema?.data)
       } catch (error) {
         return asErrorResult(error, {
           hints,

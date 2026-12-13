@@ -195,8 +195,8 @@ export function resetCheckoutHandshakes () {
   byIdempotencyKey.clear()
 }
 
-export async function listPlans () {
-  return request('/api/v1/plans')
+export async function listPlans ({ fetch } = {}) {
+  return request('/api/v1/plans', {}, fetch)
 }
 
 export async function createCheckoutSession ({

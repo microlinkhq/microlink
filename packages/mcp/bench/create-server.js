@@ -77,12 +77,20 @@ async function measure (run) {
   }
 }
 
-const coldStart = performance.now()
-createMicrolinkServer(REMOTE_OPTIONS)
+const timeOnce = async run => {
+  const start = performance.now()
+  await run()
+  return performance.now() - start
+}
+
+const coldConstruct = await timeOnce(() =>
+  createMicrolinkServer(REMOTE_OPTIONS)
+)
+const coldToolsList = await timeOnce(() => statelessToolsList(REMOTE_OPTIONS))
 console.log(
-  `first construct after import (remote): ${(
-    performance.now() - coldStart
-  ).toFixed(3)} ms`
+  `first run after import (remote): construct ${coldConstruct.toFixed(
+    3
+  )} ms, construct + tools/list ${coldToolsList.toFixed(3)} ms`
 )
 
 const format = ms => `${ms.toFixed(3)} ms`

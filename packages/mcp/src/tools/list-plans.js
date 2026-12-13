@@ -14,7 +14,7 @@ export function plans (server, settings) {
           'List the Microlink plans and their quotas. To change plan, the user upgrades at https://dashboard.microlink.io/plans.'
       },
       inputSchema: listPlansInputSchema,
-      invoke: () => listPlans()
+      invoke: (_client, { fetch }) => listPlans({ fetch })
     },
     settings
   )
