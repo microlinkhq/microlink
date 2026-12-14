@@ -23,7 +23,9 @@ const products = [
   'function'
 ]
 
-const url = product => `https://microlink.io/docs/sdk/methods/${product}.md`
+const page = product => `https://microlink.io/docs/sdk/methods/${product}`
+
+const url = product => `${page(product)}.md`
 
 const load = async (product, fetchFn = fetch) => {
   const href = url(product)
@@ -32,4 +34,4 @@ const load = async (product, fetchFn = fetch) => {
   return res.text()
 }
 
-module.exports = { load, url, products }
+module.exports = { load, page, url, products }

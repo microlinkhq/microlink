@@ -3,10 +3,14 @@ import test from 'ava'
 
 const require = createRequire(import.meta.url)
 const create = require('../src')
-const { load, url, products } = require('../bin/docs')
+const { load, page, url, products } = require('../bin/docs')
 
 test('points at the SDK method markdown file', t => {
   t.is(url('markdown'), 'https://microlink.io/docs/sdk/methods/markdown.md')
+})
+
+test('points at the SDK method page', t => {
+  t.is(page('markdown'), 'https://microlink.io/docs/sdk/methods/markdown')
 })
 
 test('products match the library methods', t => {

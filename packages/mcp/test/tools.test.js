@@ -376,12 +376,6 @@ test('every tool declares a human-friendly title', () => {
 })
 
 test('every product tool links its API docs; account tools do not', () => {
-  const configs = {}
-  tools({
-    registerTool: (name, config) => {
-      configs[name] = config
-    }
-  })
   const productTools = [
     'metadata',
     'logo',
@@ -404,20 +398,41 @@ test('every product tool links its API docs; account tools do not', () => {
     'search',
     'function'
   ]
-  for (const product of productTools) {
-    assert.ok(
-      configs[`microlink_${product}`].description.endsWith(
-        ` Docs: https://microlink.io/docs/sdk/methods/${product}`
-      ),
-      `microlink_${product} links its docs`
+  for (const hints of ['local', 'remote']) {
+    const configs = {}
+    tools(
+      {
+        registerTool: (name, config) => {
+          configs[name] = config
+        }
+      },
+      { hints }
     )
-  }
-  for (const name of [
-    'microlink_docs',
-    'microlink_login',
-    'microlink_list_plans'
-  ]) {
-    assert.doesNotMatch(configs[name].description, /Docs: https:/)
+    for (const product of productTools) {
+      assert.ok(
+        configs[`microlink_${product}`].description.endsWith(
+          ` Docs: https://microlink.io/docs/sdk/methods/${product}`
+        ),
+        `microlink_${product} links its docs with ${hints} hints`
+      )
+    }
+    const accountTools = Object.keys(configs).filter(
+      name => !productTools.includes(name.replace(/^microlink_/, ''))
+    )
+    assert.deepEqual(accountTools.sort(), [
+      'microlink_create_checkout_session',
+      'microlink_docs',
+      'microlink_get_checkout_session',
+      'microlink_list_plans',
+      'microlink_login'
+    ])
+    for (const name of accountTools) {
+      assert.doesNotMatch(
+        configs[name].description,
+        /Docs: https:/,
+        `${name} does not link product docs with ${hints} hints`
+      )
+    }
   }
 })
 

@@ -4,7 +4,7 @@ import {
   client,
   resolveApiKey
 } from '../microlink-client.js'
-import { products as docsProducts } from 'microlink.io/docs'
+import { page as docsPage, products as docsProducts } from 'microlink.io/docs'
 import { z } from 'zod'
 
 import { outputSchemas } from '../output-schemas.js'
@@ -90,10 +90,8 @@ const TITLES = {
   extract: 'Extract'
 }
 
-const PRODUCT_DOCS_BASE_URL = 'https://microlink.io/docs/sdk/methods/'
-
 const productDocsUrl = key =>
-  docsProducts.includes(key) ? `${PRODUCT_DOCS_BASE_URL}${key}` : undefined
+  docsProducts.includes(key) ? docsPage(key) : undefined
 
 const withDocsLink = (description, docsUrl) =>
   docsUrl === undefined ? description : `${description} Docs: ${docsUrl}`
