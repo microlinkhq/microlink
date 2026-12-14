@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.18.5](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.18.4...%40microlink%2Fmcp%402.18.5) (2026-12-14)
+
+### Bug Fixes
+
+* **mcp:** set annotations.title and link each tool's API docs ([#119](https://github.com/microlinkhq/microlink/issues/119)) ([10928e1](https://github.com/microlinkhq/microlink/commit/10928e1e5d560430c9b555bf223046a700f73b60))
+
 ## [2.18.4](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.18.3...%40microlink%2Fmcp%402.18.4) (2026-12-14)
 
 ### Bug Fixes
