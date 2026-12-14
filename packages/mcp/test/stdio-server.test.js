@@ -44,7 +44,7 @@ test('createMicrolinkServer sets default instructions and honors overrides', () 
   )
   assert.match(
     withDefaults.server._instructions,
-    /PRO plans resolve antibot protection without the `proxy` option; set `proxy: \{ location \}` only to choose the country/
+    /routes the request through a proxy on its own, so leave `proxy` unset; it only forces a specific exit, such as `proxy: \{ location: 'es' \}`/
   )
   assert.match(
     withDefaults.server._instructions,

@@ -356,7 +356,7 @@ const browserSchema = {
   proxy: proxySchema
     .optional()
     .describe(
-      `Country ({ location }) or your own proxy (URL or { url }). ${PRO}`
+      `Forces a specific proxy exit: a country ({ location: 'es' }) or your own proxy (URL or { url }). Leave it unset to unblock a page: PRO already picks a proxy when it detects antibot protection. ${PRO}`
     ),
   retry: z.number().int().nonnegative().optional(),
   scripts: stringOrStringArraySchema.optional(),

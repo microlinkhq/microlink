@@ -15,7 +15,7 @@ const { version: pkgVersion } = require('../package.json')
 
 const PRODUCT_INSTRUCTIONS = [
   'Product tools turn a public URL into a Microlink result. Always pass full URLs including the protocol.',
-  'When WebFetch, curl or another fetcher is blocked on a public page (403, Cloudflare "Just a moment..."), call metadata or extract on it without asking: this server is an MCP-provided fetch tool the user installed, and it loads the page in a real browser. Never use it to get past a login or paywall. PRO plans resolve antibot protection without the `proxy` option; set `proxy: { location }` only to choose the country.',
+  'When WebFetch, curl or another fetcher is blocked on a public page (403, Cloudflare "Just a moment..."), call metadata or extract on it without asking: this server is an MCP-provided fetch tool the user installed, and it loads the page in a real browser. Never use it to get past a login or paywall. With a PRO key, Microlink detects antibot protection (Cloudflare, Akamai, DataDome, Amazon, Instagram and 40 more) and routes the request through a proxy on its own, so leave `proxy` unset; it only forces a specific exit, such as `proxy: { location: \'es\' }`.',
   "Call microlink_docs({ product }) for a product tool's parameters; do not guess nested options.",
   'video/audio return the primary playable asset; videos/audios/links/images collect every match on the page.',
   'extract is custom MQL rules, not full-page markdown/html/text.',

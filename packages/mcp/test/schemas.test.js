@@ -803,6 +803,10 @@ test('search schema documents the required API key', () => {
 test('proxy names its shapes and makes no CAPTCHA claim', () => {
   const { properties } = z.toJSONSchema(screenshotInputSchema)
 
-  assert.match(properties.proxy.description, /\{ location \}/)
+  assert.match(properties.proxy.description, /\{ location: 'es' \}/)
+  assert.match(
+    properties.proxy.description,
+    /Leave it unset to unblock a page: PRO already picks a proxy/
+  )
   assert.doesNotMatch(properties.proxy.description, /CAPTCHA/)
 })
