@@ -435,3 +435,116 @@ test('an EAUTH for an apiKey argument does not blame the header it overrode', as
   assert.equal(error.code, 'EAUTH')
   assert.doesNotMatch(error.hint, /header/)
 })
+
+const API_UPGRADE_MESSAGES = {
+  'The function exceeded the 10s free plan timeout. Upgrade to pro for up to 1.5s with retries.':
+    'The function exceeded the 10s free plan timeout.',
+  'Function exceeded the 128MB free plan memory limit. Upgrade to pro for 1024MB.':
+    'Function exceeded the 128MB free plan memory limit.',
+  'Function code exceeds the 10000 bytes free plan limit. Upgrade to pro for larger functions.':
+    'Function code exceeds the 10000 bytes free plan limit.',
+  'Function attempted a cross-origin network request. Upgrade to pro for outgoing requests in functions.':
+    'Function attempted a cross-origin network request.',
+  'Function set a custom user agent or request headers. Upgrade to pro for custom headers in functions.':
+    'Function set a custom user agent or request headers.',
+  'Function used page.goal or page.extract with an instruction. Upgrade to pro for AI agents in functions.':
+    'Function used page.goal or page.extract with an instruction.',
+  'The request exceeded the 28s free plan limit. Upgrade to pro for up to 60s.':
+    'The request exceeded the 28s free plan limit.',
+  'Too many concurrent function executions (limit: 1). Upgrade to pro for higher concurrency.':
+    'Too many concurrent function executions (limit: 1).',
+  'The URL `https://example.com` uses antibot protection. Upgrade to a PRO plan.':
+    'The URL `https://example.com` uses antibot protection.',
+  'The URL `https://example.com` shows its price and availability only to visitors in ES, so it needs a proxy there. Upgrade to a PRO plan.':
+    'The URL `https://example.com` shows its price and availability only to visitors in ES, so it needs a proxy there.',
+  'Too many concurrent requests (limit: 2). Wait for one to finish or upgrade to a PRO plan.':
+    'Too many concurrent requests (limit: 2). Wait for one to finish.',
+  'Too many concurrent requests (limit: 2). Wait for one to finish or upgrade to pro for up to 1.5x throughput.':
+    'Too many concurrent requests (limit: 2). Wait for one to finish.',
+  'Your daily rate limit has been reached. Upgrade to a PRO plan.':
+    'Your daily rate limit has been reached.',
+  'Your daily rate limit has been reached. Upgrade to a PRO plan. It resets at midnight UTC.':
+    'Your daily rate limit has been reached. It resets at midnight UTC.',
+  'Wait for one to finish or upgrade to a PRO plan. Retry in a second.':
+    'Wait for one to finish. Retry in a second.',
+  'The animated screenshot did not finish within the 30s free plan limit. Upgrade to a plan.':
+    'The animated screenshot did not finish within the 30s free plan limit.',
+  'Your daily rate limit has been reached. Upgrade to a PRO plan!':
+    'Your daily rate limit has been reached.',
+  'Your daily rate limit has been reached. Upgrade to a PRO plan! It resets at midnight UTC.':
+    'Your daily rate limit has been reached. It resets at midnight UTC.',
+  'Your daily rate limit has been reached. Upgrade to a PRO plan':
+    'Your daily rate limit has been reached.',
+  'Wait for one to finish or upgrade to a PRO plan? Retry in a second.':
+    'Wait for one to finish? Retry in a second.',
+  'Your daily rate limit has been reached.\nUpgrade to a PRO plan.':
+    'Your daily rate limit has been reached.',
+  'Wait for one to finish\nor upgrade to a PRO plan.': 'Wait for one to finish.'
+}
+
+const errorPayload = (body, context) =>
+  JSON.parse(asErrorResult(apiError(body), context).content[0].text)
+
+const messageOf = (message, context) =>
+  errorPayload({ status: 'fail', code: 'EFAIL', message }, context).message
+
+const remoteMessageOf = message => messageOf(message, { hints: 'remote' })
+
+test('remote errors keep the limit the API states and drop its upgrade prompt', () => {
+  for (const [message, limit] of Object.entries(API_UPGRADE_MESSAGES)) {
+    assert.equal(remoteMessageOf(message), limit)
+
+    const fromDetails = errorPayload(
+      {
+        status: 'fail',
+        code: 'EFAIL',
+        message: 'Failed.',
+        data: { url: message, attempts: 2 }
+      },
+      { hints: 'remote' }
+    )
+    assert.deepEqual(fromDetails.details, { url: limit, attempts: 2 })
+  }
+})
+
+test('a remote error whose whole message is an upgrade prompt does not fall back to it', () => {
+  assert.doesNotMatch(remoteMessageOf('Upgrade to a PRO plan.'), /upgrade/i)
+})
+
+test('remote errors keep a sentence about an upgrade that is not a plan', () => {
+  for (const message of [
+    'The site upgrade to HTTP/2 broke the page. Retry later.',
+    'Upgrade to HTTP/2 failed. Retry later.',
+    'The page asks visitors to upgrade to a premium browser.',
+    'The server refused HTTP/1.1. Retry or upgrade to HTTP/2.',
+    'Upgrade to professional mode failed. Retry later.',
+    'The window closed. Wait or upgrade to a planned window.'
+  ]) {
+    assert.equal(remoteMessageOf(message), message)
+  }
+})
+
+test('a remote error keeps a message the API sends as an object', () => {
+  const message = { cause: 'Upgrade to a PRO plan.' }
+  assert.deepEqual(remoteMessageOf(message), message)
+})
+
+const SCRUB_BUDGET_MS = 250
+
+test('a long remote error with no sentence end is scrubbed in linear time', () => {
+  for (const message of [
+    ' or upgrade to pro'.repeat(8000),
+    ' Upgrade to pro'.repeat(10000),
+    `${' '.repeat(150_000)}x`
+  ]) {
+    const started = performance.now()
+    remoteMessageOf(message)
+    assert.ok(performance.now() - started < SCRUB_BUDGET_MS)
+  }
+})
+
+test('local errors keep the upgrade prompt the API sends', () => {
+  for (const message of Object.keys(API_UPGRADE_MESSAGES)) {
+    assert.equal(messageOf(message), message)
+  }
+})
