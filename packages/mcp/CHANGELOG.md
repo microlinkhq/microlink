@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.18.4](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.18.3...%40microlink%2Fmcp%402.18.4) (2026-12-14)
+
+### Bug Fixes
+
+* **mcp:** get agents past bot walls and the API firewall on product pages ([#113](https://github.com/microlinkhq/microlink/issues/113)) ([9993578](https://github.com/microlinkhq/microlink/commit/99935782465c01291cd0ef26c93b7f09ee80459e))
+
 ## [2.18.3](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.18.2...%40microlink%2Fmcp%402.18.3) (2026-12-14)
 
 ### Bug Fixes
