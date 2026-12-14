@@ -48,11 +48,7 @@ test('createMicrolinkServer sets default instructions and honors overrides', () 
   )
   assert.match(
     withDefaults.server._instructions,
-    /`evaluate` rule that parses script\[type="application\/ld\+json"\]/
-  )
-  assert.match(
-    withDefaults.server._instructions,
-    /use a selector rule for the price element/
+    /call extract with the product rule from its description, copied as is/
   )
   assert.doesNotMatch(withDefaults.server._instructions, /captcha/i)
 

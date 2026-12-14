@@ -380,7 +380,7 @@ test('product tool descriptions name the job, not every parameter', () => {
 
   assert.doesNotMatch(configs.microlink_screenshot.description, /fullPage/)
   assert.doesNotMatch(configs.microlink_pdf.description, /pageRanges/)
-  assert.doesNotMatch(configs.microlink_extract.description, /selectorAll/)
+  assert.doesNotMatch(configs.microlink_extract.description, /\bselectorAll\b/)
   assert.match(
     configs.microlink_extract.description,
     /a catch with a binding such as `catch \(err\) \{`/

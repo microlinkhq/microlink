@@ -45,6 +45,7 @@ const RUN_TIMEOUT_MS = 4 * 60 * 1000
 const KILL_GRACE_MS = 5000
 const STDERR_TAIL_LENGTH = 400
 const REPLY_LENGTH = 500
+const TRACE_LENGTH = 400
 const INVALID_API_KEY = 'ml_eval_invalid_key_0000'
 const EXIT_FAILED = 1
 const EXIT_COULD_NOT_RUN = 2
@@ -182,12 +183,20 @@ async function runOnce (testCase, savedApiKey) {
     return {
       ...scoreRun(testCase.checks, run),
       calls: run.calls.map(call => call.tool),
+      steps: run.calls.map(traceStep),
       reply: run.finalText.slice(0, REPLY_LENGTH)
     }
   } finally {
     sandbox.remove()
   }
 }
+
+export const traceStep = call => ({
+  tool: call.tool,
+  input: JSON.stringify(call.input ?? {}).slice(0, TRACE_LENGTH),
+  result: call.result.slice(0, TRACE_LENGTH),
+  isError: call.isError === true
+})
 
 export function killAfter (child, timeoutMs, killGraceMs) {
   const timer = setTimeout(() => {

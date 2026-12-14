@@ -16,7 +16,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { shellQuote } from '../evals/shell.js'
-import { isolationFlags, killAfter, pool } from '../evals/run.js'
+import { isolationFlags, killAfter, pool, traceStep } from '../evals/run.js'
 
 const MCP = fileURLToPath(new URL('..', import.meta.url))
 const REPO = fileURLToPath(new URL('../../..', import.meta.url))
@@ -667,4 +667,28 @@ test('a run where the site served the page to WebFetch is reported as ERROR, not
   )
   assert.equal(item.errors, 1)
   assert.match(item.runs[0].error, /tested no blocked fetch/)
+})
+
+test('a report step keeps the tool, a capped input and result, and the error flag', () => {
+  const long = 'x'.repeat(1000)
+  const step = traceStep({
+    tool: 'microlink_extract',
+    input: { url: 'https://example.com', data: { price: { evaluate: long } } },
+    result: long,
+    isError: true
+  })
+  assert.equal(step.tool, 'microlink_extract')
+  assert.equal(step.input.length, 400)
+  assert.ok(step.input.startsWith('{"url":"https://example.com"'))
+  assert.equal(step.result.length, 400)
+  assert.equal(step.isError, true)
+  assert.deepEqual(
+    traceStep({ tool: 'ToolSearch', result: '', isError: false }),
+    {
+      tool: 'ToolSearch',
+      input: '{}',
+      result: '',
+      isError: false
+    }
+  )
 })

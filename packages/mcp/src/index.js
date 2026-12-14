@@ -19,7 +19,7 @@ const PRODUCT_INSTRUCTIONS = [
   "Call microlink_docs({ product }) for a product tool's parameters; do not guess nested options.",
   'video/audio return the primary playable asset; videos/audios/links/images collect every match on the page.',
   'extract is custom MQL rules, not full-page markdown/html/text.',
-  'For prices, variants or stock, use extract with an `evaluate` rule that parses script[type="application/ld+json"] in the page (use `catch {` with no binding) and returns only the fields you need; returning whole script tags can exceed your output limit. If the page has none, use a selector rule for the price element.'
+  'For prices, variants or stock, call extract with the product rule from its description, copied as is: product JSON-LD often keeps offers on `hasVariant` items, which hand-written rules miss.'
 ]
 
 const FAILURE_INSTRUCTIONS =
