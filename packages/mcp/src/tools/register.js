@@ -4,6 +4,7 @@ import {
   client,
   resolveApiKey
 } from '../microlink-client.js'
+import { page as docsPage, products as docsProducts } from 'microlink.io/docs'
 import { z } from 'zod'
 
 import { outputSchemas } from '../output-schemas.js'
@@ -89,6 +90,11 @@ const TITLES = {
   extract: 'Extract'
 }
 
+const withDocsLink = (description, key) =>
+  docsProducts.includes(key)
+    ? `${description} Docs: ${docsPage(key)}`
+    : description
+
 // Common shape: a tool that maps to `client.<method>(url, options)`.
 export function urlMethod (method) {
   return (client, { url, ...options }) => client[method](url, options)
@@ -162,11 +168,13 @@ export function register (
     name,
     {
       title,
-      description:
+      description: withDocsLink(
         typeof description === 'string' ? description : description[hints],
+        key
+      ),
       inputSchema: schema,
       outputSchema,
-      annotations
+      annotations: { title, ...annotations }
     },
     async (args, extra) => {
       const parsed = schema.safeParse(args)

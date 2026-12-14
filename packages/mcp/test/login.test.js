@@ -128,6 +128,7 @@ test('microlink_login saves a key, so it is not annotated read-only', () => {
   })
 
   assert.deepEqual(annotations, {
+    title: 'Sign in to Microlink',
     readOnlyHint: false,
     destructiveHint: false,
     openWorldHint: true
