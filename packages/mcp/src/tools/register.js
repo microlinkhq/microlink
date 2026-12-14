@@ -90,11 +90,10 @@ const TITLES = {
   extract: 'Extract'
 }
 
-const productDocsUrl = key =>
-  docsProducts.includes(key) ? docsPage(key) : undefined
-
-const withDocsLink = (description, docsUrl) =>
-  docsUrl === undefined ? description : `${description} Docs: ${docsUrl}`
+const withDocsLink = (description, key) =>
+  docsProducts.includes(key)
+    ? `${description} Docs: ${docsPage(key)}`
+    : description
 
 // Common shape: a tool that maps to `client.<method>(url, options)`.
 export function urlMethod (method) {
@@ -159,7 +158,6 @@ export function register (
   const key = name.replace(/^microlink_/, '')
   const outputSchema = TOOL_OUTPUT_SCHEMAS[key]
   const title = TITLES[key]
-  const docsUrl = productDocsUrl(key)
   const schema = !apiKeyArgument
     ? withoutApiKey(inputSchema)
     : headerApiKey
@@ -172,7 +170,7 @@ export function register (
       title,
       description: withDocsLink(
         typeof description === 'string' ? description : description[hints],
-        docsUrl
+        key
       ),
       inputSchema: schema,
       outputSchema,
