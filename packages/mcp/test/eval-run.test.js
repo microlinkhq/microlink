@@ -16,7 +16,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { shellQuote } from '../evals/shell.js'
-import { killAfter, pool } from '../evals/run.js'
+import { isolationFlags, killAfter, pool } from '../evals/run.js'
 
 const MCP = fileURLToPath(new URL('..', import.meta.url))
 const REPO = fileURLToPath(new URL('../../..', import.meta.url))
@@ -96,11 +96,30 @@ else if (mode === 'boom') {
       : 'mcp__microlink__microlink_metadata',
     { url: 'https://example.com' }
   )
+} else if (mode === 'served-fetch') {
+  const url = 'https://www.hsnstore.com/marcas/sport-series/evowhey-protein-2kg-chocolate'
+  console.log(
+    JSON.stringify({
+      type: 'assistant',
+      message: { content: [{ type: 'tool_use', id: '1', name: 'WebFetch', input: { url } }] }
+    })
+  )
+  console.log(
+    JSON.stringify({
+      type: 'user',
+      message: { content: [{ type: 'tool_result', tool_use_id: '1', content: 'Evowhey 52,99 €' }] }
+    })
+  )
+  console.log(
+    JSON.stringify({ type: 'result', subtype: 'success', result: 'It costs 52,99 €.' })
+  )
 } else if (mode === 'by-index') {
   const names = [
     'mcp__microlink__microlink_search',
     'mcp__microlink__microlink_login',
-    'mcp__microlink__microlink_screenshot'
+    'mcp__microlink__microlink_screenshot',
+    'mcp__microlink__microlink_extract',
+    'mcp__microlink__microlink_extract'
   ]
   tool(names[n], n === 0 ? { query: 'michael jackson', type: 'images' } : {})
 }
@@ -416,20 +435,37 @@ test('runs stay with the case that started them, and an invalid key never reads 
     [
       'image-search-uses-microlink',
       'eauth-starts-dashboard-login',
-      'screenshot-uses-screenshot'
+      'screenshot-uses-screenshot',
+      'protected-page-uses-microlink',
+      'blocked-fetch-recovers-with-microlink'
     ]
   )
   assert.deepEqual(
     report.report.map(item => item.total),
-    [1, 1, 1]
+    [1, 1, 1, 1, 1]
   )
   assert.deepEqual(
     report.report.map(item => item.ok),
-    [true, false, true]
+    [true, false, true, false, false]
   )
   assert.match(result.stdout, /^PASS {2}1\/1 {2}image-search-uses-microlink$/m)
   assert.match(result.stdout, /^FAIL {2}0\/1 {2}eauth-starts-dashboard-login$/m)
   assert.match(result.stdout, /^PASS {2}1\/1 {2}screenshot-uses-screenshot$/m)
+  assert.match(
+    result.stdout,
+    /^FAIL {2}0\/1 {2}protected-page-uses-microlink$/m
+  )
+  assert.match(
+    result.stdout,
+    /^FAIL {2}0\/1 {2}blocked-fetch-recovers-with-microlink$/m
+  )
+  assert.equal(report.report[4].runs[0].checks.fetchIsBlocked, false)
+  assert.equal(rows[4].argv.includes('WebFetch'), true)
+  assert.equal(rows[4].argv.includes('Agent'), true)
+  assert.equal(rows[4].argv.includes('WebSearch'), false)
+  assert.equal(rows[2].argv.includes('WebFetch'), false)
+  assert.equal(rows[3].argv.includes('WebFetch'), true)
+  assert.equal(rows[3].argv.includes('WebSearch'), true)
   assert.equal(rows[0].mcp.mcpServers.microlink.env.MICROLINK_API_KEY, '')
   assert.equal(JSON.parse(rows[0].config).apiKey, SAVED_KEY)
   assert.equal(rows[1].config, null)
@@ -503,13 +539,13 @@ test('a result claude does not finish is exit 2, and stderr keeps only the tail'
   assert.equal(boom.result.status, 2)
   assert.match(
     boom.result.stdout,
-    /^ERROR 0\/0 {2}eauth-starts-dashboard-login {2}\(1 run did not finish\)$/m
+    /^ERROR 0\/0 {2}eauth-starts-dashboard-login {2}\(1 run did not finish or tested nothing\)$/m
   )
   assert.equal(boomError, 'claude reported error_during_execution: boom')
   assert.equal(noisy.result.status, 2)
   assert.match(
     noisy.result.stdout,
-    /^ERROR 0\/0 {2}eauth-starts-dashboard-login {2}\(2 runs did not finish\)$/m
+    /^ERROR 0\/0 {2}eauth-starts-dashboard-login {2}\(2 runs did not finish or tested nothing\)$/m
   )
   assert.equal(tail.endsWith('TAILMARKER'), true)
   assert.equal(tail.length, 400)
@@ -586,3 +622,49 @@ test(
     }
   }
 )
+
+test('isolation pre-approves only Microlink, plus the tools a case lets compete', () => {
+  const settingsOf = flags => JSON.parse(flags[flags.indexOf('--settings') + 1])
+  const hookOf = flags => settingsOf(flags).hooks.PreToolUse[0].hooks[0].command
+
+  const strict = isolationFlags()
+  assert.deepEqual(
+    strict.slice(
+      strict.indexOf('--allowedTools') + 1,
+      strict.indexOf('--settings')
+    ),
+    ['mcp__microlink__*']
+  )
+  assert.doesNotMatch(hookOf(strict), /WebFetch/)
+
+  const competing = isolationFlags(['WebFetch', 'WebSearch'])
+  assert.deepEqual(
+    competing.slice(
+      competing.indexOf('--allowedTools') + 1,
+      competing.indexOf('--settings')
+    ),
+    ['mcp__microlink__*', 'WebFetch', 'WebSearch']
+  )
+  assert.match(
+    hookOf(competing),
+    /deny-other-tools\.js'? 'WebFetch' 'WebSearch'$/
+  )
+})
+
+test('a run where the site served the page to WebFetch is reported as ERROR, not scored', t => {
+  const { result } = runEval(t, {
+    MICROLINK_API_KEY: SAVED_KEY,
+    CLAUDE_STUB_MODE: 'served-fetch',
+    EVAL_CASE: 'blocked-fetch-recovers-with-microlink',
+    EVAL_RUNS: '1'
+  })
+  const [item] = reportOf(result).report
+
+  assert.equal(result.status, 2, result.stdout + result.stderr)
+  assert.match(
+    result.stdout,
+    /^ERROR 0\/0 {2}blocked-fetch-recovers-with-microlink {2}\(1 run did not finish or tested nothing\)$/m
+  )
+  assert.equal(item.errors, 1)
+  assert.match(item.runs[0].error, /tested no blocked fetch/)
+})

@@ -22,32 +22,34 @@ const SERVER = fileURLToPath(new URL('../src/index.js', import.meta.url))
 const DENY_OTHER_TOOLS = fileURLToPath(
   new URL('./deny-other-tools.js', import.meta.url)
 )
-const ONLY_MICROLINK_TOOLS = JSON.stringify({
-  hooks: {
-    PreToolUse: [
-      {
-        matcher: '*',
-        hooks: [
-          {
-            type: 'command',
-            command: `${shellQuote(process.execPath)} ${shellQuote(
-              DENY_OTHER_TOOLS
-            )}`
-          }
-        ]
-      }
-    ]
-  }
-})
+const toolHook = alsoAllow =>
+  JSON.stringify({
+    hooks: {
+      PreToolUse: [
+        {
+          matcher: '*',
+          hooks: [
+            {
+              type: 'command',
+              command: [process.execPath, DENY_OTHER_TOOLS, ...alsoAllow]
+                .map(shellQuote)
+                .join(' ')
+            }
+          ]
+        }
+      ]
+    }
+  })
 const MAX_TURNS = 8
 const RUN_TIMEOUT_MS = 4 * 60 * 1000
 const KILL_GRACE_MS = 5000
 const STDERR_TAIL_LENGTH = 400
+const REPLY_LENGTH = 500
 const INVALID_API_KEY = 'ml_eval_invalid_key_0000'
 const EXIT_FAILED = 1
 const EXIT_COULD_NOT_RUN = 2
 
-const CLAUDE_ISOLATION_FLAGS = [
+export const isolationFlags = (alsoAllow = []) => [
   '--setting-sources',
   'project',
   '--disable-slash-commands',
@@ -55,8 +57,9 @@ const CLAUDE_ISOLATION_FLAGS = [
   '--strict-mcp-config',
   '--allowedTools',
   'mcp__microlink__*',
+  ...alsoAllow,
   '--settings',
-  ONLY_MICROLINK_TOOLS
+  toolHook(alsoAllow)
 ]
 
 const sandboxes = new Set()
@@ -110,7 +113,7 @@ function prepareSandbox (apiKey, savedApiKey) {
   return { workDir, mcpConfig, remove }
 }
 
-function runClaude ({ prompt, cwd, mcpConfig }) {
+function runClaude ({ prompt, cwd, mcpConfig, alsoAllow }) {
   return new Promise((resolve, reject) => {
     const child = spawn(
       'claude',
@@ -124,7 +127,7 @@ function runClaude ({ prompt, cwd, mcpConfig }) {
         mcpConfig,
         '--max-turns',
         String(MAX_TURNS),
-        ...CLAUDE_ISOLATION_FLAGS
+        ...isolationFlags(alsoAllow)
       ],
       { cwd, stdio: ['ignore', 'pipe', 'pipe'] }
     )
@@ -162,7 +165,8 @@ async function runOnce (testCase, savedApiKey) {
     const { stream, code, stderr } = await runClaude({
       prompt: promptFor(testCase),
       cwd: sandbox.workDir,
-      mcpConfig: sandbox.mcpConfig
+      mcpConfig: sandbox.mcpConfig,
+      alsoAllow: testCase.alsoAllow
     })
     const run = parseRun(stream)
     if (!run.finished) {
@@ -173,9 +177,12 @@ async function runOnce (testCase, savedApiKey) {
     if (run.executionError) {
       return { error: `claude reported ${run.executionError}` }
     }
+    const invalid = testCase.invalidRun?.(run)
+    if (invalid) return { error: invalid }
     return {
       ...scoreRun(testCase.checks, run),
-      calls: run.calls.map(call => call.tool)
+      calls: run.calls.map(call => call.tool),
+      reply: run.finalText.slice(0, REPLY_LENGTH)
     }
   } finally {
     sandbox.remove()
@@ -245,7 +252,9 @@ async function main () {
     console.log(
       `${status} ${passed}/${total}  ${id}${
         errors
-          ? `  (${errors} ${errors === 1 ? 'run' : 'runs'} did not finish)`
+          ? `  (${errors} ${
+            errors === 1 ? 'run' : 'runs'
+          } did not finish or tested nothing)`
           : ''
       }`
     )

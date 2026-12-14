@@ -8,8 +8,8 @@ const HOOK = fileURLToPath(
 )
 const BLOCK = 2
 
-const decide = toolName =>
-  spawnSync(process.execPath, [HOOK], {
+const decide = (toolName, alsoAllow = []) =>
+  spawnSync(process.execPath, [HOOK, ...alsoAllow], {
     input: JSON.stringify({ tool_name: toolName, tool_input: {} }),
     encoding: 'utf8'
   })
@@ -66,5 +66,19 @@ test('the eval hook fails closed on empty, malformed or nameless input', () => {
     })
     assert.equal(result.status, BLOCK, JSON.stringify(input))
     assert.match(result.stderr, /Unreadable hook input/)
+  }
+})
+
+test('a case can let named tools compete with Microlink, and only those', () => {
+  const alsoAllow = ['WebFetch', 'WebSearch']
+  for (const tool of [
+    'WebFetch',
+    'WebSearch',
+    'mcp__microlink__microlink_markdown'
+  ]) {
+    assert.equal(decide(tool, alsoAllow).status, 0, tool)
+  }
+  for (const tool of ['Bash', 'Agent', 'WebFetchX']) {
+    assert.equal(decide(tool, alsoAllow).status, BLOCK, tool)
   }
 })
