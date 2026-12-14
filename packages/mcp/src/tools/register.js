@@ -4,6 +4,7 @@ import {
   client,
   resolveApiKey
 } from '../microlink-client.js'
+import { products as docsProducts } from 'microlink.io/docs'
 import { z } from 'zod'
 
 import { outputSchemas } from '../output-schemas.js'
@@ -89,6 +90,14 @@ const TITLES = {
   extract: 'Extract'
 }
 
+const PRODUCT_DOCS_BASE_URL = 'https://microlink.io/docs/sdk/methods/'
+
+const productDocsUrl = key =>
+  docsProducts.includes(key) ? `${PRODUCT_DOCS_BASE_URL}${key}` : undefined
+
+const withDocsLink = (description, docsUrl) =>
+  docsUrl === undefined ? description : `${description} Docs: ${docsUrl}`
+
 // Common shape: a tool that maps to `client.<method>(url, options)`.
 export function urlMethod (method) {
   return (client, { url, ...options }) => client[method](url, options)
@@ -152,6 +161,7 @@ export function register (
   const key = name.replace(/^microlink_/, '')
   const outputSchema = TOOL_OUTPUT_SCHEMAS[key]
   const title = TITLES[key]
+  const docsUrl = productDocsUrl(key)
   const schema = !apiKeyArgument
     ? withoutApiKey(inputSchema)
     : headerApiKey
@@ -162,11 +172,13 @@ export function register (
     name,
     {
       title,
-      description:
+      description: withDocsLink(
         typeof description === 'string' ? description : description[hints],
+        docsUrl
+      ),
       inputSchema: schema,
       outputSchema,
-      annotations
+      annotations: { title, ...annotations }
     },
     async (args, extra) => {
       const parsed = schema.safeParse(args)

@@ -704,6 +704,7 @@ test('microlink_function declares a non-destructive write', async t => {
     ({ name }) => name === 'microlink_function'
   )
   assert.deepEqual(annotations, {
+    title: 'Function',
     readOnlyHint: false,
     destructiveHint: false,
     openWorldHint: true

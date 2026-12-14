@@ -367,6 +367,57 @@ test('every tool declares a human-friendly title', () => {
       typeof config.title === 'string' && config.title.length > 0,
       `${name} has a title`
     )
+    assert.equal(
+      config.annotations.title,
+      config.title,
+      `${name} repeats its title in annotations.title`
+    )
+  }
+})
+
+test('every product tool links its API docs; account tools do not', () => {
+  const configs = {}
+  tools({
+    registerTool: (name, config) => {
+      configs[name] = config
+    }
+  })
+  const productTools = [
+    'metadata',
+    'logo',
+    'markdown',
+    'html',
+    'text',
+    'video',
+    'audio',
+    'emails',
+    'links',
+    'images',
+    'videos',
+    'audios',
+    'extract',
+    'screenshot',
+    'pdf',
+    'embed',
+    'technologies',
+    'lighthouse',
+    'search',
+    'function'
+  ]
+  for (const product of productTools) {
+    assert.ok(
+      configs[`microlink_${product}`].description.endsWith(
+        ` Docs: https://microlink.io/docs/sdk/methods/${product}`
+      ),
+      `microlink_${product} links its docs`
+    )
+  }
+  for (const name of [
+    'microlink_docs',
+    'microlink_login',
+    'microlink_list_plans'
+  ]) {
+    assert.doesNotMatch(configs[name].description, /Docs: https:/)
   }
 })
 
@@ -421,16 +472,19 @@ test('tools declare read-only annotations; microlink_function is the exception',
   capture(fn)
 
   assert.deepEqual(configs.microlink_metadata.annotations, {
+    title: 'Metadata',
     readOnlyHint: true,
     destructiveHint: false,
     openWorldHint: true
   })
   assert.deepEqual(configs.microlink_screenshot.annotations, {
+    title: 'Screenshot',
     readOnlyHint: true,
     destructiveHint: false,
     openWorldHint: true
   })
   assert.deepEqual(configs.microlink_function.annotations, {
+    title: 'Function',
     readOnlyHint: false,
     destructiveHint: false,
     openWorldHint: true
