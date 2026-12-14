@@ -204,3 +204,18 @@ test('the product rule returns name, sku and offers only', () => {
   ])
   assert.deepEqual(Object.keys(product), ['name', 'sku', 'offers'])
 })
+
+test('the product rule resolves a relative offer URL against the page', () => {
+  const product = runRule('https://shop.test/p/1', [
+    { hasVariant: [variant('two', '/p/2'), variant('one', '/p/1')] }
+  ])
+  assert.equal(product.name, 'one')
+})
+
+test('the product rule never matches an offer URL that is not a string', () => {
+  const product = runRule('https://shop.test/p/1', [
+    { name: 'array', offers: { url: ['https://shop.test/p/1'] } },
+    { name: 'other', offers: { url: 'https://shop.test/p/2' } }
+  ])
+  assert.equal(product, null)
+})
