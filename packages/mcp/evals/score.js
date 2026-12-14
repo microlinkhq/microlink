@@ -858,7 +858,7 @@ export function scoreCase (scoredRuns, threshold) {
 }
 
 const NUMBER = String.raw`[1-9]\d{0,2}(?:[.,\u00a0]\d{3}(?!\d)){1,3}(?:[.,]\d{1,4})?|[1-9]\d*(?:[.,]\d{1,4})?|0[.,]\d{1,4}`
-const COMPLETE_NUMBER = String.raw`(?:${NUMBER})(?![eE][+\-]?\d)`
+const COMPLETE_NUMBER = String.raw`(?<![eE][+\-]?)(?:${NUMBER})(?![eE][+\-]?\d|\d|[.,]\d)`
 const CURRENCY = String.raw`(?:€|&euro;|\\u20ac|\bEUR\b|\beuros?\b)`
 const QUOTED_PRICE = new RegExp(
   `(?:€|\\bEUR)\\s?(${COMPLETE_NUMBER})|(?<![\\d.,])(${COMPLETE_NUMBER})\\s?(?:€|EUR\\b|euros?\\b)`,
