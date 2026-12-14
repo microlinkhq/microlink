@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.18.3](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.18.2...%40microlink%2Fmcp%402.18.3) (2026-12-14)
+
+### Bug Fixes
+
+* **mcp:** remote hints state the limit and link the pricing page instead of asking to upgrade ([#117](https://github.com/microlinkhq/microlink/issues/117)) ([3f37f92](https://github.com/microlinkhq/microlink/commit/3f37f92078a3bbad9e6464cf3e9880f31f24448b))
+
 ## [2.18.2](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.18.1...%40microlink%2Fmcp%402.18.2) (2026-12-13)
 
 **Note:** Version bump only for package @microlink/mcp
