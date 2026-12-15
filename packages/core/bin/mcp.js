@@ -1,6 +1,7 @@
 'use strict'
 
 const fs = require('fs')
+const os = require('os')
 const path = require('path')
 const { spawnSync } = require('child_process')
 const jsonc = require('jsonc-parser')
@@ -19,10 +20,11 @@ const spawnArgs = (file, args, platform = process.platform) =>
     ? { file: quoteForCmd(file), args: args.map(quoteForCmd), shell: true }
     : { file, args, shell: false }
 
-const exec = (file, args, { env, interactive } = {}) => {
+const exec = (file, args, { env, interactive, cwd } = {}) => {
   const spawn = spawnArgs(file, args)
   const result = spawnSync(spawn.file, spawn.args, {
     env,
+    cwd,
     encoding: 'utf8',
     stdio: interactive ? 'inherit' : 'pipe',
     shell: spawn.shell
@@ -67,9 +69,39 @@ const configuredUrl = (config, section) => {
   return server ? server.url ?? server.httpUrl ?? 'a local command' : null
 }
 
-const vscodeUserDir = ({ home, env, platform = process.platform }) => {
-  if (env.VSCODE_PORTABLE) {
-    return path.join(env.VSCODE_PORTABLE, 'user-data', 'User')
+const isDir = file => {
+  try {
+    return fs.statSync(file).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+const vscodePortableDir = ({ env, platform, codePath }) => {
+  if (env.VSCODE_PORTABLE) return env.VSCODE_PORTABLE
+  if (!codePath) return null
+  let binary
+  try {
+    binary = fs.realpathSync(codePath)
+  } catch {
+    return null
+  }
+  if (platform === 'darwin') {
+    const app = path.resolve(binary, '..', '..', '..', '..', '..')
+    return path.join(path.dirname(app), 'code-portable-data')
+  }
+  return path.join(path.resolve(binary, '..', '..'), 'data')
+}
+
+const vscodeUserDir = ({
+  home,
+  env,
+  platform = process.platform,
+  codePath
+}) => {
+  const portable = vscodePortableDir({ env, platform, codePath })
+  if (portable && isDir(portable)) {
+    return path.join(portable, 'user-data', 'User')
   }
   if (env.VSCODE_APPDATA) return path.join(env.VSCODE_APPDATA, 'Code', 'User')
   if (platform === 'darwin') {
@@ -89,15 +121,27 @@ const vscodeUserDir = ({ home, env, platform = process.platform }) => {
   )
 }
 
-const claudeUserConfig = ({ home, env }) =>
-  path.join(env.CLAUDE_CONFIG_DIR || home, '.claude.json')
+const inEmptyDir = fn => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'microlink-setup-'))
+  try {
+    return fn(dir)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+}
 
 const geminiHome = ({ home, env }) => env.GEMINI_CLI_HOME || home
 
 const CLAUDE_CODE = {
   binary: 'claude',
-  current: context =>
-    configuredUrl(readConfig(claudeUserConfig(context)), 'mcpServers'),
+  current: ({ run }) =>
+    inEmptyDir(cwd => {
+      const { code, stdout } = run('claude', ['mcp', 'get', MCP_SERVER_NAME], {
+        cwd
+      })
+      if (code !== 0) return null
+      return stdout.match(/^\s*URL:\s*(\S+)/m)?.[1] ?? 'a local command'
+    }),
   add: ({ run }) =>
     run('claude', [
       'mcp',
@@ -163,7 +207,12 @@ const VSCODE = {
   binary: 'code',
   current: context =>
     configuredUrl(
-      readConfig(path.join(vscodeUserDir(context), 'mcp.json')),
+      readConfig(
+        path.join(
+          vscodeUserDir({ ...context, codePath: context.find('code') }),
+          'mcp.json'
+        )
+      ),
       'servers'
     ),
   add: ({ run }) =>
@@ -214,7 +263,7 @@ const connectMcp = (mcp, { home, env, find, run }) => {
       note: `${mcp.binary} is not on PATH, so ${MANUAL}`
     }
   }
-  const context = { home, env, run }
+  const context = { home, env, find, run }
   const current = mcp.current(context)
   if (current && sameUrl(current, MCP_SERVER_URL)) {
     return { state: 'present', note: mcp.signIn }

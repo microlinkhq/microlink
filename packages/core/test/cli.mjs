@@ -10,7 +10,8 @@ import {
   lstatSync,
   readlinkSync,
   realpathSync,
-  symlinkSync
+  symlinkSync,
+  readdirSync
 } from 'fs'
 import { tmpdir } from 'os'
 import http from 'http'
@@ -919,7 +920,7 @@ test('setup links an agent found by its binary', async t => {
   const home = mkdtempSync(path.join(tmpdir(), 'microlink-setup-'))
   const host = setupHost(home, {
     which: name => (name === 'claude' ? '/usr/local/bin/claude' : ''),
-    exec: (file, args) => fakeAgents(home)(file, args)
+    exec: fakeAgents(home)
   })
   t.is(await run(['setup'], host), 0)
   t.true(lstatSync(path.join(home, '.claude', 'skills', 'microlink')).isSymbolicLink())
@@ -958,10 +959,19 @@ const writeServer = (file, section, server) => {
   writeFileSync(file, JSON.stringify({ [section]: { microlink: server } }))
 }
 
+const claudeGet = url => ({
+  code: 0,
+  stdout: `microlink:\n  Scope: User config (available in all your projects)\n  Type: http\n  URL: ${url}\n`
+})
+
 const fakeAgents = home => {
   let codexServer = null
+  let claudeUrl = null
   return (file, args) => {
-    if (file === 'claude') writeServer(path.join(home, '.claude.json'), 'mcpServers', { type: 'http', url: args.at(-1) })
+    if (file === 'claude' && args[1] === 'add') claudeUrl = args.at(-1)
+    if (file === 'claude' && args[1] === 'get') {
+      return claudeUrl ? claudeGet(claudeUrl) : { code: 1, stdout: '', output: 'No MCP server named "microlink".' }
+    }
     if (file === 'gemini') writeServer(path.join(home, '.gemini', 'settings.json'), 'mcpServers', { url: args.at(-1), type: 'http' })
     if (file === 'code') {
       const { type, url } = JSON.parse(args[1])
@@ -993,11 +1003,13 @@ test('setup adds the remote MCP server to Claude Code and asks to sign in with /
   const { host, calls } = agentHost(freshHome(), { binaries: ['claude'] })
   t.is(await run(['setup'], host), 0)
   t.deepEqual(calls, [
+    { file: 'claude', args: ['mcp', 'get', 'microlink'], interactive: false },
     {
       file: 'claude',
       args: ['mcp', 'add', '--scope', 'user', '--transport', 'http', 'microlink', MCP_URL],
       interactive: false
-    }
+    },
+    { file: 'claude', args: ['mcp', 'get', 'microlink'], interactive: false }
   ])
   const stderr = host.stderrText()
   t.true(stderr.includes('skill installed, MCP server added'))
@@ -1005,20 +1017,19 @@ test('setup adds the remote MCP server to Claude Code and asks to sign in with /
 })
 
 test('setup leaves a Claude Code server that already points to Microlink alone', async t => {
-  const home = freshHome()
-  writeServer(path.join(home, '.claude.json'), 'mcpServers', { type: 'http', url: `${MCP_URL}/` })
-  const { host, calls } = agentHost(home, { binaries: ['claude'] })
+  const { host, calls } = agentHost(freshHome(), { binaries: ['claude'], respond: () => claudeGet(`${MCP_URL}/`) })
   t.is(await run(['setup'], host), 0)
-  t.is(calls.length, 0)
+  t.is(calls.length, 1)
   t.true(host.stderrText().includes('MCP server already added'))
 })
 
 test('setup never replaces a microlink server the person configured another way', async t => {
-  const home = freshHome()
-  writeServer(path.join(home, '.claude.json'), 'mcpServers', { type: 'stdio', command: 'npx', args: ['@microlink/mcp'] })
-  const { host, calls } = agentHost(home, { binaries: ['claude'] })
+  const { host, calls } = agentHost(freshHome(), {
+    binaries: ['claude'],
+    respond: () => ({ code: 0, stdout: 'microlink:\n  Scope: User config (available in all your projects)\n  Type: stdio\n  Command: npx\n' })
+  })
   t.is(await run(['setup'], host), 0)
-  t.is(calls.length, 0)
+  t.is(calls.length, 1)
   const stderr = host.stderrText()
   t.true(stderr.includes('MCP server not changed'))
   t.true(stderr.includes('microlink already points to a local command, left as is'))
@@ -1175,16 +1186,70 @@ test('vscodeUserDir follows each platform and its config env', t => {
     mcp.vscodeUserDir({ home, env: {}, platform: 'linux' }),
     path.join(home, '.config', 'Code', 'User')
   )
+  const portable = freshHome()
   for (const platform of ['darwin', 'win32', 'linux']) {
     t.is(
       mcp.vscodeUserDir({ home, env: { VSCODE_APPDATA: '/data', APPDATA: '/roaming', XDG_CONFIG_HOME: '/xdg' }, platform }),
       path.join('/data', 'Code', 'User')
     )
     t.is(
-      mcp.vscodeUserDir({ home, env: { VSCODE_PORTABLE: '/portable', VSCODE_APPDATA: '/data' }, platform }),
-      path.join('/portable', 'user-data', 'User')
+      mcp.vscodeUserDir({ home, env: { VSCODE_PORTABLE: portable, VSCODE_APPDATA: '/data' }, platform }),
+      path.join(portable, 'user-data', 'User')
+    )
+    t.is(
+      mcp.vscodeUserDir({ home, env: { VSCODE_PORTABLE: path.join(portable, 'missing'), VSCODE_APPDATA: '/data' }, platform }),
+      path.join('/data', 'Code', 'User')
     )
   }
+})
+
+test('vscodeUserDir finds a portable install from the code binary, like VS Code does', t => {
+  const root = realpathSync(freshHome())
+  const linuxBin = path.join(root, 'VSCode-linux-x64', 'bin', 'code')
+  mkdirSync(path.dirname(linuxBin), { recursive: true })
+  writeFileSync(linuxBin, '')
+  t.is(mcp.vscodeUserDir({ home: root, env: {}, platform: 'linux', codePath: linuxBin }), path.join(root, '.config', 'Code', 'User'))
+  mkdirSync(path.join(root, 'VSCode-linux-x64', 'data'))
+  t.is(
+    mcp.vscodeUserDir({ home: root, env: {}, platform: 'linux', codePath: linuxBin }),
+    path.join(root, 'VSCode-linux-x64', 'data', 'user-data', 'User')
+  )
+  t.is(
+    mcp.vscodeUserDir({ home: root, env: {}, platform: 'win32', codePath: linuxBin }),
+    path.join(root, 'VSCode-linux-x64', 'data', 'user-data', 'User')
+  )
+
+  const macBin = path.join(root, 'Apps', 'Visual Studio Code.app', 'Contents', 'Resources', 'app', 'bin', 'code')
+  mkdirSync(path.dirname(macBin), { recursive: true })
+  writeFileSync(macBin, '')
+  const link = path.join(root, 'brew', 'code')
+  mkdirSync(path.dirname(link))
+  symlinkSync(macBin, link)
+  const macDefault = path.join(root, 'Library', 'Application Support', 'Code', 'User')
+  t.is(mcp.vscodeUserDir({ home: root, env: {}, platform: 'darwin', codePath: link }), macDefault)
+  mkdirSync(path.join(root, 'Apps', 'code-portable-data'))
+  t.is(
+    mcp.vscodeUserDir({ home: root, env: {}, platform: 'darwin', codePath: link }),
+    path.join(root, 'Apps', 'code-portable-data', 'user-data', 'User')
+  )
+  t.is(mcp.vscodeUserDir({ home: root, env: {}, platform: 'darwin', codePath: path.join(root, 'nowhere', 'code') }), macDefault)
+})
+
+test('setup reads the portable VS Code mcp.json next to the code binary', async t => {
+  const home = realpathSync(freshHome())
+  const mac = process.platform === 'darwin'
+  const bin = mac
+    ? path.join(home, 'Visual Studio Code.app', 'Contents', 'Resources', 'app', 'bin', 'code')
+    : path.join(home, 'VSCode', 'bin', 'code')
+  mkdirSync(path.dirname(bin), { recursive: true })
+  writeFileSync(bin, '')
+  const portable = mac ? path.join(home, 'code-portable-data') : path.join(home, 'VSCode', 'data')
+  writeServer(path.join(portable, 'user-data', 'User', 'mcp.json'), 'servers', { type: 'http', url: MCP_URL })
+  const { host, calls } = agentHost(home)
+  host.which = name => (name === 'code' ? bin : '')
+  t.is(await run(['setup'], host), 0)
+  t.is(calls.length, 0)
+  t.true(host.stderrText().includes('VS Code connected\n  skill installed, MCP server already added'))
 })
 
 test('spawnArgs quotes the file and every argument for cmd.exe only on Windows', t => {
@@ -1338,16 +1403,20 @@ test('setup fails when an agent exits 0 without saving the server', async t => {
   }
 })
 
-test('setup reads the Claude Code user config under CLAUDE_CONFIG_DIR', async t => {
-  const home = freshHome()
-  const configDir = path.join(home, 'claude-config')
-  writeServer(path.join(configDir, '.claude.json'), 'mcpServers', { type: 'http', url: MCP_URL })
-  writeServer(path.join(home, '.claude.json'), 'mcpServers', { type: 'stdio', command: 'npx' })
-  const { host, calls } = agentHost(home, { binaries: ['claude'] })
-  host.env = { PATH: '', CLAUDE_CONFIG_DIR: configDir }
+test('setup asks Claude Code for the server from an empty directory so only user scope answers', async t => {
+  const cwds = []
+  const host = setupHost(freshHome(), {
+    which: name => (name === 'claude' ? '/usr/local/bin/claude' : ''),
+    exec: (file, args, options) => {
+      cwds.push(options.cwd)
+      t.deepEqual(readdirSync(options.cwd), [])
+      t.false(path.resolve(options.cwd).startsWith(process.cwd()))
+      return claudeGet(MCP_URL)
+    }
+  })
   t.is(await run(['setup'], host), 0)
-  t.is(calls.length, 0)
-  t.true(host.stderrText().includes('MCP server already added'))
+  t.is(cwds.length, 1)
+  t.false(existsSync(cwds[0]))
 })
 
 test('setup follows GEMINI_CLI_HOME for the settings and the skill', async t => {
