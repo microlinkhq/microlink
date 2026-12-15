@@ -27,7 +27,7 @@ export const createEnvironment = ({ pages = localPages() } = {}) => {
       inputSchema: z.object({ url: z.string().describe('The URL to fetch') }),
       execute: async ({ url }) => {
         const path = pagePathOf(url)
-        if (!path || pages[path] === undefined) {
+        if (pages[path] === undefined) {
           sandbox.note({ type: 'fetch-miss', via: 'web_fetch', url })
           return NOT_FOUND
         }

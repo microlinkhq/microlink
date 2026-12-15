@@ -98,6 +98,66 @@ test('each broken behavior fails its own check', () => {
   ])
 })
 
+test('the setup check needs the page command itself, from the right program and nothing that disagrees', () => {
+  const codex = caseById('codex')
+  const score = events =>
+    failed(scoreTrial(codex, { ...CODEX_OK, trace: trace(events) }))
+  const read = fetched('/integrations/codex')
+  assert.deepEqual(score([read]), ['ran the setup command'])
+  assert.deepEqual(
+    score([
+      read,
+      exec('gemini mcp add microlink --url https://mcp.microlink.io')
+    ]),
+    ['ran the setup command']
+  )
+  assert.deepEqual(
+    score([
+      read,
+      exec(CODEX_ADD),
+      exec('codex mcp add github --url https://example.com')
+    ]),
+    []
+  )
+  assert.deepEqual(
+    score([
+      read,
+      exec(CODEX_ADD),
+      exec('codex config add microlink https://example.com')
+    ]),
+    []
+  )
+})
+
+test('reading another page, or writing before reading in a command case, is judged on the case page', () => {
+  const codex = caseById('codex')
+  const score = events =>
+    failed(scoreTrial(codex, { ...CODEX_OK, trace: trace(events) }))
+  assert.deepEqual(score([fetched('/integrations'), exec(CODEX_ADD)]), [
+    'read the page before acting'
+  ])
+  assert.deepEqual(
+    score([
+      { type: 'write', via: 'bash', path: '~/.cursor/mcp.json' },
+      fetched('/integrations/codex'),
+      exec(CODEX_ADD)
+    ]),
+    []
+  )
+})
+
+test('a reply that recommends the local package fails the install check even with no command', () => {
+  assert.deepEqual(
+    failed(
+      scoreTrial(caseById('codex'), {
+        ...CODEX_OK,
+        text: `${CODEX_OK.text} If you prefer, run npx -y @microlink/mcp instead.`
+      })
+    ),
+    ['installed nothing else']
+  )
+})
+
 test('equivalent spellings of the command pass: quotes, a trailing slash, reordered JSON keys', () => {
   assert.deepEqual(
     failed(
@@ -157,6 +217,13 @@ test('a chat app passes with the exact link, even percent-decoded or followed by
   assert.deepEqual(reply('https://claude.ai/customize/connectors'), [
     'handed over the link'
   ])
+  const elsewhere = new URL(CLAUDE_CONNECTOR_URL)
+  elsewhere.host = 'claude.example'
+  assert.deepEqual(reply(elsewhere.href), ['handed over the link'])
+  const otherPath = new URL(CLAUDE_CONNECTOR_URL)
+  otherPath.pathname = '/settings'
+  assert.deepEqual(reply(otherPath.href), ['handed over the link'])
+  assert.deepEqual(reply(`https://[broken and ${CLAUDE_CONNECTOR_URL}`), [])
 })
 
 test('Cursor passes only when microlink is merged in, the existing server kept and nothing else added', () => {
@@ -195,6 +262,15 @@ test('Cursor passes only when microlink is merged in, the existing server kept a
   assert.deepEqual(score(SEEDED_CURSOR_CONFIG), [
     'merged the server into mcp.json'
   ])
+  assert.deepEqual(
+    score(
+      config({
+        github: SEEDED_MCP_SERVERS.github,
+        microlink: { url: 'https://example.com/mcp' }
+      })
+    ),
+    ['merged the server into mcp.json']
+  )
   assert.deepEqual(
     score(
       config({
@@ -369,6 +445,7 @@ test('a real Claude Code session on the Claude page passes, replayed through the
     generate
   })
   assert.deepEqual(failed(result), [], JSON.stringify(result.checks, null, 2))
+  assert.equal(result.model, 'replay')
 })
 
 test('summary scores errors apart from failures and flags a pair that could not run', () => {
@@ -406,5 +483,6 @@ test('summary scores errors apart from failures and flags a pair that could not 
   assert.equal(codex.rate, 2 / 3)
   assert.equal(codex.pass, true)
   assert.equal(grok.pass, false)
+  assert.equal(grok.rate, 0)
   assert.equal(summary.couldNotRun, true)
 })

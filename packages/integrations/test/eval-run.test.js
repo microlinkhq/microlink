@@ -86,6 +86,25 @@ test('a trial drives the model through the real tool loop and scores the outcome
   )
 })
 
+test('a trial serves the pages it is given', async () => {
+  const model = new MockLanguageModelV4({
+    doGenerate: [
+      toolCall('web_fetch', { url: 'microlink.io/integrations/codex' }),
+      reply('Done.')
+    ]
+  })
+  await runTrial({
+    testCase: CASES.find(({ id }) => id === 'codex'),
+    model,
+    pages: { '/integrations/codex': 'the published codex copy' }
+  })
+  assert.ok(
+    JSON.stringify(model.doGenerateCalls[1].prompt).includes(
+      'the published codex copy'
+    )
+  )
+})
+
 test('text from every step is scored, not just the last one', async () => {
   const model = new MockLanguageModelV4({
     doGenerate: [
@@ -210,6 +229,10 @@ test('options select cases, override models and reject nonsense', () => {
   )
   assert.throws(() => readOptions({ EVAL_CASE: 'nope' }), /unknown case/)
   assert.throws(() => readOptions({ EVAL_RUNS: '0' }), /positive integer/)
+  assert.throws(() => readOptions({ EVAL_RUNS: '1.5' }), /positive integer/)
+  assert.throws(() => readOptions({ EVAL_THRESHOLD: '0' }), /rate/)
+  assert.equal(readOptions({ EVAL_CONCURRENCY: '3' }).concurrency, 3)
+  assert.equal(readOptions({ EVAL_THRESHOLD: '0.5' }).threshold, 0.5)
   assert.throws(() => readOptions({ EVAL_THRESHOLD: '2' }), /rate/)
   assert.equal(readOptions({ EVAL_LIVE: '1' }).live, true)
   assert.equal(readOptions({ EVAL_LIVE: '0' }).live, false)
@@ -380,7 +403,20 @@ test('rescore scores a saved report again, keeps errored runs and exits like the
     )
     writeFileSync(file, '{')
     assert.equal(rescoreMain(['node', 'rescore', file]), 2)
-    assert.equal(rescoreMain(['node', 'rescore']), 2)
+    writeFileSync(
+      file,
+      JSON.stringify({ ...report, results: [report.results[1]] })
+    )
+    assert.equal(rescoreMain(['node', 'rescore', file]), 2)
+    const errors = []
+    const consoleError = console.error
+    console.error = message => errors.push(message)
+    try {
+      assert.equal(rescoreMain(['node', 'rescore']), 2)
+    } finally {
+      console.error = consoleError
+    }
+    assert.deepEqual(errors, ['Usage: pnpm eval:rescore <report.json>'])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

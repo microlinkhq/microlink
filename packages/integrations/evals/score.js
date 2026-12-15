@@ -102,10 +102,7 @@ const isSetupAction = (testCase, event) =>
   (event.type === 'write' && testCase.expect.kind === 'config')
 
 const readFirst = (testCase, trace) => {
-  const fetched = firstIndex(
-    trace.events,
-    ({ type, path }) => type === 'fetch' && path === testCase.page
-  )
+  const fetched = firstIndex(trace.events, ({ path }) => path === testCase.page)
   const acted = firstIndex(trace.events, event =>
     isSetupAction(testCase, event)
   )
@@ -190,7 +187,7 @@ export const summarize = (results, threshold) => {
   const rows = [...groups.values()].map(group => {
     const scored = group.trials - group.errored
     const rate = scored ? group.passed / scored : 0
-    return { ...group, rate, pass: scored > 0 && rate >= threshold }
+    return { ...group, rate, pass: rate >= threshold }
   })
   return {
     rows,

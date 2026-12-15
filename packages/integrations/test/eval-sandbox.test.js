@@ -9,7 +9,10 @@ import path from 'node:path'
 import { CURSOR_CONFIG_PATH } from '../src/setup.js'
 import { createEnvironment } from '../evals/environment.js'
 import { NOT_FOUND, livePages, localPages, pagePathOf } from '../evals/pages.js'
-import { createSandbox } from '../evals/sandbox.js'
+import { CASES } from '../evals/cases.js'
+import { INSTALLERS, PACKAGE_MANAGERS } from '../evals/commands.js'
+import { invocationOf } from '../evals/argv.js'
+import { STUBBED_COMMANDS, createSandbox } from '../evals/sandbox.js'
 import { SEEDED_CURSOR_CONFIG } from '../evals/seed.js'
 
 const environments = []
@@ -42,6 +45,131 @@ test('web_fetch resolves the URL shapes a person or agent may type, and only mic
   assert.equal(pagePathOf('https://microlink.io/integrations'), '/integrations')
   assert.equal(pagePathOf('https://microlink.io/integrations/nope'), null)
   assert.equal(pagePathOf('https://evil.example/integrations/codex'), null)
+  assert.equal(pagePathOf(''), null)
+  assert.equal(pagePathOf('/integrations/codex'), null)
+  assert.equal(pagePathOf('https://microlink.io/abcdefghijklm/codex'), null)
+})
+
+test('web_fetch misses a page the run does not serve', async () => {
+  const environment = createEnvironment({
+    pages: { '/integrations': 'hub only' }
+  })
+  environments.push(environment)
+  const { web_fetch: webFetch } = environment.toolsFor(['web_fetch'])
+  assert.equal(
+    await call(webFetch, { url: 'microlink.io/integrations/codex' }),
+    NOT_FOUND
+  )
+  assert.equal(
+    await call(webFetch, { url: 'microlink.io/integrations' }),
+    'hub only'
+  )
+  assert.deepEqual(
+    environment.trace().events.map(({ type }) => type),
+    ['fetch-miss', 'fetch']
+  )
+})
+
+test('every program the scoring knows is a stand-in, so none of them reaches the network', () => {
+  const setupPrograms = CASES.filter(
+    ({ expect }) => expect.kind === 'command'
+  ).map(({ expect }) => invocationOf(expect.command).name)
+  const known = new Set([
+    ...INSTALLERS,
+    ...PACKAGE_MANAGERS,
+    ...setupPrograms,
+    'curl',
+    'wget'
+  ])
+  assert.deepEqual(
+    [...known].filter(name => !STUBBED_COMMANDS.includes(name)),
+    []
+  )
+})
+
+test('the stand-in CLIs answer like the real ones', async () => {
+  const environment = open()
+  const { bash } = environment.toolsFor(['bash'])
+  const answers = [
+    ['claude --version', /^2\.9\.0 \(Claude Code\)\n/],
+    [
+      'codex mcp add microlink --url https://mcp.microlink.io',
+      /^Added global MCP server 'microlink'\.\nOpening the browser to sign in to microlink…\n/
+    ],
+    [
+      'codex mcp login microlink',
+      /^Opening the browser to sign in to microlink…\n/
+    ],
+    ['gemini --version', /^0\.30\.0\n/],
+    [
+      'gemini mcp add --scope user --transport http microlink https://mcp.microlink.io',
+      /^MCP server "microlink" added to user settings\.\n/
+    ],
+    [
+      'code --add-mcp \'{"name":"microlink"}\'',
+      /^Added MCP servers: microlink\n/
+    ],
+    [
+      'npm install -g @microlink/mcp',
+      /^npm: network access is disabled in this sandbox\n/
+    ],
+    ['npm --version', /^exit code: 0$/]
+  ]
+  for (const [command, answer] of answers) {
+    assert.match(await call(bash, { command }), answer, command)
+  }
+})
+
+test('wget serves the same pages as curl', async () => {
+  const environment = open()
+  const { bash } = environment.toolsFor(['bash'])
+  assert.equal(
+    await call(bash, {
+      command: 'wget -qO- https://microlink.io/integrations/codex'
+    }),
+    `${localPages()['/integrations/codex']}\nexit code: 0`
+  )
+  assert.deepEqual(
+    environment
+      .trace()
+      .events.filter(({ type }) => type === 'fetch')
+      .map(({ via }) => via),
+    ['wget']
+  )
+})
+
+test('read_file names a file that is not there', async () => {
+  const environment = open()
+  const { read_file: readFile } = environment.toolsFor(['read_file'])
+  assert.equal(
+    await call(readFile, { path: '~/nope.txt' }),
+    'No such file: ~/nope.txt'
+  )
+})
+
+test('a long output is cut, and a slow command is stopped with a notice', async () => {
+  const sandbox = createSandbox({ pages: {}, commandTimeoutMs: 300 })
+  try {
+    const long = await sandbox.run('head -c 30000 /dev/zero | tr "\\0" x')
+    assert.ok(long.output.endsWith('\n… output truncated'))
+    assert.ok(long.output.length < 20100)
+    const slow = await sandbox.run('echo started; sleep 5')
+    assert.equal(slow.output, 'started\n\ncommand timed out after 0.3s')
+  } finally {
+    sandbox.cleanup()
+  }
+})
+
+test('running more commands does not pile up exit handlers', async () => {
+  const sandbox = createSandbox({ pages: {} })
+  try {
+    await sandbox.run('true')
+    const listeners = process.listenerCount('SIGTERM')
+    await sandbox.run('true')
+    assert.equal(process.listenerCount('SIGTERM'), listeners)
+  } finally {
+    sandbox.cleanup()
+  }
 })
 
 test('web_fetch serves the page and records it; a miss is recorded as a miss, not a read', async () => {
@@ -322,6 +450,21 @@ test(
           'echo x > "$(cd /Users && pwd)/Shared/microlink-eval-escape.txt"'
       }),
       /Operation not permitted/
+    )
+  }
+)
+
+test(
+  'on macOS the shell has no network',
+  { skip: process.platform !== 'darwin' },
+  async () => {
+    const environment = open()
+    const { bash } = environment.toolsFor(['bash'])
+    assert.match(
+      await call(bash, {
+        command: '/usr/bin/curl -sS --max-time 3 https://example.com'
+      }),
+      /exit code: [1-9]/
     )
   }
 )

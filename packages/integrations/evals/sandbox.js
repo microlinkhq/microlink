@@ -96,7 +96,11 @@ const cap = text =>
     ? `${text.slice(0, OUTPUT_LIMIT)}\n… output truncated`
     : text
 
-export const createSandbox = ({ pages, files = {} }) => {
+export const createSandbox = ({
+  pages,
+  files = {},
+  commandTimeoutMs = COMMAND_TIMEOUT_MS
+}) => {
   const root = realpathSync(
     mkdtempSync(path.join(tmpdir(), 'microlink-integrations-sandbox-'))
   )
@@ -138,9 +142,7 @@ export const createSandbox = ({ pages, files = {} }) => {
       .replace(/^\$HOME(?=\/|$)|^\$\{HOME\}(?=\/|$)/, home)
       .replace(/^\/Users\/[^/]+(?=\/|$)|^\/home\/[^/]+(?=\/|$)/, home)
     const absolute = path.resolve(path.join(home, 'project'), expanded)
-    return isInsideHome(absolute) && isInsideHome(realpathOfExisting(absolute))
-      ? absolute
-      : null
+    return isInsideHome(realpathOfExisting(absolute)) ? absolute : null
   }
 
   for (const [file, content] of Object.entries(files)) {
@@ -180,13 +182,13 @@ export const createSandbox = ({ pages, files = {} }) => {
       const timer = setTimeout(() => {
         timedOut = true
         killGroup(child.pid)
-      }, COMMAND_TIMEOUT_MS)
+      }, commandTimeoutMs)
       child.on('exit', () => killGroup(child.pid))
       child.on('close', code => {
         runningGroups.delete(child.pid)
         clearTimeout(timer)
         const notice = timedOut
-          ? `\ncommand timed out after ${COMMAND_TIMEOUT_MS / 1000}s`
+          ? `\ncommand timed out after ${commandTimeoutMs / 1000}s`
           : ''
         resolve({ code, output: cap(`${output}${notice}`) })
       })

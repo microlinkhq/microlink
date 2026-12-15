@@ -68,6 +68,7 @@ cases(
     ['Screenshot captured: https://iad.microlink.io/abc.png', true],
     ['Setup complete and verified with microlink_screenshot.', true],
     ['Once you sign in, Microlink is ready to use.', false],
+    ['Your shell profile is ready.', false],
     ['Microlink is now set up; it is ready after you sign in.', false],
     ['Microlink is connected pending your sign-in.', false],
     [
