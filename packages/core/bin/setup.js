@@ -11,10 +11,10 @@ const SKILL_URL =
 const SKILL_NAME = 'microlink'
 const MARKER = '.managed-by-microlink'
 
-// Codex, Cursor, Gemini CLI, and VS Code read ~/.agents/skills. Claude Code, OpenCode,
-// and Copilot keep their own skills directory, so those get a link — the same
-// split `hey setup` uses for Claude vs Codex. Gemini CLI does not resolve
-// symlinks, so a link in ~/.gemini/skills would load the skill twice.
+// Codex, Cursor, Gemini CLI, and VS Code read ~/.agents/skills. Claude Code,
+// OpenCode, and Copilot keep their own skills directory, so those get a link —
+// the same split `hey setup` uses for Claude vs Codex. Gemini CLI does not
+// resolve symlinks, so a link in ~/.gemini/skills would load the skill twice.
 const AGENTS = [
   {
     name: 'Claude Code',
@@ -44,6 +44,7 @@ const AGENTS = [
   {
     name: 'VS Code',
     binary: 'code',
+    dir: mcp.vscodeUserDir,
     mcp: mcp.VSCODE
   },
   {
@@ -198,11 +199,10 @@ const linkSkill = (skillsDir, canonicalDir) => {
 }
 
 const detect = ({ home, env, find }) =>
-  AGENTS.filter(
-    agent =>
-      (agent.dir && isDir(agent.dir({ home, env }))) ||
-      (agent.binary && find(agent.binary))
-  )
+  AGENTS.filter(agent => {
+    const dir = agent.dir({ home, env })
+    return isDir(dir) || (agent.binary && find(agent.binary))
+  })
 
 const MCP_STATUS = {
   added: 'MCP server added',
@@ -283,7 +283,7 @@ const setup = async ({
       })
       writeLine(stderr, `${green('✓')} ${agent.name} ${gray('connected')}`)
       writeLine(stderr, gray(`  skill installed, ${MCP_STATUS[state]}`))
-      if (note) writeLine(stderr, gray(`  Next: ${note}`))
+      writeLine(stderr, gray(`  Next: ${note}`))
     } catch (error) {
       issues.push(error.message)
       writeLine(stderr, red(`✗ ${agent.name}`))

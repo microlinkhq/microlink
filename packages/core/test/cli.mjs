@@ -1293,6 +1293,15 @@ test('setup runs agent commands with the environment it was given', async t => {
   t.deepEqual(envs, [{ PATH: '', CODEX_HOME: '/custom/codex' }])
 })
 
+test('setup finds VS Code by its user directory and says how to add the server without code on PATH', async t => {
+  const home = freshHome()
+  mkdirSync(mcp.vscodeUserDir({ home, env: {} }), { recursive: true })
+  const { host, calls } = agentHost(home)
+  t.is(await run(['setup'], host), 0)
+  t.is(calls.length, 0)
+  t.true(host.stderrText().includes(`VS Code connected\n  skill installed, MCP server not added\n  Next: code is not on PATH, so add ${MCP_URL} as a remote MCP server`))
+})
+
 test('setup reports a config path it cannot read', async t => {
   const home = freshHome()
   mkdirSync(path.join(home, '.gemini', 'settings.json'), { recursive: true })
