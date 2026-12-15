@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.18.6](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.18.5...%40microlink%2Fmcp%402.18.6) (2026-12-15)
+
+### Bug Fixes
+
+* **mcp:** drop cross-tool pointers from tool descriptions ([#120](https://github.com/microlinkhq/microlink/issues/120)) ([e65bff8](https://github.com/microlinkhq/microlink/commit/e65bff8f72f6631aadc9f0fc565413dd5e26a51f))
+
 ## [2.18.5](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.18.4...%40microlink%2Fmcp%402.18.5) (2026-12-14)
 
 ### Bug Fixes
