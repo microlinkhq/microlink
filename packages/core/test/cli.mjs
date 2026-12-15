@@ -1275,6 +1275,8 @@ test('exec passes a JSON argument through unchanged and reports a missing binary
     mcp.exec(process.execPath, ['-e', 'process.stdout.write("shown")'], { env: process.env, interactive: true }),
     { code: 0, stdout: '', output: '' }
   )
+  const cwd = realpathSync(freshHome())
+  t.is(mcp.exec(process.execPath, ['-e', 'process.stdout.write(process.cwd())'], { env: process.env, cwd }).stdout, cwd)
   const missing = mcp.exec('microlink-no-such-binary', [], { env: process.env })
   t.not(missing.code, 0)
   if (process.platform !== 'win32') t.true(missing.output.includes('ENOENT'))

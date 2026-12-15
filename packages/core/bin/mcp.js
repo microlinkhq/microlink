@@ -79,7 +79,6 @@ const isDir = file => {
 
 const vscodePortableDir = ({ env, platform, codePath }) => {
   if (env.VSCODE_PORTABLE) return env.VSCODE_PORTABLE
-  if (!codePath) return null
   let binary
   try {
     binary = fs.realpathSync(codePath)
