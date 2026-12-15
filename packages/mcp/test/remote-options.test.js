@@ -645,6 +645,17 @@ test('remote instructions and tool definitions never mention login, apiKey or ch
   }
 })
 
+test('no remote tool definition points the model at another tool', async t => {
+  const client = await connect(t, REMOTE_OPTIONS)
+  const { tools } = await client.listTools()
+  for (const tool of tools) {
+    const otherTools = (
+      JSON.stringify(tool).match(/microlink_\w+/g) ?? []
+    ).filter(name => name !== tool.name)
+    assert.deepEqual(otherTools, [], tool.name)
+  }
+})
+
 test('local instructions keep the login advice', async t => {
   const client = await connect(t)
   assert.match(client.getInstructions(), /microlink_login/)

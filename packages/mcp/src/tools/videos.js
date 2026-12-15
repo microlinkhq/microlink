@@ -6,8 +6,7 @@ export function videos (server, settings) {
     server,
     {
       name: 'microlink_videos',
-      description:
-        'Every video source URL on the page. For the primary playable video, use microlink_video.',
+      description: 'Every video source URL on the page.',
       inputSchema: videosInputSchema,
       invoke: urlMethod('videos')
     },

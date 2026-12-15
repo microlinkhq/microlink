@@ -451,9 +451,10 @@ test('product tool descriptions name the job, not every parameter', () => {
     configs.microlink_extract.description,
     /a catch with a binding such as `catch \(err\) \{`/
   )
-  assert.match(configs.microlink_video.description, /microlink_videos/)
-  assert.match(configs.microlink_videos.description, /microlink_video/)
-  assert.match(configs.microlink_markdown.description, /microlink_extract/)
+  assert.match(configs.microlink_video.description, /^Primary playable video/)
+  assert.match(configs.microlink_videos.description, /^Every video source URL/)
+  assert.match(configs.microlink_audio.description, /^Primary playable audio/)
+  assert.match(configs.microlink_audios.description, /^Every audio source URL/)
 })
 
 test('errors are surfaced as MCP isError with code/message', async t => {
