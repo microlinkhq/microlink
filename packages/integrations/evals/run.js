@@ -9,8 +9,8 @@ import { planTrials, readOptions } from './options.js'
 import { summarize } from './score.js'
 import { runTrial } from './trial.js'
 
-const EXIT_FAILED = 1
-const EXIT_COULD_NOT_RUN = 2
+export const EXIT_FAILED = 1
+export const EXIT_COULD_NOT_RUN = 2
 const GATEWAY_MODELS_URL = 'https://ai-gateway.vercel.sh/v1/models'
 
 export const runPool = async (items, concurrency, worker) => {

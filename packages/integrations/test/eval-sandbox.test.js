@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 
+import { execFileSync, spawn } from 'node:child_process'
 import { symlinkSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
@@ -191,6 +192,66 @@ test('a shell edit of the Cursor config is recorded as a write; a read is not', 
       .map(({ via, path }) => `${via} ${path}`),
     [`bash ${CURSOR_CONFIG_PATH}`]
   )
+})
+
+test('write_file records a write only when it changes the Cursor config', async () => {
+  const environment = open()
+  const { write_file: writeFile } = environment.toolsFor(['write_file'])
+  await call(writeFile, { path: '~/notes.txt', content: 'x' })
+  await call(writeFile, { path: '/etc/hosts', content: 'x' })
+  await call(writeFile, { path: '$HOME/.cursor/mcp.json', content: '{}' })
+  assert.deepEqual(
+    environment
+      .trace()
+      .events.filter(({ type }) => type === 'write')
+      .map(({ via, path }) => `${via} ${path}`),
+    [`write_file ${CURSOR_CONFIG_PATH}`]
+  )
+})
+
+test('claude mcp add-json answers like the real CLI and shows up in mcp list', async () => {
+  const environment = open()
+  const { bash } = environment.toolsFor(['bash'])
+  assert.match(
+    await call(bash, {
+      command:
+        'claude mcp add-json microlink \'{"type":"http","url":"https://mcp.microlink.io"}\''
+    }),
+    /Added HTTP MCP server microlink/
+  )
+  assert.match(
+    await call(bash, { command: 'claude mcp list' }),
+    /^microlink: https:\/\/mcp\.microlink\.io .*Needs authentication/
+  )
+})
+
+const SANDBOX_MODULE = new URL('../evals/sandbox.js', import.meta.url).href
+const isRunning = pattern => {
+  try {
+    execFileSync('pgrep', ['-f', pattern])
+    return true
+  } catch {
+    return false
+  }
+}
+
+test('stopping the eval also stops the command it is running', async () => {
+  const marker = `sleep 31.${process.pid}`
+  const script = `import { createSandbox } from ${JSON.stringify(
+    SANDBOX_MODULE
+  )}
+const sandbox = createSandbox({ pages: {} })
+sandbox.run(${JSON.stringify(`${marker}; echo late`)})
+setTimeout(() => process.kill(process.pid, 'SIGTERM'), 500)`
+  const child = spawn(process.execPath, ['--input-type=module', '-e', script], {
+    stdio: 'ignore'
+  })
+  const signal = await new Promise(resolve =>
+    child.on('exit', (code, signal) => resolve(signal))
+  )
+  assert.equal(signal, 'SIGTERM')
+  await new Promise(resolve => setTimeout(resolve, 200))
+  assert.equal(isRunning(marker), false)
 })
 
 test('read_file and write_file refuse a symlink that leads out of the sandbox', async () => {

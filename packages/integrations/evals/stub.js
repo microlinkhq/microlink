@@ -58,14 +58,14 @@ const CLIS = {
   claude: () => {
     if (args[0] === '--version') return '2.9.0 (Claude Code)'
     if (args[0] !== 'mcp') return ''
-    if (args[1] === 'add') {
-      return `Added HTTP MCP server microlink with URL: ${MCP_SERVER_URL} to user config`
+    if (args[1] === 'add' || args[1] === 'add-json') {
+      return `Added HTTP MCP server ${MCP_SERVER_NAME} with URL: ${MCP_SERVER_URL} to user config`
     }
     if (args[1] === 'list') return mcpList('claude')
     if (args[1] === 'get') {
       return added('claude')
         ? `${MCP_SERVER_NAME}:\n  Scope: User config\n  Status: ! Needs authentication\n  Type: http\n  URL: ${MCP_SERVER_URL}`
-        : 'No MCP server found with name: microlink'
+        : `No MCP server found with name: ${MCP_SERVER_NAME}`
     }
     return ''
   },
@@ -73,10 +73,10 @@ const CLIS = {
     if (args[0] === '--version') return 'codex-cli 0.80.0'
     if (args[0] !== 'mcp') return ''
     if (args[1] === 'add') {
-      return "Added global MCP server 'microlink'.\nOpening the browser to sign in to microlink…"
+      return `Added global MCP server '${MCP_SERVER_NAME}'.\nOpening the browser to sign in to ${MCP_SERVER_NAME}…`
     }
     if (args[1] === 'login') {
-      return 'Opening the browser to sign in to microlink…'
+      return `Opening the browser to sign in to ${MCP_SERVER_NAME}…`
     }
     if (args[1] === 'list') return mcpList('codex')
     return ''
@@ -85,14 +85,14 @@ const CLIS = {
     if (args[0] === '--version') return '0.30.0'
     if (args[0] !== 'mcp') return ''
     if (args[1] === 'add') {
-      return 'MCP server "microlink" added to user settings.'
+      return `MCP server "${MCP_SERVER_NAME}" added to user settings.`
     }
     if (args[1] === 'list') return mcpList('gemini')
     return ''
   },
   code: () => {
     if (args[0] === '--version') return '1.110.0'
-    if (args[0] === '--add-mcp') return 'Added MCP servers: microlink'
+    if (args[0] === '--add-mcp') return `Added MCP servers: ${MCP_SERVER_NAME}`
     return ''
   },
   cursor: () => (args[0] === '--version' ? '2.4.0' : '')

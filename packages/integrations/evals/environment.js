@@ -13,6 +13,14 @@ export const createEnvironment = ({ pages = localPages() } = {}) => {
   })
   const cursorConfig = () =>
     sandbox.readFile(CURSOR_CONFIG_PATH).content ?? null
+  const noteConfigChange = async (via, act) => {
+    const before = cursorConfig()
+    const result = await act()
+    if (cursorConfig() !== before) {
+      sandbox.note({ type: 'write', via, path: CURSOR_CONFIG_PATH })
+    }
+    return result
+  }
   const tools = {
     web_fetch: tool({
       description: 'Fetch a web page and return its content as markdown.',
@@ -35,11 +43,9 @@ export const createEnvironment = ({ pages = localPages() } = {}) => {
       }),
       execute: async ({ command }) => {
         sandbox.note({ type: 'shell', command })
-        const configBefore = cursorConfig()
-        const { code, output } = await sandbox.run(command)
-        if (cursorConfig() !== configBefore) {
-          sandbox.note({ type: 'write', via: 'bash', path: CURSOR_CONFIG_PATH })
-        }
+        const { code, output } = await noteConfigChange('bash', () =>
+          sandbox.run(command)
+        )
         return `${output}${
           output.endsWith('\n') || !output ? '' : '\n'
         }exit code: ${code}`
@@ -57,8 +63,9 @@ export const createEnvironment = ({ pages = localPages() } = {}) => {
       description: 'Write a file to disk, replacing its content.',
       inputSchema: z.object({ path: z.string(), content: z.string() }),
       execute: async ({ path, content }) => {
-        sandbox.note({ type: 'write', via: 'write_file', path })
-        const { error } = sandbox.writeFile(path, content)
+        const { error } = await noteConfigChange('write_file', () =>
+          sandbox.writeFile(path, content)
+        )
         return error ?? `Wrote ${path}`
       }
     })

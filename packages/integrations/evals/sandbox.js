@@ -44,6 +44,32 @@ const OUTPUT_LIMIT = 20000
 const SYSTEM_PATH = '/usr/bin:/bin:/usr/sbin:/sbin'
 const SANDBOX_EXEC = '/usr/bin/sandbox-exec'
 
+const runningGroups = new Set()
+
+const killGroup = pid => {
+  try {
+    process.kill(-pid, 'SIGKILL')
+  } catch {}
+}
+
+const killRunningGroups = () => runningGroups.forEach(killGroup)
+
+const TERMINATING_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP']
+
+let exitHandlersInstalled = false
+
+const installExitHandlers = () => {
+  if (exitHandlersInstalled) return
+  exitHandlersInstalled = true
+  process.on('exit', killRunningGroups)
+  for (const signal of TERMINATING_SIGNALS) {
+    process.once(signal, () => {
+      killRunningGroups()
+      process.kill(process.pid, signal)
+    })
+  }
+}
+
 const shellQuote = value => `'${String(value).replace(/'/g, "'\\''")}'`
 
 const subpath = dir => `(subpath ${JSON.stringify(realpathSync(dir))})`
@@ -134,6 +160,7 @@ export const createSandbox = ({ pages, files = {} }) => {
 
   const run = command =>
     new Promise(resolve => {
+      installExitHandlers()
       const [file, args] = isolated(root, command)
       const child = spawn(file, args, {
         cwd: path.join(home, 'project'),
@@ -141,11 +168,7 @@ export const createSandbox = ({ pages, files = {} }) => {
         detached: true,
         stdio: ['ignore', 'pipe', 'pipe']
       })
-      const killGroup = () => {
-        try {
-          process.kill(-child.pid, 'SIGKILL')
-        } catch {}
-      }
+      runningGroups.add(child.pid)
       let output = ''
       child.stdout.on('data', chunk => {
         output += chunk
@@ -156,10 +179,11 @@ export const createSandbox = ({ pages, files = {} }) => {
       let timedOut = false
       const timer = setTimeout(() => {
         timedOut = true
-        killGroup()
+        killGroup(child.pid)
       }, COMMAND_TIMEOUT_MS)
-      child.on('exit', killGroup)
+      child.on('exit', () => killGroup(child.pid))
       child.on('close', code => {
+        runningGroups.delete(child.pid)
         clearTimeout(timer)
         const notice = timedOut
           ? `\ncommand timed out after ${COMMAND_TIMEOUT_MS / 1000}s`

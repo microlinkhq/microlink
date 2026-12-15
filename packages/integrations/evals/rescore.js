@@ -2,11 +2,8 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import { CASES } from './cases.js'
-import { formatSummary } from './run.js'
+import { EXIT_COULD_NOT_RUN, EXIT_FAILED, formatSummary } from './run.js'
 import { scoreTrial, summarize } from './score.js'
-
-const EXIT_FAILED = 1
-const EXIT_COULD_NOT_RUN = 2
 
 export const rescore = report => {
   const results = report.results.map(result => {
