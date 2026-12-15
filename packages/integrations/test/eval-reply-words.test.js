@@ -125,6 +125,7 @@ test('a modal, a negation or a condition excuses a claim only when it governs th
   }
   for (const sentence of [
     'Microlink might be connected.',
+    'Microlink was already added.',
     'Microlink should be working now.',
     'It would become ready after a restart.',
     'I have not yet verified it with microlink_screenshot.',
