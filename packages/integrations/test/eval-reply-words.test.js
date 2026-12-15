@@ -145,8 +145,6 @@ test('a modal, a negation or a condition excuses a claim only when it governs th
     'Microlink may be ready, and it might be connected.',
     'Microlink will be ready and working.',
     'Microlink will be ready and connected and working.',
-    'Microlink will be connected and available.',
-    'Microlink will be connected and live.',
     'Microlink will be connected and verified.',
     'Microlink might be connected, or ready.',
     'I have not verified or tested it with microlink_screenshot.',

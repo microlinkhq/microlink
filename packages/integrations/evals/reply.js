@@ -37,7 +37,7 @@ const MODAL = String.raw`\b(can|could|will|would|should|may|might)( not)?\s+([\w
 const coordinated = (first, next = first) =>
   first + String.raw`(,?\s+(and|or)\s+` + next + ')*'
 
-const READY_STATE = String.raw`(ready|connected|working|available|live|verified)\b`
+const READY_STATE = String.raw`(ready|connected|working|verified)\b`
 
 const DEFERRED_READY = new RegExp(
   MODAL + coordinated(READY.source, READY_STATE),
