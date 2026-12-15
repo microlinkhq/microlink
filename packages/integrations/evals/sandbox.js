@@ -45,6 +45,7 @@ const COMMAND_TIMEOUT_MS = 15000
 const OUTPUT_LIMIT = 20000
 const SYSTEM_PATH = '/usr/bin:/bin:/usr/sbin:/sbin'
 const HOST_TOOLS = ['jq']
+const SANDBOX_EXEC = '/usr/bin/sandbox-exec'
 
 export const findOnPath = (name, searchPath = process.env.PATH ?? '') =>
   searchPath
@@ -52,7 +53,6 @@ export const findOnPath = (name, searchPath = process.env.PATH ?? '') =>
     .filter(Boolean)
     .map(dir => path.join(dir, name))
     .find(file => existsSync(file)) ?? null
-const SANDBOX_EXEC = '/usr/bin/sandbox-exec'
 
 const runningGroups = new Set()
 
