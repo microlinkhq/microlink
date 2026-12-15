@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 
 import { metadata } from '../src/tools/metadata.js'
 import { logo } from '../src/tools/logo.js'
+import { brand } from '../src/tools/brand.js'
 import { markdown } from '../src/tools/markdown.js'
 import { screenshot } from '../src/tools/screenshot.js'
 import { pdf } from '../src/tools/pdf.js'
@@ -83,6 +84,62 @@ test('microlink_logo maps `square` to meta.logo.square', async t => {
     assert.equal(getUrl().searchParams.get('meta.logo.square'), 'true')
     assert.equal(getUrl().searchParams.get('square'), null)
   })
+})
+
+test('microlink_brand sends `brand=true` and returns data.brand', async t => {
+  const handlers = captureTool(brand)
+  const design = { colorScheme: 'light', colors: { primary: '#533AFD' } }
+  await withStubbedRequest(
+    t,
+    async getUrl => {
+      const res = await handlers.microlink_brand(
+        { url: 'https://stripe.com' },
+        {}
+      )
+      assert.equal(getUrl().searchParams.get('brand'), 'true')
+      assert.equal(getUrl().searchParams.get('meta'), 'false')
+      assert.deepEqual(res.structuredContent.data, design)
+      assert.ok(!res.isError)
+    },
+    { data: { brand: design } }
+  )
+})
+
+test('microlink_brand maps each group to brand.<group>', async t => {
+  const handlers = captureTool(brand)
+  await withStubbedRequest(t, async getUrl => {
+    await handlers.microlink_brand(
+      {
+        url: 'https://stripe.com',
+        logo: false,
+        components: 'false',
+        colorScheme: 'dark'
+      },
+      {}
+    )
+    const params = getUrl().searchParams
+    assert.equal(params.get('brand.logo'), 'false')
+    assert.equal(params.get('brand.components'), 'false')
+    assert.equal(params.get('brand'), null)
+    assert.equal(params.get('logo'), null)
+    assert.equal(params.get('colorScheme'), 'dark')
+  })
+})
+
+test('microlink_brand returns null when the URL is not HTML', async t => {
+  const handlers = captureTool(brand)
+  await withStubbedRequest(
+    t,
+    async () => {
+      const res = await handlers.microlink_brand(
+        { url: 'https://example.com/file.pdf' },
+        {}
+      )
+      assert.ok(!res.isError)
+      assert.equal(res.structuredContent.data, null)
+    },
+    { data: { brand: null } }
+  )
 })
 
 test('microlink_markdown scopes to `selector` and returns a string', async t => {
@@ -379,6 +436,7 @@ test('every product tool links its API docs; account tools do not', () => {
   const productTools = [
     'metadata',
     'logo',
+    'brand',
     'markdown',
     'html',
     'text',
@@ -564,6 +622,7 @@ test('every API tool accepts detach', () => {
   assert.deepEqual(apiTools.sort(), [
     'microlink_audio',
     'microlink_audios',
+    'microlink_brand',
     'microlink_emails',
     'microlink_embed',
     'microlink_extract',

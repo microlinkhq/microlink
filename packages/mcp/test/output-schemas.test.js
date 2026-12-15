@@ -55,6 +55,44 @@ test('logo, video and audio validate a null asset', () => {
   }
 })
 
+test('brand validates a full design, one without some groups, and null', () => {
+  const schema = dataSchema('microlink_brand')
+  const full = {
+    colorScheme: 'light',
+    logo: {
+      icon: {
+        url: 'https://example.com/favicon.png',
+        type: 'png',
+        width: 180,
+        height: 180
+      },
+      wordmark: null,
+      dark: null
+    },
+    colors: {
+      primary: '#533AFD',
+      accent: null,
+      palette: [{ hex: '#FFFFFF', usage: 0.59 }],
+      variables: { '--accent': '#533AFD' }
+    },
+    typography: { fonts: [], scale: { h1: null, body: null } },
+    layout: { spacing: null, radius: null, shadows: [], maxWidth: 1266 },
+    components: { button: null, link: null, input: null, card: null, nav: null }
+  }
+  for (const data of [
+    full,
+    { colorScheme: 'dark', colors: full.colors },
+    null
+  ]) {
+    const result = schema.safeParse({ data })
+    assert.ok(result.success, result.error?.message)
+  }
+  assert.equal(
+    schema.safeParse({ data: { colors: full.colors } }).success,
+    false
+  )
+})
+
 test('asset tools validate a rich asset with extra API fields', () => {
   for (const name of ['microlink_screenshot', 'microlink_pdf']) {
     const result = dataSchema(name).safeParse({

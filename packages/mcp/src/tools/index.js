@@ -2,6 +2,7 @@ import { audio } from './audio.js'
 import { checkoutCreate } from './create-checkout-session.js'
 import { checkoutStatus } from './get-checkout-session.js'
 import { audios } from './audios.js'
+import { brand } from './brand.js'
 import { docs } from './docs.js'
 import { emails } from './emails.js'
 import { embed } from './embed.js'
@@ -32,6 +33,7 @@ const TOOLS = [
   docs,
   metadata,
   logo,
+  brand,
   markdown,
   html,
   text,

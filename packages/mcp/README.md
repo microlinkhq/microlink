@@ -121,6 +121,7 @@ Once the server is configured, talk to your assistant in plain language. It pick
 - *"Convert https://news.ycombinator.com to Markdown."* → `microlink_markdown`
 - *"Find the playable video in this YouTube link."* → `microlink_video`
 - *"Run a Lighthouse performance audit on https://example.com."* → `microlink_lighthouse`
+- *"Get the colors, fonts and button styles of https://stripe.com."* → `microlink_brand`
 - *"Scrape every article title from this page using the `.title` selector."* → `microlink_extract` with `data`
 - *"What parameters does screenshot take?"* → `microlink_docs`
 
@@ -150,6 +151,7 @@ URL-processing tools are thin wrappers over a [`microlink.io`](https://github.co
 - `microlink_docs`: canonical parameter docs for a product. Call this before a product tool whose parameters you do not know well.
 - `microlink_metadata`: normalized metadata extraction with include/exclude config.
 - `microlink_logo`: brand logo extraction.
+- `microlink_brand`: the design of a site (logo variants, colors, typography, layout, components) to replicate it.
 - `microlink_markdown` / `microlink_html` / `microlink_text`: URL to Markdown / HTML / plain text.
 - `microlink_screenshot`: screenshot generation with element/full-page/animated modes and browser controls.
 - `microlink_pdf`: PDF generation with page/layout controls.
@@ -186,7 +188,7 @@ Call this before using a product tool whose parameters you do not know well.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `product` | `string` | Product name *(required)*. One of: `metadata`, `logo`, `markdown`, `html`, `text`, `video`, `audio`, `emails`, `links`, `images`, `videos`, `audios`, `extract`, `screenshot`, `pdf`, `embed`, `technologies`, `lighthouse`, `search`, `function` |
+| `product` | `string` | Product name *(required)*. One of: `metadata`, `logo`, `markdown`, `html`, `text`, `video`, `audio`, `emails`, `links`, `images`, `videos`, `audios`, `extract`, `screenshot`, `pdf`, `brand`, `embed`, `technologies`, `lighthouse`, `search`, `function` |
 
 ---
 
@@ -429,6 +431,22 @@ Mirrors the `microlink.logo(url, { square })` library method. Useful for buildin
 |-----------|------|-------------|
 | `url` | `string` | The URL to analyze *(required)* |
 | `square` | `boolean` | Prefer a square (icon-shaped) logo variant |
+
+---
+
+### `microlink_brand`
+
+Extract the design of any public URL. Returns `colorScheme` plus five groups: `logo` (`icon`, `wordmark`, `dark`), `colors` (roles, `palette` by usage, CSS `variables`), `typography` (`fonts` and a type `scale`), `layout` (spacing, radius, shadows, `maxWidth`, breakpoints, motion) and `components` (button, link, input, card, nav, with `hover` and `focus`). Returns `null` when the URL is not HTML.
+
+Mirrors the `microlink.brand(url, options)` library method. One request on every plan, the free endpoint included.
+
+**Key parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `url` | `string` | The URL to analyze *(required)* |
+| `logo` / `colors` / `typography` / `layout` / `components` | `boolean` | `false` skips that group; every group is on by default |
+| `colorScheme` | `string` | `dark` reads the dark theme (default `light`) |
 
 ---
 

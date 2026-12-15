@@ -70,6 +70,7 @@ const TITLES = {
   docs: 'Product docs',
   metadata: 'Metadata',
   logo: 'Logo',
+  brand: 'Brand',
   markdown: 'Markdown',
   html: 'HTML',
   text: 'Plain text',

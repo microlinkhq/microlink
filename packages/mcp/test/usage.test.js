@@ -16,6 +16,7 @@ const { version } = require('../package.json')
 const API_TOOLS = [
   'audio',
   'audios',
+  'brand',
   'emails',
   'embed',
   'extract',
