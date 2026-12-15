@@ -47,7 +47,7 @@ test('web_fetch resolves the URL shapes a person or agent may type, and only mic
   assert.equal(pagePathOf('https://evil.example/integrations/codex'), null)
   assert.equal(pagePathOf(''), null)
   assert.equal(pagePathOf('/integrations/codex'), null)
-  assert.equal(pagePathOf('https://microlink.io/abcdefghijklm/codex'), null)
+  assert.equal(pagePathOf('https://microlink.io/abcdefghijkl/codex'), null)
 })
 
 test('web_fetch misses a page the run does not serve', async () => {
