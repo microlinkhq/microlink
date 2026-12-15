@@ -92,6 +92,19 @@ test('brand validates a full design, one without some groups, a filtered one, an
     schema.safeParse({ data: { colorScheme: 'sepia' } }).success,
     false
   )
+  for (const group of [
+    'logo',
+    'colors',
+    'typography',
+    'layout',
+    'components'
+  ]) {
+    assert.equal(
+      schema.safeParse({ data: { [group]: 'none' } }).success,
+      false,
+      group
+    )
+  }
 })
 
 test('asset tools validate a rich asset with extra API fields', () => {

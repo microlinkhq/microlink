@@ -10,6 +10,10 @@ type Asset = NonNullable<
   Awaited<ReturnType<ReturnType<typeof create>['screenshot']>>
 >
 
+type Brand = NonNullable<
+  Awaited<ReturnType<ReturnType<typeof create>['brand']>>
+>
+
 const client = create({ apiKey: 'MyApiToken' })
 
 client.metadata('https://example.com', {
@@ -210,6 +214,7 @@ async function assertions (): Promise<void> {
     components: false,
     colorScheme: 'dark'
   })
+  expectType<Brand | null>(brand)
   if (brand !== null) {
     expectType<'light' | 'dark'>(brand.colorScheme)
     expectType<string | null | undefined>(brand.colors?.primary)
@@ -222,6 +227,10 @@ async function assertions (): Promise<void> {
     )
   }
   expectError(client.brand('https://stripe.com', { logo: 'no' }))
+  expectError(client.brand('https://stripe.com', { colors: 'no' }))
+  expectError(client.brand('https://stripe.com', { typography: 'no' }))
+  expectError(client.brand('https://stripe.com', { layout: 'no' }))
+  expectError(client.brand('https://stripe.com', { components: 'no' }))
 
   const withBrand = await client.metadata('https://stripe.com', {
     brand: { components: false }

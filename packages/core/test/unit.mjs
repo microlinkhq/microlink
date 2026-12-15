@@ -421,6 +421,30 @@ test('brand nests its groups and keeps the reused options top-level', async t =>
   })
 })
 
+test('every brand group nests under brand', async t => {
+  for (const group of ['logo', 'colors', 'typography', 'layout', 'components']) {
+    const { create, calls } = setup()
+    await create().brand(URL, { [group]: false })
+    t.deepEqual(calls[0].mqlOpts.brand, { [group]: false }, group)
+    t.false(group in calls[0].mqlOpts, group)
+  }
+})
+
+test('screenshot and pdf nest their own key in nested and dotted form', async t => {
+  const { create, calls } = setup()
+  await create().screenshot(URL, { screenshot: { element: '#hero' } })
+  await create().screenshot(URL, { 'screenshot.element': '#hero' })
+  await create().pdf(URL, { pdf: { format: 'A4' } })
+  await create().pdf(URL, { 'pdf.format': 'A4' })
+  const [nestedShot, dottedShot, nestedPdf, dottedPdf] = calls.map(({ mqlOpts }) => mqlOpts)
+  t.deepEqual(nestedShot.screenshot, { element: '#hero' })
+  t.deepEqual(dottedShot.screenshot, { element: '#hero' })
+  t.false('screenshot.element' in dottedShot)
+  t.deepEqual(nestedPdf.pdf, { format: 'A4' })
+  t.deepEqual(dottedPdf.pdf, { format: 'A4' })
+  t.false('pdf.format' in dottedPdf)
+})
+
 test('brand merges client groups with the call groups', async t => {
   const { create, calls } = setup()
   await create({ layout: false }).brand(URL, { components: false })
