@@ -62,10 +62,10 @@ const parseConfig = (file, text) => {
 
 const readConfig = file => parseConfig(file, readText(file))
 
-const serverIn = (config, section) => config?.[section]?.[MCP_SERVER_NAME]
-
-const urlOf = server =>
-  server ? server.url ?? server.httpUrl ?? 'a local command' : null
+const configuredUrl = (config, section) => {
+  const server = config[section]?.[MCP_SERVER_NAME]
+  return server ? server.url ?? server.httpUrl ?? 'a local command' : null
+}
 
 const vscodeUserDir = ({ home, env, platform = process.platform }) => {
   if (platform === 'darwin') {
@@ -134,11 +134,9 @@ const CODEX = {
 const GEMINI_CLI = {
   binary: 'gemini',
   current: ({ home }) =>
-    urlOf(
-      serverIn(
-        readConfig(path.join(home, '.gemini', 'settings.json')),
-        'mcpServers'
-      )
+    configuredUrl(
+      readConfig(path.join(home, '.gemini', 'settings.json')),
+      'mcpServers'
     ),
   add: ({ run }) =>
     run('gemini', [
@@ -158,11 +156,9 @@ const GEMINI_CLI = {
 const VSCODE = {
   binary: 'code',
   current: context =>
-    urlOf(
-      serverIn(
-        readConfig(path.join(vscodeUserDir(context), 'mcp.json')),
-        'servers'
-      )
+    configuredUrl(
+      readConfig(path.join(vscodeUserDir(context), 'mcp.json')),
+      'servers'
     ),
   add: ({ run }) =>
     run('code', [
@@ -181,7 +177,7 @@ const cursorConfig = home => path.join(home, '.cursor', 'mcp.json')
 
 const CURSOR = {
   current: ({ home }) =>
-    urlOf(serverIn(readConfig(cursorConfig(home)), 'mcpServers')),
+    configuredUrl(readConfig(cursorConfig(home)), 'mcpServers'),
   add: ({ home }) => {
     const file = cursorConfig(home)
     const text = readText(file)
