@@ -182,7 +182,7 @@ const CODEX = {
     ])
     if (code !== 0) return null
     try {
-      return describeServer(JSON.parse(stdout).transport ?? {})
+      return describeServer(JSON.parse(stdout).transport)
     } catch {
       return 'a server setup cannot read'
     }

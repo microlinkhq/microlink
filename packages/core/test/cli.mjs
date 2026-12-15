@@ -1311,6 +1311,16 @@ test('setup keeps a Codex server whose details it cannot parse', async t => {
   t.true(host.stderrText().includes('microlink already points to a server setup cannot read, left as is'))
 })
 
+test('setup keeps a Codex server whose JSON has no transport', async t => {
+  const { host, calls } = agentHost(freshHome(), {
+    binaries: ['codex'],
+    respond: () => ({ code: 0, stdout: JSON.stringify({ name: 'microlink' }) })
+  })
+  t.is(await run(['setup'], host), 0)
+  t.is(calls.length, 1)
+  t.true(host.stderrText().includes('microlink already points to a server setup cannot read, left as is'))
+})
+
 test('setup keeps the comments of a Cursor config it edits', async t => {
   const home = freshHome()
   const file = path.join(home, '.cursor', 'mcp.json')
