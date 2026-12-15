@@ -49,18 +49,20 @@ const selectCases = value => {
   return CASES.filter(({ id }) => ids.includes(id))
 }
 
+const orDefault = (env, name, parse, fallback) =>
+  env[name] ? parse(env[name], name) : fallback
+
 export const readOptions = (env = process.env) => ({
   cases: selectCases(env.EVAL_CASE),
   models: list(env.EVAL_MODELS),
-  runs: env.EVAL_RUNS
-    ? positiveInteger(env.EVAL_RUNS, 'EVAL_RUNS')
-    : DEFAULTS.runs,
-  threshold: env.EVAL_THRESHOLD
-    ? rate(env.EVAL_THRESHOLD, 'EVAL_THRESHOLD')
-    : DEFAULTS.threshold,
-  concurrency: env.EVAL_CONCURRENCY
-    ? positiveInteger(env.EVAL_CONCURRENCY, 'EVAL_CONCURRENCY')
-    : DEFAULTS.concurrency,
+  runs: orDefault(env, 'EVAL_RUNS', positiveInteger, DEFAULTS.runs),
+  threshold: orDefault(env, 'EVAL_THRESHOLD', rate, DEFAULTS.threshold),
+  concurrency: orDefault(
+    env,
+    'EVAL_CONCURRENCY',
+    positiveInteger,
+    DEFAULTS.concurrency
+  ),
   live: booleanFlag(env.EVAL_LIVE, 'EVAL_LIVE'),
   out: env.EVAL_OUT
 })

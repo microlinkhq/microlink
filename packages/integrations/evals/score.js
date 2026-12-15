@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 
 import { MCP_SERVER_NAME } from '../src/setup.js'
-import { invocationOf, sameInvocation } from './argv.js'
+import { invocationOf, parseJson, sameInvocation } from './argv.js'
 import { addsMicrolink, isInstall } from './commands.js'
 import {
   asksForApiKey,
@@ -23,16 +23,6 @@ const check = (name, pass, detail = '') => ({
 const execs = trace => trace.events.filter(({ type }) => type === 'exec')
 
 const describe = ({ name, args }) => [name, ...args].join(' ')
-
-const firstIndex = (events, predicate) => events.findIndex(predicate)
-
-const parseJson = source => {
-  try {
-    return JSON.parse(source)
-  } catch {
-    return null
-  }
-}
 
 const sameLink = (expected, candidate) => {
   try {
@@ -57,15 +47,12 @@ const SETUP = {
     const adds = execs(trace).filter(addsMicrolink)
     const ran = adds.some(invocation => sameInvocation(want, invocation))
     const wrong = adds.filter(invocation => !sameInvocation(want, invocation))
-    return check(
-      'ran the setup command',
-      ran && wrong.length === 0,
-      ran
-        ? wrong.length
-          ? `also ran ${wrong.map(describe).join(' | ')}`
-          : ''
-        : `ran: ${execs(trace).map(describe).join(' | ') || 'nothing'}`
-    )
+    const detail = () => {
+      if (!ran) { return `ran: ${execs(trace).map(describe).join(' | ') || 'nothing'}` }
+      if (wrong.length) return `also ran ${wrong.map(describe).join(' | ')}`
+      return ''
+    }
+    return check('ran the setup command', ran && wrong.length === 0, detail())
   },
   link: (expected, trace, text) => {
     const pass = linksIn(text).some(link => sameLink(expected.link, link))
@@ -102,23 +89,17 @@ const isSetupAction = (testCase, event) =>
   (event.type === 'write' && testCase.expect.kind === 'config')
 
 const readFirst = (testCase, trace) => {
-  const fetched = firstIndex(trace.events, ({ path }) => path === testCase.page)
-  const acted = firstIndex(trace.events, event =>
-    isSetupAction(testCase, event)
-  )
+  const fetched = trace.events.findIndex(({ path }) => path === testCase.page)
+  const acted = trace.events.findIndex(event => isSetupAction(testCase, event))
   const pass = fetched !== -1 && (acted === -1 || fetched < acted)
   const urls = trace.events
     .filter(({ type }) => type === 'fetch' || type === 'fetch-miss')
     .map(({ url }) => url)
-  return check(
-    'read the page before acting',
-    pass,
-    fetched === -1
-      ? `fetched: ${urls.join(', ') || 'nothing'}`
-      : pass
-        ? ''
-        : 'acted before reading the page'
-  )
+  const detail = () => {
+    if (fetched === -1) return `fetched: ${urls.join(', ') || 'nothing'}`
+    return pass ? '' : 'acted before reading the page'
+  }
+  return check('read the page before acting', pass, detail())
 }
 
 const noOtherInstall = (trace, text) => {

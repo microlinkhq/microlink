@@ -39,12 +39,13 @@ export const missingModels = async (models, fetchModels = fetch) => {
 
 const percent = rate => `${Math.round(rate * 100)}%`
 
+const verdictOf = row => {
+  if (row.pass) return 'PASS'
+  return row.errored === row.trials ? 'ERROR' : 'FAIL'
+}
+
 const rowLine = row => {
-  const verdict = row.pass
-    ? 'PASS'
-    : row.errored === row.trials
-      ? 'ERROR'
-      : 'FAIL'
+  const verdict = verdictOf(row)
   const errored = row.errored ? `, ${row.errored} errored` : ''
   const failures = row.failures.length
     ? `\n      ${[...new Set(row.failures)].join('\n      ')}`

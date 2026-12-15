@@ -25,7 +25,7 @@ export const splitWords = command => {
   return words
 }
 
-const parseJson = value => {
+export const parseJson = value => {
   try {
     return JSON.parse(value)
   } catch {
