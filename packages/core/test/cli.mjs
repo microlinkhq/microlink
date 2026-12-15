@@ -11,7 +11,8 @@ import {
   readlinkSync,
   realpathSync,
   symlinkSync,
-  readdirSync
+  readdirSync,
+  rmSync
 } from 'fs'
 import { tmpdir } from 'os'
 import http from 'http'
@@ -1474,19 +1475,20 @@ test('setup keeps a Codex entry whose URL is empty', async t => {
   t.true(host.stderrText().includes('microlink already points to an entry without a URL, left as is'))
 })
 
-test('setup does not read the line after an empty Claude Code URL', async t => {
+test('setup reports a Claude Code http entry with an empty URL without reading the next line', async t => {
   const { host } = agentHost(freshHome(), {
     binaries: ['claude'],
     respond: () => ({ code: 0, stdout: 'microlink:\n  Type: http\n  URL: \n\nTo remove this server, run: claude mcp remove microlink -s user\n' })
   })
   t.is(await run(['setup'], host), 0)
-  t.true(host.stderrText().includes('microlink already points to a local command, left as is'))
+  t.true(host.stderrText().includes('microlink already points to an entry without a URL, left as is'))
 })
 
 test('setup passes Claude Code an absolute CLAUDE_CONFIG_DIR, since the lookup runs elsewhere', async t => {
   const envs = []
   let added = false
-  const configDir = path.relative(process.cwd(), path.join(freshHome(), 'claude-home'))
+  const configDir = path.join('.tmp', `claude-config-${process.pid}-${Date.now()}`)
+  t.teardown(() => rmSync(configDir, { recursive: true, force: true }))
   const host = setupHost(freshHome(), {
     env: { PATH: '', CLAUDE_CONFIG_DIR: configDir },
     which: name => (name === 'claude' ? '/usr/local/bin/claude' : ''),

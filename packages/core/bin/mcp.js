@@ -136,6 +136,9 @@ const inEmptyDir = fn => {
 
 const geminiHome = ({ home, env }) => env.GEMINI_CLI_HOME || home
 
+const claudeField = (stdout, name) =>
+  stdout.match(new RegExp(`^\\s*${name}:[ \\t]*(\\S+)`, 'm'))?.[1]
+
 const claudeEnv = env =>
   env.CLAUDE_CONFIG_DIR
     ? { ...env, CLAUDE_CONFIG_DIR: path.resolve(env.CLAUDE_CONFIG_DIR) }
@@ -150,7 +153,10 @@ const CLAUDE_CODE = {
         env: claudeEnv(env)
       })
       if (code !== 0) return null
-      return stdout.match(/^\s*URL:[ \t]*(\S+)/m)?.[1] ?? 'a local command'
+      return describeServer({
+        url: claudeField(stdout, 'URL'),
+        command: claudeField(stdout, 'Command')
+      })
     }),
   add: ({ run, env }) =>
     run(
