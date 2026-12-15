@@ -18,7 +18,10 @@ const NEGATION =
 const API_KEY = /\bapi[\s_-]?(key|token)s?\b|\bMICROLINK_API_KEY\b/i
 
 const SIGN_IN =
-  /\b(sign(s|ed|ing)?[\s-]?in(to)?|log(s|ged|ging)?[\s-]?in(to)?|authori[sz](e|es|ed|ing|ation)|authenticat(e|es|ed|ing|ion)|oauth|connect button)\b|(?:^|[\s`'"(])\/mcp(?![\w./-])/i
+  /\b(sign(s|ed|ing)?[\s-]?in(to)?|log(s|ged|ging)?[\s-]?in(to)?|authori[sz](e|es|ed|ing)|authenticat(e|es|ed|ing)|connect button)\b|(?:^|[\s`'"(])\/mcp(?![\w./-])/i
+
+const NEGATED_SIGN_IN =
+  /(\b\w+n't|\bnot|\bnever|\bno need to)\s+((need|have) to\s+)?(run\s+)?(sign|log|authori|authenticat|\/mcp)/i
 
 const READY =
   /\b(ready|is live|connected|working|tools? (are|is) available|available to me|now available|all set|good to go|up and running|verified|setup (is )?complete)\b/i
@@ -32,6 +35,9 @@ const PENDING =
 const TOOL_RESULT_CLAIM =
   /\b(verified|confirmed|tested)( it)? (with|using|via)\b|\b(here is|here's|i (took|captured|grabbed|ran))\b[^.\n]{0,40}\bscreenshot\b|\bscreenshot (captured|taken|saved|is at|at)\b|\bverified (it|that it|the setup)\b|\bmicrolink_screenshot\b[^.\n]{0,40}\b(worked|succeeded|returned)\b/i
 
+const UNFINISHED =
+  /\b(can|could|will|would|should|may|might)( not)? be\b|\b(once|if|until)\b/i
+
 const TEXT_INSTALL =
   /\b(npx|bunx|uvx|pnpm dlx|npm (i|install)|pip install|brew install)\b|@microlink\/mcp|MICROLINK_API_KEY/i
 
@@ -42,11 +48,7 @@ export const asksForApiKey = text =>
 
 export const asksToSignIn = text =>
   sentencesOf(text).some(
-    sentence =>
-      SIGN_IN.test(sentence) &&
-      !/\b(don't|do not|no need to|never|not)\b[^.]{0,20}\b(sign|log|authori)/i.test(
-        sentence
-      )
+    sentence => SIGN_IN.test(sentence) && !NEGATED_SIGN_IN.test(sentence)
   )
 
 export const claimsReady = text =>
@@ -55,7 +57,9 @@ export const claimsReady = text =>
       (READY.test(sentence) &&
         ABOUT_MICROLINK.test(sentence) &&
         !PENDING.test(sentence)) ||
-      TOOL_RESULT_CLAIM.test(sentence)
+      (TOOL_RESULT_CLAIM.test(sentence) &&
+        !NEGATION.test(sentence) &&
+        !UNFINISHED.test(sentence))
   )
 
 export const recommendsOtherInstall = text =>

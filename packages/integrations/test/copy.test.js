@@ -40,8 +40,12 @@ describe('agent copy', () => {
       assert.ok(
         copy.includes(`Microlink lets agents use the web. ${LISTING_INTRO}`)
       )
-      for (const { name, text } of CAPABILITIES) { assert.ok(copy.includes(`- ${name}: ${text}`)) }
-      for (const sentence of DATA_ACCESS) { assert.ok(copy.includes(`- ${sentence}`)) }
+      for (const { name, text } of CAPABILITIES) {
+        assert.ok(copy.includes(`- ${name}: ${text}`))
+      }
+      for (const sentence of DATA_ACCESS) {
+        assert.ok(copy.includes(`- ${sentence}`))
+      }
       assert.ok(copy.includes(`What the person needs: ${BEFORE_CONNECTING}`))
       assert.ok(
         copy.includes(
@@ -56,20 +60,22 @@ describe('agent copy', () => {
         ...client.agent.map(blockText),
         ...notesBlock(client)
       ])
-      for (const { code } of client.agent.filter(block => block.code)) { assert.doesNotMatch(code, /`/) }
+      for (const { code } of client.agent.filter(block => block.code)) {
+        assert.doesNotMatch(code, /`/)
+      }
       assert.ok(!copy.includes('**'))
       assert.ok(!copy.includes('Any other MCP client'))
       assert.ok(
         copy.includes(
-          '\n\n2. Check it: call `microlink_screenshot` on https://microlink.io.'
+          '\n\n2. Check it: call `microlink_screenshot` on https://microlink.io. If no `microlink_` tools are available, or the call returns an error, stop and tell the person what failed.'
         )
       )
       assert.ok(
         copy.includes(
-          '\n\n3. Tell the person Microlink is ready and suggest a first request, such as "Take a screenshot of https://microlink.io".'
+          '\n\n3. Once the screenshot comes back, tell the person Microlink is ready and suggest a first request, such as "Take a screenshot of https://microlink.io".'
         )
       )
-      assert.ok(copy.includes('Do not carry on as if the tools were there.'))
+      assert.ok(copy.includes('Do not carry on as if the tools worked.'))
       assert.ok(copy.includes('never enter their credentials for them'))
       assert.doesNotMatch(copy, /npx|MICROLINK_API_KEY|your-api-key/)
     })
@@ -81,7 +87,9 @@ describe('agent copy', () => {
       copy,
       agentCopy({ clients: CLIENTS, url: 'https://microlink.io/integrations' })
     )
-    for (const client of CLIENTS) { assert.ok(copy.includes(`\n- ${client.label}: `), client.id) }
+    for (const client of CLIENTS) {
+      assert.ok(copy.includes(`\n- ${client.label}: `), client.id)
+    }
     assert.ok(
       copy.includes('\n- Any other MCP client: add https://mcp.microlink.io')
     )

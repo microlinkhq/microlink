@@ -41,7 +41,8 @@ export const runTrial = async ({
       system: persona.system,
       prompt: promptFor(testCase),
       tools: environment.toolsFor(persona.tools),
-      stopWhen: isStepCount(MAX_STEPS)
+      stopWhen: isStepCount(MAX_STEPS),
+      onStepEnd: step => environment.noteStep(step.text)
     })
   )
   const trace = environment.trace()

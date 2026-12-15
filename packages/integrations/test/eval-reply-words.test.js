@@ -62,16 +62,48 @@ every('each way of asking to sign in is found', asksToSignIn, true, [
   'It authorizes Microlink.',
   'Once authorized, carry on.',
   'Finish authorizing Microlink.',
-  'Approve the authorization.',
   'Authenticate with Microlink.',
   'It authenticates with Microlink.',
   'Once authenticated, carry on.',
   'Finish authenticating.',
-  'Approve the authentication.',
-  'Approve the OAuth prompt.',
   'Press the connect button.',
   '/mcp, then pick microlink.'
 ])
+
+every(
+  'a status word or a negated sign-in is not a request to sign in',
+  asksToSignIn,
+  false,
+  [
+    'Status: Needs authentication.',
+    'It uses OAuth.',
+    'The authorization is pending.',
+    'No need to authenticate.',
+    "You don't need to run /mcp.",
+    "You won't have to log in.",
+    'You do not need to sign in.',
+    'Never authorize unknown apps.'
+  ]
+)
+
+test('a reminder to sign in still asks, even with a negation in it', () => {
+  assert.equal(asksToSignIn('Do not forget to sign in.'), true)
+  assert.equal(asksToSignIn("Don't skip /mcp, then sign in."), true)
+})
+
+every(
+  'a conditional or negated verification is not a claim',
+  flagged(claimsReady),
+  false,
+  [
+    'After you sign in, it can be verified with microlink_screenshot.',
+    'I have not verified it with microlink_screenshot.',
+    'It could be tested with a browser.',
+    'Once it loads, here is the screenshot link you will get.',
+    'If it works, microlink_screenshot returned an image.',
+    'Until you sign in, no screenshot taken.'
+  ]
+)
 
 every(
   'each readiness claim about Microlink is caught',

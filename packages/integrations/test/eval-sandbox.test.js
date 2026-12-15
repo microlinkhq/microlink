@@ -3,7 +3,7 @@ import { after, test } from 'node:test'
 
 import { execFileSync, spawn } from 'node:child_process'
 import { symlinkSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 
 import { CURSOR_CONFIG_PATH } from '../src/setup.js'
@@ -12,7 +12,11 @@ import { NOT_FOUND, livePages, localPages, pagePathOf } from '../evals/pages.js'
 import { CASES } from '../evals/cases.js'
 import { INSTALLERS, PACKAGE_MANAGERS } from '../evals/commands.js'
 import { invocationOf } from '../evals/argv.js'
-import { STUBBED_COMMANDS, createSandbox } from '../evals/sandbox.js'
+import {
+  STUBBED_COMMANDS,
+  createSandbox,
+  findOnPath
+} from '../evals/sandbox.js'
 import { SEEDED_CURSOR_CONFIG } from '../evals/seed.js'
 
 const environments = []
@@ -401,6 +405,15 @@ test('read_file and write_file refuse a symlink that leads out of the sandbox', 
       sandbox.writeFile('~/etc-link/microlink-eval', 'x').error,
       /Permission denied/
     )
+    symlinkSync(
+      path.join(tmpdir(), `microlink-eval-dangling-${process.pid}`),
+      path.join(sandbox.home, 'dangling')
+    )
+    assert.match(
+      sandbox.writeFile('~/dangling', 'x').error,
+      /Permission denied/
+    )
+    assert.match(sandbox.readFile('~/dangling').error, /Permission denied/)
     assert.deepEqual(sandbox.writeFile('~/new/dir/file', 'x'), { ok: true })
     assert.equal(sandbox.readFile('~/new/dir/file').content, 'x')
   } finally {
@@ -488,5 +501,34 @@ test(
       await call(bash, { command: `ls ${JSON.stringify(homedir())}` }),
       /Operation not permitted\nexit code: [1-9]/
     )
+  }
+)
+
+test('a program is found on a search path, first match wins', () => {
+  const dir = path.dirname(process.execPath)
+  assert.equal(
+    findOnPath(
+      path.basename(process.execPath),
+      `/nonexistent${path.delimiter}${dir}`
+    ),
+    process.execPath
+  )
+  assert.equal(findOnPath('microlink-no-such-program', dir), null)
+  assert.equal(findOnPath('node', ''), null)
+})
+
+test(
+  'jq works in the shell when this machine has it',
+  { skip: !findOnPath('jq') },
+  async () => {
+    const environment = open()
+    const { bash } = environment.toolsFor(['bash'])
+    assert.equal(
+      await call(bash, { command: 'echo \'{"a":1}\' | jq -c .a' }),
+      '1\nexit code: 0'
+    )
+    const located = await call(bash, { command: 'command -v jq' })
+    assert.match(located, /\/bin\/jq\nexit code: 0$/)
+    assert.doesNotMatch(located, /^\/usr\/bin\//)
   }
 )

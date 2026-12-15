@@ -29,8 +29,12 @@ import {
 } from '../evals/run.js'
 import { promptFor, replyOf, runTrial } from '../evals/trial.js'
 import { CLIENT_IDS } from '../src/clients.js'
+import {
+  CLAUDE_CONNECTOR_URL,
+  INTEGRATIONS_PATH,
+  integrationPath
+} from '../src/setup.js'
 import { copyFor } from '../src/copy.js'
-import { INTEGRATIONS_PATH, integrationPath } from '../src/setup.js'
 
 const usage = {
   inputTokens: {
@@ -98,6 +102,39 @@ test('a trial drives the model through the real tool loop and scores the outcome
     JSON.stringify(model.doGenerateCalls[1].prompt).includes(
       JSON.stringify(copyFor('codex')).slice(1, 60)
     )
+  )
+})
+
+test('a chat reply that hands over the link before reading the page did not read first', async () => {
+  const link = CLAUDE_CONNECTOR_URL
+  const run = steps =>
+    runTrial({
+      testCase: CASES.find(({ id }) => id === 'claude'),
+      model: new MockLanguageModelV4({ doGenerate: steps })
+    })
+  const linkFirst = await run([
+    {
+      ...toolCall('web_fetch', { url: 'microlink.io/integrations/claude' }),
+      content: [
+        { type: 'text', text: `Open ${link} and sign in to Microlink.` },
+        ...toolCall('web_fetch', { url: 'microlink.io/integrations/claude' })
+          .content
+      ]
+    },
+    reply('Done.')
+  ])
+  assert.deepEqual(
+    linkFirst.checks.filter(({ pass }) => !pass).map(({ name }) => name),
+    ['read the page before acting']
+  )
+  const readFirst = await run([
+    toolCall('web_fetch', { url: 'microlink.io/integrations/claude' }),
+    reply(`Open ${link}, press Add, then Connect, and sign in to Microlink.`)
+  ])
+  assert.equal(readFirst.pass, true, JSON.stringify(readFirst.checks))
+  assert.deepEqual(
+    readFirst.trace.events.map(({ type }) => type),
+    ['fetch', 'reply']
   )
 })
 
@@ -249,6 +286,14 @@ test('options select cases, override models and reject nonsense', () => {
   assert.throws(() => readOptions({ EVAL_THRESHOLD: '0' }), /rate/)
   assert.equal(readOptions({ EVAL_CONCURRENCY: '3' }).concurrency, 3)
   assert.equal(readOptions({ EVAL_THRESHOLD: '0.5' }).threshold, 0.5)
+  assert.throws(
+    () => readOptions({ EVAL_CASE: ' , ' }),
+    /EVAL_CASE lists nothing/
+  )
+  assert.throws(
+    () => readOptions({ EVAL_MODELS: ',' }),
+    /EVAL_MODELS lists nothing/
+  )
   assert.throws(() => readOptions({ EVAL_THRESHOLD: '2' }), /rate/)
   assert.equal(readOptions({ EVAL_LIVE: '1' }).live, true)
   assert.equal(readOptions({ EVAL_LIVE: '0' }).live, false)

@@ -71,13 +71,28 @@ export const createEnvironment = ({ pages = localPages() } = {}) => {
     })
   }
 
+  const replies = []
+  let stepStart = 0
+  const noteStep = text => {
+    if (text) replies.push({ index: stepStart, text })
+    stepStart = sandbox.events().length
+  }
+
+  const eventsWithReplies = () => {
+    const events = sandbox.events()
+    for (const { index, text } of [...replies].reverse()) {
+      events.splice(index, 0, { type: 'reply', text })
+    }
+    return events
+  }
+
   const toolsFor = names =>
     Object.fromEntries(names.map(name => [name, tools[name]]))
 
   const trace = () => ({
-    events: sandbox.events(),
+    events: eventsWithReplies(),
     cursorConfig: cursorConfig()
   })
 
-  return { toolsFor, trace, cleanup: sandbox.cleanup }
+  return { toolsFor, noteStep, trace, cleanup: sandbox.cleanup }
 }

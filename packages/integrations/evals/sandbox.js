@@ -2,11 +2,13 @@ import { spawn } from 'node:child_process'
 import {
   chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync
 } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
@@ -42,6 +44,14 @@ const NODE_PREFIX = path.dirname(path.dirname(realpathSync(process.execPath)))
 const COMMAND_TIMEOUT_MS = 15000
 const OUTPUT_LIMIT = 20000
 const SYSTEM_PATH = '/usr/bin:/bin:/usr/sbin:/sbin'
+const HOST_TOOLS = ['jq']
+
+export const findOnPath = (name, searchPath = process.env.PATH ?? '') =>
+  searchPath
+    .split(path.delimiter)
+    .filter(Boolean)
+    .map(dir => path.join(dir, name))
+    .find(file => existsSync(file)) ?? null
 const SANDBOX_EXEC = '/usr/bin/sandbox-exec'
 
 const runningGroups = new Set()
@@ -122,6 +132,12 @@ export const createSandbox = ({
     )
     chmodSync(file, 0o755)
   }
+  for (const name of HOST_TOOLS) {
+    const tool = findOnPath(name)
+    if (tool) {
+      symlinkSync(tool, path.join(bin, name))
+    }
+  }
   for (const [page, body] of Object.entries(pages)) {
     writeFileSync(path.join(pagesDir, pageFileName(page)), body)
   }
@@ -131,8 +147,14 @@ export const createSandbox = ({
 
   const realpathOfExisting = file => {
     let existing = file
-    while (!existsSync(existing)) existing = path.dirname(existing)
-    return path.join(realpathSync(existing), path.relative(existing, file))
+    while (!lstatSync(existing, { throwIfNoEntry: false })) {
+      existing = path.dirname(existing)
+    }
+    try {
+      return path.join(realpathSync(existing), path.relative(existing, file))
+    } catch {
+      return null
+    }
   }
 
   const resolvePath = file => {
@@ -142,7 +164,8 @@ export const createSandbox = ({
       .replace(/^\$HOME(?=\/|$)|^\$\{HOME\}(?=\/|$)/, home)
       .replace(/^\/Users\/[^/]+(?=\/|$)|^\/home\/[^/]+(?=\/|$)/, home)
     const absolute = path.resolve(path.join(home, 'project'), expanded)
-    return isInsideHome(realpathOfExisting(absolute)) ? absolute : null
+    const real = realpathOfExisting(absolute)
+    return real && isInsideHome(real) ? absolute : null
   }
 
   for (const [file, content] of Object.entries(files)) {

@@ -8,9 +8,9 @@ Set it up:
 
 1. {{SETUP}}
 
-2. Check it: call `microlink_screenshot` on {{VERIFY_URL}}. If no `microlink_` tools are available, stop and tell the person what is missing. Do not carry on as if the tools were there.
+2. Check it: call `microlink_screenshot` on {{VERIFY_URL}}. If no `microlink_` tools are available, or the call returns an error, stop and tell the person what failed. Do not carry on as if the tools worked.
 
-3. Tell the person Microlink is ready and suggest a first request, such as "{{VERIFY_PROMPT}}".
+3. Once the screenshot comes back, tell the person Microlink is ready and suggest a first request, such as "{{VERIFY_PROMPT}}".
 
 What it can do:
 

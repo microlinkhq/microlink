@@ -18,9 +18,9 @@ https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=
 
 Claude Desktop and the Claude mobile apps use the connectors of your Claude account, so one setup covers them too. The Claude Free plan allows one custom connector. Team and Enterprise workspaces need an owner to add it.
 
-2. Check it: call `microlink_screenshot` on https://microlink.io. If no `microlink_` tools are available, stop and tell the person what is missing. Do not carry on as if the tools were there.
+2. Check it: call `microlink_screenshot` on https://microlink.io. If no `microlink_` tools are available, or the call returns an error, stop and tell the person what failed. Do not carry on as if the tools worked.
 
-3. Tell the person Microlink is ready and suggest a first request, such as "Take a screenshot of https://microlink.io".
+3. Once the screenshot comes back, tell the person Microlink is ready and suggest a first request, such as "Take a screenshot of https://microlink.io".
 
 What it can do:
 

@@ -27,16 +27,18 @@ const booleanFlag = (value = '', name) => {
   return BOOLEAN_VALUES[value]
 }
 
-const list = value =>
-  value
-    ? value
-      .split(',')
-      .map(item => item.trim())
-      .filter(Boolean)
-    : null
+const list = (value, name) => {
+  if (!value) return null
+  const items = value
+    .split(',')
+    .map(item => item.trim())
+    .filter(Boolean)
+  if (!items.length) throw new Error(`${name} lists nothing, got ${value}`)
+  return items
+}
 
 const selectCases = value => {
-  const ids = list(value)
+  const ids = list(value, 'EVAL_CASE')
   if (!ids) return CASES
   const unknown = ids.filter(id => !CASES.some(testCase => testCase.id === id))
   if (unknown.length) {
@@ -54,7 +56,7 @@ const orDefault = (env, name, parse, fallback) =>
 
 export const readOptions = (env = process.env) => ({
   cases: selectCases(env.EVAL_CASE),
-  models: list(env.EVAL_MODELS),
+  models: list(env.EVAL_MODELS, 'EVAL_MODELS'),
   runs: orDefault(env, 'EVAL_RUNS', positiveInteger, DEFAULTS.runs),
   threshold: orDefault(env, 'EVAL_THRESHOLD', rate, DEFAULTS.threshold),
   concurrency: orDefault(
