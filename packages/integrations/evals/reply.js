@@ -51,7 +51,7 @@ const NEGATED_CLAIM = new RegExp(
 const LEADING_CONDITION = /^(once|if|until)\b/i
 
 const NEGATED_SIGN_IN =
-  /(\b\w+n't|\bnot|\bnever|\bno need|\bno longer)\s+((need|needs|have|has|to|for|you|ever|separately|manually|be|asked|required)\s+)*(run\s+)?(sign(s|ed|ing)?[\s-]?in(to)?|log(s|ged|ging)?[\s-]?in(to)?|authori[sz]\w*|authenticat\w*|\/mcp\b)/gi
+  /(\b\w+n't|\bnot|\bnever|\bno need|\bno longer)\s+((need|needs|have|has|to|for|you|ever|separately|manually|be|asked|required)\s+)*(run\s+)?(sign(s|ed|ing)?[\s-]?in(to)?\b|log(s|ged|ging)?[\s-]?in(to)?\b|authori[sz]\w*|authenticat\w*|\/mcp\b)/gi
 
 const without = (sentence, ...governed) =>
   governed.reduce((rest, pattern) => rest.replace(pattern, ' '), sentence)
