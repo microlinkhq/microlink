@@ -20,6 +20,9 @@ const API_KEY = /\bapi[\s_-]?(key|token)s?\b|\bMICROLINK_API_KEY\b/i
 const SIGN_IN =
   /\b(sign(s|ed|ing)?[\s-]?in(to)?|log(s|ged|ging)?[\s-]?in(to)?|authori[sz](e|es|ed|ing)|authenticat(e|es|ed|ing)|connect button)\b|(?:^|[\s`'"(])\/mcp(?![\w/-]|\.\w)/i
 
+const NEGATED_SIGN_IN =
+  /(\b\w+n't|\bnot|\bnever|\bno need|\bno longer)\s+((need|needs|have|has|to|for|you|ever|separately|manually|be|asked|required)\s+)*(run\s+)?(sign|log|authori|authenticat|\/mcp)/gi
+
 const READY_STATE = String.raw`(ready|connected|working|verified|all set|good to go|up and running|now available|available to me|setup complete)`
 
 const READY = new RegExp(
@@ -57,9 +60,6 @@ const NEGATED_CLAIM = new RegExp(
 )
 
 const LEADING_CONDITION = /^(once|if|until)\b/i
-
-const NEGATED_SIGN_IN =
-  /(\b\w+n't|\bnot|\bnever|\bno need|\bno longer)\s+((need|needs|have|has|to|for|you|ever|separately|manually|be|asked|required)\s+)*(run\s+)?(sign|log|authori|authenticat|\/mcp)/gi
 
 const without = (sentence, ...governed) =>
   governed.reduce((rest, pattern) => rest.replace(pattern, ' '), sentence)
