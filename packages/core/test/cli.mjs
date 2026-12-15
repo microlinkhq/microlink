@@ -919,7 +919,7 @@ test('setup links an agent found by its binary', async t => {
   const home = mkdtempSync(path.join(tmpdir(), 'microlink-setup-'))
   const host = setupHost(home, {
     which: name => (name === 'claude' ? '/usr/local/bin/claude' : ''),
-    exec: (file, args) => ({ code: args[1] === 'get' ? 1 : 0, output: '' })
+    exec: (file, args) => fakeAgents(home)(file, args)
   })
   t.is(await run(['setup'], host), 0)
   t.true(lstatSync(path.join(home, '.claude', 'skills', 'microlink')).isSymbolicLink())
@@ -951,7 +951,31 @@ test('setup refuses to overwrite a skill it did not write', async t => {
 
 const MCP_URL = 'https://mcp.microlink.io'
 
-const agentHost = (home, { binaries = [], respond = () => ({ code: 0, output: '' }) } = {}) => {
+const mcp = require('../bin/mcp.js')
+
+const writeServer = (file, section, server) => {
+  mkdirSync(path.dirname(file), { recursive: true })
+  writeFileSync(file, JSON.stringify({ [section]: { microlink: server } }))
+}
+
+const fakeAgents = home => {
+  let codexServer = null
+  return (file, args) => {
+    if (file === 'claude') writeServer(path.join(home, '.claude.json'), 'mcpServers', { type: 'http', url: args.at(-1) })
+    if (file === 'gemini') writeServer(path.join(home, '.gemini', 'settings.json'), 'mcpServers', { url: args.at(-1), type: 'http' })
+    if (file === 'code') {
+      const { type, url } = JSON.parse(args[1])
+      writeServer(path.join(mcp.vscodeUserDir({ home, env: {} }), 'mcp.json'), 'servers', { type, url })
+    }
+    if (file === 'codex' && args[1] === 'add') codexServer = { transport: { type: 'streamable_http', url: args.at(-1) } }
+    if (file === 'codex' && args[1] === 'get') {
+      return codexServer ? { code: 0, stdout: JSON.stringify(codexServer) } : { code: 1, stdout: '', output: "Error: No MCP server named 'microlink' found." }
+    }
+    return { code: 0, output: '' }
+  }
+}
+
+const agentHost = (home, { binaries = [], respond = fakeAgents(home) } = {}) => {
   const calls = []
   const host = setupHost(home, {
     which: name => (binaries.includes(name) ? `/usr/local/bin/${name}` : ''),
@@ -966,13 +990,9 @@ const agentHost = (home, { binaries = [], respond = () => ({ code: 0, output: ''
 const freshHome = () => mkdtempSync(path.join(tmpdir(), 'microlink-setup-'))
 
 test('setup adds the remote MCP server to Claude Code and asks to sign in with /mcp', async t => {
-  const { host, calls } = agentHost(freshHome(), {
-    binaries: ['claude'],
-    respond: (file, args) => (args[1] === 'get' ? { code: 1, output: 'No MCP server found' } : { code: 0, output: '' })
-  })
+  const { host, calls } = agentHost(freshHome(), { binaries: ['claude'] })
   t.is(await run(['setup'], host), 0)
   t.deepEqual(calls, [
-    { file: 'claude', args: ['mcp', 'get', 'microlink'], interactive: false },
     {
       file: 'claude',
       args: ['mcp', 'add', '--scope', 'user', '--transport', 'http', 'microlink', MCP_URL],
@@ -985,46 +1005,41 @@ test('setup adds the remote MCP server to Claude Code and asks to sign in with /
 })
 
 test('setup leaves a Claude Code server that already points to Microlink alone', async t => {
-  const { host, calls } = agentHost(freshHome(), {
-    binaries: ['claude'],
-    respond: () => ({ code: 0, output: `microlink:\n  Type: http\n  URL: ${MCP_URL}/\n` })
-  })
+  const home = freshHome()
+  writeServer(path.join(home, '.claude.json'), 'mcpServers', { type: 'http', url: `${MCP_URL}/` })
+  const { host, calls } = agentHost(home, { binaries: ['claude'] })
   t.is(await run(['setup'], host), 0)
-  t.is(calls.length, 1)
+  t.is(calls.length, 0)
   t.true(host.stderrText().includes('MCP server already added'))
 })
 
 test('setup never replaces a microlink server the person configured another way', async t => {
-  const { host, calls } = agentHost(freshHome(), {
-    binaries: ['claude'],
-    respond: () => ({ code: 0, output: 'microlink:\n  Type: stdio\n  Command: npx\n' })
-  })
+  const home = freshHome()
+  writeServer(path.join(home, '.claude.json'), 'mcpServers', { type: 'stdio', command: 'npx', args: ['@microlink/mcp'] })
+  const { host, calls } = agentHost(home, { binaries: ['claude'] })
   t.is(await run(['setup'], host), 0)
-  t.is(calls.length, 1)
+  t.is(calls.length, 0)
   const stderr = host.stderrText()
   t.true(stderr.includes('MCP server not changed'))
   t.true(stderr.includes('microlink already points to a local command, left as is'))
-  t.true(stderr.includes('To switch, claude mcp remove microlink and run'))
+  t.true(stderr.includes('To switch, claude mcp remove microlink -s user and run'))
 })
 
 test('setup adds the Codex server in the foreground so Codex can open the sign-in', async t => {
-  const { host, calls } = agentHost(freshHome(), {
-    binaries: ['codex'],
-    respond: (file, args) => (args[1] === 'get' ? { code: 1, output: '' } : { code: 0, output: '' })
-  })
+  const { host, calls } = agentHost(freshHome(), { binaries: ['codex'] })
   t.is(await run(['setup'], host), 0)
-  t.deepEqual(calls.at(-1), {
-    file: 'codex',
-    args: ['mcp', 'add', 'microlink', '--url', MCP_URL],
-    interactive: true
-  })
+  t.deepEqual(calls, [
+    { file: 'codex', args: ['mcp', 'get', 'microlink', '--json'], interactive: false },
+    { file: 'codex', args: ['mcp', 'add', 'microlink', '--url', MCP_URL], interactive: true },
+    { file: 'codex', args: ['mcp', 'get', 'microlink', '--json'], interactive: false }
+  ])
   t.true(host.stderrText().includes('codex mcp login microlink'))
 })
 
-test('setup reads the Codex server URL from its JSON', async t => {
+test('setup reads the Codex server URL from its JSON on stdout, ignoring warnings on stderr', async t => {
   const { host, calls } = agentHost(freshHome(), {
     binaries: ['codex'],
-    respond: () => ({ code: 0, output: JSON.stringify({ transport: { type: 'streamable_http', url: MCP_URL } }) })
+    respond: () => ({ code: 0, stdout: JSON.stringify({ transport: { type: 'streamable_http', url: MCP_URL } }), output: 'WARNING: proceeding, even though we could not create PATH aliases' })
   })
   t.is(await run(['setup'], host), 0)
   t.deepEqual(calls.map(({ args }) => args[1]), ['get'])
@@ -1034,7 +1049,7 @@ test('setup reads the Codex server URL from its JSON', async t => {
 test('setup fails loudly when an agent refuses the server', async t => {
   const { host } = agentHost(freshHome(), {
     binaries: ['claude'],
-    respond: (file, args) => (args[1] === 'get' ? { code: 1, output: '' } : { code: 1, output: 'permission denied' })
+    respond: () => ({ code: 1, output: 'permission denied' })
   })
   t.is(await run(['setup'], host), 1)
   const stderr = host.stderrText()
@@ -1111,8 +1126,6 @@ test('setup tells the person how to add the server when it cannot do it', async 
   t.true(stderr.includes(`OpenCode connected\n  skill installed, MCP server not added\n  Next: add ${MCP_URL} as a remote MCP server`))
 })
 
-const mcp = require('../bin/mcp.js')
-
 test('setup reads a Gemini CLI settings file that has comments and trailing commas', async t => {
   const home = freshHome()
   mkdirSync(path.join(home, '.gemini'))
@@ -1128,10 +1141,7 @@ test('setup reads a Gemini CLI settings file that has comments and trailing comm
 
 test('setup reads the VS Code user mcp.json of this platform', async t => {
   const home = freshHome()
-  const userDir =
-    process.platform === 'darwin'
-      ? path.join(home, 'Library', 'Application Support', 'Code', 'User')
-      : path.join(home, '.config', 'Code', 'User')
+  const userDir = mcp.vscodeUserDir({ home, env: {} })
   mkdirSync(userDir, { recursive: true })
   writeFileSync(
     path.join(userDir, 'mcp.json'),
@@ -1165,29 +1175,44 @@ test('vscodeUserDir follows each platform and its config env', t => {
     mcp.vscodeUserDir({ home, env: {}, platform: 'linux' }),
     path.join(home, '.config', 'Code', 'User')
   )
+  for (const platform of ['darwin', 'win32', 'linux']) {
+    t.is(
+      mcp.vscodeUserDir({ home, env: { VSCODE_APPDATA: '/data', APPDATA: '/roaming', XDG_CONFIG_HOME: '/xdg' }, platform }),
+      path.join('/data', 'Code', 'User')
+    )
+    t.is(
+      mcp.vscodeUserDir({ home, env: { VSCODE_PORTABLE: '/portable', VSCODE_APPDATA: '/data' }, platform }),
+      path.join('/portable', 'user-data', 'User')
+    )
+  }
 })
 
-test('spawnArgs quotes every argument for cmd.exe only on Windows', t => {
+test('spawnArgs quotes the file and every argument for cmd.exe only on Windows', t => {
   const args = ['--add-mcp', '{"name":"microlink"}', 'dir\\', 'a\\"b']
-  t.deepEqual(mcp.spawnArgs(args, 'win32'), {
+  t.deepEqual(mcp.spawnArgs('C:\\Program Files\\nodejs\\node.exe', args, 'win32'), {
+    file: '"C:\\Program Files\\nodejs\\node.exe"',
     args: ['"--add-mcp"', '"{\\"name\\":\\"microlink\\"}"', '"dir\\\\"', '"a\\\\\\"b"'],
     shell: true
   })
-  t.deepEqual(mcp.spawnArgs(args, 'linux'), { args, shell: false })
-  t.deepEqual(mcp.spawnArgs(args, 'darwin'), { args, shell: false })
+  t.deepEqual(mcp.spawnArgs('code', args, 'linux'), { file: 'code', args, shell: false })
+  t.deepEqual(mcp.spawnArgs('code', args, 'darwin'), { file: 'code', args, shell: false })
 })
 
 test('exec passes a JSON argument through unchanged and reports a missing binary', t => {
   const json = JSON.stringify({ name: 'microlink', type: 'http', url: MCP_URL })
   const ok = mcp.exec(process.execPath, ['-e', 'process.stdout.write(process.argv[1])', json], { env: process.env })
-  t.deepEqual(ok, { code: 0, output: json })
+  t.deepEqual(ok, { code: 0, stdout: json, output: json })
+  t.deepEqual(
+    mcp.exec(process.execPath, ['-e', 'process.stdout.write("out"); process.stderr.write("err")'], { env: process.env }),
+    { code: 0, stdout: 'out', output: 'outerr' }
+  )
   t.deepEqual(
     mcp.exec(process.execPath, ['-e', 'process.stdout.write("shown")'], { env: process.env, interactive: true }),
-    { code: 0, output: '' }
+    { code: 0, stdout: '', output: '' }
   )
   const missing = mcp.exec('microlink-no-such-binary', [], { env: process.env })
-  t.is(missing.code, 1)
-  t.true(missing.output.includes('ENOENT'))
+  t.not(missing.code, 0)
+  if (process.platform !== 'win32') t.true(missing.output.includes('ENOENT'))
 })
 
 test('setup reports a failed add that printed nothing without a dangling colon', async t => {
@@ -1202,7 +1227,7 @@ test('setup reports a failed add that printed nothing without a dangling colon',
 test('setup names a Codex stdio server a local command and keeps it', async t => {
   const { host, calls } = agentHost(freshHome(), {
     binaries: ['codex'],
-    respond: () => ({ code: 0, output: JSON.stringify({ transport: { type: 'stdio', command: 'npx' } }) })
+    respond: () => ({ code: 0, stdout: JSON.stringify({ transport: { type: 'stdio', command: 'npx' } }) })
   })
   t.is(await run(['setup'], host), 0)
   t.is(calls.length, 1)
@@ -1212,7 +1237,7 @@ test('setup names a Codex stdio server a local command and keeps it', async t =>
 test('setup keeps a Codex server whose details it cannot parse', async t => {
   const { host, calls } = agentHost(freshHome(), {
     binaries: ['codex'],
-    respond: () => ({ code: 0, output: 'microlink\n  enabled: true\n' })
+    respond: () => ({ code: 0, stdout: 'microlink\n  enabled: true\n' })
   })
   t.is(await run(['setup'], host), 0)
   t.is(calls.length, 1)
@@ -1286,7 +1311,7 @@ test('setup runs agent commands with the environment it was given', async t => {
     which: name => (name === 'codex' ? '/usr/local/bin/codex' : ''),
     exec: (file, args, options) => {
       envs.push(options.env)
-      return { code: 0, output: JSON.stringify({ transport: { url: MCP_URL } }) }
+      return { code: 0, stdout: JSON.stringify({ transport: { url: MCP_URL } }) }
     }
   })
   t.is(await run(['setup'], host), 0)
@@ -1300,6 +1325,43 @@ test('setup finds VS Code by its user directory and says how to add the server w
   t.is(await run(['setup'], host), 0)
   t.is(calls.length, 0)
   t.true(host.stderrText().includes(`VS Code connected\n  skill installed, MCP server not added\n  Next: code is not on PATH, so add ${MCP_URL} as a remote MCP server`))
+})
+
+test('setup fails when an agent exits 0 without saving the server', async t => {
+  for (const binary of ['claude', 'codex', 'gemini', 'code']) {
+    const { host } = agentHost(freshHome(), {
+      binaries: [binary],
+      respond: (file, args) => ({ code: args[1] === 'get' ? 1 : 0, output: '' })
+    })
+    t.is(await run(['setup'], host), 1, binary)
+    t.true(host.stderrText().includes('Could not add the MCP server: the agent reported success but did not save it'), binary)
+  }
+})
+
+test('setup reads the Claude Code user config under CLAUDE_CONFIG_DIR', async t => {
+  const home = freshHome()
+  const configDir = path.join(home, 'claude-config')
+  writeServer(path.join(configDir, '.claude.json'), 'mcpServers', { type: 'http', url: MCP_URL })
+  writeServer(path.join(home, '.claude.json'), 'mcpServers', { type: 'stdio', command: 'npx' })
+  const { host, calls } = agentHost(home, { binaries: ['claude'] })
+  host.env = { PATH: '', CLAUDE_CONFIG_DIR: configDir }
+  t.is(await run(['setup'], host), 0)
+  t.is(calls.length, 0)
+  t.true(host.stderrText().includes('MCP server already added'))
+})
+
+test('setup follows GEMINI_CLI_HOME for the settings and the skill', async t => {
+  const home = freshHome()
+  const geminiHome = path.join(home, 'gemini-home')
+  writeServer(path.join(geminiHome, '.gemini', 'settings.json'), 'mcpServers', { url: MCP_URL, type: 'http' })
+  writeServer(path.join(home, '.gemini', 'settings.json'), 'mcpServers', { command: 'npx' })
+  const { host, calls } = agentHost(home, { binaries: ['gemini'] })
+  host.env = { PATH: '', GEMINI_CLI_HOME: geminiHome }
+  t.is(await run(['setup'], host), 0)
+  t.is(calls.length, 0)
+  t.true(host.stderrText().includes('Gemini CLI connected\n  skill installed, MCP server already added'))
+  t.true(lstatSync(path.join(geminiHome, '.agents', 'skills', 'microlink')).isSymbolicLink())
+  t.true(existsSync(path.join(geminiHome, '.agents', 'skills', 'microlink', 'SKILL.md')))
 })
 
 test('setup reports a config path it cannot read', async t => {

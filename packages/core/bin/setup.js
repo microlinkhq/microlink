@@ -14,7 +14,8 @@ const MARKER = '.managed-by-microlink'
 // Codex, Cursor, Gemini CLI, and VS Code read ~/.agents/skills. Claude Code,
 // OpenCode, and Copilot keep their own skills directory, so those get a link —
 // the same split `hey setup` uses for Claude vs Codex. Gemini CLI does not
-// resolve symlinks, so a link in ~/.gemini/skills would load the skill twice.
+// resolve symlinks, so a link in ~/.gemini/skills would load the skill twice;
+// under GEMINI_CLI_HOME it reads $GEMINI_CLI_HOME/.agents/skills instead.
 const AGENTS = [
   {
     name: 'Claude Code',
@@ -38,7 +39,8 @@ const AGENTS = [
   {
     name: 'Gemini CLI',
     binary: 'gemini',
-    dir: ({ home }) => path.join(home, '.gemini'),
+    dir: context => path.join(mcp.geminiHome(context), '.gemini'),
+    skillsDir: dir => path.join(path.dirname(dir), '.agents', 'skills'),
     mcp: mcp.GEMINI_CLI
   },
   {

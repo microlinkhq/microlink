@@ -14,24 +14,24 @@ const sameUrl = (a, b) =>
 const quoteForCmd = arg =>
   `"${arg.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`
 
-const spawnArgs = (args, platform = process.platform) =>
+const spawnArgs = (file, args, platform = process.platform) =>
   platform === 'win32'
-    ? { args: args.map(quoteForCmd), shell: true }
-    : { args, shell: false }
+    ? { file: quoteForCmd(file), args: args.map(quoteForCmd), shell: true }
+    : { file, args, shell: false }
 
 const exec = (file, args, { env, interactive } = {}) => {
-  const spawn = spawnArgs(args)
-  const result = spawnSync(file, spawn.args, {
+  const spawn = spawnArgs(file, args)
+  const result = spawnSync(spawn.file, spawn.args, {
     env,
     encoding: 'utf8',
     stdio: interactive ? 'inherit' : 'pipe',
     shell: spawn.shell
   })
+  const stdout = result.stdout ?? ''
   return {
     code: result.status ?? 1,
-    output: `${result.stdout ?? ''}${result.stderr ?? ''}${
-      result.error?.message ?? ''
-    }`
+    stdout,
+    output: `${stdout}${result.stderr ?? ''}${result.error?.message ?? ''}`
   }
 }
 
@@ -68,6 +68,10 @@ const configuredUrl = (config, section) => {
 }
 
 const vscodeUserDir = ({ home, env, platform = process.platform }) => {
+  if (env.VSCODE_PORTABLE) {
+    return path.join(env.VSCODE_PORTABLE, 'user-data', 'User')
+  }
+  if (env.VSCODE_APPDATA) return path.join(env.VSCODE_APPDATA, 'Code', 'User')
   if (platform === 'darwin') {
     return path.join(home, 'Library', 'Application Support', 'Code', 'User')
   }
@@ -85,13 +89,15 @@ const vscodeUserDir = ({ home, env, platform = process.platform }) => {
   )
 }
 
+const claudeUserConfig = ({ home, env }) =>
+  path.join(env.CLAUDE_CONFIG_DIR || home, '.claude.json')
+
+const geminiHome = ({ home, env }) => env.GEMINI_CLI_HOME || home
+
 const CLAUDE_CODE = {
   binary: 'claude',
-  current: ({ run }) => {
-    const { code, output } = run('claude', ['mcp', 'get', MCP_SERVER_NAME])
-    if (code !== 0) return null
-    return output.match(/^\s*URL:\s*(\S+)/m)?.[1] ?? 'a local command'
-  },
+  current: context =>
+    configuredUrl(readConfig(claudeUserConfig(context)), 'mcpServers'),
   add: ({ run }) =>
     run('claude', [
       'mcp',
@@ -103,14 +109,14 @@ const CLAUDE_CODE = {
       MCP_SERVER_NAME,
       MCP_SERVER_URL
     ]),
-  remove: 'claude mcp remove microlink',
+  remove: 'claude mcp remove microlink -s user',
   signIn: 'run /mcp in Claude Code, pick microlink and sign in'
 }
 
 const CODEX = {
   binary: 'codex',
   current: ({ run }) => {
-    const { code, output } = run('codex', [
+    const { code, stdout } = run('codex', [
       'mcp',
       'get',
       MCP_SERVER_NAME,
@@ -118,7 +124,7 @@ const CODEX = {
     ])
     if (code !== 0) return null
     try {
-      return JSON.parse(output).transport?.url ?? 'a local command'
+      return JSON.parse(stdout).transport?.url ?? 'a local command'
     } catch {
       return 'a server setup cannot read'
     }
@@ -133,9 +139,9 @@ const CODEX = {
 
 const GEMINI_CLI = {
   binary: 'gemini',
-  current: ({ home }) =>
+  current: context =>
     configuredUrl(
-      readConfig(path.join(home, '.gemini', 'settings.json')),
+      readConfig(path.join(geminiHome(context), '.gemini', 'settings.json')),
       'mcpServers'
     ),
   add: ({ run }) =>
@@ -225,6 +231,11 @@ const connectMcp = (mcp, { home, env, find, run }) => {
       `Could not add the MCP server${output.trim() ? `: ${output.trim()}` : ''}`
     )
   }
+  if (!sameUrl(mcp.current(context), MCP_SERVER_URL)) {
+    throw new Error(
+      'Could not add the MCP server: the agent reported success but did not save it'
+    )
+  }
   return { state: 'added', note: mcp.signIn }
 }
 
@@ -237,6 +248,7 @@ module.exports = {
   VSCODE,
   connectMcp,
   exec,
+  geminiHome,
   spawnArgs,
   vscodeUserDir
 }
