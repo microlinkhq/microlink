@@ -146,6 +146,14 @@ test('a chat reply that hands over the link before reading the page did not read
     readFirst.trace.events.map(({ type }) => type),
     ['reply', 'fetch', 'reply']
   )
+  const silentFetch = await run([
+    toolCall('web_fetch', { url: 'microlink.io/integrations/claude' }),
+    reply(`Open ${link} and sign in to Microlink.`)
+  ])
+  assert.deepEqual(
+    silentFetch.trace.events.map(({ type }) => type),
+    ['fetch', 'reply']
+  )
 })
 
 test('a trial serves the pages it is given', async () => {
