@@ -1088,14 +1088,16 @@ test('setup adds the server to VS Code with --add-mcp', async t => {
   t.false(stderr.includes('VS Code connected\n  skill installed'))
 })
 
-test('setup links the skill for Gemini CLI and skips a server it already has', async t => {
+test('setup leaves the Gemini CLI skill to ~/.agents/skills and skips a server it already has', async t => {
   const home = freshHome()
   mkdirSync(path.join(home, '.gemini'))
   writeFileSync(path.join(home, '.gemini', 'settings.json'), JSON.stringify({ mcpServers: { microlink: { url: MCP_URL, type: 'http' } } }))
   const { host, calls } = agentHost(home, { binaries: ['gemini'] })
   t.is(await run(['setup'], host), 0)
   t.is(calls.length, 0)
-  t.true(lstatSync(path.join(home, '.gemini', 'skills', 'microlink')).isSymbolicLink())
+  t.false(existsSync(path.join(home, '.gemini', 'skills')))
+  t.true(existsSync(path.join(home, '.agents', 'skills', 'microlink', 'SKILL.md')))
+  t.true(host.stderrText().includes('Gemini CLI connected\n  skill installed, MCP server already added'))
   t.true(host.stderrText().includes('Next: run /mcp auth microlink in Gemini CLI'))
 })
 

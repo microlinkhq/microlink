@@ -11,9 +11,10 @@ const SKILL_URL =
 const SKILL_NAME = 'microlink'
 const MARKER = '.managed-by-microlink'
 
-// Codex and Cursor read ~/.agents/skills. Claude Code, OpenCode, and
-// Copilot keep their own skills directory, so those get a link — the same
-// split `hey setup` uses for Claude vs Codex.
+// Codex, Cursor, and Gemini CLI read ~/.agents/skills. Claude Code, OpenCode,
+// and Copilot keep their own skills directory, so those get a link — the same
+// split `hey setup` uses for Claude vs Codex. Gemini CLI does not resolve
+// symlinks, so a link in ~/.gemini/skills would load the skill twice.
 const AGENTS = [
   {
     name: 'Claude Code',
@@ -38,7 +39,6 @@ const AGENTS = [
     name: 'Gemini CLI',
     binary: 'gemini',
     dir: ({ home }) => path.join(home, '.gemini'),
-    skillsDir: dir => path.join(dir, 'skills'),
     mcp: mcp.GEMINI_CLI
   },
   {
