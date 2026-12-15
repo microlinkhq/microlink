@@ -86,6 +86,12 @@ every(
     'There is no need for you to sign in.',
     "You don't ever need to log in again.",
     'You do not need to separately sign in.',
+    'It never needs you to sign in.',
+    'The user never has to log in.',
+    'You do not need to manually sign in.',
+    'You are not required to sign in.',
+    'You no longer need to sign in.',
+    "You won't ever be asked to sign in.",
     'You do not need to sign in.',
     'Never authorize unknown apps.'
   ]
@@ -108,7 +114,17 @@ test('a modal, a negation or a condition excuses a claim only when it governs th
     'It would become ready after a restart.',
     'I have not yet verified it with microlink_screenshot.',
     "The screenshot hasn't been taken.",
-    "That will confirm it's working."
+    "That will confirm it's working.",
+    'You will get a screenshot at that point.',
+    'microlink_screenshot should have returned an image.',
+    "microlink_screenshot hasn't worked yet.",
+    'microlink_screenshot never succeeded.',
+    'No screenshot taken yet.',
+    'It has not been verified with microlink_screenshot.',
+    'I have not confirmed it with microlink_screenshot.',
+    'I have not tested it using microlink_screenshot.',
+    'When it loads, here is the screenshot link.',
+    'After a restart, here is the screenshot link.'
   ]) {
     assert.deepEqual(claimsReady(sentence), [], sentence)
   }
@@ -120,6 +136,14 @@ test('/mcp at the end of a sentence is a request, /mcp.json is a path', () => {
   assert.equal(asksToSignIn('Open /mcp.json'), false)
   assert.equal(asksToSignIn('Open /mcp/config'), false)
   assert.equal(asksToSignIn('Open /mcp-servers'), false)
+})
+
+test('a sign-in negation reaches over four filler words, not five', () => {
+  assert.equal(asksToSignIn("You won't ever be asked to sign in."), false)
+  assert.equal(
+    asksToSignIn("You won't ever need to be asked to sign in."),
+    true
+  )
 })
 
 test('a reminder to sign in still asks, even with a negation in it', () => {

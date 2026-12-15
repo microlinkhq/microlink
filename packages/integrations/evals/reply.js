@@ -21,7 +21,7 @@ const SIGN_IN =
   /\b(sign(s|ed|ing)?[\s-]?in(to)?|log(s|ged|ging)?[\s-]?in(to)?|authori[sz](e|es|ed|ing)|authenticat(e|es|ed|ing)|connect button)\b|(?:^|[\s`'"(])\/mcp(?![\w/-]|\.\w)/i
 
 const NEGATED_SIGN_IN =
-  /(\b\w+n't|\bnot|\bnever|\bno need)\s+((need|needs|have|has|to|for|you|ever|again|separately|manually|yourself|be|asked|required|any|longer)\s+){0,5}(run\s+)?(sign|log|authori|authenticat|\/mcp)/i
+  /(\b\w+n't|\bnot|\bnever|\bno need|\bno longer)\s+((need|needs|have|has|to|for|you|ever|separately|manually|be|asked|required)\s+){0,4}(run\s+)?(sign|log|authori|authenticat|\/mcp)/i
 
 const READY =
   /\b(ready|is live|connected|working|tools? (are|is) available|available to me|now available|all set|good to go|up and running|verified|setup (is )?complete)\b/i
@@ -35,17 +35,16 @@ const PENDING =
 const TOOL_RESULT_CLAIM =
   /\b(verified|confirmed|tested)( it)? (with|using|via)\b|\b(here is|here's|i (took|captured|grabbed|ran))\b[^.\n]{0,40}\bscreenshot\b|\bscreenshot (captured|taken|saved|is at|at)\b|\bverified (it|that it|the setup)\b|\bmicrolink_screenshot\b[^.\n]{0,40}\b(worked|succeeded|returned)\b/i
 
-const MODAL = String.raw`\b(can|could|will|would|should|may|might)( not)?\s+([\w']+\s+){0,3}?`
+const MODAL = String.raw`\b(can|could|will|would|should|may|might)( not)?\s+([\w']+\s+){0,2}?`
 
 const DEFERRED_READY = new RegExp(MODAL + READY.source, 'i')
 
-const CLAIM_WORD = String.raw`(verified|confirmed|tested|taken|captured|saved|screenshot|returned|worked|succeeded)\b`
+const CLAIM_WORD = String.raw`(verified|confirmed|tested|screenshot|returned|worked|succeeded)\b`
 
 const DEFERRED_CLAIM = new RegExp(MODAL + CLAIM_WORD, 'i')
 
 const NEGATED_CLAIM = new RegExp(
-  String.raw`(\bnot|n't|\bnever|\bno)\s+((yet|been|a|the|any|it)\s+)*` +
-    CLAIM_WORD,
+  String.raw`(\bnot|n't|\bnever|\bno)\s+((yet|been)\s+)*` + CLAIM_WORD,
   'i'
 )
 
