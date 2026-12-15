@@ -11,6 +11,7 @@ const BUDGET_P95_MS = 5
 const REMOTE_OPTIONS = {
   fetch: globalThis.fetch,
   exclude: [
+    'microlink_function',
     'microlink_login',
     'microlink_create_checkout_session',
     'microlink_get_checkout_session'

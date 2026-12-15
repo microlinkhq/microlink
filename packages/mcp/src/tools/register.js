@@ -8,11 +8,7 @@ import { page as docsPage, products as docsProducts } from 'microlink.io/docs'
 import { z } from 'zod'
 
 import { outputSchemas } from '../output-schemas.js'
-import {
-  readingInputSchema,
-  withExplicitApiKey,
-  withoutApiKey
-} from '../schemas.js'
+import { readingInputSchema, withExplicitApiKey } from '../schemas.js'
 import { withUsageHeaders } from '../usage.js'
 
 function getHeaderValueCaseInsensitive (headers, headerName) {
@@ -122,16 +118,6 @@ const TRUNCATED_SCHEMA = z
   .optional()
   .describe('true when `data` was cut to the tool result size limit.')
 
-const CREDENTIAL_HEADER_NAMES = ['x-api-key', 'authorization']
-
-const withoutCredentialHeaders = headers =>
-  headers &&
-  Object.fromEntries(
-    Object.entries(headers).filter(
-      ([name]) => !CREDENTIAL_HEADER_NAMES.includes(name.toLowerCase())
-    )
-  )
-
 const TOOL_OUTPUT_SCHEMAS = Object.fromEntries(
   Object.entries(outputSchemas).map(([key, dataSchema]) => [
     key,
@@ -148,14 +134,7 @@ export function register (
     invoke,
     annotations = READ_ONLY_ANNOTATIONS
   },
-  {
-    exclude = [],
-    apiKeyArgument = true,
-    headerApiKey = true,
-    agent,
-    hints = 'local',
-    fetch
-  } = {}
+  { exclude = [], headerApiKey = true, agent, hints = 'local', fetch } = {}
 ) {
   if (exclude.includes(name)) return name
 
@@ -165,11 +144,9 @@ export function register (
   const schema =
     hints === 'remote'
       ? readingInputSchema(inputSchema)
-      : !apiKeyArgument
-          ? withoutApiKey(inputSchema)
-          : headerApiKey
-            ? inputSchema
-            : withExplicitApiKey(inputSchema)
+      : headerApiKey
+        ? inputSchema
+        : withExplicitApiKey(inputSchema)
 
   server.registerTool(
     name,
@@ -202,12 +179,9 @@ export function register (
         apiKey = resolveApiKey(parsed.data.apiKey, requestApiKey, {
           localKeys: headerApiKey
         })
-        const callerHeaders = apiKeyArgument
-          ? parsed.data.headers
-          : withoutCredentialHeaders(parsed.data.headers)
         const params = {
           ...parsed.data,
-          headers: withUsageHeaders(callerHeaders, {
+          headers: withUsageHeaders(parsed.data.headers, {
             tool: key,
             clientName: agent ?? server.server?.getClientVersion()?.name
           }),

@@ -296,6 +296,7 @@ function toErrorPayload (error, context = {}) {
       ? guidance.remoteReason ?? (capability ? 'not_in_plan' : guidance.reason)
       : guidance.reason
     payload.hint = toHint(guidance, context)
+    if (guidance.capability && !capability) delete payload.more
     if (capability) {
       payload.capability = capability
       if (remote) payload.pricing = PRICING_URL

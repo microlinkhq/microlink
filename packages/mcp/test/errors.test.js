@@ -582,6 +582,23 @@ test('a firewall block on the API is named, actionable, and carries no HTML', ()
   assert.doesNotMatch(text, /DOCTYPE|203\.0\.113\.7/)
 })
 
+test('a remote firewall block says not to retry, with no code workaround', () => {
+  const error = new MicrolinkError({
+    status: 'error',
+    code: 'EFATALCLIENT',
+    message: FIREWALL_PAGE,
+    statusCode: 403,
+    url: 'https://pro.microlink.io/?url=https%3A%2F%2Fexample.com'
+  })
+  const payload = JSON.parse(
+    asErrorResult(error, { hints: 'remote' }).content[0].text
+  )
+
+  assert.equal(payload.reason, 'firewall_blocked')
+  assert.match(payload.hint, /Do not retry the same parameters/)
+  assert.doesNotMatch(payload.hint, /evaluate|catch|microlink_function/)
+})
+
 test('an EAUTH 403 keeps its invalid-key guidance', () => {
   const result = asErrorResult(apiError(EAUTH_BODY))
   const payload = JSON.parse(result.content[0].text)

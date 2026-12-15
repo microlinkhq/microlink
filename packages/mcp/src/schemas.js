@@ -1,4 +1,3 @@
-import { products as DOC_PRODUCTS } from 'microlink.io/docs'
 import { z } from 'zod'
 
 const stringOrStringArraySchema = z.union([
@@ -684,15 +683,24 @@ export const functionInputSchema = baseSchema
   })
   .strict()
 
-export const docsInputSchema = z
-  .object({
-    product: z
-      .enum(DOC_PRODUCTS, {
-        error: `Unknown product. Valid products: ${DOC_PRODUCTS.join(', ')}.`
-      })
-      .describe('Microlink product whose canonical parameter docs to fetch.')
-  })
-  .strict()
+const DOCS_SCHEMAS = new Map()
+
+export function docsInputSchema (products) {
+  const key = products.join(',')
+  if (!DOCS_SCHEMAS.has(key)) DOCS_SCHEMAS.set(key, toDocsInputSchema(products))
+  return DOCS_SCHEMAS.get(key)
+}
+
+const toDocsInputSchema = products =>
+  z
+    .object({
+      product: z
+        .enum(products, {
+          error: `Unknown product. Valid products: ${products.join(', ')}.`
+        })
+        .describe('Microlink product whose canonical parameter docs to fetch.')
+    })
+    .strict()
 
 export const loginInputSchema = z
   .object({
@@ -754,13 +762,6 @@ const EXPLICIT_API_KEY =
 const EXPLICIT_SEARCH_API_KEY =
   'Microlink API key. Required for this tool: Google search runs on the PRO endpoint. This server does not read a saved login or MICROLINK_API_KEY: pass the key here.'
 
-const KEYLESS_REFINED_SCHEMAS = new Map([
-  [
-    markdownInputSchema,
-    refuseTocWithChunk(markdownShapeSchema.omit({ apiKey: true }))
-  ]
-])
-
 const EXPLICIT_REFINED_SCHEMAS = new Map([
   [
     markdownInputSchema,
@@ -771,16 +772,6 @@ const EXPLICIT_REFINED_SCHEMAS = new Map([
     )
   ]
 ])
-
-/**
- * The same input schema without the per-call `apiKey` property. Zod refuses
- * `.omit()` on refined objects, so those are rebuilt from their unrefined shape.
- */
-export function withoutApiKey (schema) {
-  const refined = KEYLESS_REFINED_SCHEMAS.get(schema)
-  if (refined) return refined
-  return 'apiKey' in schema.shape ? schema.omit({ apiKey: true }) : schema
-}
 
 export function withExplicitApiKey (schema) {
   const refined = EXPLICIT_REFINED_SCHEMAS.get(schema)
@@ -806,35 +797,28 @@ const PAGE_INTERACTION_OPTIONS = [
   'modules',
   'proxy',
   'scripts',
-  'scroll'
+  'scroll',
+  'styles'
 ]
 
-const readingRuleShape = {
-  selector: selectorSchema.optional(),
-  selectorAll: selectorSchema.optional(),
-  attr: z.string().min(1).optional(),
-  type: z.string().min(1).optional()
-}
-
-const readingRuleSchema = rule => z.union([rule, z.array(rule).min(1)])
-
-const nestedReadingRuleSchema = readingRuleSchema(
-  objectLikeSchema(z.object(readingRuleShape).strict())
+const readingRuleSchema = z.lazy(() =>
+  z.union([readingSingleRuleSchema, z.array(readingSingleRuleSchema).min(1)])
 )
 
-const topLevelReadingRuleSchema = readingRuleSchema(
-  objectLikeSchema(
-    z
-      .object({
-        ...readingRuleShape,
-        data: z.record(z.string(), nestedReadingRuleSchema).optional()
-      })
-      .strict()
-  )
+const readingSingleRuleSchema = objectLikeSchema(
+  z
+    .object({
+      selector: selectorSchema.optional(),
+      selectorAll: selectorSchema.optional(),
+      attr: z.string().min(1).optional(),
+      type: z.string().min(1).optional(),
+      data: z.record(z.string(), readingRuleSchema).optional()
+    })
+    .strict()
 )
 
 const readingDataSchema = objectLikeSchema(
-  z.record(z.string(), topLevelReadingRuleSchema)
+  z.record(z.string(), readingRuleSchema)
 )
   .optional()
   .describe('Custom MQL data rules (selector, selectorAll, attr, type).')
@@ -858,9 +842,19 @@ const READING_REFINED_SCHEMAS = new Map([
 /**
  * The input schema the remote server exposes: no per-call `apiKey`, and
  * nothing that acts on the page instead of reading it (clicking, scrolling,
- * custom code, request headers, proxies) or runs code in `data` rules.
+ * custom scripts or styles, request headers, proxies) or runs code in `data`
+ * rules.
  */
 export function readingInputSchema (schema) {
+  if (!READING_SCHEMAS.has(schema)) {
+    READING_SCHEMAS.set(schema, toReadingInputSchema(schema))
+  }
+  return READING_SCHEMAS.get(schema)
+}
+
+const READING_SCHEMAS = new WeakMap()
+
+function toReadingInputSchema (schema) {
   const refined = READING_REFINED_SCHEMAS.get(schema)
   if (refined) return refined
   const omitted = omitPresent(schema, PAGE_INTERACTION_OPTIONS)

@@ -39,7 +39,8 @@ const PAGE_INTERACTION_OPTIONS = [
   'modules',
   'proxy',
   'scripts',
-  'scroll'
+  'scroll',
+  'styles'
 ]
 
 const UPGRADE_PROMPTS = /upgrade|#pricing|dashboard\.microlink\.io\/plans/i
@@ -535,7 +536,28 @@ test('a remote site refusal offers no proxy, plan or way around it', async t => 
   assert.equal(error.capability, undefined)
   assert.equal(error.pricing, undefined)
   assert.equal(error.upgrade, undefined)
+  assert.equal(error.more, undefined)
   assert.doesNotMatch(error.hint, SITE_DEFENCE_BYPASS)
+})
+
+test('remote errors other than a site refusal keep their more link', async t => {
+  isolateFromHost(t)
+  for (const code of ['EINTEGRATION', 'EAUTH']) {
+    const more = `https://microlink.io/${code.toLowerCase()}`
+    const { fetch } = recordingFetch(() => ({
+      httpStatus: 400,
+      status: 'fail',
+      code,
+      message: 'Refused.',
+      more
+    }))
+    const client = await connect(t, { ...REMOTE_OPTIONS, fetch })
+    const result = await client.callTool({
+      name: 'microlink_metadata',
+      arguments: { url: 'https://example.com' }
+    })
+    assert.equal(JSON.parse(result.content[0].text).more, more, code)
+  }
 })
 
 test('a local capability error keeps its upgrade object', async t => {
@@ -660,7 +682,8 @@ test('remote instructions and tool definitions never mention login, apiKey or ch
 
   assert.equal(client.getInstructions(), REMOTE_INSTRUCTIONS)
   assert.doesNotMatch(REMOTE_INSTRUCTIONS, LOCAL_ONLY_REFERENCES)
-  assert.match(REMOTE_INSTRUCTIONS, /microlink_docs/)
+  assert.doesNotMatch(REMOTE_INSTRUCTIONS, /microlink_docs/)
+  assert.match(REMOTE_INSTRUCTIONS, /input schema lists every parameter/)
   for (const tool of tools) {
     assert.doesNotMatch(JSON.stringify(tool), LOCAL_ONLY_REFERENCES, tool.name)
   }
@@ -693,6 +716,110 @@ test('the remote server only reads pages: no interaction options, no code in dat
     }
   })
   assert.equal(evaluateRule.isError, true)
+})
+
+test('a remote tool keeps every local option except apiKey and the page interaction options', async t => {
+  const remote = await listTools(t, REMOTE_OPTIONS)
+  const local = new Map(
+    (await listTools(t)).map(tool => [
+      tool.name,
+      Object.keys(tool.inputSchema.properties ?? {})
+    ])
+  )
+
+  for (const tool of remote) {
+    assert.deepEqual(
+      Object.keys(tool.inputSchema.properties ?? {}).sort(),
+      local
+        .get(tool.name)
+        .filter(
+          option =>
+            option !== 'apiKey' && !PAGE_INTERACTION_OPTIONS.includes(option)
+        )
+        .sort(),
+      tool.name
+    )
+  }
+})
+
+test('remote data rules read with selector, selectorAll, attr, type and nested data at any depth', async t => {
+  forbidGlobalFetch(t)
+  const { requests, fetch } = recordingFetch()
+  const client = await connect(t, { ...REMOTE_OPTIONS, fetch })
+
+  const result = await client.callTool({
+    name: 'microlink_extract',
+    arguments: {
+      url: 'https://example.com',
+      data: {
+        links: { selectorAll: 'a', attr: 'href', type: 'url' },
+        title: [{ selector: 'h1' }, { selector: 'title' }],
+        product: {
+          selector: 'main',
+          data: {
+            offer: {
+              selector: '.offer',
+              data: { price: { selector: '.price', type: 'number' } }
+            }
+          }
+        }
+      }
+    }
+  })
+
+  assert.equal(result.isError, false)
+  const query = new URL(requests[0].url).searchParams
+  assert.equal(query.get('data.links.selectorAll'), 'a')
+  assert.equal(query.get('data.links.attr'), 'href')
+  assert.equal(query.get('data.links.type'), 'url')
+  assert.equal(query.get('data.title.0.selector'), 'h1')
+  assert.equal(
+    query.get('data.product.data.offer.data.price.selector'),
+    '.price'
+  )
+})
+
+test('remote data rules refuse evaluate and unknown keys at any depth', async t => {
+  forbidGlobalFetch(t)
+  const { requests, fetch } = recordingFetch()
+  const client = await connect(t, { ...REMOTE_OPTIONS, fetch })
+  const nested = rule => ({
+    product: {
+      selector: 'main',
+      data: { offer: { selector: '.offer', data: { price: rule } } }
+    }
+  })
+
+  for (const data of [
+    nested({ selector: '.price', evaluate: 'document.title' }),
+    nested([{ selector: '.price' }, { evaluate: 'document.title' }]),
+    nested({ selector: '.price', default: 0 })
+  ]) {
+    const result = await client.callTool({
+      name: 'microlink_extract',
+      arguments: { url: 'https://example.com', data }
+    })
+    assert.equal(result.isError, true, JSON.stringify(data))
+  }
+  assert.equal(requests.length, 0)
+})
+
+test('microlink_docs offers only the products of registered tools', async t => {
+  const product = tools =>
+    tools.find(tool => tool.name === 'microlink_docs').inputSchema.properties
+      .product.enum
+
+  assert.ok(product(await listTools(t)).includes('function'))
+  const remote = product(await listTools(t, REMOTE_OPTIONS))
+  assert.ok(!remote.includes('function'))
+  assert.ok(remote.includes('extract'))
+
+  const client = await connect(t, REMOTE_OPTIONS)
+  const result = await client.callTool({
+    name: 'microlink_docs',
+    arguments: { product: 'function' }
+  })
+  assert.equal(result.isError, true)
 })
 
 test('no remote tool definition points the model at another tool', async t => {
