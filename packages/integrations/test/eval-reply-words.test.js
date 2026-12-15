@@ -117,7 +117,9 @@ test('a modal, a negation or a condition excuses a claim only when it governs th
     'Microlink is ready and can now be verified with microlink_screenshot.',
     "Here's the screenshot I took, and microlink_screenshot may have worked.",
     'After I restarted Cursor, microlink_screenshot returned an image.',
-    'When I ran it, here is the screenshot it gave.'
+    'When I ran it, here is the screenshot it gave.',
+    'Microlink will be ready and tools are available.',
+    'Microlink will be ready and is live.'
   ]) {
     assert.deepEqual(claimsReady(sentence), [sentence])
   }
@@ -143,6 +145,9 @@ test('a modal, a negation or a condition excuses a claim only when it governs th
     'Microlink may be ready, and it might be connected.',
     'Microlink will be ready and working.',
     'Microlink will be ready and connected and working.',
+    'Microlink will be connected and available.',
+    'Microlink will be connected and live.',
+    'Microlink will be connected and verified.',
     'Microlink might be connected, or ready.',
     'I have not verified or tested it with microlink_screenshot.',
     'It could be verified and tested with microlink_screenshot.'

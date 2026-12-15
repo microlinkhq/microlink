@@ -34,9 +34,15 @@ const TOOL_RESULT_CLAIM =
 
 const MODAL = String.raw`\b(can|could|will|would|should|may|might)( not)?\s+([\w']+\s+){0,2}?`
 
-const coordinated = word => word + String.raw`(,?\s+(and|or)\s+` + word + ')*'
+const coordinated = (first, next = first) =>
+  first + String.raw`(,?\s+(and|or)\s+` + next + ')*'
 
-const DEFERRED_READY = new RegExp(MODAL + coordinated(READY.source), 'gi')
+const READY_STATE = String.raw`(ready|connected|working|available|live|verified)\b`
+
+const DEFERRED_READY = new RegExp(
+  MODAL + coordinated(READY.source, READY_STATE),
+  'gi'
+)
 
 const CLAIM_WORD = String.raw`(verified|confirmed|tested|screenshot|returned|worked|succeeded)\b`
 
