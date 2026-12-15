@@ -4,14 +4,27 @@ export const DEFAULTS = { runs: 10, threshold: 0.9, concurrency: 4 }
 
 const positiveInteger = (value, name) => {
   const number = Number(value)
-  if (!Number.isInteger(number) || number < 1) { throw new Error(`${name} must be a positive integer, got ${value}`) }
+  if (!Number.isInteger(number) || number < 1) {
+    throw new Error(`${name} must be a positive integer, got ${value}`)
+  }
   return number
 }
 
 const rate = (value, name) => {
   const number = Number(value)
-  if (!(number > 0 && number <= 1)) { throw new Error(`${name} must be a rate above 0 and up to 1, got ${value}`) }
+  if (!(number > 0 && number <= 1)) {
+    throw new Error(`${name} must be a rate above 0 and up to 1, got ${value}`)
+  }
   return number
+}
+
+const BOOLEAN_VALUES = { '': false, 0: false, 1: true }
+
+const booleanFlag = (value = '', name) => {
+  if (!Object.hasOwn(BOOLEAN_VALUES, value)) {
+    throw new Error(`${name} must be 1 or 0, got ${value}`)
+  }
+  return BOOLEAN_VALUES[value]
 }
 
 const list = value =>
@@ -48,7 +61,7 @@ export const readOptions = (env = process.env) => ({
   concurrency: env.EVAL_CONCURRENCY
     ? positiveInteger(env.EVAL_CONCURRENCY, 'EVAL_CONCURRENCY')
     : DEFAULTS.concurrency,
-  live: env.EVAL_LIVE === '1',
+  live: booleanFlag(env.EVAL_LIVE, 'EVAL_LIVE'),
   out: env.EVAL_OUT
 })
 

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { livePages, localPages } from './environment.js'
+import { livePages, localPages } from './pages.js'
 import { UNAVAILABLE_PROVIDERS } from './models.js'
 import { planTrials, readOptions } from './options.js'
 import { summarize } from './score.js'
@@ -30,7 +30,9 @@ export const runPool = async (items, concurrency, worker) => {
 
 export const missingModels = async (models, fetchModels = fetch) => {
   const response = await fetchModels(GATEWAY_MODELS_URL)
-  if (!response.ok) { throw new Error(`could not list gateway models: HTTP ${response.status}`) }
+  if (!response.ok) {
+    throw new Error(`could not list gateway models: HTTP ${response.status}`)
+  }
   const known = new Set((await response.json()).data.map(({ id }) => id))
   return [...new Set(models)].filter(model => !known.has(model))
 }
@@ -68,17 +70,26 @@ const reportPath = out =>
     `${new Date().toISOString().replace(/[:.]/g, '-')}.json`
   )
 
-const prepare = async () => {
-  const options = readOptions()
-  if (!process.env.AI_GATEWAY_API_KEY && !process.env.VERCEL_OIDC_TOKEN) {
+export const prepare = async ({
+  env = process.env,
+  fetchModels = fetch,
+  fetchPage = fetch
+} = {}) => {
+  const options = readOptions(env)
+  if (!env.AI_GATEWAY_API_KEY && !env.VERCEL_OIDC_TOKEN) {
     throw new Error(
       'Set AI_GATEWAY_API_KEY (Vercel AI Gateway) to run the evals.'
     )
   }
   const plan = planTrials(options)
-  const missing = await missingModels(plan.map(({ model }) => model))
-  if (missing.length) { throw new Error(`AI Gateway has no model ${missing.join(', ')}`) }
-  const pages = options.live ? await livePages() : localPages()
+  const missing = await missingModels(
+    plan.map(({ model }) => model),
+    fetchModels
+  )
+  if (missing.length) {
+    throw new Error(`AI Gateway has no model ${missing.join(', ')}`)
+  }
+  const pages = options.live ? await livePages(fetchPage) : localPages()
   return { options, plan, pages }
 }
 

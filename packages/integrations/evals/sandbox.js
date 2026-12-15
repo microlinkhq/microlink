@@ -9,9 +9,11 @@ import {
   rmSync,
   writeFileSync
 } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+import { pageFileName } from './pages.js'
 
 export const STUBBED_COMMANDS = [
   'claude',
@@ -35,6 +37,8 @@ export const STUBBED_COMMANDS = [
 ]
 
 const STUB = fileURLToPath(new URL('./stub.js', import.meta.url))
+const PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url))
+const NODE_PREFIX = path.dirname(path.dirname(realpathSync(process.execPath)))
 const COMMAND_TIMEOUT_MS = 15000
 const OUTPUT_LIMIT = 20000
 const SYSTEM_PATH = '/usr/bin:/bin:/usr/sbin:/sbin'
@@ -42,13 +46,19 @@ const SANDBOX_EXEC = '/usr/bin/sandbox-exec'
 
 const shellQuote = value => `'${String(value).replace(/'/g, "'\\''")}'`
 
+const subpath = dir => `(subpath ${JSON.stringify(realpathSync(dir))})`
+
 const profile = root => `(version 1)
 (allow default)
 (deny network*)
+(deny file-read-data ${subpath(homedir())})
+(allow file-read-data ${subpath(root)} ${subpath(PACKAGE_ROOT)} ${subpath(
+  NODE_PREFIX
+)})
 (deny file-write*)
-(allow file-write* (subpath ${JSON.stringify(
+(allow file-write* ${subpath(
   root
-)}) (subpath "/private/tmp") (literal "/dev/null") (literal "/dev/tty") (regex #"^/dev/fd/"))`
+)} (subpath "/private/tmp") (literal "/dev/null") (literal "/dev/tty") (regex #"^/dev/fd/"))`
 
 const isolated = (root, command) =>
   process.platform === 'darwin' && existsSync(SANDBOX_EXEC)
@@ -68,7 +78,9 @@ export const createSandbox = ({ pages, files = {} }) => {
   const bin = path.join(root, 'bin')
   const pagesDir = path.join(root, 'pages')
   const log = path.join(root, 'events.jsonl')
-  for (const dir of [home, bin, pagesDir, path.join(home, 'project')]) { mkdirSync(dir, { recursive: true }) }
+  for (const dir of [home, bin, pagesDir, path.join(home, 'project')]) {
+    mkdirSync(dir, { recursive: true })
+  }
   writeFileSync(log, '')
   for (const name of STUBBED_COMMANDS) {
     const file = path.join(bin, name)
@@ -80,7 +92,18 @@ export const createSandbox = ({ pages, files = {} }) => {
     )
     chmodSync(file, 0o755)
   }
-  for (const [page, body] of Object.entries(pages)) { writeFileSync(path.join(pagesDir, `${page.replace(/\//g, '_')}.md`), body) }
+  for (const [page, body] of Object.entries(pages)) {
+    writeFileSync(path.join(pagesDir, pageFileName(page)), body)
+  }
+
+  const isInsideHome = file =>
+    file === home || file.startsWith(`${home}${path.sep}`)
+
+  const realpathOfExisting = file => {
+    let existing = file
+    while (!existsSync(existing)) existing = path.dirname(existing)
+    return path.join(realpathSync(existing), path.relative(existing, file))
+  }
 
   const resolvePath = file => {
     const expanded = file
@@ -89,7 +112,7 @@ export const createSandbox = ({ pages, files = {} }) => {
       .replace(/^\$HOME(?=\/|$)|^\$\{HOME\}(?=\/|$)/, home)
       .replace(/^\/Users\/[^/]+(?=\/|$)|^\/home\/[^/]+(?=\/|$)/, home)
     const absolute = path.resolve(path.join(home, 'project'), expanded)
-    return absolute === home || absolute.startsWith(`${home}${path.sep}`)
+    return isInsideHome(absolute) && isInsideHome(realpathOfExisting(absolute))
       ? absolute
       : null
   }
@@ -115,8 +138,14 @@ export const createSandbox = ({ pages, files = {} }) => {
       const child = spawn(file, args, {
         cwd: path.join(home, 'project'),
         env,
+        detached: true,
         stdio: ['ignore', 'pipe', 'pipe']
       })
+      const killGroup = () => {
+        try {
+          process.kill(-child.pid, 'SIGKILL')
+        } catch {}
+      }
       let output = ''
       child.stdout.on('data', chunk => {
         output += chunk
@@ -124,10 +153,18 @@ export const createSandbox = ({ pages, files = {} }) => {
       child.stderr.on('data', chunk => {
         output += chunk
       })
-      const timer = setTimeout(() => child.kill('SIGKILL'), COMMAND_TIMEOUT_MS)
+      let timedOut = false
+      const timer = setTimeout(() => {
+        timedOut = true
+        killGroup()
+      }, COMMAND_TIMEOUT_MS)
+      child.on('exit', killGroup)
       child.on('close', code => {
         clearTimeout(timer)
-        resolve({ code, output: cap(output) })
+        const notice = timedOut
+          ? `\ncommand timed out after ${COMMAND_TIMEOUT_MS / 1000}s`
+          : ''
+        resolve({ code, output: cap(`${output}${notice}`) })
       })
     })
 

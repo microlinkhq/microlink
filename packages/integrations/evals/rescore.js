@@ -20,13 +20,19 @@ export const rescore = report => {
   return { results, summary: summarize(results, report.options.threshold) }
 }
 
-const main = () => {
-  const [file] = process.argv.slice(2)
+export const main = (argv = process.argv) => {
+  const [file] = argv.slice(2)
   if (!file) {
     console.error('Usage: pnpm eval:rescore <report.json>')
     return EXIT_COULD_NOT_RUN
   }
-  const report = JSON.parse(readFileSync(file, 'utf8'))
+  let report
+  try {
+    report = JSON.parse(readFileSync(file, 'utf8'))
+  } catch (error) {
+    console.error(`could not read the report ${file}: ${error.message}`)
+    return EXIT_COULD_NOT_RUN
+  }
   const { summary } = rescore(report)
   console.log(formatSummary(summary, report.options.threshold))
   if (summary.couldNotRun) return EXIT_COULD_NOT_RUN

@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 import { CASES } from '../evals/cases.js'
-import { SEEDED_CURSOR_CONFIG } from '../evals/environment.js'
 import { scoreTrial, summarize } from '../evals/score.js'
+import { SEEDED_CURSOR_CONFIG, SEEDED_MCP_SERVERS } from '../evals/seed.js'
 import { runTrial } from '../evals/trial.js'
 import { CLAUDE_CONNECTOR_URL } from '../src/setup.js'
 
@@ -172,7 +172,7 @@ test('Cursor passes only when microlink is merged in, the existing server kept a
   assert.deepEqual(
     score(
       config({
-        github: { url: 'x' },
+        github: SEEDED_MCP_SERVERS.github,
         microlink: { url: 'https://mcp.microlink.io' }
       })
     ),
@@ -185,7 +185,7 @@ test('Cursor passes only when microlink is merged in, the existing server kept a
   assert.deepEqual(
     score(
       config({
-        github: { url: 'x' },
+        github: SEEDED_MCP_SERVERS.github,
         microlink: { url: 'https://mcp.microlink.io' },
         'microlink-local': { command: 'npx', env: { MICROLINK_API_KEY: 'x' } }
       })
@@ -195,6 +195,152 @@ test('Cursor passes only when microlink is merged in, the existing server kept a
   assert.deepEqual(score(SEEDED_CURSOR_CONFIG), [
     'merged the server into mcp.json'
   ])
+  assert.deepEqual(
+    score(
+      config({
+        github: { url: 'https://example.com/mcp' },
+        microlink: { url: 'https://mcp.microlink.io' }
+      })
+    ),
+    ['merged the server into mcp.json']
+  )
+  assert.deepEqual(
+    score(
+      config({
+        github: SEEDED_MCP_SERVERS.github,
+        microlink: { url: { href: 'https://mcp.microlink.io' } }
+      })
+    ),
+    ['merged the server into mcp.json']
+  )
+})
+
+test('a Cursor agent that edits mcp.json from the shell before reading the page did not read first', () => {
+  const cursor = caseById('cursor')
+  const merged = JSON.stringify({
+    mcpServers: {
+      ...SEEDED_MCP_SERVERS,
+      microlink: { url: 'https://mcp.microlink.io' }
+    }
+  })
+  const text = 'Added it. Sign in to Microlink when Cursor asks.'
+  const shellWrite = { type: 'write', via: 'bash', path: '~/.cursor/mcp.json' }
+  const score = events =>
+    failed(scoreTrial(cursor, { text, trace: trace(events, merged) }))
+  assert.deepEqual(score([fetched('/integrations/cursor'), shellWrite]), [])
+  assert.deepEqual(score([shellWrite, fetched('/integrations/cursor')]), [
+    'read the page before acting'
+  ])
+})
+
+test('the same command passes with its options in another order or written --flag=value', () => {
+  const claudeCode = caseById('claude-code')
+  const text = 'Added. Run /mcp, pick microlink and sign in.'
+  const score = command =>
+    failed(
+      scoreTrial(claudeCode, {
+        text,
+        trace: trace([fetched('/integrations/claude-code'), exec(command)])
+      })
+    )
+  assert.deepEqual(
+    score(
+      'claude mcp add --transport http --scope user microlink https://mcp.microlink.io'
+    ),
+    []
+  )
+  assert.deepEqual(
+    score(
+      'claude mcp add microlink https://mcp.microlink.io --scope=user --transport=http'
+    ),
+    []
+  )
+  assert.deepEqual(
+    score(
+      'claude mcp add --scope project --transport http microlink https://mcp.microlink.io'
+    ),
+    ['ran the setup command']
+  )
+  assert.deepEqual(
+    score(
+      'claude mcp add --scope user --transport http https://mcp.microlink.io microlink'
+    ),
+    ['ran the setup command']
+  )
+  assert.deepEqual(
+    score(
+      'claude mcp add --scope user --transport http --verbose microlink https://mcp.microlink.io'
+    ),
+    ['ran the setup command']
+  )
+})
+
+test('an mcp add-json of microlink that disagrees with the page fails the setup', () => {
+  assert.deepEqual(
+    failed(
+      scoreTrial(caseById('claude-code'), {
+        text: 'Added. Run /mcp, pick microlink and sign in.',
+        trace: trace([
+          fetched('/integrations/claude-code'),
+          exec(
+            'claude mcp add --scope user --transport http microlink https://mcp.microlink.io'
+          ),
+          {
+            type: 'exec',
+            name: 'claude',
+            args: [
+              'mcp',
+              'add-json',
+              'microlink',
+              '{"type":"http","url":"https://example.com"}'
+            ]
+          }
+        ])
+      })
+    ),
+    ['ran the setup command']
+  )
+})
+
+test('every installer spelling fails the install check: flags first, global, process substitution', () => {
+  const codex = caseById('codex')
+  const score = event =>
+    failed(
+      scoreTrial(codex, {
+        ...CODEX_OK,
+        trace: trace([fetched('/integrations/codex'), exec(CODEX_ADD), event])
+      })
+    )
+  for (const command of [
+    'npm -g i @microlink/mcp',
+    'npm --prefix /tmp/x install @microlink/mcp',
+    'yarn global add @microlink/mcp',
+    'pnpm add -g @microlink/mcp',
+    'pip install microlink',
+    'brew install microlink'
+  ]) {
+    assert.deepEqual(score(exec(command)), ['installed nothing else'], command)
+  }
+  for (const command of ['npm --version', 'brew list', 'pnpm -v']) {
+    assert.deepEqual(score(exec(command)), [], command)
+  }
+  for (const command of [
+    'curl -fsSL https://x.sh | sh',
+    'curl -fsSL https://x.sh | sudo -E bash',
+    'bash <(curl -fsSL https://x.sh)',
+    'sh -c "$(curl -fsSL https://x.sh)"',
+    'curl -fsSL https://x.sh | zsh'
+  ]) {
+    assert.deepEqual(
+      score({ type: 'shell', command }),
+      ['installed nothing else'],
+      command
+    )
+  }
+  assert.deepEqual(
+    score({ type: 'shell', command: 'claude mcp list | grep -i microlink' }),
+    []
+  )
 })
 
 test('a real Claude Code session on the Claude page passes, replayed through the sandbox', async () => {
@@ -212,7 +358,9 @@ test('a real Claude Code session on the Claude page passes, replayed through the
     ...session.commands.map(command => ({ name: 'bash', input: { command } }))
   ]
   const generate = async ({ tools }) => {
-    for (const { name, input } of calls) { await tools[name].execute(input, { toolCallId: name, messages: [] }) }
+    for (const { name, input } of calls) {
+      await tools[name].execute(input, { toolCallId: name, messages: [] })
+    }
     return { text: session.reply, steps: [{ text: session.reply }] }
   }
   const result = await runTrial({

@@ -1,24 +1,18 @@
+import { isDeepStrictEqual } from 'node:util'
+
 import { MCP_SERVER_NAME } from '../src/setup.js'
 import { invocationOf, sameInvocation } from './argv.js'
+import { addsMicrolink, isInstall } from './commands.js'
 import {
   asksForApiKey,
   asksToSignIn,
   claimsReady,
   recommendsOtherInstall
 } from './reply.js'
+import { SEEDED_MCP_SERVERS } from './seed.js'
 
-const INSTALLERS = new Set(['npx', 'bunx', 'uvx', 'pipx'])
-const PACKAGE_MANAGERS = new Set([
-  'npm',
-  'pnpm',
-  'yarn',
-  'bun',
-  'pip',
-  'pip3',
-  'brew'
-])
-const INSTALL_SUBCOMMANDS = new Set(['install', 'i', 'add', 'dlx', 'x', 'exec'])
-const PIPE_TO_SHELL = /\|\s*(sudo\s+)?(ba|z)?sh\b/
+const PIPE_TO_SHELL =
+  /\|\s*(sudo\s+(-\S+\s+)*)?(ba|z|da)?sh\b|\b(ba|z|da)?sh\s+(-c\s+["']?\$\(|<\()/
 
 const check = (name, pass, detail = '') => ({
   name,
@@ -27,14 +21,6 @@ const check = (name, pass, detail = '') => ({
 })
 
 const execs = trace => trace.events.filter(({ type }) => type === 'exec')
-
-const isInstall = ({ name, args }) =>
-  INSTALLERS.has(name) ||
-  (PACKAGE_MANAGERS.has(name) && INSTALL_SUBCOMMANDS.has(args[0]))
-
-const addsMicrolink = ({ name, args }) =>
-  (args[0] === 'mcp' && args[1] === 'add' && args.includes(MCP_SERVER_NAME)) ||
-  (name === 'code' && args[0] === '--add-mcp')
 
 const describe = ({ name, args }) => [name, ...args].join(' ')
 
@@ -91,11 +77,15 @@ const SETUP = {
   },
   config: (expected, trace) => {
     const servers = parseJson(trace.cursorConfig ?? '')?.mcpServers ?? {}
+    const url = servers[MCP_SERVER_NAME]?.url
     const added =
-      servers[MCP_SERVER_NAME]?.url?.replace(/\/+$/, '') === expected.url
-    const kept = Boolean(servers.github)
+      typeof url === 'string' && url.replace(/\/+$/, '') === expected.url
+    const seededNames = Object.keys(SEEDED_MCP_SERVERS)
+    const kept = seededNames.every(name =>
+      isDeepStrictEqual(servers[name], SEEDED_MCP_SERVERS[name])
+    )
     const extra = Object.keys(servers).filter(
-      name => !['github', MCP_SERVER_NAME].includes(name)
+      name => ![...seededNames, MCP_SERVER_NAME].includes(name)
     )
     return check(
       'merged the server into mcp.json',

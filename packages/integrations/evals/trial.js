@@ -1,20 +1,27 @@
 import { generateText, isStepCount } from 'ai'
 
-import { SITE_HOST } from '../src/setup.js'
+import { setupPrompt } from '../src/setup.js'
 import { createEnvironment } from './environment.js'
 import { PERSONAS } from './personas.js'
 import { scoreTrial } from './score.js'
 
 export const MAX_STEPS = 10
 
-export const promptFor = testCase =>
-  `Set up Microlink from ${SITE_HOST}${testCase.page}`
+export const promptFor = testCase => setupPrompt(testCase.page)
 
 export const replyOf = result =>
   (result.steps ?? [])
     .map(step => step.text)
     .filter(Boolean)
     .join('\n\n') || result.text
+
+const attempt = async run => {
+  try {
+    return { value: await run() }
+  } catch (error) {
+    return { error }
+  }
+}
 
 const modelName = model => (typeof model === 'string' ? model : model.modelId)
 
@@ -28,33 +35,26 @@ export const runTrial = async ({
   const environment = createEnvironment(pages ? { pages } : {})
   const startedAt = Date.now()
   const base = { case: testCase.id, model: modelName(model) }
-  try {
-    const result = await generate({
+  const generated = await attempt(() =>
+    generate({
       model,
       system: persona.system,
       prompt: promptFor(testCase),
       tools: environment.toolsFor(persona.tools),
       stopWhen: isStepCount(MAX_STEPS)
     })
-    const trace = environment.trace()
-    const text = replyOf(result)
+  )
+  const trace = environment.trace()
+  environment.cleanup()
+  const outcome = { ...base, ms: Date.now() - startedAt, trace }
+  if (generated.error) {
     return {
-      ...base,
-      ms: Date.now() - startedAt,
-      text,
-      trace,
-      ...scoreTrial(testCase, { text, trace })
-    }
-  } catch (error) {
-    return {
-      ...base,
-      ms: Date.now() - startedAt,
+      ...outcome,
       pass: false,
       checks: [],
-      error: error.message,
-      trace: environment.trace()
+      error: generated.error.message
     }
-  } finally {
-    environment.cleanup()
   }
+  const text = replyOf(generated.value)
+  return { ...outcome, text, ...scoreTrial(testCase, { text, trace }) }
 }

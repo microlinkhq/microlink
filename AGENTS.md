@@ -14,8 +14,8 @@ That includes product methods, options, return types (including nullability), CL
 
 ## Integrations
 
-`packages/integrations` is the source of truth for the setup instructions agents follow on [microlink.io/integrations](https://microlink.io/integrations). microlink.io fetches its `integrations.json` from `master` at build time, so never edit that copy in microlinkhq/www.
+`packages/integrations` is the source of truth for the setup instructions agents follow on [microlink.io/integrations](https://microlink.io/integrations). Its `integrations.json` is built for microlink.io to fetch from `master` at build time. Until microlinkhq/www reads it, `src/helpers/agent-copy.js` there holds a copy: change both together, and `EVAL_LIVE=1 pnpm eval` measures the published one.
 
 - After any change under `packages/integrations/src`, run `pnpm build` there and commit `integrations.json`; `pnpm test` fails while they differ.
 - Run `pnpm eval` (needs `AI_GATEWAY_API_KEY`) before merging a change an agent reads.
-- The manifest's shape (`version`, `listing`, `hub`, `clients[].{id,label,path,copy}`) is a contract with microlinkhq/www: change it only together with that repo's `scripts/fetch-data/providers/fetch-integrations.js`, and bump `version`.
+- The manifest's shape (`version`, `mcpServerUrl`, `listing`, `hub`, `clients[].{id,label,path,copy}`) is the contract microlinkhq/www will read: once that repo's fetcher exists, change the shape only together with it, and bump `version`.

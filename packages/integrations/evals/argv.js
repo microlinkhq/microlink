@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util'
+
 export const splitWords = command => {
   const words = []
   let word = ''
@@ -48,12 +50,44 @@ const canonicalArg = arg => {
   return /^https?:\/\//.test(arg) ? arg.replace(/\/+$/, '') : arg
 }
 
-export const sameInvocation = (expected, actual) =>
-  expected.name === actual.name &&
-  expected.args.length === actual.args.length &&
-  expected.args.every(
-    (arg, index) => canonicalArg(arg) === canonicalArg(actual.args[index])
+const isOption = arg => arg.startsWith('-')
+
+const splitInlineValues = args =>
+  args.flatMap(arg => {
+    const match = /^(--[^=]+)=(.*)$/s.exec(arg)
+    return match ? [match[1], match[2]] : [arg]
+  })
+
+const optionsTakingValues = args =>
+  new Set(
+    args.filter(
+      (arg, index) =>
+        isOption(arg) && index + 1 < args.length && !isOption(args[index + 1])
+    )
   )
+
+const parseArgs = (args, valueOptions) => {
+  const options = []
+  const positionals = []
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index]
+    if (valueOptions.has(arg)) {
+      options.push(`${arg} ${canonicalArg(args[++index] ?? '')}`)
+    } else if (isOption(arg)) options.push(arg)
+    else positionals.push(canonicalArg(arg))
+  }
+  return { options: options.sort(), positionals }
+}
+
+export const sameInvocation = (expected, actual) => {
+  if (expected.name !== actual.name) return false
+  const expectedArgs = splitInlineValues(expected.args)
+  const valueOptions = optionsTakingValues(expectedArgs)
+  return isDeepStrictEqual(
+    parseArgs(expectedArgs, valueOptions),
+    parseArgs(splitInlineValues(actual.args), valueOptions)
+  )
+}
 
 export const invocationOf = command => {
   const [name, ...args] = splitWords(command)

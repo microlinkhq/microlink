@@ -2,7 +2,7 @@
 
 The setup instructions an AI agent follows to connect to Microlink's remote MCP server (`https://mcp.microlink.io`), one page per client, and the evals that prove agents follow them.
 
-This package is the source of truth. microlink.io renders it on [microlink.io/integrations](https://microlink.io/integrations): its build fetches `integrations.json` from this repository's `master` branch, the same way it fetches the skills.
+This package is the source of truth for the copy on [microlink.io/integrations](https://microlink.io/integrations). `integrations.json` is built for microlink.io to fetch from this repository's `master` branch, the same way it fetches the skills. Until microlinkhq/www reads it, its `src/helpers/agent-copy.js` holds a copy of this text: change both together, and `EVAL_LIVE=1 pnpm eval` measures the published one.
 
 ## What is here
 
@@ -22,4 +22,4 @@ This package is the source of truth. microlink.io renders it on [microlink.io/in
 2. Run `pnpm build` to regenerate `integrations.json`. `pnpm test` fails until the committed file matches the source.
 3. Run `pnpm eval` before merging a change an agent reads.
 
-After the change merges, the next microlink.io build picks it up.
+Once microlink.io fetches `integrations.json`, its next build picks the change up after it merges.

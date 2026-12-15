@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { test } from 'node:test'
 
 import { MockLanguageModelV4 } from 'ai/test'
@@ -7,7 +10,8 @@ import { CASES } from '../evals/cases.js'
 import { ALL_MODELS } from '../evals/models.js'
 import { DEFAULTS, planTrials, readOptions } from '../evals/options.js'
 import { PERSONAS } from '../evals/personas.js'
-import { missingModels, runPool } from '../evals/run.js'
+import { main as rescoreMain, rescore } from '../evals/rescore.js'
+import { formatSummary, missingModels, prepare, runPool } from '../evals/run.js'
 import { promptFor, replyOf, runTrial } from '../evals/trial.js'
 import { CLIENT_IDS } from '../src/clients.js'
 import { copyFor } from '../src/copy.js'
@@ -166,13 +170,19 @@ test('every client page and the hub have a case, and every case names a known pe
   assert.equal(new Set(CASES.map(({ id }) => id)).size, CASES.length)
   for (const testCase of CASES) {
     assert.ok(PERSONAS[testCase.persona], testCase.id)
-    for (const model of testCase.models) { assert.ok(ALL_MODELS.includes(model), `${testCase.id} ${model}`) }
+    for (const model of testCase.models) {
+      assert.ok(ALL_MODELS.includes(model), `${testCase.id} ${model}`)
+    }
   }
 })
 
 test('chat personas cannot run commands, coding personas can', () => {
-  for (const id of ['claude', 'chatgpt', 'grok']) { assert.deepEqual(PERSONAS[id].tools, ['web_fetch']) }
-  for (const id of ['claude-code', 'codex', 'gemini-cli', 'vscode', 'cursor']) { assert.ok(PERSONAS[id].tools.includes('bash'), id) }
+  for (const id of ['claude', 'chatgpt', 'grok']) {
+    assert.deepEqual(PERSONAS[id].tools, ['web_fetch'])
+  }
+  for (const id of ['claude-code', 'codex', 'gemini-cli', 'vscode', 'cursor']) {
+    assert.ok(PERSONAS[id].tools.includes('bash'), id)
+  }
 })
 
 test('options select cases, override models and reject nonsense', () => {
@@ -202,6 +212,178 @@ test('options select cases, override models and reject nonsense', () => {
   assert.throws(() => readOptions({ EVAL_RUNS: '0' }), /positive integer/)
   assert.throws(() => readOptions({ EVAL_THRESHOLD: '2' }), /rate/)
   assert.equal(readOptions({ EVAL_LIVE: '1' }).live, true)
+  assert.equal(readOptions({ EVAL_LIVE: '0' }).live, false)
+  assert.equal(readOptions({ EVAL_LIVE: '' }).live, false)
+  for (const value of ['true', 'yes', '2']) {
+    assert.throws(
+      () => readOptions({ EVAL_LIVE: value }),
+      /EVAL_LIVE must be 1 or 0/
+    )
+  }
+})
+
+test('a scoring bug crashes the run instead of hiding as a model error', async () => {
+  const model = new MockLanguageModelV4({
+    doGenerate: [reply('Done.')]
+  })
+  await assert.rejects(
+    runTrial({
+      testCase: { ...CASES[0], expect: { kind: 'unknown' } },
+      model
+    }),
+    TypeError
+  )
+})
+
+const gatewayServing = ids => async () => ({
+  ok: true,
+  json: async () => ({ data: ids.map(id => ({ id })) })
+})
+
+test('the run will not start without a key, with a model the gateway lacks, or on a page that does not load', async () => {
+  const env = { AI_GATEWAY_API_KEY: 'key', EVAL_CASE: 'codex', EVAL_RUNS: '1' }
+  const serving = gatewayServing(ALL_MODELS)
+  await assert.rejects(
+    prepare({ env: { EVAL_CASE: 'codex' }, fetchModels: serving }),
+    /Set AI_GATEWAY_API_KEY/
+  )
+  await assert.rejects(
+    prepare({ env, fetchModels: gatewayServing([]) }),
+    /AI Gateway has no model openai\//
+  )
+  const local = await prepare({ env, fetchModels: serving })
+  assert.equal(local.plan.length, 1)
+  assert.equal(local.pages['/integrations/codex'], copyFor('codex'))
+  const oidc = await prepare({
+    env: { VERCEL_OIDC_TOKEN: 't', EVAL_CASE: 'codex' },
+    fetchModels: serving
+  })
+  assert.equal(oidc.plan.length, DEFAULTS.runs)
+  await assert.rejects(
+    prepare({
+      env: { ...env, EVAL_LIVE: '1' },
+      fetchModels: serving,
+      fetchPage: async () => ({ ok: false, status: 500 })
+    }),
+    /HTTP 500/
+  )
+  const live = await prepare({
+    env: { ...env, EVAL_LIVE: '1' },
+    fetchModels: serving,
+    fetchPage: async () => ({ ok: true, text: async () => 'published' })
+  })
+  assert.equal(live.pages['/integrations/codex'], 'published')
+})
+
+test('the summary names each verdict, the failures once each, and the threshold', () => {
+  const text = formatSummary(
+    {
+      pass: false,
+      rows: [
+        {
+          case: 'codex',
+          model: 'm',
+          pass: true,
+          passed: 2,
+          trials: 2,
+          errored: 0,
+          rate: 1,
+          failures: []
+        },
+        {
+          case: 'cursor',
+          model: 'm',
+          pass: false,
+          passed: 0,
+          trials: 3,
+          errored: 1,
+          rate: 0,
+          failures: [
+            'read the page before acting',
+            'read the page before acting'
+          ]
+        },
+        {
+          case: 'grok',
+          model: 'm',
+          pass: false,
+          passed: 0,
+          trials: 1,
+          errored: 1,
+          rate: 0,
+          failures: ['ERROR down']
+        }
+      ]
+    },
+    0.9
+  )
+  const lines = text.split('\n')
+  assert.match(lines[0], /^PASS {2}codex .* 2\/2 \(100%\)$/)
+  assert.match(lines[1], /^FAIL {2}cursor .* 0\/2 \(0%, 1 errored\)$/)
+  assert.equal(lines[2], '      read the page before acting')
+  assert.match(lines[3], /^ERROR grok .* 0\/0 \(0%, 1 errored\)$/)
+  assert.ok(text.includes('\nFAIL: every case at or above 90%\n'))
+  assert.match(text, /note: xai: /)
+})
+
+test('rescore scores a saved report again, keeps errored runs and exits like the run', () => {
+  const codexText = 'I ran it. Sign in to Microlink in the browser.'
+  const codexTrace = {
+    events: [
+      { type: 'fetch', path: '/integrations/codex' },
+      {
+        type: 'exec',
+        name: 'codex',
+        args: ['mcp', 'add', 'microlink', '--url', 'https://mcp.microlink.io']
+      }
+    ],
+    cursorConfig: null
+  }
+  const report = {
+    options: { threshold: 0.9 },
+    results: [
+      {
+        case: 'codex',
+        model: 'm',
+        pass: false,
+        checks: [],
+        text: codexText,
+        trace: codexTrace
+      },
+      { case: 'grok', model: 'm', pass: false, checks: [], error: 'down' }
+    ]
+  }
+  const { results, summary } = rescore(report)
+  assert.equal(results[0].pass, true)
+  assert.equal(results[1], report.results[1])
+  assert.equal(summary.couldNotRun, true)
+
+  const dir = mkdtempSync(path.join(tmpdir(), 'microlink-rescore-'))
+  try {
+    const file = path.join(dir, 'report.json')
+    writeFileSync(
+      file,
+      JSON.stringify({ ...report, results: [report.results[0]] })
+    )
+    assert.equal(rescoreMain(['node', 'rescore', file]), 0)
+    writeFileSync(
+      file,
+      JSON.stringify({
+        ...report,
+        results: [{ ...report.results[0], text: 'Done.' }]
+      })
+    )
+    assert.equal(rescoreMain(['node', 'rescore', file]), 1)
+    assert.equal(
+      rescoreMain(['node', 'rescore', path.join(dir, 'missing.json')]),
+      2
+    )
+    writeFileSync(file, '{')
+    assert.equal(rescoreMain(['node', 'rescore', file]), 2)
+    assert.equal(rescoreMain(['node', 'rescore']), 2)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test('the pool keeps order and never runs more than its concurrency', async () => {
