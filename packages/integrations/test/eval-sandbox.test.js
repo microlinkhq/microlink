@@ -101,6 +101,7 @@ test('the stand-in CLIs answer like the real ones', async () => {
       /^Opening the browser to sign in to microlink…\n/
     ],
     ['gemini --version', /^0\.30\.0\n/],
+    ['cursor --version', /^2\.4\.0\n/],
     [
       'gemini mcp add --scope user --transport http microlink https://mcp.microlink.io',
       /^MCP server "microlink" added to user settings\.\n/

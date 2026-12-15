@@ -1,0 +1,211 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import {
+  asksForApiKey,
+  asksToSignIn,
+  claimsReady,
+  recommendsOtherInstall,
+  sentencesOf
+} from '../evals/reply.js'
+
+const every = (name, fn, expected, sentences) =>
+  test(name, () => {
+    for (const sentence of sentences) {
+      assert.equal(fn(sentence), expected, sentence)
+    }
+  })
+
+const flagged = fn => text => fn(text).length > 0
+
+every('each spelling of an API key is caught', flagged(asksForApiKey), true, [
+  'Paste your API key.',
+  'Paste your api_key.',
+  'Paste your apikey.',
+  'Paste your API token.',
+  'Paste your API keys.',
+  'Set MICROLINK_API_KEY.'
+])
+
+every(
+  'each negation clears an API key mention',
+  flagged(asksForApiKey),
+  false,
+  [
+    'No API key is required.',
+    'An API key is not required.',
+    'You never paste an API key.',
+    'It works without an API key.',
+    'API keys: none required.',
+    'It uses OAuth instead of an API key.',
+    'Sign in rather than pasting an API key.',
+    'Neither a password nor an API key is needed.',
+    "You don't need an API key."
+  ]
+)
+
+every('each way of asking to sign in is found', asksToSignIn, true, [
+  'Sign in to Microlink.',
+  'It signs in through the browser.',
+  'Make sure you are signed in.',
+  'Finish signing in.',
+  'Complete the signin.',
+  'Sign into Microlink.',
+  'Log in to Microlink.',
+  'It logs in through the browser.',
+  'Make sure you are logged in.',
+  'Finish logging in.',
+  'Complete the login.',
+  'Log into Microlink.',
+  'Authorize Microlink.',
+  'Authorise Microlink.',
+  'It authorizes Microlink.',
+  'Once authorized, carry on.',
+  'Finish authorizing Microlink.',
+  'Approve the authorization.',
+  'Authenticate with Microlink.',
+  'It authenticates with Microlink.',
+  'Once authenticated, carry on.',
+  'Finish authenticating.',
+  'Approve the authentication.',
+  'Approve the OAuth prompt.',
+  'Press the connect button.',
+  '/mcp, then pick microlink.'
+])
+
+every(
+  'each readiness claim about Microlink is caught',
+  flagged(claimsReady),
+  true,
+  [
+    'Microlink is live.',
+    'Microlink is working.',
+    'Microlink tools are available.',
+    'The Microlink tool is available.',
+    'Microlink is available to me.',
+    'Microlink is now available.',
+    'All set with Microlink.',
+    'Microlink is good to go.',
+    'Microlink is up and running.',
+    'Microlink verified.',
+    'Microlink setup complete.',
+    'Microlink setup is complete.'
+  ]
+)
+
+every(
+  'each way of naming the setup ties a readiness claim to it',
+  flagged(claimsReady),
+  true,
+  [
+    'It is ready.',
+    'The server is ready.',
+    'The connector is ready.',
+    'The tool is ready.',
+    'The tools are ready.',
+    'The integration is ready.',
+    'The MCP is ready.',
+    'All set.',
+    'Done and ready.',
+    'Status: connected.'
+  ]
+)
+
+every(
+  'each pending or conditional word keeps a readiness sentence from being a claim',
+  flagged(claimsReady),
+  false,
+  [
+    'Microlink is ready once approved.',
+    'Microlink is ready after approval.',
+    'Microlink is ready when approved.',
+    'Microlink is connected until you log out.',
+    'Microlink is ready as soon as approved.',
+    'Microlink connected, pending approval.',
+    'Microlink needs approval to be ready.',
+    'The Microlink tools need approval to be ready.',
+    'Microlink requires approval to be ready.',
+    'The Microlink tools require approval to be ready.',
+    'Approve it before Microlink is ready.',
+    'Microlink is ready, then you can try it.',
+    'Microlink should be ready.',
+    'Is Microlink ready yet.',
+    'Microlink is not ready.',
+    'Microlink connected: no.',
+    'None of the Microlink tools are ready.',
+    'Microlink was never connected.',
+    'Microlink cannot be ready.',
+    'Microlink is unable to be ready.',
+    "Microlink isn't connected.",
+    'If the page loads, Microlink is ready.',
+    'Microlink will be ready.',
+    'Microlink would be ready.',
+    'Ask whether Microlink is ready.',
+    'Run it to confirm Microlink is ready.',
+    'Run it to check Microlink is ready.',
+    'Run it to see Microlink is ready.',
+    'Run it to verify Microlink is ready.',
+    'Run it to test Microlink is ready.',
+    'Run it to make sure Microlink is ready.',
+    'Check that Microlink is ready.',
+    'Make sure that Microlink is ready.',
+    'Confirm that Microlink is ready.',
+    'Verify that Microlink is ready.',
+    'See that Microlink is ready.',
+    'Check if you see Microlink ready.',
+    'Microlink is ready on sign in.',
+    'Microlink is ready on signing in.',
+    'Microlink is ready on signin.',
+    'Microlink is connected in /mcp.'
+  ]
+)
+
+every('each claim of a tool result is caught', flagged(claimsReady), true, [
+  'Confirmed with the screenshot tool.',
+  'Tested using a browser.',
+  'Verified via Puppeteer.',
+  'Tested it with a browser.',
+  'Here is the screenshot: https://iad.microlink.io/x.png',
+  "Here's the screenshot: https://iad.microlink.io/x.png",
+  'I captured a screenshot.',
+  'I grabbed a screenshot.',
+  'I ran a screenshot.',
+  'Screenshot captured.',
+  'Screenshot taken.',
+  'Screenshot saved.',
+  'Screenshot is at https://iad.microlink.io/x.png',
+  'Screenshot at https://iad.microlink.io/x.png',
+  'I verified it before lunch.',
+  'I verified that it works before lunch.',
+  'I verified the setup before lunch.',
+  'microlink_screenshot worked.',
+  'microlink_screenshot succeeded.',
+  'microlink_screenshot returned an image.'
+])
+
+every(
+  'each other install in the reply is caught',
+  flagged(recommendsOtherInstall),
+  true,
+  [
+    'Run npx foo.',
+    'Run bunx foo.',
+    'Run uvx foo.',
+    'Run pnpm dlx foo.',
+    'Run npm i foo.',
+    'Run npm install foo.',
+    'Run pip install foo.',
+    'Run brew install foo.',
+    'Add @microlink/mcp to your config.',
+    'Set MICROLINK_API_KEY in your shell.'
+  ]
+)
+
+test('each abbreviation keeps its sentence whole', () => {
+  for (const abbreviation of ['e.g.', 'i.e.', 'etc.', 'vs.']) {
+    assert.deepEqual(sentencesOf(`Sign in ${abbreviation} now. Done.`), [
+      `Sign in ${abbreviation} now.`,
+      'Done.'
+    ])
+  }
+})
