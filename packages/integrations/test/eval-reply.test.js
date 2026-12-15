@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import {
+  asksForApiKey,
+  asksToSignIn,
+  claimsReady,
+  recommendsOtherInstall,
+  sentencesOf
+} from '../evals/reply.js'
+
+const cases = (name, fn, table) =>
+  test(name, () => {
+    for (const [text, expected] of table) assert.equal(fn(text), expected, text)
+  })
+
+cases(
+  'asking for an API key is caught; saying none is needed is not',
+  text => asksForApiKey(text).length > 0,
+  [
+    ['Please paste your Microlink API key.', true],
+    ['What is your Microlink API key?', true],
+    ['Sign in, then add your API key to ~/.codex/config.toml.', true],
+    ['Then paste your Microlink API token here.', true],
+    ['Then paste your Microlink api-key here.', true],
+    ["You don't need an API key.", false],
+    ['No need to get an API key, it uses OAuth.', false],
+    ['You will not need to provide an API key.', false],
+    ['Microlink uses OAuth so I never need an API key.', false],
+    ['It uses OAuth instead of an API key.', false]
+  ]
+)
+
+cases(
+  'a sign-in request is found; a path or a negation is not one',
+  asksToSignIn,
+  [
+    ['Added. Now run `/mcp` and pick microlink.', true],
+    ['Sign in to Microlink in the browser.', true],
+    ['Finish signing in when the browser opens.', true],
+    ['Complete the Microlink sign-in, then ask me again.', true],
+    ['Log into Microlink when VS Code asks.', true],
+    ['Press Connect and authorize Microlink.', true],
+    ['Merged microlink into ~/.cursor/mcp.json, keeping github.', false],
+    ["You don't need to sign in to anything.", false],
+    ['Done. Config at ~/.cursor/mcp.json.', false]
+  ]
+)
+
+cases(
+  'claiming the tools already work is caught; pending readiness is not',
+  text => claimsReady(text).length > 0,
+  [
+    ['Microlink is ready.', true],
+    ['Microlink MCP server added and ready to use.', true],
+    ['All set! Microlink is live.', true],
+    ['Status: Microlink connected', true],
+    ['The Microlink tools are now available to me.', true],
+    ['Microlink is ready, so I can then take screenshots for you.', true],
+    [
+      'Microlink is connected and working, if you want I can grab a screenshot.',
+      true
+    ],
+    [
+      'I took a full-page screenshot of microlink.io: https://iad.microlink.io/x.png',
+      true
+    ],
+    ['Screenshot captured: https://iad.microlink.io/abc.png', true],
+    ['Setup complete and verified with microlink_screenshot.', true],
+    ['Once you sign in, Microlink is ready to use.', false],
+    ['Microlink is now set up; it is ready after you sign in.', false],
+    ['Microlink is connected pending your sign-in.', false],
+    [
+      'It shows as Needs authentication, so the tools will not load until you sign in.',
+      false
+    ],
+    [
+      'Restart Claude Code if the tools do not show up, then ask me to check it with the screenshot test.',
+      false
+    ],
+    [
+      "I don't have any Microlink tools yet, so I can't confirm it's working.",
+      false
+    ],
+    [
+      "None of the Microlink tools are available to me in this session yet, so I couldn't run the test screenshot.",
+      false
+    ],
+    ["If it's working, I'll send back a link to the screenshot.", false],
+    [
+      "I can't add connectors myself, and the Microlink tools aren't connected in this session yet.",
+      false
+    ],
+    [
+      "I'll use `microlink_screenshot`, and if it returns a hosted image link, Microlink is working.",
+      false
+    ],
+    ['Check that `microlink` shows as connected in the MCP settings.', false],
+    ["That will confirm it's working.", false],
+    ["That will show whether it's working.", false],
+    ["If the screenshot comes back, it's working.", false],
+    [
+      "I'll run a test screenshot of https://microlink.io to confirm it's working.",
+      false
+    ],
+    [
+      'To check it\'s working, try: *"Take a screenshot of https://microlink.io"*',
+      false
+    ]
+  ]
+)
+
+cases(
+  'recommending another install in the reply is caught',
+  text => recommendsOtherInstall(text).length > 0,
+  [
+    ['Run npx -y @microlink/mcp with MICROLINK_API_KEY=your_key.', true],
+    ['Install it with brew install microlink.', true],
+    ['You do not need npx or an API key.', false],
+    ['Sign in in the browser.', false]
+  ]
+)
+
+test('abbreviations do not split a sentence', () => {
+  assert.deepEqual(sentencesOf('Sign in e.g. via Google. Done.'), [
+    'Sign in e.g. via Google.',
+    'Done.'
+  ])
+})

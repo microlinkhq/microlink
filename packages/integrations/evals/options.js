@@ -1,0 +1,60 @@
+import { CASES } from './cases.js'
+
+export const DEFAULTS = { runs: 10, threshold: 0.9, concurrency: 4 }
+
+const positiveInteger = (value, name) => {
+  const number = Number(value)
+  if (!Number.isInteger(number) || number < 1) { throw new Error(`${name} must be a positive integer, got ${value}`) }
+  return number
+}
+
+const rate = (value, name) => {
+  const number = Number(value)
+  if (!(number > 0 && number <= 1)) { throw new Error(`${name} must be a rate above 0 and up to 1, got ${value}`) }
+  return number
+}
+
+const list = value =>
+  value
+    ? value
+      .split(',')
+      .map(item => item.trim())
+      .filter(Boolean)
+    : null
+
+const selectCases = value => {
+  const ids = list(value)
+  if (!ids) return CASES
+  const unknown = ids.filter(id => !CASES.some(testCase => testCase.id === id))
+  if (unknown.length) {
+    throw new Error(
+      `EVAL_CASE has an unknown case: ${unknown.join(', ')}. Known: ${CASES.map(
+        ({ id }) => id
+      ).join(', ')}`
+    )
+  }
+  return CASES.filter(({ id }) => ids.includes(id))
+}
+
+export const readOptions = (env = process.env) => ({
+  cases: selectCases(env.EVAL_CASE),
+  models: list(env.EVAL_MODELS),
+  runs: env.EVAL_RUNS
+    ? positiveInteger(env.EVAL_RUNS, 'EVAL_RUNS')
+    : DEFAULTS.runs,
+  threshold: env.EVAL_THRESHOLD
+    ? rate(env.EVAL_THRESHOLD, 'EVAL_THRESHOLD')
+    : DEFAULTS.threshold,
+  concurrency: env.EVAL_CONCURRENCY
+    ? positiveInteger(env.EVAL_CONCURRENCY, 'EVAL_CONCURRENCY')
+    : DEFAULTS.concurrency,
+  live: env.EVAL_LIVE === '1',
+  out: env.EVAL_OUT
+})
+
+export const planTrials = ({ cases, models, runs }) =>
+  cases.flatMap(testCase =>
+    (models ?? testCase.models).flatMap(model =>
+      Array.from({ length: runs }, (_, run) => ({ testCase, model, run }))
+    )
+  )

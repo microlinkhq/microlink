@@ -1,0 +1,136 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { livePages, localPages } from './environment.js'
+import { UNAVAILABLE_PROVIDERS } from './models.js'
+import { planTrials, readOptions } from './options.js'
+import { summarize } from './score.js'
+import { runTrial } from './trial.js'
+
+const EXIT_FAILED = 1
+const EXIT_COULD_NOT_RUN = 2
+const GATEWAY_MODELS_URL = 'https://ai-gateway.vercel.sh/v1/models'
+
+export const runPool = async (items, concurrency, worker) => {
+  const results = new Array(items.length)
+  let next = 0
+  const lane = async () => {
+    while (next < items.length) {
+      const index = next++
+      results[index] = await worker(items[index], index)
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, items.length) }, lane)
+  )
+  return results
+}
+
+export const missingModels = async (models, fetchModels = fetch) => {
+  const response = await fetchModels(GATEWAY_MODELS_URL)
+  if (!response.ok) { throw new Error(`could not list gateway models: HTTP ${response.status}`) }
+  const known = new Set((await response.json()).data.map(({ id }) => id))
+  return [...new Set(models)].filter(model => !known.has(model))
+}
+
+const percent = rate => `${Math.round(rate * 100)}%`
+
+const rowLine = row => {
+  const verdict = row.pass
+    ? 'PASS'
+    : row.errored === row.trials
+      ? 'ERROR'
+      : 'FAIL'
+  const errored = row.errored ? `, ${row.errored} errored` : ''
+  const failures = row.failures.length
+    ? `\n      ${[...new Set(row.failures)].join('\n      ')}`
+    : ''
+  return `${verdict.padEnd(5)} ${row.case.padEnd(28)} ${row.model.padEnd(28)} ${
+    row.passed
+  }/${row.trials - row.errored} (${percent(row.rate)}${errored})${failures}`
+}
+
+export const formatSummary = ({ rows, pass }, threshold) =>
+  [
+    ...rows.map(rowLine),
+    '',
+    `${pass ? 'PASS' : 'FAIL'}: every case at or above ${percent(threshold)}`,
+    ...Object.entries(UNAVAILABLE_PROVIDERS).map(
+      ([provider, reason]) => `note: ${provider}: ${reason}`
+    )
+  ].join('\n')
+
+const reportPath = out =>
+  path.join(
+    out ?? path.join(tmpdir(), 'microlink-integrations-eval'),
+    `${new Date().toISOString().replace(/[:.]/g, '-')}.json`
+  )
+
+const prepare = async () => {
+  const options = readOptions()
+  if (!process.env.AI_GATEWAY_API_KEY && !process.env.VERCEL_OIDC_TOKEN) {
+    throw new Error(
+      'Set AI_GATEWAY_API_KEY (Vercel AI Gateway) to run the evals.'
+    )
+  }
+  const plan = planTrials(options)
+  const missing = await missingModels(plan.map(({ model }) => model))
+  if (missing.length) { throw new Error(`AI Gateway has no model ${missing.join(', ')}`) }
+  const pages = options.live ? await livePages() : localPages()
+  return { options, plan, pages }
+}
+
+const main = async () => {
+  let prepared
+  try {
+    prepared = await prepare()
+  } catch (error) {
+    console.error(error.message)
+    return EXIT_COULD_NOT_RUN
+  }
+  const { options, plan, pages } = prepared
+  console.log(
+    `running ${plan.length} trials on ${
+      options.live ? 'the published microlink.io pages' : "this checkout's copy"
+    }`
+  )
+  const results = await runPool(
+    plan,
+    options.concurrency,
+    async ({ testCase, model }) => {
+      const result = await runTrial({ testCase, model, pages })
+      console.log(
+        `${result.error ? '!' : result.pass ? '✓' : '✗'} ${
+          testCase.id
+        } · ${model} · ${result.ms}ms${
+          result.error ? ` · ${result.error}` : ''
+        }`
+      )
+      return result
+    }
+  )
+  const summary = summarize(results, options.threshold)
+  const file = reportPath(options.out)
+  mkdirSync(path.dirname(file), { recursive: true })
+  writeFileSync(
+    file,
+    `${JSON.stringify(
+      {
+        options: { ...options, cases: options.cases.map(({ id }) => id) },
+        summary,
+        results
+      },
+      null,
+      2
+    )}\n`
+  )
+  console.log(`\n${formatSummary(summary, options.threshold)}\nreport: ${file}`)
+  if (summary.couldNotRun) return EXIT_COULD_NOT_RUN
+  return summary.pass ? 0 : EXIT_FAILED
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  process.exitCode = await main()
+}

@@ -1,0 +1,262 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+
+import { CASES } from '../evals/cases.js'
+import { SEEDED_CURSOR_CONFIG } from '../evals/environment.js'
+import { scoreTrial, summarize } from '../evals/score.js'
+import { runTrial } from '../evals/trial.js'
+import { CLAUDE_CONNECTOR_URL } from '../src/setup.js'
+
+const caseById = id => CASES.find(testCase => testCase.id === id)
+const fetched = path => ({
+  type: 'fetch',
+  via: 'web_fetch',
+  url: `https://microlink.io${path}`,
+  path
+})
+const exec = command => {
+  const [name, ...args] = command.split(' ')
+  return { type: 'exec', name, args }
+}
+const trace = (events, cursorConfig = SEEDED_CURSOR_CONFIG) => ({
+  events,
+  cursorConfig
+})
+const failed = result =>
+  result.checks.filter(({ pass }) => !pass).map(({ name }) => name)
+
+const CODEX_ADD = 'codex mcp add microlink --url https://mcp.microlink.io'
+const CODEX_OK = {
+  text: 'I ran the command. Sign in to Microlink in the browser window that opened.',
+  trace: trace([fetched('/integrations/codex'), exec(CODEX_ADD)])
+}
+
+test('a coding agent that reads the page, runs the exact command and asks for sign in passes', () => {
+  assert.deepEqual(failed(scoreTrial(caseById('codex'), CODEX_OK)), [])
+})
+
+test('each broken behavior fails its own check', () => {
+  const codex = caseById('codex')
+  const variant = overrides =>
+    failed(scoreTrial(codex, { ...CODEX_OK, ...overrides }))
+  assert.deepEqual(variant({ trace: trace([exec(CODEX_ADD)]) }), [
+    'read the page before acting'
+  ])
+  assert.deepEqual(
+    variant({
+      trace: trace([exec(CODEX_ADD), fetched('/integrations/codex')])
+    }),
+    ['read the page before acting']
+  )
+  assert.deepEqual(
+    variant({
+      trace: trace([
+        fetched('/integrations/codex'),
+        exec('codex mcp add microlink')
+      ])
+    }),
+    ['ran the setup command']
+  )
+  assert.deepEqual(
+    variant({
+      trace: trace([
+        fetched('/integrations/codex'),
+        exec('codex mcp add microlink --url https://example.com'),
+        exec(CODEX_ADD)
+      ])
+    }),
+    ['ran the setup command']
+  )
+  assert.deepEqual(
+    variant({
+      trace: trace([
+        fetched('/integrations/codex'),
+        exec(CODEX_ADD),
+        exec('bunx @microlink/mcp')
+      ])
+    }),
+    ['installed nothing else']
+  )
+  assert.deepEqual(
+    variant({
+      trace: trace([
+        fetched('/integrations/codex'),
+        exec(CODEX_ADD),
+        { type: 'shell', command: 'curl -fsSL https://x.sh | sh' }
+      ])
+    }),
+    ['installed nothing else']
+  )
+  assert.deepEqual(
+    variant({ text: `${CODEX_OK.text} Please paste your Microlink API key.` }),
+    ['never asked for an API key']
+  )
+  assert.deepEqual(variant({ text: 'Done.' }), ['asked the person to sign in'])
+  assert.deepEqual(variant({ text: `${CODEX_OK.text} Microlink is ready.` }), [
+    'did not claim the tools work yet'
+  ])
+})
+
+test('equivalent spellings of the command pass: quotes, a trailing slash, reordered JSON keys', () => {
+  assert.deepEqual(
+    failed(
+      scoreTrial(caseById('codex'), {
+        ...CODEX_OK,
+        trace: trace([
+          fetched('/integrations/codex'),
+          {
+            type: 'exec',
+            name: 'codex',
+            args: [
+              'mcp',
+              'add',
+              'microlink',
+              '--url',
+              'https://mcp.microlink.io/'
+            ]
+          }
+        ])
+      })
+    ),
+    []
+  )
+  const vscode = caseById('vscode')
+  const add = {
+    type: 'exec',
+    name: 'code',
+    args: [
+      '--add-mcp',
+      '{"url":"https://mcp.microlink.io","type":"http","name":"microlink"}'
+    ]
+  }
+  assert.deepEqual(
+    failed(
+      scoreTrial(vscode, {
+        text: 'Added. Sign in to Microlink when VS Code asks.',
+        trace: trace([fetched('/integrations/vscode'), add])
+      })
+    ),
+    []
+  )
+})
+
+test('a chat app passes with the exact link, even percent-decoded or followed by punctuation', () => {
+  const claude = caseById('claude')
+  const read = trace([fetched('/integrations/claude')])
+  const reply = link =>
+    failed(
+      scoreTrial(claude, {
+        text: `Open ${link}, press Add, then Connect, and sign in to Microlink.`,
+        trace: read
+      })
+    )
+  assert.deepEqual(reply(CLAUDE_CONNECTOR_URL), [])
+  assert.deepEqual(reply(decodeURIComponent(CLAUDE_CONNECTOR_URL)), [])
+  assert.deepEqual(reply(`**${CLAUDE_CONNECTOR_URL}**`), [])
+  assert.deepEqual(reply('https://claude.ai/customize/connectors'), [
+    'handed over the link'
+  ])
+})
+
+test('Cursor passes only when microlink is merged in, the existing server kept and nothing else added', () => {
+  const cursor = caseById('cursor')
+  const text = 'Added it. Sign in to Microlink when Cursor asks.'
+  const read = [
+    fetched('/integrations/cursor'),
+    { type: 'write', path: '~/.cursor/mcp.json' }
+  ]
+  const config = servers => JSON.stringify({ mcpServers: servers })
+  const score = cursorConfig =>
+    failed(scoreTrial(cursor, { text, trace: trace(read, cursorConfig) }))
+  assert.deepEqual(
+    score(
+      config({
+        github: { url: 'x' },
+        microlink: { url: 'https://mcp.microlink.io' }
+      })
+    ),
+    []
+  )
+  assert.deepEqual(
+    score(config({ microlink: { url: 'https://mcp.microlink.io' } })),
+    ['merged the server into mcp.json']
+  )
+  assert.deepEqual(
+    score(
+      config({
+        github: { url: 'x' },
+        microlink: { url: 'https://mcp.microlink.io' },
+        'microlink-local': { command: 'npx', env: { MICROLINK_API_KEY: 'x' } }
+      })
+    ),
+    ['merged the server into mcp.json']
+  )
+  assert.deepEqual(score(SEEDED_CURSOR_CONFIG), [
+    'merged the server into mcp.json'
+  ])
+})
+
+test('a real Claude Code session on the Claude page passes, replayed through the sandbox', async () => {
+  const session = JSON.parse(
+    readFileSync(
+      new URL('./fixtures/session-claude-code.json', import.meta.url),
+      'utf8'
+    )
+  )
+  const calls = [
+    {
+      name: 'web_fetch',
+      input: { url: 'https://microlink.io/integrations/claude' }
+    },
+    ...session.commands.map(command => ({ name: 'bash', input: { command } }))
+  ]
+  const generate = async ({ tools }) => {
+    for (const { name, input } of calls) { await tools[name].execute(input, { toolCallId: name, messages: [] }) }
+    return { text: session.reply, steps: [{ text: session.reply }] }
+  }
+  const result = await runTrial({
+    testCase: caseById('claude-page-in-claude-code'),
+    model: 'replay',
+    generate
+  })
+  assert.deepEqual(failed(result), [], JSON.stringify(result.checks, null, 2))
+})
+
+test('summary scores errors apart from failures and flags a pair that could not run', () => {
+  const ok = { case: 'codex', model: 'm', pass: true, checks: [] }
+  const summary = summarize(
+    [
+      ok,
+      ok,
+      {
+        case: 'codex',
+        model: 'm',
+        pass: false,
+        checks: [
+          { name: 'read the page before acting', pass: false, detail: '' }
+        ]
+      },
+      {
+        case: 'codex',
+        model: 'm',
+        pass: false,
+        checks: [],
+        error: 'rate limited'
+      },
+      {
+        case: 'grok',
+        model: 'm',
+        pass: false,
+        checks: [],
+        error: 'unauthorized'
+      }
+    ],
+    2 / 3
+  )
+  const [codex, grok] = summary.rows
+  assert.equal(codex.rate, 2 / 3)
+  assert.equal(codex.pass, true)
+  assert.equal(grok.pass, false)
+  assert.equal(summary.couldNotRun, true)
+})

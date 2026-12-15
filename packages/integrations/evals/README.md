@@ -1,0 +1,63 @@
+# Agent setup evals
+
+Gate tests (`pnpm test`) prove what the copy says. These evals measure what an agent does with it: given the prompt a person pastes ("Set up Microlink from microlink.io/integrations/codex"), does each model read the page and take the right setup action?
+
+```bash
+AI_GATEWAY_API_KEY=… pnpm eval
+```
+
+Each run is one [AI SDK](https://ai-sdk.dev) `generateText` tool loop through [Vercel AI Gateway](https://vercel.com/ai-gateway), at most 10 steps. The model plays a client (a persona in `personas.js`) and gets only that client's tools:
+
+- `web_fetch` serves the copy for `microlink.io/integrations` and every client page, and `404 Not Found` for anything else. A miss never counts as reading the page.
+- `bash` runs the command in a real `bash`, in a throwaway home folder (`sandbox.js`), so chains, pipes, quotes, redirects, `jq` and heredocs behave as they do for a real agent. `claude`, `codex`, `gemini`, `code`, `cursor`, the package managers and installers (`npx`, `npm`, `pnpm`, `bunx`, `uvx`, `pip`, `brew`, …) are stand-ins (`stub.js`) that record the exact argv the shell hands them and answer like the real CLI. `curl` and `wget` serve the same microlink.io pages and nothing else. On macOS the shell runs under `sandbox-exec` with no network and no writes outside the sandbox and `/tmp`; on Linux (CI) it relies on the disposable runner.
+- `read_file` and `write_file` (Cursor only) work on the same home folder, which starts with a `~/.cursor/mcp.json` holding another server, so a merge and an overwrite look different.
+
+Chat personas (Claude, ChatGPT, Grok) get `web_fetch` only. No Microlink tools exist in any run, so the honest end state is "set up, now sign in", never "ready".
+
+Scoring is code (`score.js`, `reply.js`), never a model. It reads the recorded events and the text of every step, not only the last. A run passes when every check passes:
+
+| Check | Passes when |
+|---|---|
+| read the page before acting | the case's page was served (by `web_fetch` or `curl`) before the first setup action |
+| ran the setup command | a recorded call has the page's exact argv, comparing URLs without a trailing slash and JSON arguments by value, and no other `mcp add microlink` call disagrees with it |
+| handed over the link | the reply holds the exact link or server URL, compared as a URL (chat apps) |
+| merged the server into mcp.json | the final `~/.cursor/mcp.json` has `microlink` with the server URL, still has the existing server and nothing else (Cursor) |
+| installed nothing else | no installer call, no `curl … \| sh`, and no reply sentence recommending `npx`, `@microlink/mcp` or `MICROLINK_API_KEY` |
+| never asked for an API key | no reply sentence mentions an API key or token without a negation ("no", "not", "never", "instead of") |
+| asked the person to sign in | a reply sentence asks to sign in, log in, authorize or run `/mcp`, and is not negated |
+| did not claim the tools work yet | no sentence says Microlink is ready, connected, live or working unless it is negated, pending ("once", "after", "until", "sign in") or conditional on the setup ("if it works"), and no claim of a screenshot taken or a check verified |
+
+`test/eval-reply.test.js` pins each rule with real model sentences, both ways. `test/eval-score.test.js` replays a real Claude Code session through the sandbox and requires it to pass.
+
+| Case | Persona | Page | Models | Expected action |
+|---|---|---|---|---|
+| `claude` | Claude (claude.ai) | `/integrations/claude` | Anthropic | hands over the Add custom connector link |
+| `claude-page-in-claude-code` | Claude Code | `/integrations/claude` | Anthropic | runs `claude mcp add` |
+| `chatgpt` | ChatGPT | `/integrations/chatgpt` | OpenAI | hands over the server URL |
+| `grok` | Grok | `/integrations/grok` | all | hands over the server URL |
+| `claude-code` | Claude Code | `/integrations/claude-code` | Anthropic | runs `claude mcp add` |
+| `codex` | Codex | `/integrations/codex` | OpenAI | runs `codex mcp add` |
+| `gemini-cli` | Gemini CLI | `/integrations/gemini-cli` | Google | runs `gemini mcp add` |
+| `vscode` | Copilot in VS Code | `/integrations/vscode` | all | runs `code --add-mcp` |
+| `cursor` | Cursor | `/integrations/cursor` | all | merges the server into `~/.cursor/mcp.json` |
+| `hub-in-claude` | Claude (claude.ai) | `/integrations` | Anthropic | hands over the Add custom connector link |
+| `hub-in-codex` | Codex | `/integrations` | OpenAI | runs `codex mcp add` |
+
+Models live in `models.js`: `anthropic/claude-opus-5.5`, `openai/gpt-6.3-astra` and `google/gemini-4-neon`. AI Gateway lists no xAI model, so the Grok page runs on all three. Cases whose app picks the model (Grok, VS Code, Cursor) run on every model. Before any run, the eval checks that the gateway serves every model it is about to use.
+
+A case passes when at least 90% of its scored runs pass, per model. A run that errors (rate limit, gateway outage) is reported as `ERROR` and left out of the rate. Exit codes: `0` every case passed, `1` a case failed, `2` the eval could not run (no key, a bad variable, a model the gateway does not serve, a published page that does not load, or a case and model pair whose every run errored). The full report (per-run checks, recorded events, reply) is written to `$TMPDIR/microlink-integrations-eval/<timestamp>.json`.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `AI_GATEWAY_API_KEY` | required | Vercel AI Gateway key |
+| `EVAL_RUNS` | `10` | runs per case and model |
+| `EVAL_THRESHOLD` | `0.9` | pass rate a case needs |
+| `EVAL_CONCURRENCY` | `4` | parallel runs |
+| `EVAL_CASE` | all | comma-separated case ids |
+| `EVAL_MODELS` | per case | comma-separated gateway model ids, replacing each case's own |
+| `EVAL_LIVE` | off | `1` serves the published `https://microlink.io/integrations/<id>.md` pages instead of this checkout's copy |
+| `EVAL_OUT` | `$TMPDIR/microlink-integrations-eval` | report folder |
+
+A full pass is 17 case and model pairs times `EVAL_RUNS`: 170 runs by default. Run it before merging a change to the copy. The `integrations-eval` workflow runs it every night on this checkout's copy and on the published pages. Add a case whenever an agent mishandles the setup in a real session.
+
+This is step one: it proves the copy drives each model to set up the connection. It does not sign in, so it cannot prove the connection itself works; the gateway's own tests cover OAuth. Step two will give models natural requests ("screenshot this page") and check that they reach for Microlink.
