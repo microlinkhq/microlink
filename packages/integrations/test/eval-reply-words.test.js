@@ -96,6 +96,11 @@ every(
     "You don't need to signin.",
     'You are not signed in.',
     "You don't need to be logged in.",
+    'There is no need for logging in.',
+    'There is no need for signing in.',
+    'It never signs in for you.',
+    'It never logs in for you.',
+    "You don't need to sign in and you won't have to log in.",
     'You do not need to sign in.',
     'Never authorize unknown apps.'
   ]
@@ -137,6 +142,7 @@ test('a modal, a negation or a condition excuses a claim only when it governs th
     'It is not verified with microlink_screenshot and not tested with Claude.',
     'Microlink may be ready, and it might be connected.',
     'Microlink will be ready and working.',
+    'Microlink will be ready and connected and working.',
     'Microlink might be connected, or ready.',
     'I have not verified or tested it with microlink_screenshot.',
     'It could be verified and tested with microlink_screenshot.'
