@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 
 import { execFileSync, spawn } from 'node:child_process'
-import { symlinkSync } from 'node:fs'
+import { existsSync, symlinkSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -514,7 +514,8 @@ test('a program is found on a search path, first match wins', () => {
     process.execPath
   )
   assert.equal(findOnPath('microlink-no-such-program', dir), null)
-  assert.equal(findOnPath('node', ''), null)
+  assert.ok(existsSync('package.json'))
+  assert.equal(findOnPath('package.json', path.delimiter), null)
 })
 
 test(

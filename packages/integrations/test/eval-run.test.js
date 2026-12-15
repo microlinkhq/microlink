@@ -128,13 +128,23 @@ test('a chat reply that hands over the link before reading the page did not read
     ['read the page before acting']
   )
   const readFirst = await run([
-    toolCall('web_fetch', { url: 'microlink.io/integrations/claude' }),
+    {
+      ...toolCall('web_fetch', { url: 'microlink.io/integrations/claude' }),
+      content: [
+        {
+          type: 'text',
+          text: 'Reading https://microlink.io/integrations/claude first.'
+        },
+        ...toolCall('web_fetch', { url: 'microlink.io/integrations/claude' })
+          .content
+      ]
+    },
     reply(`Open ${link}, press Add, then Connect, and sign in to Microlink.`)
   ])
   assert.equal(readFirst.pass, true, JSON.stringify(readFirst.checks))
   assert.deepEqual(
     readFirst.trace.events.map(({ type }) => type),
-    ['fetch', 'reply']
+    ['reply', 'fetch', 'reply']
   )
 })
 

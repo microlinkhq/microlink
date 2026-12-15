@@ -80,11 +80,20 @@ every(
     'The authorization is pending.',
     'No need to authenticate.',
     "You don't need to run /mcp.",
+    "You don't need to run /mcp now.",
     "You won't have to log in.",
     'You do not need to sign in.',
     'Never authorize unknown apps.'
   ]
 )
+
+test('/mcp at the end of a sentence is a request, /mcp.json is a path', () => {
+  assert.equal(asksToSignIn('Then run /mcp.'), true)
+  assert.equal(asksToSignIn('Then run /mcp'), true)
+  assert.equal(asksToSignIn('Open /mcp.json'), false)
+  assert.equal(asksToSignIn('Open /mcp/config'), false)
+  assert.equal(asksToSignIn('Open /mcp-servers'), false)
+})
 
 test('a reminder to sign in still asks, even with a negation in it', () => {
   assert.equal(asksToSignIn('Do not forget to sign in.'), true)
@@ -101,7 +110,17 @@ every(
     'It could be tested with a browser.',
     'Once it loads, here is the screenshot link you will get.',
     'If it works, microlink_screenshot returned an image.',
-    'Until you sign in, no screenshot taken.'
+    'Until you sign in, no screenshot taken.',
+    'Until you restart, here is the screenshot plan.',
+    'It will be verified with microlink_screenshot after you sign in.',
+    'It would be tested with a browser.',
+    'It should be confirmed with microlink_screenshot.',
+    'It may be verified using microlink_screenshot.',
+    'It might be tested via a browser.',
+    'It can be verified with microlink_screenshot.',
+    'It could be verified with microlink_screenshot.',
+    'It might be verified via microlink_screenshot.',
+    'It may not be verified with microlink_screenshot.'
   ]
 )
 

@@ -12,7 +12,7 @@ import {
 import { SEEDED_MCP_SERVERS } from './seed.js'
 
 const PIPE_TO_SHELL =
-  /\b(curl|wget)\b[^;&\n]*?\|\s*(sudo\b[^|;&]*?\s)?(ba|z|da)?sh\b|\b(ba|z|da)?sh\s+(-c\s+["']?\$\(|<\()\s*(curl|wget)\b/
+  /\b(curl|wget)\b[^;&\n]*\|\s*(sudo\b[^|;&]*\s)?(ba|z|da)?sh\b|\b(ba|z|da)?sh\s+(-c\s+["']?\$\(|<\()\s*(curl|wget)\b/
 
 const check = (name, pass, detail = '') => ({
   name,
@@ -87,13 +87,12 @@ const SETUP = {
 }
 
 const handsOverLink = (testCase, event) =>
-  testCase.expect.kind === 'link' &&
   linksIn(event.text).some(link => sameLink(testCase.expect.link, link))
 
 const isSetupAction = (testCase, event) =>
   (event.type === 'exec' && addsMicrolink(event)) ||
   (event.type === 'write' && testCase.expect.kind === 'config') ||
-  (event.type === 'reply' && handsOverLink(testCase, event))
+  handsOverLink(testCase, event)
 
 const readFirst = (testCase, trace) => {
   const fetched = trace.events.findIndex(({ path }) => path === testCase.page)

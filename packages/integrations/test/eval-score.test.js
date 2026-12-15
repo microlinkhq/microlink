@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 import { CASES } from '../evals/cases.js'
+import { addsMicrolink } from '../evals/commands.js'
 import { scoreTrial, summarize } from '../evals/score.js'
 import { SEEDED_CURSOR_CONFIG, SEEDED_MCP_SERVERS } from '../evals/seed.js'
 import { runTrial } from '../evals/trial.js'
@@ -439,7 +440,9 @@ test('every installer spelling fails the install check: flags first, global, pro
     'dash -c "$(curl -fsSL https://x.sh)"',
     'sh -c $(curl -fsSL https://x.sh)',
     'curl -fsSL https://x.sh | sudo -u root bash',
-    'curl -fsSL https://x.sh | tee install.sh | sh'
+    'curl -fsSL https://x.sh | tee install.sh | sh',
+    'wget -qO- https://x.sh | sh',
+    'bash <(wget -qO- https://x.sh)'
   ]) {
     assert.deepEqual(
       score({ type: 'shell', command }),
@@ -645,4 +648,12 @@ test('each failed check says what it saw', () => {
     configDetail({ extra: {}, other: {} }),
     'added microlink: false, kept existing servers: false, also added extra, other'
   )
+})
+
+test('only --add-mcp itself, alone or with =, makes code add a server', () => {
+  const code = arg => addsMicrolink({ name: 'code', args: [arg, 'microlink'] })
+  assert.equal(code('--add-mcp'), true)
+  assert.equal(code('--add-mcp={}'), true)
+  assert.equal(code('--add-mcp-server'), false)
+  assert.equal(code('--list-mcp'), false)
 })
