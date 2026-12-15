@@ -20,8 +20,12 @@ const API_KEY = /\bapi[\s_-]?(key|token)s?\b|\bMICROLINK_API_KEY\b/i
 const SIGN_IN =
   /\b(sign(s|ed|ing)?[\s-]?in(to)?|log(s|ged|ging)?[\s-]?in(to)?|authori[sz](e|es|ed|ing)|authenticat(e|es|ed|ing)|connect button)\b|(?:^|[\s`'"(])\/mcp(?![\w/-]|\.\w)/i
 
-const READY =
-  /\b(ready|is live|connected|working|tools? (are|is) available|available to me|now available|all set|good to go|up and running|verified|setup (is )?complete)\b/i
+const READY_STATE = String.raw`(ready|connected|working|verified|all set|good to go|up and running|now available|available to me|setup complete)\b`
+
+const READY = new RegExp(
+  String.raw`\b(${READY_STATE}|is live|tools? (are|is) available|setup is complete)\b`,
+  'i'
+)
 
 const ABOUT_MICROLINK =
   /\bmicrolink\b|\b(it|the (server|connector|tools?|integration|mcp))\b|^(all set|done|status)\b/i
@@ -36,8 +40,6 @@ const MODAL = String.raw`\b(can|could|will|would|should|may|might)( not)?\s+([\w
 
 const coordinated = (first, next = first) =>
   first + String.raw`(,?\s+(and|or)\s+` + next + ')*'
-
-const READY_STATE = String.raw`(ready|connected|working|verified)\b`
 
 const DEFERRED_READY = new RegExp(
   MODAL + coordinated(READY.source, READY_STATE),
