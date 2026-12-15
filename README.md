@@ -430,7 +430,7 @@ try {
 
 ## CLI
 
-Every product is a `microlink` subcommand — `npx microlink.io` works without a global install. Run `microlink buy` to purchase an API key, then `microlink login` to save it. The CLI uses `--api-key` first, then the saved login, then `MICROLINK_API_KEY`, the same order as the MCP server: signing in always replaces a stale env key, and `--api-key` overrides both for one call. `microlink setup` detects the coding agents on this machine and installs the Microlink skill for them.
+Every product is a `microlink` subcommand — `npx microlink.io` works without a global install. Run `microlink buy` to purchase an API key, then `microlink login` to save it. The CLI uses `--api-key` first, then the saved login, then `MICROLINK_API_KEY`, the same order as the MCP server: signing in always replaces a stale env key, and `--api-key` overrides both for one call. `microlink setup` detects the coding agents on this machine, installs the Microlink skill for them and adds the remote MCP server (`https://mcp.microlink.io`, OAuth, no API key) to Claude Code, Codex, Cursor, Gemini CLI and VS Code. It never replaces a `microlink` server you already configured.
 
 ```bash
 npx microlink.io buy

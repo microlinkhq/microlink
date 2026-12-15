@@ -57,6 +57,7 @@
     "@microlink/mql": "workspace:*",
     "debug": "~4.4.3",
     "debug-logfmt": "~1.4.15",
+    "jsonc-parser": "~3.3.1",
     "mri": "~1.2.0"
   },
   "devDependencies": {
