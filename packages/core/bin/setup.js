@@ -4,6 +4,7 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 const { green, gray, red } = require('./style')
+const mcp = require('./mcp')
 
 const SKILL_URL =
   'https://raw.githubusercontent.com/microlinkhq/skills/master/microlink/SKILL.md'
@@ -18,17 +19,33 @@ const AGENTS = [
     name: 'Claude Code',
     binary: 'claude',
     dir: ({ home, env }) => env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'),
-    skillsDir: dir => path.join(dir, 'skills')
+    skillsDir: dir => path.join(dir, 'skills'),
+    mcp: mcp.CLAUDE_CODE
   },
   {
     name: 'Codex',
     binary: 'codex',
-    dir: ({ home, env }) => env.CODEX_HOME || path.join(home, '.codex')
+    dir: ({ home, env }) => env.CODEX_HOME || path.join(home, '.codex'),
+    mcp: mcp.CODEX
   },
   {
     name: 'Cursor',
     binary: 'cursor',
-    dir: ({ home }) => path.join(home, '.cursor')
+    dir: ({ home }) => path.join(home, '.cursor'),
+    mcp: mcp.CURSOR
+  },
+  {
+    name: 'Gemini CLI',
+    binary: 'gemini',
+    dir: ({ home }) => path.join(home, '.gemini'),
+    skillsDir: dir => path.join(dir, 'skills'),
+    mcp: mcp.GEMINI_CLI
+  },
+  {
+    name: 'VS Code',
+    binary: 'code',
+    skill: false,
+    mcp: mcp.VSCODE
   },
   {
     name: 'OpenCode',
@@ -182,10 +199,18 @@ const linkSkill = (skillsDir, canonicalDir) => {
 }
 
 const detect = ({ home, env, find }) =>
-  AGENTS.filter(agent => {
-    const dir = agent.dir({ home, env })
-    return isDir(dir) || (agent.binary && find(agent.binary))
-  })
+  AGENTS.filter(
+    agent =>
+      (agent.dir && isDir(agent.dir({ home, env }))) ||
+      (agent.binary && find(agent.binary))
+  )
+
+const MCP_STATUS = {
+  added: 'MCP server added',
+  present: 'MCP server already added',
+  other: 'MCP server not changed',
+  manual: 'MCP server not added'
+}
 
 const fetchSkill = async fetchFn => {
   const res = await fetchFn(SKILL_URL, { signal: AbortSignal.timeout(10_000) })
@@ -201,7 +226,12 @@ const fetchSkill = async fetchFn => {
 
 const finish = stderr => {
   writeLine(stderr, '')
-  writeLine(stderr, gray('Prompt with ') + '/microlink' + gray(' to use it.'))
+  writeLine(
+    stderr,
+    gray('Sign in to Microlink where each agent asks, then prompt with ') +
+      '/microlink' +
+      gray('.')
+  )
 }
 
 const setup = async ({
@@ -209,8 +239,10 @@ const setup = async ({
   env = {},
   home = os.homedir(),
   fetch: fetchFn = fetch,
-  which: find = name => which(name, env)
+  which: find = name => which(name, env),
+  exec = mcp.exec
 } = {}) => {
+  const run = (file, args, options) => exec(file, args, { env, ...options })
   writeLine(stderr, '')
   writeLine(stderr, gray("Let's get you set up. It'll only take a moment"))
   writeLine(stderr, '')
@@ -229,6 +261,12 @@ const setup = async ({
         path.join(dir, 'SKILL.md')
       )}`
     )
+    writeLine(
+      stderr,
+      gray(
+        `To use the MCP server, add ${mcp.MCP_SERVER_URL} as a remote MCP server in your agent.`
+      )
+    )
     finish(stderr)
     return
   }
@@ -238,7 +276,19 @@ const setup = async ({
       if (agent.skillsDir) {
         linkSkill(agent.skillsDir(agent.dir({ home, env })), dir)
       }
+      const { state, note } = mcp.connectMcp(agent.mcp, {
+        home,
+        env,
+        find,
+        run
+      })
+      const parts = [
+        agent.skill === false ? null : 'skill installed',
+        MCP_STATUS[state]
+      ]
       writeLine(stderr, `${green('✓')} ${agent.name} ${gray('connected')}`)
+      writeLine(stderr, gray(`  ${parts.filter(Boolean).join(', ')}`))
+      if (note) writeLine(stderr, gray(`  Next: ${note}`))
     } catch (error) {
       issues.push(error.message)
       writeLine(stderr, red(`✗ ${agent.name}`))

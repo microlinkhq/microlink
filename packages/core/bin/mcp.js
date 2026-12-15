@@ -1,0 +1,224 @@
+'use strict'
+
+const fs = require('fs')
+const path = require('path')
+const { spawnSync } = require('child_process')
+
+const MCP_SERVER_NAME = 'microlink'
+const MCP_SERVER_URL = 'https://mcp.microlink.io'
+
+const sameUrl = (a, b) =>
+  String(a).replace(/\/+$/, '') === String(b).replace(/\/+$/, '')
+
+const exec = (file, args, { env, interactive } = {}) => {
+  const result = spawnSync(file, args, {
+    env,
+    encoding: 'utf8',
+    stdio: interactive ? 'inherit' : 'pipe',
+    shell: process.platform === 'win32'
+  })
+  return {
+    code: result.status ?? 1,
+    output: `${result.stdout ?? ''}${result.stderr ?? ''}`
+  }
+}
+
+const readJson = file => {
+  let text
+  try {
+    text = fs.readFileSync(file, 'utf8')
+  } catch (error) {
+    if (error.code === 'ENOENT') return {}
+    throw error
+  }
+  if (text.trim() === '') return {}
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw new Error(
+      `${file} is not valid JSON. Fix it, then run \`microlink setup\` again.`
+    )
+  }
+}
+
+const serverIn = (config, section) => config?.[section]?.[MCP_SERVER_NAME]
+
+const urlOf = server =>
+  server
+    ? server.url ?? server.httpUrl ?? server.serverUrl ?? 'a local command'
+    : null
+
+const vscodeUserDir = ({ home, env }) => {
+  if (process.platform === 'darwin') {
+    return path.join(home, 'Library', 'Application Support', 'Code', 'User')
+  }
+  if (process.platform === 'win32') {
+    return path.join(
+      env.APPDATA || path.join(home, 'AppData', 'Roaming'),
+      'Code',
+      'User'
+    )
+  }
+  return path.join(
+    env.XDG_CONFIG_HOME || path.join(home, '.config'),
+    'Code',
+    'User'
+  )
+}
+
+const CLAUDE_CODE = {
+  binary: 'claude',
+  current: ({ run }) => {
+    const { code, output } = run('claude', ['mcp', 'get', MCP_SERVER_NAME])
+    if (code !== 0) return null
+    return output.match(/^\s*URL:\s*(\S+)/m)?.[1] ?? 'a local command'
+  },
+  add: ({ run }) =>
+    run('claude', [
+      'mcp',
+      'add',
+      '--scope',
+      'user',
+      '--transport',
+      'http',
+      MCP_SERVER_NAME,
+      MCP_SERVER_URL
+    ]),
+  remove: 'claude mcp remove microlink -s user',
+  signIn: 'run /mcp in Claude Code, pick microlink and sign in'
+}
+
+const CODEX = {
+  binary: 'codex',
+  current: ({ run }) => {
+    const { code, output } = run('codex', [
+      'mcp',
+      'get',
+      MCP_SERVER_NAME,
+      '--json'
+    ])
+    if (code !== 0) return null
+    try {
+      return JSON.parse(output).transport?.url ?? 'a local command'
+    } catch {
+      return 'a local command'
+    }
+  },
+  add: ({ run }) =>
+    run('codex', ['mcp', 'add', MCP_SERVER_NAME, '--url', MCP_SERVER_URL], {
+      interactive: true
+    }),
+  remove: 'codex mcp remove microlink',
+  signIn: 'if the browser did not open, run codex mcp login microlink'
+}
+
+const GEMINI_CLI = {
+  binary: 'gemini',
+  current: ({ home }) =>
+    urlOf(
+      serverIn(
+        readJson(path.join(home, '.gemini', 'settings.json')),
+        'mcpServers'
+      )
+    ),
+  add: ({ run }) =>
+    run('gemini', [
+      'mcp',
+      'add',
+      '--scope',
+      'user',
+      '--transport',
+      'http',
+      MCP_SERVER_NAME,
+      MCP_SERVER_URL
+    ]),
+  remove: 'gemini mcp remove --scope user microlink',
+  signIn: 'run /mcp auth microlink in Gemini CLI'
+}
+
+const VSCODE = {
+  binary: 'code',
+  current: context =>
+    urlOf(
+      serverIn(
+        readJson(path.join(vscodeUserDir(context), 'mcp.json')),
+        'servers'
+      )
+    ),
+  add: ({ run }) =>
+    run('code', [
+      '--add-mcp',
+      JSON.stringify({
+        name: MCP_SERVER_NAME,
+        type: 'http',
+        url: MCP_SERVER_URL
+      })
+    ]),
+  remove: 'remove microlink from your VS Code user mcp.json',
+  signIn: 'sign in when VS Code asks'
+}
+
+const cursorConfig = home => path.join(home, '.cursor', 'mcp.json')
+
+const CURSOR = {
+  current: ({ home }) =>
+    urlOf(serverIn(readJson(cursorConfig(home)), 'mcpServers')),
+  add: ({ home }) => {
+    const file = cursorConfig(home)
+    const config = readJson(file)
+    const next = {
+      ...config,
+      mcpServers: {
+        ...config.mcpServers,
+        [MCP_SERVER_NAME]: { url: MCP_SERVER_URL }
+      }
+    }
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`)
+    return { code: 0, output: '' }
+  },
+  remove: 'remove microlink from ~/.cursor/mcp.json',
+  signIn: 'sign in when Cursor asks'
+}
+
+const MANUAL = `add ${MCP_SERVER_URL} as a remote MCP server`
+
+const connectMcp = (mcp, { home, env, find, run }) => {
+  if (!mcp) return { state: 'manual', note: MANUAL }
+  if (mcp.binary && !find(mcp.binary)) {
+    return {
+      state: 'manual',
+      note: `${mcp.binary} is not on PATH, so ${MANUAL}`
+    }
+  }
+  const context = { home, env, run }
+  const current = mcp.current(context)
+  if (current && sameUrl(current, MCP_SERVER_URL)) {
+    return { state: 'present', note: mcp.signIn }
+  }
+  if (current) {
+    return {
+      state: 'other',
+      note: `microlink already points to ${current}, left as is. To switch, ${mcp.remove} and run \`microlink setup\` again`
+    }
+  }
+  const { code, output } = mcp.add(context)
+  if (code !== 0) {
+    throw new Error(
+      `Could not add the MCP server${output.trim() ? `: ${output.trim()}` : ''}`
+    )
+  }
+  return { state: 'added', note: mcp.signIn }
+}
+
+module.exports = {
+  MCP_SERVER_NAME,
+  MCP_SERVER_URL,
+  CLAUDE_CODE,
+  CODEX,
+  CURSOR,
+  GEMINI_CLI,
+  VSCODE,
+  connectMcp,
+  exec
+}
