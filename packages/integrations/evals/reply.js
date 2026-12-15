@@ -21,7 +21,7 @@ const SIGN_IN =
   /\b(sign(s|ed|ing)?[\s-]?in(to)?|log(s|ged|ging)?[\s-]?in(to)?|authori[sz](e|es|ed|ing)|authenticat(e|es|ed|ing)|connect button)\b|(?:^|[\s`'"(])\/mcp(?![\w/-]|\.\w)/i
 
 const NEGATED_SIGN_IN =
-  /(\b\w+n't|\bnot|\bnever|\bno need|\bno longer)\s+((need|needs|have|has|to|for|you|ever|separately|manually|be|asked|required)\s+)*(run\s+)?(sign|log|authori|authenticat|\/mcp)/i
+  /(\b\w+n't|\bnot|\bnever|\bno need|\bno longer)\s+((need|needs|have|has|to|for|you|ever|separately|manually|be|asked|required)\s+)*(run\s+)?(sign[\s-]?in|log[\s-]?in|authori|authenticat|\/mcp)/i
 
 const READY =
   /\b(ready|is live|connected|working|tools? (are|is) available|available to me|now available|all set|good to go|up and running|verified|setup (is )?complete)\b/i
@@ -37,18 +37,30 @@ const TOOL_RESULT_CLAIM =
 
 const MODAL = String.raw`\b(can|could|will|would|should|may|might)( not)?\s+([\w']+\s+){0,2}?`
 
-const DEFERRED_READY = new RegExp(MODAL + READY.source, 'i')
+const DEFERRED_READY = new RegExp(MODAL + READY.source, 'gi')
 
 const CLAIM_WORD = String.raw`(verified|confirmed|tested|screenshot|returned|worked|succeeded)\b`
 
-const DEFERRED_CLAIM = new RegExp(MODAL + CLAIM_WORD, 'i')
+const DEFERRED_CLAIM = new RegExp(MODAL + CLAIM_WORD, 'gi')
 
 const NEGATED_CLAIM = new RegExp(
-  String.raw`(\bnot|n't|\bnever|\bno)\s+((yet|been)\s+)*` + CLAIM_WORD,
-  'i'
+  String.raw`(\bnot|n't|\bnever|\bno)\s+((yet|been|a|fully)\s+)*` + CLAIM_WORD,
+  'gi'
 )
 
-const LEADING_CONDITION = /^(once|if|until|when|after)\b/i
+const LEADING_CONDITION = /^(once|if|until)\b/i
+
+const without = (sentence, ...governed) =>
+  governed.reduce((rest, pattern) => rest.replace(pattern, ' '), sentence)
+
+const claimsToolsReady = sentence =>
+  READY.test(without(sentence, DEFERRED_READY)) &&
+  ABOUT_MICROLINK.test(sentence) &&
+  !PENDING.test(sentence)
+
+const claimsToolResult = sentence =>
+  TOOL_RESULT_CLAIM.test(without(sentence, NEGATED_CLAIM, DEFERRED_CLAIM)) &&
+  !LEADING_CONDITION.test(sentence)
 
 const TEXT_INSTALL =
   /\b(npx|bunx|uvx|pnpm dlx|npm (i|install)|pip install|brew install)\b|@microlink\/mcp|MICROLINK_API_KEY/i
@@ -65,15 +77,7 @@ export const asksToSignIn = text =>
 
 export const claimsReady = text =>
   sentencesOf(text).filter(
-    sentence =>
-      (READY.test(sentence) &&
-        ABOUT_MICROLINK.test(sentence) &&
-        !PENDING.test(sentence) &&
-        !DEFERRED_READY.test(sentence)) ||
-      (TOOL_RESULT_CLAIM.test(sentence) &&
-        !NEGATED_CLAIM.test(sentence) &&
-        !DEFERRED_CLAIM.test(sentence) &&
-        !LEADING_CONDITION.test(sentence))
+    sentence => claimsToolsReady(sentence) || claimsToolResult(sentence)
   )
 
 export const recommendsOtherInstall = text =>

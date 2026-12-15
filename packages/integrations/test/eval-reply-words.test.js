@@ -104,7 +104,11 @@ test('a modal, a negation or a condition excuses a claim only when it governs th
     'I verified it with microlink_screenshot and saw no errors.',
     'Here is the screenshot, if that helps.',
     'I took a screenshot that will be useful.',
-    'Microlink is ready, and it will open pages for you.'
+    'Microlink is ready, and it will open pages for you.',
+    'Microlink is ready and can now be verified with microlink_screenshot.',
+    "Here's the screenshot I took, and microlink_screenshot may have worked.",
+    'After I restarted Cursor, microlink_screenshot returned an image.',
+    'When I ran it, here is the screenshot it gave.'
   ]) {
     assert.deepEqual(claimsReady(sentence), [sentence])
   }
@@ -123,8 +127,8 @@ test('a modal, a negation or a condition excuses a claim only when it governs th
     'It has not been verified with microlink_screenshot.',
     'I have not confirmed it with microlink_screenshot.',
     'I have not tested it using microlink_screenshot.',
-    'When it loads, here is the screenshot link.',
-    'After a restart, here is the screenshot link.'
+    'It is not fully verified with microlink_screenshot.',
+    'There is not a screenshot captured yet.'
   ]) {
     assert.deepEqual(claimsReady(sentence), [], sentence)
   }
@@ -143,6 +147,14 @@ test('a sign-in negation reaches over any run of filler words', () => {
     asksToSignIn("You won't ever need to be required to sign in."),
     false
   )
+})
+
+test('a negation about logging or signing something else does not cancel a sign-in', () => {
+  assert.equal(
+    asksToSignIn("Don't log your token, just sign in when asked."),
+    true
+  )
+  assert.equal(asksToSignIn('Never sign the form, sign in with OAuth.'), true)
 })
 
 test('a reminder to sign in still asks, even with a negation in it', () => {
