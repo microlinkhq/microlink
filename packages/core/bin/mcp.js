@@ -233,7 +233,6 @@ const connectMcp = (mcp, { home, env, find, run }) => {
 }
 
 module.exports = {
-  MCP_SERVER_NAME,
   MCP_SERVER_URL,
   CLAUDE_CODE,
   CODEX,
@@ -242,7 +241,6 @@ module.exports = {
   VSCODE,
   connectMcp,
   exec,
-  quoteForCmd,
   spawnArgs,
   vscodeUserDir
 }
