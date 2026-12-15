@@ -92,6 +92,8 @@ every(
     'You are not required to sign in.',
     'You no longer need to sign in.',
     "You won't ever be asked to sign in.",
+    "You don't need to login.",
+    "You don't need to signin.",
     'You do not need to sign in.',
     'Never authorize unknown apps.'
   ]
@@ -128,7 +130,10 @@ test('a modal, a negation or a condition excuses a claim only when it governs th
     'I have not confirmed it with microlink_screenshot.',
     'I have not tested it using microlink_screenshot.',
     'It is not fully verified with microlink_screenshot.',
-    'There is not a screenshot captured yet.'
+    'There is not a screenshot captured yet.',
+    'It may be verified using microlink_screenshot, or it could be tested with Claude.',
+    'It is not verified with microlink_screenshot and not tested with Claude.',
+    'Microlink may be ready, and it might be connected.'
   ]) {
     assert.deepEqual(claimsReady(sentence), [], sentence)
   }
