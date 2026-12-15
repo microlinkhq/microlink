@@ -36,7 +36,7 @@ const metadataSchema = z
 // `brand()` answers null when the URL is not HTML.
 const brandSchema = z
   .object({
-    colorScheme: z.enum(['light', 'dark']),
+    colorScheme: z.enum(['light', 'dark']).optional(),
     logo: z.record(z.string(), z.unknown()).optional(),
     colors: z.record(z.string(), z.unknown()).optional(),
     typography: z.record(z.string(), z.unknown()).optional(),

@@ -163,10 +163,15 @@ const create = (ctx = {}) => {
   }
 
   const capability = (field, nested) => (url, options) => {
-    const { top, sub, got } = route(options, nested)
+    const {
+      top: { [field]: own, ...top },
+      sub,
+      got
+    } = route(options, nested)
+    const settings = isPlainObject(own) ? combine(own, sub) : sub
     return request(
       url,
-      { ...top, meta: false, [field]: isEmpty(sub) ? true : sub },
+      { ...top, meta: false, [field]: isEmpty(settings) ? true : settings },
       got,
       ({ data }) => data[field]
     )

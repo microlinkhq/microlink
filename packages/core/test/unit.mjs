@@ -427,6 +427,19 @@ test('brand merges client groups with the call groups', async t => {
   t.deepEqual(calls[0].mqlOpts.brand, { layout: false, components: false })
 })
 
+test('brand keeps groups passed as a nested brand object', async t => {
+  const { create, calls } = setup()
+  await create().brand(URL, { brand: { logo: false } })
+  await create({ brand: { logo: false } }).brand(URL)
+  await create({ brand: { logo: false } }).brand(URL, { layout: false })
+  await create().brand(URL, { brand: true })
+  const [call, client, merged, plain] = calls.map(({ mqlOpts }) => mqlOpts.brand)
+  t.deepEqual(call, { logo: false })
+  t.deepEqual(client, { logo: false })
+  t.deepEqual(merged, { logo: false, layout: false })
+  t.is(plain, true)
+})
+
 test('brand answers null when the page is not HTML', async t => {
   const mql = () => Promise.resolve({ status: 'success', data: { brand: null } })
   mql.getApiUrl = url => [url, {}]

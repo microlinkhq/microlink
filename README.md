@@ -175,7 +175,7 @@ console.log(colors.primary, typography.scale.h1)
 npx microlink.io brand https://stripe.com --colorScheme=dark --no-components
 ```
 
-`brand` also works next to the metadata, as `metadata(url, { brand: true })` or `microlink https://stripe.com --brand`, and `request(url, { brand: true, embed: 'brand.logo.icon.url' })` answers the icon file itself.
+`brand` also works next to the metadata, as `metadata(url, { brand: true })` or `microlink https://stripe.com --brand`, and `request(url, { brand: true, embed: 'brand.logo.icon.url' })` answers an HTTP response whose `body` is the icon file as an `ArrayBuffer`.
 
 ### embed(url, options)
 

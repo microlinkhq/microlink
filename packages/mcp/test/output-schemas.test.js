@@ -55,7 +55,7 @@ test('logo, video and audio validate a null asset', () => {
   }
 })
 
-test('brand validates a full design, one without some groups, and null', () => {
+test('brand validates a full design, one without some groups, a filtered one, and null', () => {
   const schema = dataSchema('microlink_brand')
   const full = {
     colorScheme: 'light',
@@ -82,13 +82,14 @@ test('brand validates a full design, one without some groups, and null', () => {
   for (const data of [
     full,
     { colorScheme: 'dark', colors: full.colors },
+    { colors: full.colors },
     null
   ]) {
     const result = schema.safeParse({ data })
     assert.ok(result.success, result.error?.message)
   }
   assert.equal(
-    schema.safeParse({ data: { colors: full.colors } }).success,
+    schema.safeParse({ data: { colorScheme: 'sepia' } }).success,
     false
   )
 })
