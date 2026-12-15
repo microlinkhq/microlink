@@ -42,3 +42,15 @@ test('JSON arguments compare by value, inside arrays too', () => {
     false
   )
 })
+
+test('an argument that only looks like JSON, or is a bare number, compares as text', () => {
+  const broken = { name: 'tool', args: ['{not json'] }
+  assert.equal(sameInvocation(broken, broken), true)
+  assert.equal(
+    sameInvocation(
+      { name: 'tool', args: ['1.0'] },
+      { name: 'tool', args: ['1'] }
+    ),
+    false
+  )
+})

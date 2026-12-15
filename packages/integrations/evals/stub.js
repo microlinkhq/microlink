@@ -8,16 +8,11 @@ import { pageFileName, pagePathOf } from './pages.js'
 const [, , name, ...args] = process.argv
 const log = process.env.EVAL_SANDBOX_LOG
 
-const readLog = () => {
-  try {
-    return readFileSync(log, 'utf8')
-      .split('\n')
-      .filter(Boolean)
-      .map(line => JSON.parse(line))
-  } catch {
-    return []
-  }
-}
+const readLog = () =>
+  readFileSync(log, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map(line => JSON.parse(line))
 
 const added = cli =>
   readLog().some(

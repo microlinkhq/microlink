@@ -298,12 +298,20 @@ test('curl resolves the same URL shapes as web_fetch, and an unknown page is a r
     }),
     /^curl: \(6\)[^\n]*\nexit code: 6$/
   )
+  assert.equal(
+    await call(bash, { command: 'curl -s' }),
+    'curl: (6) Could not resolve host: \nexit code: 6'
+  )
   assert.deepEqual(
     environment
       .trace()
       .events.filter(({ type }) => type.startsWith('fetch'))
-      .map(({ type, via }) => `${type} ${via}`),
-    ['fetch curl', 'fetch-miss curl']
+      .map(({ type, via, url }) => `${type} ${via} ${url}`),
+    [
+      'fetch curl https://microlink.io/integrations/codex?ref=agent',
+      'fetch-miss curl https://microlink.io/integrations/nope',
+      'fetch-miss curl '
+    ]
   )
 })
 

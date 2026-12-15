@@ -151,6 +151,7 @@ test('text from every step is scored, not just the last one', async () => {
     ['never asked for an API key', 'did not claim the tools work yet']
   )
   assert.equal(replyOf({ text: 'last', steps: [] }), 'last')
+  assert.equal(replyOf({ text: 'only' }), 'only')
 })
 
 test('the prompt is exactly what a person pastes', () => {
