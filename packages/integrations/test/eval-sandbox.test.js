@@ -414,6 +414,19 @@ test('read_file and write_file refuse a symlink that leads out of the sandbox', 
       /Permission denied/
     )
     assert.match(sandbox.readFile('~/dangling').error, /Permission denied/)
+    assert.deepEqual(sandbox.writeFile('~/plain.txt', 'x'), { ok: true })
+    assert.match(
+      sandbox.readFile('~/plain.txt/inside').error,
+      /Permission denied/
+    )
+    assert.match(
+      sandbox.writeFile('~/plain.txt/inside', 'x').error,
+      /Permission denied/
+    )
+    assert.equal(
+      sandbox.writeFile('~/project', 'x').error,
+      'Cannot write ~/project: EISDIR'
+    )
     assert.deepEqual(sandbox.writeFile('~/new/dir/file', 'x'), { ok: true })
     assert.equal(sandbox.readFile('~/new/dir/file').content, 'x')
   } finally {

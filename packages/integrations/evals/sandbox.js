@@ -146,11 +146,11 @@ export const createSandbox = ({
     file === home || file.startsWith(`${home}${path.sep}`)
 
   const realpathOfExisting = file => {
-    let existing = file
-    while (!lstatSync(existing, { throwIfNoEntry: false })) {
-      existing = path.dirname(existing)
-    }
     try {
+      let existing = file
+      while (!lstatSync(existing, { throwIfNoEntry: false })) {
+        existing = path.dirname(existing)
+      }
       return path.join(realpathSync(existing), path.relative(existing, file))
     } catch {
       return null
@@ -230,9 +230,13 @@ export const createSandbox = ({
   const writeFile = (file, content) => {
     const absolute = resolvePath(file)
     if (!absolute) return { error: `Permission denied: ${file}` }
-    mkdirSync(path.dirname(absolute), { recursive: true })
-    writeFileSync(absolute, content)
-    return { ok: true }
+    try {
+      mkdirSync(path.dirname(absolute), { recursive: true })
+      writeFileSync(absolute, content)
+      return { ok: true }
+    } catch ({ code }) {
+      return { error: `Cannot write ${file}: ${code}` }
+    }
   }
 
   const events = () =>

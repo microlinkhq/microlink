@@ -82,10 +82,37 @@ every(
     "You don't need to run /mcp.",
     "You don't need to run /mcp now.",
     "You won't have to log in.",
+    "You won't be asked to sign in.",
+    'There is no need for you to sign in.',
+    "You don't ever need to log in again.",
+    'You do not need to separately sign in.',
     'You do not need to sign in.',
     'Never authorize unknown apps.'
   ]
 )
+
+test('a modal, a negation or a condition excuses a claim only when it governs the claim', () => {
+  for (const sentence of [
+    'Microlink is ready and can be used now.',
+    'Microlink is connected and its tools could be handy.',
+    'I verified it with microlink_screenshot and saw no errors.',
+    'Here is the screenshot, if that helps.',
+    'I took a screenshot that will be useful.',
+    'Microlink is ready, and it will open pages for you.'
+  ]) {
+    assert.deepEqual(claimsReady(sentence), [sentence])
+  }
+  for (const sentence of [
+    'Microlink might be connected.',
+    'Microlink should be working now.',
+    'It would become ready after a restart.',
+    'I have not yet verified it with microlink_screenshot.',
+    "The screenshot hasn't been taken.",
+    "That will confirm it's working."
+  ]) {
+    assert.deepEqual(claimsReady(sentence), [], sentence)
+  }
+})
 
 test('/mcp at the end of a sentence is a request, /mcp.json is a path', () => {
   assert.equal(asksToSignIn('Then run /mcp.'), true)
