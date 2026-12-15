@@ -3,6 +3,7 @@
 const fs = require('fs')
 const path = require('path')
 const { spawnSync } = require('child_process')
+const jsonc = require('jsonc-parser')
 
 const MCP_SERVER_NAME = 'microlink'
 const MCP_SERVER_URL = 'https://mcp.microlink.io'
@@ -10,36 +11,56 @@ const MCP_SERVER_URL = 'https://mcp.microlink.io'
 const sameUrl = (a, b) =>
   String(a).replace(/\/+$/, '') === String(b).replace(/\/+$/, '')
 
+const quoteForCmd = arg =>
+  `"${arg.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`
+
+const spawnArgs = (args, platform = process.platform) =>
+  platform === 'win32'
+    ? { args: args.map(quoteForCmd), shell: true }
+    : { args, shell: false }
+
 const exec = (file, args, { env, interactive } = {}) => {
-  const result = spawnSync(file, args, {
+  const spawn = spawnArgs(args)
+  const result = spawnSync(file, spawn.args, {
     env,
     encoding: 'utf8',
     stdio: interactive ? 'inherit' : 'pipe',
-    shell: process.platform === 'win32'
+    shell: spawn.shell
   })
   return {
     code: result.status ?? 1,
-    output: `${result.stdout ?? ''}${result.stderr ?? ''}`
+    output: `${result.stdout ?? ''}${result.stderr ?? ''}${
+      result.error?.message ?? ''
+    }`
   }
 }
 
-const readJson = file => {
-  let text
+const readText = file => {
   try {
-    text = fs.readFileSync(file, 'utf8')
+    return fs.readFileSync(file, 'utf8')
   } catch (error) {
-    if (error.code === 'ENOENT') return {}
+    if (error.code === 'ENOENT') return ''
     throw error
   }
-  if (text.trim() === '') return {}
-  try {
-    return JSON.parse(text)
-  } catch {
-    throw new Error(
-      `${file} is not valid JSON. Fix it, then run \`microlink setup\` again.`
-    )
-  }
 }
+
+const isObject = value =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+
+const invalidConfig = file =>
+  new Error(
+    `${file} is not valid JSON. Fix it, then run \`microlink setup\` again.`
+  )
+
+const parseConfig = (file, text) => {
+  if (text.trim() === '') return {}
+  const errors = []
+  const config = jsonc.parse(text, errors, { allowTrailingComma: true })
+  if (errors.length > 0 || !isObject(config)) throw invalidConfig(file)
+  return config
+}
+
+const readConfig = file => parseConfig(file, readText(file))
 
 const serverIn = (config, section) => config?.[section]?.[MCP_SERVER_NAME]
 
@@ -48,11 +69,11 @@ const urlOf = server =>
     ? server.url ?? server.httpUrl ?? server.serverUrl ?? 'a local command'
     : null
 
-const vscodeUserDir = ({ home, env }) => {
-  if (process.platform === 'darwin') {
+const vscodeUserDir = ({ home, env, platform = process.platform }) => {
+  if (platform === 'darwin') {
     return path.join(home, 'Library', 'Application Support', 'Code', 'User')
   }
-  if (process.platform === 'win32') {
+  if (platform === 'win32') {
     return path.join(
       env.APPDATA || path.join(home, 'AppData', 'Roaming'),
       'Code',
@@ -84,7 +105,7 @@ const CLAUDE_CODE = {
       MCP_SERVER_NAME,
       MCP_SERVER_URL
     ]),
-  remove: 'claude mcp remove microlink -s user',
+  remove: 'claude mcp remove microlink',
   signIn: 'run /mcp in Claude Code, pick microlink and sign in'
 }
 
@@ -101,7 +122,7 @@ const CODEX = {
     try {
       return JSON.parse(output).transport?.url ?? 'a local command'
     } catch {
-      return 'a local command'
+      return 'a server setup cannot read'
     }
   },
   add: ({ run }) =>
@@ -117,7 +138,7 @@ const GEMINI_CLI = {
   current: ({ home }) =>
     urlOf(
       serverIn(
-        readJson(path.join(home, '.gemini', 'settings.json')),
+        readConfig(path.join(home, '.gemini', 'settings.json')),
         'mcpServers'
       )
     ),
@@ -141,7 +162,7 @@ const VSCODE = {
   current: context =>
     urlOf(
       serverIn(
-        readJson(path.join(vscodeUserDir(context), 'mcp.json')),
+        readConfig(path.join(vscodeUserDir(context), 'mcp.json')),
         'servers'
       )
     ),
@@ -162,19 +183,21 @@ const cursorConfig = home => path.join(home, '.cursor', 'mcp.json')
 
 const CURSOR = {
   current: ({ home }) =>
-    urlOf(serverIn(readJson(cursorConfig(home)), 'mcpServers')),
+    urlOf(serverIn(readConfig(cursorConfig(home)), 'mcpServers')),
   add: ({ home }) => {
     const file = cursorConfig(home)
-    const config = readJson(file)
-    const next = {
-      ...config,
-      mcpServers: {
-        ...config.mcpServers,
-        [MCP_SERVER_NAME]: { url: MCP_SERVER_URL }
-      }
-    }
+    const text = readText(file)
+    const servers = parseConfig(file, text).mcpServers
+    if (servers !== undefined && !isObject(servers)) throw invalidConfig(file)
+    const base = text.trim() === '' ? '{}\n' : text
+    const edits = jsonc.modify(
+      base,
+      ['mcpServers', MCP_SERVER_NAME],
+      { url: MCP_SERVER_URL },
+      { formattingOptions: { insertSpaces: true, tabSize: 2 } }
+    )
     fs.mkdirSync(path.dirname(file), { recursive: true })
-    fs.writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`)
+    fs.writeFileSync(file, jsonc.applyEdits(base, edits))
     return { code: 0, output: '' }
   },
   remove: 'remove microlink from ~/.cursor/mcp.json',
@@ -220,5 +243,8 @@ module.exports = {
   GEMINI_CLI,
   VSCODE,
   connectMcp,
-  exec
+  exec,
+  quoteForCmd,
+  spawnArgs,
+  vscodeUserDir
 }
