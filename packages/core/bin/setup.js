@@ -11,7 +11,7 @@ const SKILL_URL =
 const SKILL_NAME = 'microlink'
 const MARKER = '.managed-by-microlink'
 
-// Codex, Cursor, and Gemini CLI read ~/.agents/skills. Claude Code, OpenCode,
+// Codex, Cursor, Gemini CLI, and VS Code read ~/.agents/skills. Claude Code, OpenCode,
 // and Copilot keep their own skills directory, so those get a link — the same
 // split `hey setup` uses for Claude vs Codex. Gemini CLI does not resolve
 // symlinks, so a link in ~/.gemini/skills would load the skill twice.
@@ -44,7 +44,6 @@ const AGENTS = [
   {
     name: 'VS Code',
     binary: 'code',
-    skill: false,
     mcp: mcp.VSCODE
   },
   {
@@ -282,12 +281,8 @@ const setup = async ({
         find,
         run
       })
-      const parts = [
-        agent.skill === false ? null : 'skill installed',
-        MCP_STATUS[state]
-      ]
       writeLine(stderr, `${green('✓')} ${agent.name} ${gray('connected')}`)
-      writeLine(stderr, gray(`  ${parts.filter(Boolean).join(', ')}`))
+      writeLine(stderr, gray(`  skill installed, ${MCP_STATUS[state]}`))
       if (note) writeLine(stderr, gray(`  Next: ${note}`))
     } catch (error) {
       issues.push(error.message)

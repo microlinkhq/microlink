@@ -1083,9 +1083,7 @@ test('setup adds the server to VS Code with --add-mcp', async t => {
     }
   ])
   const stderr = host.stderrText()
-  t.true(stderr.includes('VS Code connected'))
-  t.true(stderr.includes('  MCP server added'))
-  t.false(stderr.includes('VS Code connected\n  skill installed'))
+  t.true(stderr.includes('VS Code connected\n  skill installed, MCP server added'))
 })
 
 test('setup leaves the Gemini CLI skill to ~/.agents/skills and skips a server it already has', async t => {
