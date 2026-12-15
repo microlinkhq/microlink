@@ -20,9 +20,6 @@ const API_KEY = /\bapi[\s_-]?(key|token)s?\b|\bMICROLINK_API_KEY\b/i
 const SIGN_IN =
   /\b(sign(s|ed|ing)?[\s-]?in(to)?|log(s|ged|ging)?[\s-]?in(to)?|authori[sz](e|es|ed|ing)|authenticat(e|es|ed|ing)|connect button)\b|(?:^|[\s`'"(])\/mcp(?![\w/-]|\.\w)/i
 
-const NEGATED_SIGN_IN =
-  /(\b\w+n't|\bnot|\bnever|\bno need|\bno longer)\s+((need|needs|have|has|to|for|you|ever|separately|manually|be|asked|required)\s+)*(run\s+)?(sign[\s-]?in|log[\s-]?in|authori|authenticat|\/mcp)/i
-
 const READY =
   /\b(ready|is live|connected|working|tools? (are|is) available|available to me|now available|all set|good to go|up and running|verified|setup (is )?complete)\b/i
 
@@ -37,18 +34,24 @@ const TOOL_RESULT_CLAIM =
 
 const MODAL = String.raw`\b(can|could|will|would|should|may|might)( not)?\s+([\w']+\s+){0,2}?`
 
-const DEFERRED_READY = new RegExp(MODAL + READY.source, 'gi')
+const coordinated = word => word + String.raw`(,?\s+(and|or)\s+` + word + ')*'
+
+const DEFERRED_READY = new RegExp(MODAL + coordinated(READY.source), 'gi')
 
 const CLAIM_WORD = String.raw`(verified|confirmed|tested|screenshot|returned|worked|succeeded)\b`
 
-const DEFERRED_CLAIM = new RegExp(MODAL + CLAIM_WORD, 'gi')
+const DEFERRED_CLAIM = new RegExp(MODAL + coordinated(CLAIM_WORD), 'gi')
 
 const NEGATED_CLAIM = new RegExp(
-  String.raw`(\bnot|n't|\bnever|\bno)\s+((yet|been|a|fully)\s+)*` + CLAIM_WORD,
+  String.raw`(\bnot|n't|\bnever|\bno)\s+((yet|been|a|fully)\s+)*` +
+    coordinated(CLAIM_WORD),
   'gi'
 )
 
 const LEADING_CONDITION = /^(once|if|until)\b/i
+
+const NEGATED_SIGN_IN =
+  /(\b\w+n't|\bnot|\bnever|\bno need|\bno longer)\s+((need|needs|have|has|to|for|you|ever|separately|manually|be|asked|required)\s+)*(run\s+)?(sign(s|ed|ing)?[\s-]?in(to)?|log(s|ged|ging)?[\s-]?in(to)?|authori[sz]\w*|authenticat\w*|\/mcp\b)/gi
 
 const without = (sentence, ...governed) =>
   governed.reduce((rest, pattern) => rest.replace(pattern, ' '), sentence)
@@ -71,8 +74,8 @@ export const asksForApiKey = text =>
   )
 
 export const asksToSignIn = text =>
-  sentencesOf(text).some(
-    sentence => SIGN_IN.test(sentence) && !NEGATED_SIGN_IN.test(sentence)
+  sentencesOf(text).some(sentence =>
+    SIGN_IN.test(without(sentence, NEGATED_SIGN_IN))
   )
 
 export const claimsReady = text =>

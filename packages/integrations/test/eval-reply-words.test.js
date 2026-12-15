@@ -94,6 +94,8 @@ every(
     "You won't ever be asked to sign in.",
     "You don't need to login.",
     "You don't need to signin.",
+    'You are not signed in.',
+    "You don't need to be logged in.",
     'You do not need to sign in.',
     'Never authorize unknown apps.'
   ]
@@ -133,7 +135,11 @@ test('a modal, a negation or a condition excuses a claim only when it governs th
     'There is not a screenshot captured yet.',
     'It may be verified using microlink_screenshot, or it could be tested with Claude.',
     'It is not verified with microlink_screenshot and not tested with Claude.',
-    'Microlink may be ready, and it might be connected.'
+    'Microlink may be ready, and it might be connected.',
+    'Microlink will be ready and working.',
+    'Microlink might be connected, or ready.',
+    'I have not verified or tested it with microlink_screenshot.',
+    'It could be verified and tested with microlink_screenshot.'
   ]) {
     assert.deepEqual(claimsReady(sentence), [], sentence)
   }
@@ -160,6 +166,10 @@ test('a negation about logging or signing something else does not cancel a sign-
     true
   )
   assert.equal(asksToSignIn('Never sign the form, sign in with OAuth.'), true)
+})
+
+test('a negated sign-in status beside a request still asks', () => {
+  assert.equal(asksToSignIn('You are not signed in yet, so sign in now.'), true)
 })
 
 test('a reminder to sign in still asks, even with a negation in it', () => {
