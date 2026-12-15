@@ -839,6 +839,8 @@ const READING_REFINED_SCHEMAS = new Map([
   ]
 ])
 
+const READING_SCHEMAS = new WeakMap()
+
 /**
  * The input schema the remote server exposes: no per-call `apiKey`, and
  * nothing that acts on the page instead of reading it (clicking, scrolling,
@@ -851,8 +853,6 @@ export function readingInputSchema (schema) {
   }
   return READING_SCHEMAS.get(schema)
 }
-
-const READING_SCHEMAS = new WeakMap()
 
 function toReadingInputSchema (schema) {
   const refined = READING_REFINED_SCHEMAS.get(schema)

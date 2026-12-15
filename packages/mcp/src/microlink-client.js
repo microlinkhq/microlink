@@ -80,7 +80,6 @@ const ERROR_GUIDANCE = {
   EINTEGRATION: {
     reason: 'upgrade_required',
     capability: 'integration',
-    remoteCapability: 'integration',
     hint: {
       local: context =>
         `This capability requires a PRO plan. Get an API key at ${UPGRADE_URL}, ${localRecovery(
@@ -291,12 +290,12 @@ function toErrorPayload (error, context = {}) {
 
   const guidance = isMql && ERROR_GUIDANCE[error.code]
   if (guidance) {
-    const capability = remote ? guidance.remoteCapability : guidance.capability
-    payload.reason = remote
-      ? guidance.remoteReason ?? (capability ? 'not_in_plan' : guidance.reason)
-      : guidance.reason
+    const remoteReason = remote && guidance.remoteReason
+    const capability = remoteReason ? undefined : guidance.capability
+    payload.reason =
+      remoteReason || (remote && capability ? 'not_in_plan' : guidance.reason)
     payload.hint = toHint(guidance, context)
-    if (guidance.capability && !capability) delete payload.more
+    if (remoteReason) delete payload.more
     if (capability) {
       payload.capability = capability
       if (remote) payload.pricing = PRICING_URL
