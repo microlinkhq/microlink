@@ -1435,6 +1435,62 @@ test('setup follows GEMINI_CLI_HOME for the settings and the skill', async t => 
   t.true(existsSync(path.join(geminiHome, '.agents', 'skills', 'microlink', 'SKILL.md')))
 })
 
+test('setup keeps an existing entry whose URL is empty in every config it reads', async t => {
+  const entry = { url: '', headers: { 'X-Custom': 'keep' } }
+  const cases = [
+    { binaries: [], file: home => path.join(home, '.cursor', 'mcp.json'), section: 'mcpServers' },
+    { binaries: ['gemini'], file: home => path.join(home, '.gemini', 'settings.json'), section: 'mcpServers' },
+    { binaries: ['code'], file: home => path.join(mcp.vscodeUserDir({ home, env: {} }), 'mcp.json'), section: 'servers' }
+  ]
+  for (const { binaries, file, section } of cases) {
+    const home = freshHome()
+    writeServer(file(home), section, entry)
+    const before = readFileSync(file(home), 'utf8')
+    const { host, calls } = agentHost(home, { binaries })
+    t.is(await run(['setup'], host), 0, file(home))
+    t.is(calls.length, 0, file(home))
+    t.is(readFileSync(file(home), 'utf8'), before, file(home))
+    t.true(host.stderrText().includes('microlink already points to an entry without a URL, left as is'), file(home))
+  }
+})
+
+test('setup keeps a Codex entry whose URL is empty', async t => {
+  const { host, calls } = agentHost(freshHome(), {
+    binaries: ['codex'],
+    respond: () => ({ code: 0, stdout: JSON.stringify({ transport: { type: 'streamable_http', url: '' } }) })
+  })
+  t.is(await run(['setup'], host), 0)
+  t.is(calls.length, 1)
+  t.true(host.stderrText().includes('microlink already points to an entry without a URL, left as is'))
+})
+
+test('setup does not read the line after an empty Claude Code URL', async t => {
+  const { host } = agentHost(freshHome(), {
+    binaries: ['claude'],
+    respond: () => ({ code: 0, stdout: 'microlink:\n  Type: http\n  URL: \n\nTo remove this server, run: claude mcp remove microlink -s user\n' })
+  })
+  t.is(await run(['setup'], host), 0)
+  t.true(host.stderrText().includes('microlink already points to a local command, left as is'))
+})
+
+test('setup passes Claude Code an absolute CLAUDE_CONFIG_DIR, since the lookup runs elsewhere', async t => {
+  const envs = []
+  let added = false
+  const configDir = path.relative(process.cwd(), path.join(freshHome(), 'claude-home'))
+  const host = setupHost(freshHome(), {
+    env: { PATH: '', CLAUDE_CONFIG_DIR: configDir },
+    which: name => (name === 'claude' ? '/usr/local/bin/claude' : ''),
+    exec: (file, args, options) => {
+      envs.push(options.env.CLAUDE_CONFIG_DIR)
+      if (args[1] === 'add') added = true
+      return args[1] === 'get' && !added ? { code: 1, stdout: '' } : added ? claudeGet(MCP_URL) : { code: 0, stdout: '' }
+    }
+  })
+  t.is(await run(['setup'], host), 0)
+  t.false(path.isAbsolute(configDir))
+  t.deepEqual(envs, Array(3).fill(path.resolve(configDir)))
+})
+
 test('setup reports a config path it cannot read', async t => {
   const home = freshHome()
   mkdirSync(path.join(home, '.gemini', 'settings.json'), { recursive: true })

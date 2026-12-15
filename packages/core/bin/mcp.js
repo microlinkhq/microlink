@@ -64,9 +64,14 @@ const parseConfig = (file, text) => {
 
 const readConfig = file => parseConfig(file, readText(file))
 
+const describeServer = server =>
+  server.url ||
+  server.httpUrl ||
+  (server.command ? 'a local command' : 'an entry without a URL')
+
 const configuredUrl = (config, section) => {
   const server = config[section]?.[MCP_SERVER_NAME]
-  return server ? server.url ?? server.httpUrl ?? 'a local command' : null
+  return server ? describeServer(server) : null
 }
 
 const isDir = file => {
@@ -131,27 +136,37 @@ const inEmptyDir = fn => {
 
 const geminiHome = ({ home, env }) => env.GEMINI_CLI_HOME || home
 
+const claudeEnv = env =>
+  env.CLAUDE_CONFIG_DIR
+    ? { ...env, CLAUDE_CONFIG_DIR: path.resolve(env.CLAUDE_CONFIG_DIR) }
+    : env
+
 const CLAUDE_CODE = {
   binary: 'claude',
-  current: ({ run }) =>
+  current: ({ run, env }) =>
     inEmptyDir(cwd => {
       const { code, stdout } = run('claude', ['mcp', 'get', MCP_SERVER_NAME], {
-        cwd
+        cwd,
+        env: claudeEnv(env)
       })
       if (code !== 0) return null
-      return stdout.match(/^\s*URL:\s*(\S+)/m)?.[1] ?? 'a local command'
+      return stdout.match(/^\s*URL:[ \t]*(\S+)/m)?.[1] ?? 'a local command'
     }),
-  add: ({ run }) =>
-    run('claude', [
-      'mcp',
-      'add',
-      '--scope',
-      'user',
-      '--transport',
-      'http',
-      MCP_SERVER_NAME,
-      MCP_SERVER_URL
-    ]),
+  add: ({ run, env }) =>
+    run(
+      'claude',
+      [
+        'mcp',
+        'add',
+        '--scope',
+        'user',
+        '--transport',
+        'http',
+        MCP_SERVER_NAME,
+        MCP_SERVER_URL
+      ],
+      { env: claudeEnv(env) }
+    ),
   remove: 'claude mcp remove microlink -s user',
   signIn: 'run /mcp in Claude Code, pick microlink and sign in'
 }
@@ -167,7 +182,7 @@ const CODEX = {
     ])
     if (code !== 0) return null
     try {
-      return JSON.parse(stdout).transport?.url ?? 'a local command'
+      return describeServer(JSON.parse(stdout).transport ?? {})
     } catch {
       return 'a server setup cannot read'
     }
