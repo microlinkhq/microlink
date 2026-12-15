@@ -789,7 +789,7 @@ export function withExplicitApiKey (schema) {
   })
 }
 
-const PAGE_INTERACTION_OPTIONS = [
+const REMOTE_OMITTED_OPTIONS = [
   'apiKey',
   'click',
   'function',
@@ -833,7 +833,7 @@ const READING_REFINED_SCHEMAS = new Map([
     markdownInputSchema,
     refuseTocWithChunk(
       markdownShapeSchema.omit(
-        omitPresent(markdownShapeSchema, PAGE_INTERACTION_OPTIONS)
+        omitPresent(markdownShapeSchema, REMOTE_OMITTED_OPTIONS)
       )
     )
   ]
@@ -857,7 +857,7 @@ const READING_SCHEMAS = new WeakMap()
 function toReadingInputSchema (schema) {
   const refined = READING_REFINED_SCHEMAS.get(schema)
   if (refined) return refined
-  const omitted = omitPresent(schema, PAGE_INTERACTION_OPTIONS)
+  const omitted = omitPresent(schema, REMOTE_OMITTED_OPTIONS)
   const reading =
     Object.keys(omitted).length > 0 ? schema.omit(omitted) : schema
   return 'data' in reading.shape
