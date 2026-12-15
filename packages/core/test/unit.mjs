@@ -440,6 +440,29 @@ test('brand keeps groups passed as a nested brand object', async t => {
   t.is(plain, true)
 })
 
+test('brand call settings win over client settings in every form', async t => {
+  const { create, calls } = setup()
+  await create({ logo: true }).brand(URL, { brand: { logo: false } })
+  await create({ brand: { logo: false } }).brand(URL, { brand: { layout: false } })
+  await create({ brand: { logo: false } }).brand(URL, { brand: undefined })
+  await create({ 'brand.logo': true }).brand(URL, { 'brand.logo': false })
+  t.deepEqual(
+    calls.map(({ mqlOpts }) => mqlOpts.brand),
+    [{ logo: false }, { logo: false, layout: false }, { logo: false }, { logo: false }]
+  )
+  t.false('brand.logo' in calls[3].mqlOpts)
+})
+
+test('a nested or dotted brand key never writes to a prototype', async t => {
+  for (const segment of ['__proto__', 'constructor', 'prototype']) {
+    const { create, calls } = setup()
+    await create().brand(URL, { [`brand.${segment}.polluted`]: true })
+    await create().brand(URL, { brand: JSON.parse(`{"${segment}": {"polluted": true}}`) })
+    t.is({}.polluted, undefined, segment)
+    t.deepEqual(calls.map(({ mqlOpts }) => mqlOpts.brand), [true, true], segment)
+  }
+})
+
 test('brand answers null when the page is not HTML', async t => {
   const mql = () => Promise.resolve({ status: 'success', data: { brand: null } })
   mql.getApiUrl = url => [url, {}]

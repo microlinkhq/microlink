@@ -112,13 +112,24 @@ const create = (ctx = {}) => {
    * and `top` (top-level query params, 2nd arg). Client context is
    * merged first so per-call options can override it.
    */
-  const route = (opts, nested = []) => {
+  const route = (opts, nested = [], field) => {
     const top = {}
     let sub = {}
     let got
+    const nestUnder = (path, value) => {
+      if (!path.some(segment => UNSAFE_KEYS.has(segment))) {
+        sub = combine(sub, nestPath(path, value))
+      }
+    }
     for (const source of [ctx, opts]) {
       for (const [key, value] of Object.entries(source ?? {})) {
-        const path = key.split('.')
+        const [head, ...rest] = key.split('.')
+        const path = [head, ...rest]
+        if (head === field) {
+          if (rest.length > 0) nestUnder(rest, value)
+          else if (isPlainObject(value)) sub = combine(sub, value)
+          continue
+        }
         const isMarkdownDefault =
           source === ctx &&
           !nested.includes(path[0]) &&
@@ -128,8 +139,8 @@ const create = (ctx = {}) => {
           got = { ...got, [key]: value }
         } else if (!nested.includes(path[0])) {
           top[key] = value
-        } else if (!path.some(segment => UNSAFE_KEYS.has(segment))) {
-          sub = combine(sub, nestPath(path, value))
+        } else {
+          nestUnder(path, value)
         }
       }
     }
@@ -163,15 +174,10 @@ const create = (ctx = {}) => {
   }
 
   const capability = (field, nested) => (url, options) => {
-    const {
-      top: { [field]: own, ...top },
-      sub,
-      got
-    } = route(options, nested)
-    const settings = isPlainObject(own) ? combine(own, sub) : sub
+    const { top, sub, got } = route(options, nested, field)
     return request(
       url,
-      { ...top, meta: false, [field]: isEmpty(settings) ? true : settings },
+      { ...top, meta: false, [field]: isEmpty(sub) ? true : sub },
       got,
       ({ data }) => data[field]
     )
