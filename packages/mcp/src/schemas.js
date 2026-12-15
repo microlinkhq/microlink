@@ -341,7 +341,9 @@ const browserSchema = {
     .optional()
     .describe(`Custom name for the generated asset. ${PRO}`),
   filter: z.string().min(1).optional(),
-  force: booleanSchema.optional().describe('Bypass cache.'),
+  force: booleanSchema
+    .optional()
+    .describe('Skip the cache and fetch the page again.'),
   headers: objectLikeSchema(
     z.record(z.string(), z.union([z.string(), z.number(), booleanSchema]))
   )
@@ -542,7 +544,7 @@ const markdownShapeSchema = contentSchema
       ])
       .optional()
       .describe(
-        'CSS selector(s), up to 50, of elements to remove before conversion (cookie banners, nav, footer).'
+        'CSS selector(s), up to 50, of elements to remove before conversion (consent banners, nav, footer).'
       ),
     toc: booleanSchema
       .optional()
@@ -794,4 +796,77 @@ export function withExplicitApiKey (schema) {
   return schema.omit({ apiKey: true }).extend({
     apiKey: optionalApiKey(next)
   })
+}
+
+const PAGE_INTERACTION_OPTIONS = [
+  'apiKey',
+  'click',
+  'function',
+  'headers',
+  'modules',
+  'proxy',
+  'scripts',
+  'scroll'
+]
+
+const readingRuleShape = {
+  selector: selectorSchema.optional(),
+  selectorAll: selectorSchema.optional(),
+  attr: z.string().min(1).optional(),
+  type: z.string().min(1).optional()
+}
+
+const readingRuleSchema = rule => z.union([rule, z.array(rule).min(1)])
+
+const nestedReadingRuleSchema = readingRuleSchema(
+  objectLikeSchema(z.object(readingRuleShape).strict())
+)
+
+const topLevelReadingRuleSchema = readingRuleSchema(
+  objectLikeSchema(
+    z
+      .object({
+        ...readingRuleShape,
+        data: z.record(z.string(), nestedReadingRuleSchema).optional()
+      })
+      .strict()
+  )
+)
+
+const readingDataSchema = objectLikeSchema(
+  z.record(z.string(), topLevelReadingRuleSchema)
+)
+  .optional()
+  .describe('Custom MQL data rules (selector, selectorAll, attr, type).')
+
+const omitPresent = (schema, names) =>
+  Object.fromEntries(
+    names.filter(name => name in schema.shape).map(name => [name, true])
+  )
+
+const READING_REFINED_SCHEMAS = new Map([
+  [
+    markdownInputSchema,
+    refuseTocWithChunk(
+      markdownShapeSchema.omit(
+        omitPresent(markdownShapeSchema, PAGE_INTERACTION_OPTIONS)
+      )
+    )
+  ]
+])
+
+/**
+ * The input schema the remote server exposes: no per-call `apiKey`, and
+ * nothing that acts on the page instead of reading it (clicking, scrolling,
+ * custom code, request headers, proxies) or runs code in `data` rules.
+ */
+export function readingInputSchema (schema) {
+  const refined = READING_REFINED_SCHEMAS.get(schema)
+  if (refined) return refined
+  const omitted = omitPresent(schema, PAGE_INTERACTION_OPTIONS)
+  const reading =
+    Object.keys(omitted).length > 0 ? schema.omit(omitted) : schema
+  return 'data' in reading.shape
+    ? reading.extend({ data: readingDataSchema })
+    : reading
 }

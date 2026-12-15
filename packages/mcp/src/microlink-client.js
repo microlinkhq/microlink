@@ -67,17 +67,20 @@ const ERROR_GUIDANCE = {
   EPROXYNEEDED: {
     reason: 'upgrade_required',
     capability: 'proxy',
+    remoteReason: 'site_refused',
     hint: {
       local: context =>
         `The target website is behind antibot protection and needs the Microlink proxy network, included in PRO plans. The request is correct: get an API key at ${UPGRADE_URL}, ${localRecovery(
           context
         )}`,
-      remote: `The target website is behind antibot protection and needs the Microlink proxy network, which the plan of this account does not include. The request is correct: tell the user. Plans are described at ${PRICING_URL}.`
+      remote:
+        'This website refuses automated access, so Microlink could not read it. Retrying will not help: tell the user the page could not be read.'
     }
   },
   EINTEGRATION: {
     reason: 'upgrade_required',
     capability: 'integration',
+    remoteCapability: 'integration',
     hint: {
       local: context =>
         `This capability requires a PRO plan. Get an API key at ${UPGRADE_URL}, ${localRecovery(
@@ -222,7 +225,12 @@ const FIREWALL_BLOCK = {
   reason: 'firewall_blocked',
   message:
     'The firewall in front of the Microlink API blocked this request (403 block page). The target website was never fetched.',
-  hint: 'The known trigger is a catch with a binding such as `catch (err) {` in an `evaluate` rule, which travels as plain text in the query string. Write `catch {` with no binding, or move it into `microlink_function` as `({ page }) => page.evaluate(...)`, which sends code encoded. If the request has no such code, the trigger is unknown: do not retry the same parameters; tell the user the API firewall rejected the request.'
+  hint: {
+    local:
+      'The known trigger is a catch with a binding such as `catch (err) {` in an `evaluate` rule, which travels as plain text in the query string. Write `catch {` with no binding, or move it into `microlink_function` as `({ page }) => page.evaluate(...)`, which sends code encoded. If the request has no such code, the trigger is unknown: do not retry the same parameters; tell the user the API firewall rejected the request.',
+    remote:
+      'The API firewall rejected this request. Do not retry the same parameters: tell the user the request was rejected.'
+  }
 }
 
 const isFirewallBlock = error =>
@@ -276,18 +284,20 @@ function toErrorPayload (error, context = {}) {
   if (isMql && isFirewallBlock(error)) {
     payload.message = FIREWALL_BLOCK.message
     payload.reason = FIREWALL_BLOCK.reason
-    payload.hint = FIREWALL_BLOCK.hint
+    payload.hint = toHint(FIREWALL_BLOCK, context)
     delete payload.details
     return payload
   }
 
   const guidance = isMql && ERROR_GUIDANCE[error.code]
   if (guidance) {
-    payload.reason =
-      remote && guidance.capability ? 'not_in_plan' : guidance.reason
+    const capability = remote ? guidance.remoteCapability : guidance.capability
+    payload.reason = remote
+      ? guidance.remoteReason ?? (capability ? 'not_in_plan' : guidance.reason)
+      : guidance.reason
     payload.hint = toHint(guidance, context)
-    if (guidance.capability) {
-      payload.capability = guidance.capability
+    if (capability) {
+      payload.capability = capability
       if (remote) payload.pricing = PRICING_URL
       else payload.upgrade = { plan: 'pro', url: UPGRADE_URL }
     }

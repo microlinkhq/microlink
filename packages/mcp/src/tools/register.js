@@ -8,7 +8,11 @@ import { page as docsPage, products as docsProducts } from 'microlink.io/docs'
 import { z } from 'zod'
 
 import { outputSchemas } from '../output-schemas.js'
-import { withExplicitApiKey, withoutApiKey } from '../schemas.js'
+import {
+  readingInputSchema,
+  withExplicitApiKey,
+  withoutApiKey
+} from '../schemas.js'
 import { withUsageHeaders } from '../usage.js'
 
 function getHeaderValueCaseInsensitive (headers, headerName) {
@@ -158,11 +162,14 @@ export function register (
   const key = name.replace(/^microlink_/, '')
   const outputSchema = TOOL_OUTPUT_SCHEMAS[key]
   const title = TITLES[key]
-  const schema = !apiKeyArgument
-    ? withoutApiKey(inputSchema)
-    : headerApiKey
-      ? inputSchema
-      : withExplicitApiKey(inputSchema)
+  const schema =
+    hints === 'remote'
+      ? readingInputSchema(inputSchema)
+      : !apiKeyArgument
+          ? withoutApiKey(inputSchema)
+          : headerApiKey
+            ? inputSchema
+            : withExplicitApiKey(inputSchema)
 
   server.registerTool(
     name,

@@ -12,6 +12,7 @@ import { asErrorResult, MicrolinkError } from '../src/microlink-client.js'
 import { configFile, writeSavedApiKey } from './saved-config.js'
 
 const REMOTE_EXCLUDED_TOOLS = [
+  'microlink_function',
   'microlink_login',
   'microlink_create_checkout_session',
   'microlink_get_checkout_session'
@@ -27,6 +28,19 @@ const REMOTE_OPTIONS = {
 const LOCAL_ONLY_REFERENCES = /microlink_login|apiKey|checkout/i
 
 const PRICING_URL = 'https://microlink.io/pricing'
+
+const SITE_DEFENCE_BYPASS =
+  /proxy|proxies|residential|antibot|anti-bot|captcha|cloudflare|bypass|evade|stealth|cookie|evaluate|microlink_function/i
+
+const PAGE_INTERACTION_OPTIONS = [
+  'click',
+  'function',
+  'headers',
+  'modules',
+  'proxy',
+  'scripts',
+  'scroll'
+]
 
 const UPGRADE_PROMPTS = /upgrade|#pricing|dashboard\.microlink\.io\/plans/i
 
@@ -197,7 +211,14 @@ test('fetch sends every API request of every API tool, search included', async t
       ? { status: 'success', data: { results: [] } }
       : { status: 'success', data: {} }
   )
-  const client = await connect(t, { ...REMOTE_OPTIONS, fetch, agent: 'cursor' })
+  const client = await connect(t, {
+    ...REMOTE_OPTIONS,
+    exclude: REMOTE_EXCLUDED_TOOLS.filter(
+      name => name !== 'microlink_function'
+    ),
+    fetch,
+    agent: 'cursor'
+  })
 
   for (const [tool, args] of Object.entries(API_TOOL_ARGUMENTS)) {
     const before = requests.length
@@ -325,7 +346,7 @@ test('headerApiKey: false keeps the MCP Authorization token away from the API', 
   assert.equal(new URL(request.url).origin, 'https://api.microlink.io')
 })
 
-test('apiKeyArgument: false drops credential names from the headers argument', async t => {
+test('remote tools refuse a headers argument, so no cookie or credential reaches the target site', async t => {
   forbidGlobalFetch(t)
   const { requests, fetch } = recordingFetch()
   const client = await connect(t, { ...REMOTE_OPTIONS, fetch })
@@ -334,23 +355,12 @@ test('apiKeyArgument: false drops credential names from the headers argument', a
     name: 'microlink_metadata',
     arguments: {
       url: 'https://example.com',
-      headers: {
-        'X-Api-Key': 'smuggled',
-        Authorization: 'Bearer smuggled',
-        'x-api-header-authorization': 'Bearer target-site'
-      }
+      headers: { Cookie: 'session=1', Authorization: 'Bearer smuggled' }
     }
   })
 
-  assert.equal(result.isError, false)
-  const [request] = requests
-  assert.equal(request.headers.get('x-api-key'), null)
-  assert.equal(request.headers.get('authorization'), null)
-  assert.ok(!allHeaderValues(request).includes('smuggled'))
-  assert.equal(
-    request.headers.get('x-api-header-authorization'),
-    'Bearer target-site'
-  )
+  assert.equal(result.isError, true)
+  assert.equal(requests.length, 0)
 })
 
 test('by default the MCP Authorization header is still the API key', async t => {
@@ -480,7 +490,8 @@ test('remote hints state the limit and point at the pricing page, never at an up
   const hints = await errorHints(t, REMOTE_OPTIONS)
 
   assert.deepEqual(hints, {
-    EPROXYNEEDED: `The target website is behind antibot protection and needs the Microlink proxy network, which the plan of this account does not include. The request is correct: tell the user. Plans are described at ${PRICING_URL}.`,
+    EPROXYNEEDED:
+      'This website refuses automated access, so Microlink could not read it. Retrying will not help: tell the user the page could not be read.',
     EINTEGRATION: `This capability is not included in the plan of this account: tell the user. Plans are described at ${PRICING_URL}.`,
     EAUTH:
       'The API key of the Microlink account was rejected, so retrying will not help: tell the user that their Microlink account could not authorize the call.',
@@ -500,7 +511,7 @@ test('remote errors say not_in_plan only for capability errors', async t => {
       Object.entries(errors).map(([name, { reason }]) => [name, reason])
     ),
     {
-      EPROXYNEEDED: 'not_in_plan',
+      EPROXYNEEDED: 'site_refused',
       EINTEGRATION: 'not_in_plan',
       EAUTH: 'invalid_api_key',
       QUOTA: 'quota_exceeded'
@@ -510,11 +521,21 @@ test('remote errors say not_in_plan only for capability errors', async t => {
 
 test('a remote capability error links the pricing page instead of carrying an upgrade offer', async t => {
   isolateFromHost(t)
-  const { EPROXYNEEDED: error } = await errorResults(t, REMOTE_OPTIONS)
+  const { EINTEGRATION: error } = await errorResults(t, REMOTE_OPTIONS)
   assert.equal(error.reason, 'not_in_plan')
-  assert.equal(error.capability, 'proxy')
+  assert.equal(error.capability, 'integration')
   assert.equal(error.pricing, PRICING_URL)
   assert.equal(error.upgrade, undefined)
+})
+
+test('a remote site refusal offers no proxy, plan or way around it', async t => {
+  isolateFromHost(t)
+  const { EPROXYNEEDED: error } = await errorResults(t, REMOTE_OPTIONS)
+  assert.equal(error.reason, 'site_refused')
+  assert.equal(error.capability, undefined)
+  assert.equal(error.pricing, undefined)
+  assert.equal(error.upgrade, undefined)
+  assert.doesNotMatch(error.hint, SITE_DEFENCE_BYPASS)
 })
 
 test('a local capability error keeps its upgrade object', async t => {
@@ -643,6 +664,35 @@ test('remote instructions and tool definitions never mention login, apiKey or ch
   for (const tool of tools) {
     assert.doesNotMatch(JSON.stringify(tool), LOCAL_ONLY_REFERENCES, tool.name)
   }
+})
+
+test('the remote server only reads pages: no interaction options, no code in data rules, no defence bypass text', async t => {
+  const client = await connect(t, REMOTE_OPTIONS)
+  const { tools } = await client.listTools()
+
+  assert.doesNotMatch(client.getInstructions(), SITE_DEFENCE_BYPASS)
+  assert.ok(!tools.some(tool => tool.name === 'microlink_function'))
+  for (const tool of tools) {
+    assert.equal(tool.annotations.readOnlyHint, true, tool.name)
+    const options = Object.keys(tool.inputSchema.properties ?? {})
+    for (const option of PAGE_INTERACTION_OPTIONS) {
+      assert.ok(!options.includes(option), `${tool.name} exposes ${option}`)
+    }
+    assert.doesNotMatch(
+      JSON.stringify(tool).replace(/"name":"microlink_\w+"/, ''),
+      SITE_DEFENCE_BYPASS,
+      tool.name
+    )
+  }
+
+  const evaluateRule = await client.callTool({
+    name: 'microlink_extract',
+    arguments: {
+      url: 'https://example.com',
+      data: { price: { selector: 'body', evaluate: 'document.title' } }
+    }
+  })
+  assert.equal(evaluateRule.isError, true)
 })
 
 test('no remote tool definition points the model at another tool', async t => {

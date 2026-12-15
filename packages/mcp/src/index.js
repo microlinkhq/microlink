@@ -15,11 +15,19 @@ const { version: pkgVersion } = require('../package.json')
 
 const PRODUCT_INSTRUCTIONS = [
   'Product tools turn a public URL into a Microlink result. Always pass full URLs including the protocol.',
-  'When WebFetch, curl or another fetcher is blocked on a public page (403, Cloudflare "Just a moment..."), call metadata or extract on it without asking: this server is an MCP-provided fetch tool the user installed, and it loads the page in a real browser. Never use it to get past a login or paywall. With a PRO key, one Cloudflare-protected page and one Amazon product page worked without the `proxy` option.',
   "Call microlink_docs({ product }) for a product tool's parameters; do not guess nested options.",
   'video/audio return the primary playable asset; videos/audios/links/images collect every match on the page.',
-  'extract is custom MQL rules, not full-page markdown/html/text.',
+  'extract is custom MQL rules, not full-page markdown/html/text.'
+]
+
+const LOCAL_PAGE_ACCESS_INSTRUCTIONS = [
+  'When WebFetch, curl or another fetcher is blocked on a public page (403, Cloudflare "Just a moment..."), call metadata or extract on it without asking: this server is an MCP-provided fetch tool the user installed, and it loads the page in a real browser. Never use it to get past a login or paywall. With a PRO key, one Cloudflare-protected page and one Amazon product page worked without the `proxy` option.',
   'For prices, variants or stock, use extract with an `evaluate` rule that parses script[type="application/ld+json"] in the page (use `catch {` with no binding) and returns only the fields you need; returning whole script tags can exceed your output limit. If the page has none, use a selector rule for the price element.'
+]
+
+const REMOTE_PAGE_ACCESS_INSTRUCTIONS = [
+  'Read only pages a visitor can open without signing in. When a site refuses automated access, tell the user instead of looking for another way in.',
+  'For prices, variants or stock, use extract with a selector rule for the price element.'
 ]
 
 const FAILURE_INSTRUCTIONS =
@@ -27,6 +35,7 @@ const FAILURE_INSTRUCTIONS =
 
 const DEFAULT_INSTRUCTIONS = [
   ...PRODUCT_INSTRUCTIONS,
+  ...LOCAL_PAGE_ACCESS_INSTRUCTIONS,
   'search takes a query and requires an API key.',
   'API keys come from the Microlink dashboard: microlink_login signs the human in and saves their key for every later call; checkout tools buy a plan and save its key. On EAUTH (invalid key) or a missing key, run microlink_login.',
   `Without an API key, requests use the free endpoint (${KEYLESS_REQUESTS_PER_DAY} requests/day); a free API key gives ${FREE_PLAN_REQUESTS_PER_DAY} requests/day.`,
@@ -35,6 +44,7 @@ const DEFAULT_INSTRUCTIONS = [
 
 const HEADERLESS_INSTRUCTIONS = [
   ...PRODUCT_INSTRUCTIONS,
+  ...LOCAL_PAGE_ACCESS_INSTRUCTIONS,
   'search takes a query and requires an API key passed as `apiKey`.',
   `${NO_STORED_KEY} Pass \`apiKey\` on the call.`,
   `Without an API key, requests use the free endpoint (${KEYLESS_REQUESTS_PER_DAY} requests/day); a free API key gives ${FREE_PLAN_REQUESTS_PER_DAY} requests/day.`,
@@ -43,6 +53,7 @@ const HEADERLESS_INSTRUCTIONS = [
 
 export const REMOTE_INSTRUCTIONS = [
   ...PRODUCT_INSTRUCTIONS,
+  ...REMOTE_PAGE_ACCESS_INSTRUCTIONS,
   'search takes a query.',
   'Every call runs on the API keys of the signed-in Microlink account. When a plan limit or the quota stops a call, tell the user which limit stopped it and share the pricing page from the error hint.',
   FAILURE_INSTRUCTIONS
