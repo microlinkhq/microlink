@@ -6,8 +6,7 @@ export function video (server, settings) {
     server,
     {
       name: 'microlink_video',
-      description:
-        'Primary playable video asset. For every video URL on the page, use microlink_videos.',
+      description: 'Primary playable video asset.',
       inputSchema: videoInputSchema,
       invoke: urlMethod('video')
     },

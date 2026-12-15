@@ -6,8 +6,7 @@ export function html (server, settings) {
     server,
     {
       name: 'microlink_html',
-      description:
-        'Page HTML as a string. For custom CSS/MQL fields, use microlink_extract.',
+      description: 'Page HTML as a string.',
       inputSchema: htmlInputSchema,
       invoke: urlMethod('html')
     },

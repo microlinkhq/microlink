@@ -6,8 +6,7 @@ export function audio (server, settings) {
     server,
     {
       name: 'microlink_audio',
-      description:
-        'Primary playable audio asset. For every audio URL on the page, use microlink_audios.',
+      description: 'Primary playable audio asset.',
       inputSchema: audioInputSchema,
       invoke: urlMethod('audio')
     },

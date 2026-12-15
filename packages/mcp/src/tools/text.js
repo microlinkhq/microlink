@@ -6,8 +6,7 @@ export function text (server, settings) {
     server,
     {
       name: 'microlink_text',
-      description:
-        'Readable page text as a string. For custom CSS/MQL fields, use microlink_extract.',
+      description: 'Readable page text as a string.',
       inputSchema: textInputSchema,
       invoke: urlMethod('text')
     },
