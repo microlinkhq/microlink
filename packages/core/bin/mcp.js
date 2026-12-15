@@ -65,9 +65,7 @@ const readConfig = file => parseConfig(file, readText(file))
 const serverIn = (config, section) => config?.[section]?.[MCP_SERVER_NAME]
 
 const urlOf = server =>
-  server
-    ? server.url ?? server.httpUrl ?? server.serverUrl ?? 'a local command'
-    : null
+  server ? server.url ?? server.httpUrl ?? 'a local command' : null
 
 const vscodeUserDir = ({ home, env, platform = process.platform }) => {
   if (platform === 'darwin') {

@@ -933,6 +933,7 @@ test('setup installs the shared skill when no agent is installed', async t => {
   t.is(await run(['setup'], host), 0)
   t.true(existsSync(path.join(home, '.agents', 'skills', 'microlink', 'SKILL.md')))
   t.true(host.stderrText().includes('No coding agents detected.'))
+  t.true(host.stderrText().includes(`To use the MCP server, add ${MCP_URL} as a remote MCP server in your agent.`))
   t.true(host.stderrText().includes('then prompt with /microlink.'))
 })
 
@@ -1167,9 +1168,9 @@ test('vscodeUserDir follows each platform and its config env', t => {
 })
 
 test('spawnArgs quotes every argument for cmd.exe only on Windows', t => {
-  const args = ['--add-mcp', '{"name":"microlink"}', 'dir\\']
+  const args = ['--add-mcp', '{"name":"microlink"}', 'dir\\', 'a\\"b']
   t.deepEqual(mcp.spawnArgs(args, 'win32'), {
-    args: ['"--add-mcp"', '"{\\"name\\":\\"microlink\\"}"', '"dir\\\\"'],
+    args: ['"--add-mcp"', '"{\\"name\\":\\"microlink\\"}"', '"dir\\\\"', '"a\\\\\\"b"'],
     shell: true
   })
   t.deepEqual(mcp.spawnArgs(args, 'linux'), { args, shell: false })
@@ -1180,6 +1181,10 @@ test('exec passes a JSON argument through unchanged and reports a missing binary
   const json = JSON.stringify({ name: 'microlink', type: 'http', url: MCP_URL })
   const ok = mcp.exec(process.execPath, ['-e', 'process.stdout.write(process.argv[1])', json], { env: process.env })
   t.deepEqual(ok, { code: 0, output: json })
+  t.deepEqual(
+    mcp.exec(process.execPath, ['-e', 'process.stdout.write("shown")'], { env: process.env, interactive: true }),
+    { code: 0, output: '' }
+  )
   const missing = mcp.exec('microlink-no-such-binary', [], { env: process.env })
   t.is(missing.code, 1)
   t.true(missing.output.includes('ENOENT'))
@@ -1253,6 +1258,39 @@ test('setup refuses a Cursor config that is not a JSON object of servers', async
     t.is(readFileSync(file, 'utf8'), text)
     t.true(host.stderrText().includes('is not valid JSON'), text)
   }
+})
+
+test('setup reads a Gemini CLI server saved with httpUrl', async t => {
+  const home = freshHome()
+  mkdirSync(path.join(home, '.gemini'))
+  writeFileSync(path.join(home, '.gemini', 'settings.json'), JSON.stringify({ mcpServers: { microlink: { httpUrl: MCP_URL } } }))
+  const { host, calls } = agentHost(home, { binaries: ['gemini'] })
+  t.is(await run(['setup'], host), 0)
+  t.is(calls.length, 0)
+  t.true(host.stderrText().includes('MCP server already added'))
+})
+
+test('setup creates the Cursor config when only the cursor binary is found', async t => {
+  const home = freshHome()
+  const { host } = agentHost(home, { binaries: ['cursor'] })
+  t.is(await run(['setup'], host), 0)
+  t.deepEqual(JSON.parse(readFileSync(path.join(home, '.cursor', 'mcp.json'), 'utf8')), {
+    mcpServers: { microlink: { url: MCP_URL } }
+  })
+})
+
+test('setup runs agent commands with the environment it was given', async t => {
+  const envs = []
+  const host = setupHost(freshHome(), {
+    env: { PATH: '', CODEX_HOME: '/custom/codex' },
+    which: name => (name === 'codex' ? '/usr/local/bin/codex' : ''),
+    exec: (file, args, options) => {
+      envs.push(options.env)
+      return { code: 0, output: JSON.stringify({ transport: { url: MCP_URL } }) }
+    }
+  })
+  t.is(await run(['setup'], host), 0)
+  t.deepEqual(envs, [{ PATH: '', CODEX_HOME: '/custom/codex' }])
 })
 
 test('setup reports a config path it cannot read', async t => {
