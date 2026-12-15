@@ -7,6 +7,11 @@ type GoogleClient = ReturnType<typeof createGoogleClient>
 
 type WebhookDetach = { webhook: string }
 
+type BrandGroup = 'logo' | 'colors' | 'typography' | 'layout' | 'components'
+
+/** `false` skips a group; every group not set to `false` is extracted. */
+type BrandGroups = { [G in BrandGroup]?: boolean }
+
 /**
  * Transport & top-level API query params. Unknown keys fall through
  * to the API query string, so an index signature is provided.
@@ -20,6 +25,7 @@ interface Options {
   adblock?: boolean
   animations?: boolean
   audio?: boolean
+  brand?: boolean | BrandGroups
   cacheKey?: string
   click?: string | string[]
   colorScheme?: 'light' | 'dark' | 'no-preference'
@@ -188,6 +194,8 @@ interface LogoOptions extends Options {
   square?: boolean
 }
 
+interface BrandOptions extends Options, BrandGroups {}
+
 interface LighthouseOptions extends Options {
   onlyCategories?: string[]
   onlyAudits?: string[]
@@ -206,6 +214,158 @@ interface Asset {
   [key: string]: unknown
 }
 
+interface BrandAsset {
+  url: string
+  type: string | null
+  width: number
+  height: number
+}
+
+interface BrandLogo {
+  icon: BrandAsset | null
+  wordmark: BrandAsset | null
+  dark: BrandAsset | null
+}
+
+interface BrandSwatch {
+  hex: string
+  usage: number
+}
+
+interface BrandColors {
+  primary: string | null
+  accent: string | null
+  background: string | null
+  surface: string | null
+  inverse: string | null
+  text: string | null
+  textMuted: string | null
+  border: string | null
+  palette: BrandSwatch[]
+  variables: Record<string, string>
+}
+
+interface BrandFontFile {
+  url: string
+  format: string | null
+  weight: string
+  style: string
+}
+
+interface BrandFont {
+  family: string
+  role: 'sans' | 'serif' | 'mono' | 'display'
+  fallbacks: string[]
+  variable: boolean
+  weights: number[]
+  source: 'google' | 'adobe' | 'self-hosted' | 'system'
+  files: BrandFontFile[]
+}
+
+interface BrandTextStyle {
+  font: string
+  size: number
+  weight: number
+  lineHeight: number
+  letterSpacing: number
+}
+
+type BrandTextRole =
+  | 'display'
+  | 'h1'
+  | 'h2'
+  | 'h3'
+  | 'h4'
+  | 'lead'
+  | 'body'
+  | 'small'
+  | 'code'
+
+interface BrandTypography {
+  fonts: BrandFont[]
+  scale: Record<BrandTextRole, BrandTextStyle | null>
+}
+
+interface BrandLayout {
+  spacing: { base: number | null; scale: number[] } | null
+  radius: { scale: number[]; full: boolean } | null
+  shadows: string[]
+  maxWidth: number | null
+  breakpoints: number[]
+  motion: { durations: number[]; easings: string[] } | null
+}
+
+/** Only the properties that change in that state. */
+interface BrandState {
+  background?: string | null
+  color?: string | null
+  borderColor?: string | null
+  decoration?: string
+  outline?: string | null
+  shadow?: string | null
+}
+
+interface BrandInteractive {
+  hover?: BrandState
+  focus?: BrandState
+}
+
+interface BrandButton extends BrandInteractive {
+  background: string | null
+  color: string | null
+  radius: number
+  padding: number[]
+  size: number
+  weight: number
+  border: string | null
+}
+
+interface BrandLink extends BrandInteractive {
+  color: string | null
+  decoration: string
+}
+
+interface BrandInput extends BrandInteractive {
+  background: string | null
+  color: string | null
+  radius: number
+  padding: number[]
+  size: number
+  border: string | null
+}
+
+interface BrandCard {
+  background: string | null
+  radius: number
+  padding: number[]
+  border: string | null
+  shadow: string | null
+}
+
+interface BrandNav {
+  height: number
+  background: string | null
+  sticky: boolean
+}
+
+interface BrandComponents {
+  button: { primary: BrandButton; secondary: BrandButton | null } | null
+  link: BrandLink | null
+  input: BrandInput | null
+  card: BrandCard | null
+  nav: BrandNav | null
+}
+
+/** The design of a page. A group turned off with `false` is absent. */
+interface Brand {
+  colorScheme: 'light' | 'dark'
+  logo?: BrandLogo
+  colors?: BrandColors
+  typography?: BrandTypography
+  layout?: BrandLayout
+  components?: BrandComponents
+}
+
 interface Metadata {
   title?: string | null
   description?: string | null
@@ -216,6 +376,7 @@ interface Metadata {
   date?: string | null
   image?: Asset | null
   logo?: Asset | null
+  brand?: Brand | null
   [key: string]: unknown
 }
 
@@ -328,6 +489,7 @@ interface MicrolinkClient<C extends Options | undefined = {}> {
   ): Answer<C, O, Record<string, unknown>>
   screenshot<O extends ScreenshotOptions = {}> (url: string, options?: O): Answer<C, O, Asset>
   pdf<O extends PdfOptions = {}> (url: string, options?: O): Answer<C, O, Asset>
+  brand<O extends BrandOptions = {}> (url: string, options?: O): Answer<C, O, Brand | null>
   embed<O extends EmbedOptions = {}> (url: string, options?: O): Answer<C, O, Embed>
   technologies<O extends Options = {}> (url: string, options?: O): Answer<C, O, unknown[]>
   lighthouse<O extends LighthouseOptions = {}> (

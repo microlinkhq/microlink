@@ -268,6 +268,51 @@ test('chunk flags reach the markdown rule and the chunks print as JSON', async t
   t.is(mixed.get('data.markdown.chunk'), null)
 })
 
+const serveBrand = async (t, brand) => {
+  const requests = []
+  const server = http.createServer((req, res) => {
+    requests.push(new URL(req.url, 'http://localhost').searchParams)
+    res.setHeader('content-type', 'application/json')
+    res.end(JSON.stringify({ status: 'success', data: { title: 'Stripe', brand } }))
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.teardown(() => server.close())
+  return { requests, endpoint: `http://127.0.0.1:${server.address().port}` }
+}
+
+test('brand prints data.brand and turns group flags into brand.<group>', async t => {
+  const brand = { colorScheme: 'dark', colors: { primary: '#533AFD' } }
+  const { requests, endpoint } = await serveBrand(t, brand)
+  const cli = args => $('node', [bin, ...args, '--endpoint', endpoint])
+
+  const { stdout } = await cli(['brand', 'https://stripe.com'])
+  await cli(['brand', 'https://stripe.com', '--no-logo', '--no-components', '--colorScheme=dark'])
+  await cli(['https://stripe.com', '--brand', '--brand.components=false'])
+
+  t.deepEqual(JSON.parse(stdout.slice(stdout.indexOf('{'), stdout.lastIndexOf('}') + 1)).data, brand)
+  const [plain, groups, metadata] = requests
+  t.is(plain.get('brand'), 'true')
+  t.is(plain.get('meta'), 'false')
+  t.is(groups.get('brand.logo'), 'false')
+  t.is(groups.get('brand.components'), 'false')
+  t.is(groups.get('brand'), null)
+  t.is(groups.get('logo'), null)
+  t.is(groups.get('colorScheme'), 'dark')
+  t.is(metadata.get('brand'), 'true')
+  t.is(metadata.get('brand.components'), 'false')
+  t.is(metadata.get('meta'), null)
+})
+
+test('brand help lists a flag per group', async t => {
+  const { stdout } = await $('node', [bin, 'brand', '--help'])
+  t.true(stdout.includes('brand <url>'))
+  for (const group of ['logo', 'colors', 'typography', 'layout', 'components']) {
+    t.true(stdout.includes(`--no-${group}`), group)
+  }
+  const { stdout: metadata } = await $('node', [bin, 'metadata', '--help'])
+  t.true(metadata.includes('--brand'))
+})
+
 test('markdown help lists the trim flags', async t => {
   const { stdout } = await $('node', [bin, 'markdown', '--help'])
   for (const flag of [

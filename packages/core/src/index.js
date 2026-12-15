@@ -53,6 +53,8 @@ const EMBED_KEYS = ['maxWidth', 'maxHeight']
 
 const LOGO_KEYS = ['square']
 
+const BRAND_KEYS = ['logo', 'colors', 'typography', 'layout', 'components']
+
 const LIGHTHOUSE_KEYS = ['onlyCategories', 'onlyAudits', 'skipAudits', 'output']
 
 const HTTP_KEYS = ['headers', 'signal', 'fetch']
@@ -232,6 +234,7 @@ const create = (ctx = {}) => {
     },
     screenshot: capability('screenshot', SCREENSHOT_KEYS),
     pdf: capability('pdf', PDF_KEYS),
+    brand: capability('brand', BRAND_KEYS),
     embed: (url, options) => {
       const { top, sub, got } = route(options, EMBED_KEYS)
       return request(

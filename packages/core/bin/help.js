@@ -162,6 +162,7 @@ const PRODUCTS = {
     desc: 'Unified metadata (title, description, image, ...); default',
     flags: [
       ['--palette', 'Also extract dominant colors from images'],
+      ['--brand', 'Also extract the design of the site (see `brand`)'],
       ['--meta', 'Include metadata fields, or false to skip']
     ],
     browser: true,
@@ -270,6 +271,29 @@ const PRODUCTS = {
     ],
     browser: true,
     examples: [['pdf https://example.com --format A4', 'A4 PDF']]
+  },
+  brand: {
+    usage: 'brand <url> [options]',
+    desc: 'Design of the site: logo, colors, typography, layout, components',
+    flags: [
+      ['--no-logo', 'Skip the icon, wordmark and dark logo'],
+      ['--no-colors', 'Skip the color roles, palette and CSS variables'],
+      ['--no-typography', 'Skip the fonts and the type scale'],
+      ['--no-layout', 'Skip spacing, radius, shadows, breakpoints, motion'],
+      ['--no-components', 'Skip buttons, links, inputs, cards and nav']
+    ],
+    browser: true,
+    examples: [
+      ['brand https://stripe.com', 'every design group'],
+      [
+        'brand https://stripe.com --colorScheme=dark --no-components',
+        'dark theme, without components'
+      ],
+      [
+        'https://stripe.com --brand --brand.components=false',
+        'metadata and the design, without components'
+      ]
+    ]
   },
   embed: {
     usage: 'embed <url> [options]',
@@ -396,6 +420,10 @@ ${cmd(
 ${cmd('markdown https://example.com', 'page content as Markdown')}
 ${cmd('screenshot https://example.com --fullPage', 'full-page screenshot')}
 ${cmd('logo https://github.com --square', 'square brand logo')}
+${cmd(
+  'brand https://stripe.com',
+  'logo, colors, typography, layout, components'
+)}
 ${cmd('links https://example.com', 'every absolute link on the page')}
 ${cmd(
   'search "best coffee" --limit 10 --location es',

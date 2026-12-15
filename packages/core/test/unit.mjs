@@ -13,6 +13,7 @@ const DATA = {
   logo: { url: 'https://example.com/logo.png', type: 'png' },
   screenshot: { url: 'https://example.com/shot.png', width: 1280 },
   pdf: { url: 'https://example.com/file.pdf', type: 'pdf' },
+  brand: { colorScheme: 'light', colors: { primary: '#533AFD' } },
   iframe: { html: '<iframe></iframe>', scripts: [] },
   insights: { technologies: ['react'], lighthouse: { performance: 1 } },
   links: ['https://example.com/'],
@@ -396,6 +397,54 @@ test('pdf nests header and footer templates', async t => {
   })
 })
 
+test('brand without groups sends `brand: true` and unwraps data.brand', async t => {
+  const { create, calls } = setup()
+  t.deepEqual(await create().brand(URL), DATA.brand)
+  t.deepEqual(calls[0].mqlOpts, { meta: false, brand: true })
+})
+
+test('brand nests its groups and keeps the reused options top-level', async t => {
+  const { create, calls } = setup()
+  await create().brand(URL, {
+    logo: false,
+    components: false,
+    colorScheme: 'dark',
+    device: 'iPhone 11',
+    filter: 'brand.colors'
+  })
+  t.deepEqual(calls[0].mqlOpts, {
+    meta: false,
+    colorScheme: 'dark',
+    device: 'iPhone 11',
+    filter: 'brand.colors',
+    brand: { logo: false, components: false }
+  })
+})
+
+test('brand merges client groups with the call groups', async t => {
+  const { create, calls } = setup()
+  await create({ layout: false }).brand(URL, { components: false })
+  t.deepEqual(calls[0].mqlOpts.brand, { layout: false, components: false })
+})
+
+test('brand answers null when the page is not HTML', async t => {
+  const mql = () => Promise.resolve({ status: 'success', data: { brand: null } })
+  mql.getApiUrl = url => [url, {}]
+  const create = proxyquire('../src/index.js', { '@microlink/mql': mql })
+  t.is(await create().brand(URL), null)
+})
+
+test('brand groups reach the query string as brand.<group>', async t => {
+  const { create, calls } = setup()
+  await create().brand(URL, { logo: false, colorScheme: 'dark' })
+  const [apiUrl] = require('@microlink/mql').getApiUrl(URL, calls[0].mqlOpts)
+  const params = new globalThis.URL(apiUrl).searchParams
+  t.is(params.get('brand.logo'), 'false')
+  t.is(params.get('brand'), null)
+  t.is(params.get('colorScheme'), 'dark')
+  t.is(params.get('meta'), 'false')
+})
+
 test('metadata returns the full data object', async t => {
   const { create, calls } = setup()
   const result = await create().metadata(URL)
@@ -656,6 +705,7 @@ const PRODUCT_CALLS = {
     client.extract(URL, { title: { selector: 'title' } }, options),
   screenshot: (client, options) => client.screenshot(URL, options),
   pdf: (client, options) => client.pdf(URL, options),
+  brand: (client, options) => client.brand(URL, options),
   embed: (client, options) => client.embed(URL, options),
   technologies: (client, options) => client.technologies(URL, options),
   lighthouse: (client, options) => client.lighthouse(URL, options),

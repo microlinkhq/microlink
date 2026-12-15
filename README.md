@@ -66,6 +66,7 @@ Every [microlink.io](https://microlink.io) product maps to a client method:
 | Animated Screenshot | `screenshot(url, { animated: true })` |
 | PDF | `pdf(url)` |
 | Logo | `logo(url)` |
+| Brand | `brand(url)` |
 | Embed | `embed(url)` |
 | Video / Audio | `video(url)` / `audio(url)` |
 | Lighthouse | `lighthouse(url)` |
@@ -154,6 +155,27 @@ The brand logo of the site. Pass `square: true` to prefer the square variant:
 const { url } = await microlink.logo('https://github.com', { square: true })
 console.log(url)
 ```
+
+### brand(url, options)
+
+The design of the site, ready to replicate: `logo` (`icon`, `wordmark`, `dark`), `colors` (roles such as `primary`, `background` and `text`, the `palette` by usage, and the CSS `variables`), `typography` (`fonts` and a type `scale` from `display` to `code`), `layout` (spacing, radius, shadows, breakpoints, motion) and `components` (button, link, input, card and nav, with `hover` and `focus` states). It is `null` when the URL is not HTML.
+
+Every group is on; set one to `false` to skip it. `colorScheme: 'dark'` reads the dark theme:
+
+```mjs
+const { colors, typography } = await microlink.brand('https://stripe.com', {
+  logo: false,
+  components: false
+})
+console.log(colors.primary, typography.scale.h1)
+// → '#533AFD' { font: 'sohne-var', size: 48, weight: 300, lineHeight: 55.2, letterSpacing: -0.96 }
+```
+
+```bash
+npx microlink.io brand https://stripe.com --colorScheme=dark --no-components
+```
+
+`brand` also works next to the metadata, as `metadata(url, { brand: true })` or `microlink https://stripe.com --brand`, and `request(url, { brand: true, embed: 'brand.logo.icon.url' })` answers the icon file itself.
 
 ### embed(url, options)
 
