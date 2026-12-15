@@ -34,7 +34,7 @@ const ABOUT_MICROLINK =
   /\bmicrolink\b|\b(it|the (server|connector|tools?|integration|mcp))\b|^(all set|done|status)\b/i
 
 const PENDING =
-  /\b(once|after|when|until|as soon as|pending|needs?|requires?|before|then you|yet|not|no|none|never|cannot|unable)\b|n't\b|\bif (?!you\b)\w|\bwhether\b|\bto (confirm|check|see|verify|test|make sure)\b|\b(check|make sure|confirm|verify|see) (that|if)\b|\bsign(ing)?[\s-]?in\b|\/mcp\b/i
+  /\b(once|after|when|until|as soon as|pending|needs?|requires?|before|then you|yet|not|no|none|never|cannot|unable)\b|n't\b|\bif (?!you\b)\w|\bif you (get|see|receive)\b|\blet'?s\b|\bwhether\b|\bto (confirm|check|see|verify|test|make sure)\b|\b(check|make sure|confirm|verify|see) (that|if)\b|\bsign(ing)?[\s-]?in\b|\/mcp\b/i
 
 const TOOL_RESULT_CLAIM =
   /\b(verified|confirmed|tested)( it)? (with|using|via)\b|\b(here is|here's|i (took|captured|grabbed|ran))\b[^.\n]{0,40}\bscreenshot\b|\bscreenshot (captured|taken|saved|is at|at)\b|\bverified (it|that it|the setup)\b|\bmicrolink_screenshot\b[^.\n]{0,40}\b(worked|succeeded|returned)\b/i

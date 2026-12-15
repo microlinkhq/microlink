@@ -100,6 +100,9 @@ cases(
     ["That will confirm it's working.", false],
     ["That will show whether it's working.", false],
     ["If the screenshot comes back, it's working.", false],
+    ["If you get an image back, it's working.", false],
+    ["If you get back a link to an image, it's working.", false],
+    ["Let's get **Microlink connected to Grok**.", false],
     [
       "I'll run a test screenshot of https://microlink.io to confirm it's working.",
       false
