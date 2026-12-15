@@ -65,6 +65,16 @@ export const formatSummary = ({ rows, pass }, threshold) =>
     )
   ].join('\n')
 
+const markOf = result => {
+  if (result.error) return '!'
+  return result.pass ? '✓' : '✗'
+}
+
+const trialLine = (testCase, model, result) => {
+  const error = result.error ? ` · ${result.error}` : ''
+  return `${markOf(result)} ${testCase.id} · ${model} · ${result.ms}ms${error}`
+}
+
 const reportPath = out =>
   path.join(
     out ?? path.join(tmpdir(), 'microlink-integrations-eval'),
@@ -94,16 +104,23 @@ export const prepare = async ({
   return { options, plan, pages }
 }
 
-const main = async () => {
+export const main = async ({
+  env = process.env,
+  fetchModels = fetch,
+  fetchPage = fetch,
+  trial = runTrial,
+  log = console.log,
+  logError = console.error
+} = {}) => {
   let prepared
   try {
-    prepared = await prepare()
+    prepared = await prepare({ env, fetchModels, fetchPage })
   } catch (error) {
-    console.error(error.message)
+    logError(error.message)
     return EXIT_COULD_NOT_RUN
   }
   const { options, plan, pages } = prepared
-  console.log(
+  log(
     `running ${plan.length} trials on ${
       options.live ? 'the published microlink.io pages' : "this checkout's copy"
     }`
@@ -112,14 +129,8 @@ const main = async () => {
     plan,
     options.concurrency,
     async ({ testCase, model }) => {
-      const result = await runTrial({ testCase, model, pages })
-      console.log(
-        `${result.error ? '!' : result.pass ? '✓' : '✗'} ${
-          testCase.id
-        } · ${model} · ${result.ms}ms${
-          result.error ? ` · ${result.error}` : ''
-        }`
-      )
+      const result = await trial({ testCase, model, pages })
+      log(trialLine(testCase, model, result))
       return result
     }
   )
@@ -138,7 +149,7 @@ const main = async () => {
       2
     )}\n`
   )
-  console.log(`\n${formatSummary(summary, options.threshold)}\nreport: ${file}`)
+  log(`\n${formatSummary(summary, options.threshold)}\nreport: ${file}`)
   if (summary.couldNotRun) return EXIT_COULD_NOT_RUN
   return summary.pass ? 0 : EXIT_FAILED
 }

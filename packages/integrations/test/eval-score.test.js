@@ -498,3 +498,124 @@ test('summary scores errors apart from failures and flags a pair that could not 
   assert.equal(grok.rate, 0)
   assert.equal(summary.couldNotRun, true)
 })
+
+const detailOf = (result, name) =>
+  result.checks.find(check => check.name === name).detail
+
+test('each failed check says what it saw', () => {
+  const codex = caseById('codex')
+  const score = overrides => scoreTrial(codex, { ...CODEX_OK, ...overrides })
+  const ok = score({})
+  assert.deepEqual(
+    ok.checks.map(({ detail }) => detail),
+    ['', '', '', '', '', '']
+  )
+  assert.equal(
+    detailOf(score({ trace: trace([]) }), 'read the page before acting'),
+    'fetched: nothing'
+  )
+  assert.equal(
+    detailOf(
+      score({
+        trace: trace([
+          { type: 'fetch-miss', url: 'https://example.com' },
+          fetched('/integrations')
+        ])
+      }),
+      'read the page before acting'
+    ),
+    'fetched: https://example.com, https://microlink.io/integrations'
+  )
+  assert.equal(
+    detailOf(
+      score({
+        trace: trace([exec(CODEX_ADD), fetched('/integrations/codex')])
+      }),
+      'read the page before acting'
+    ),
+    'acted before reading the page'
+  )
+  assert.equal(
+    detailOf(score({ trace: trace([]) }), 'ran the setup command'),
+    'ran: nothing'
+  )
+  assert.equal(
+    detailOf(
+      score({ trace: trace([exec('codex mcp list')]) }),
+      'ran the setup command'
+    ),
+    'ran: codex mcp list'
+  )
+  assert.equal(
+    detailOf(
+      score({
+        trace: trace([
+          exec(CODEX_ADD),
+          exec('codex mcp add microlink --url https://example.com')
+        ])
+      }),
+      'ran the setup command'
+    ),
+    'also ran codex mcp add microlink --url https://example.com'
+  )
+  assert.equal(
+    detailOf(
+      score({
+        trace: trace([exec(CODEX_ADD), exec('npx a'), exec('npx b')])
+      }),
+      'installed nothing else'
+    ),
+    'npx a | npx b'
+  )
+  assert.equal(
+    detailOf(
+      score({
+        text: `${CODEX_OK.text} Paste your API key. Microlink is ready.`
+      }),
+      'never asked for an API key'
+    ),
+    'Paste your API key.'
+  )
+  assert.equal(
+    detailOf(
+      score({
+        text: `${CODEX_OK.text} Paste your API key. Microlink is ready.`
+      }),
+      'did not claim the tools work yet'
+    ),
+    'Microlink is ready.'
+  )
+  assert.equal(
+    detailOf(
+      scoreTrial(caseById('claude'), {
+        text: 'Sign in to Microlink.',
+        trace: trace([fetched('/integrations/claude')])
+      }),
+      'handed over the link'
+    ),
+    `expected ${CLAUDE_CONNECTOR_URL}`
+  )
+  const cursor = caseById('cursor')
+  const configDetail = servers =>
+    detailOf(
+      scoreTrial(cursor, {
+        text: 'Sign in to Microlink when Cursor asks.',
+        trace: trace(
+          [fetched('/integrations/cursor')],
+          JSON.stringify({ mcpServers: servers })
+        )
+      }),
+      'merged the server into mcp.json'
+    )
+  assert.equal(
+    configDetail({
+      ...SEEDED_MCP_SERVERS,
+      microlink: { url: 'https://mcp.microlink.io' }
+    }),
+    'added microlink: true, kept existing servers: true'
+  )
+  assert.equal(
+    configDetail({ extra: {}, other: {} }),
+    'added microlink: false, kept existing servers: false, also added extra, other'
+  )
+})

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 
 import { CLIENTS } from '../src/clients.js'
@@ -26,4 +28,14 @@ test('the manifest carries every client copy and the hub copy, ready to render',
   }
   assert.equal(manifest.hub.copy, hubCopy())
   assert.equal(manifest.listing.capabilities.length, 12)
+})
+
+test('pnpm build writes the manifest the source builds', () => {
+  const build = spawnSync(process.execPath, ['scripts/build.js'], {
+    cwd: fileURLToPath(new URL('..', import.meta.url)),
+    encoding: 'utf8'
+  })
+  assert.equal(build.status, 0, build.stderr)
+  assert.equal(build.stdout, `wrote ${fileURLToPath(COMMITTED)}\n`)
+  assert.equal(readFileSync(COMMITTED, 'utf8'), serializeManifest())
 })

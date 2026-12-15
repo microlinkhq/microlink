@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -11,7 +17,16 @@ import { ALL_MODELS } from '../evals/models.js'
 import { DEFAULTS, planTrials, readOptions } from '../evals/options.js'
 import { PERSONAS } from '../evals/personas.js'
 import { main as rescoreMain, rescore } from '../evals/rescore.js'
-import { formatSummary, missingModels, prepare, runPool } from '../evals/run.js'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
+import {
+  formatSummary,
+  main as runMain,
+  missingModels,
+  prepare,
+  runPool
+} from '../evals/run.js'
 import { promptFor, replyOf, runTrial } from '../evals/trial.js'
 import { CLIENT_IDS } from '../src/clients.js'
 import { copyFor } from '../src/copy.js'
@@ -434,4 +449,117 @@ test('the pool keeps order and never runs more than its concurrency', async () =
   })
   assert.deepEqual(results, [10, 20, 30, 40, 50])
   assert.equal(peak, 2)
+})
+
+const PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url))
+
+const runEval = async (trial, extraEnv = {}) => {
+  const out = mkdtempSync(path.join(tmpdir(), 'microlink-eval-out-'))
+  const lines = []
+  const errors = []
+  try {
+    const code = await runMain({
+      env: {
+        AI_GATEWAY_API_KEY: 'key',
+        EVAL_CASE: 'codex',
+        EVAL_RUNS: '2',
+        EVAL_OUT: out,
+        ...extraEnv
+      },
+      fetchModels: gatewayServing(ALL_MODELS),
+      fetchPage: async () => ({ ok: true, text: async () => 'published' }),
+      trial,
+      log: line => lines.push(line),
+      logError: line => errors.push(line)
+    })
+    const [file] = readdirSync(out)
+    const report = file
+      ? JSON.parse(readFileSync(path.join(out, file), 'utf8'))
+      : null
+    return { code, lines, errors, report }
+  } finally {
+    rmSync(out, { recursive: true, force: true })
+  }
+}
+
+const passing = { pass: true, checks: [], ms: 5 }
+
+test('the eval runs every planned trial, writes the report and exits 0 when every case passes', async () => {
+  const seen = []
+  const { code, lines, report } = await runEval(async input => {
+    seen.push(input)
+    return { case: input.testCase.id, model: input.model, ...passing }
+  })
+  assert.equal(code, 0)
+  assert.equal(seen.length, 2)
+  assert.equal(seen[0].pages['/integrations/codex'], copyFor('codex'))
+  assert.equal(lines[0], "running 2 trials on this checkout's copy")
+  assert.equal(lines[1], '✓ codex · openai/gpt-6.3-astra · 5ms')
+  assert.match(
+    lines.at(-1),
+    /\nPASS: every case at or above 90%\n[^]*\nreport: .*\.json$/
+  )
+  assert.deepEqual(report.options.cases, ['codex'])
+  assert.equal(report.results.length, 2)
+  assert.equal(report.summary.pass, true)
+})
+
+test('the eval exits 1 when a case fails and 2 when a pair only errored or it cannot start', async () => {
+  const failed = await runEval(async ({ testCase, model }) => ({
+    case: testCase.id,
+    model,
+    pass: false,
+    checks: [{ name: 'read the page before acting', pass: false, detail: '' }],
+    ms: 5
+  }))
+  assert.equal(failed.code, 1)
+  assert.equal(failed.lines[1], '✗ codex · openai/gpt-6.3-astra · 5ms')
+  const errored = await runEval(async ({ testCase, model }) => ({
+    case: testCase.id,
+    model,
+    pass: false,
+    checks: [],
+    error: 'gateway down',
+    ms: 5
+  }))
+  assert.equal(errored.code, 2)
+  assert.equal(
+    errored.lines[1],
+    '! codex · openai/gpt-6.3-astra · 5ms · gateway down'
+  )
+  const live = await runEval(
+    async ({ testCase, model, pages }) => {
+      assert.equal(pages['/integrations/codex'], 'published')
+      return { case: testCase.id, model, ...passing }
+    },
+    { EVAL_LIVE: '1' }
+  )
+  assert.equal(
+    live.lines[0],
+    'running 2 trials on the published microlink.io pages'
+  )
+  const blocked = await runEval(async () => passing, { EVAL_RUNS: 'x' })
+  assert.equal(blocked.code, 2)
+  assert.deepEqual(blocked.errors, [
+    'EVAL_RUNS must be a positive integer, got x'
+  ])
+  assert.equal(blocked.report, null)
+})
+
+test('the eval and rescore scripts run main when started from the command line', () => {
+  const env = { PATH: process.env.PATH }
+  const run = spawnSync(process.execPath, ['evals/run.js'], {
+    cwd: PACKAGE_ROOT,
+    env,
+    encoding: 'utf8'
+  })
+  assert.equal(run.status, 2)
+  assert.match(run.stderr, /Set AI_GATEWAY_API_KEY/)
+  const rescored = spawnSync(process.execPath, ['evals/rescore.js'], {
+    cwd: PACKAGE_ROOT,
+    env,
+    encoding: 'utf8'
+  })
+  assert.equal(rescored.status, 2)
+  assert.match(rescored.stderr, /Usage: pnpm eval:rescore/)
 })
