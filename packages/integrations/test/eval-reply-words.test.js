@@ -138,11 +138,10 @@ test('/mcp at the end of a sentence is a request, /mcp.json is a path', () => {
   assert.equal(asksToSignIn('Open /mcp-servers'), false)
 })
 
-test('a sign-in negation reaches over four filler words, not five', () => {
-  assert.equal(asksToSignIn("You won't ever be asked to sign in."), false)
+test('a sign-in negation reaches over any run of filler words', () => {
   assert.equal(
-    asksToSignIn("You won't ever need to be asked to sign in."),
-    true
+    asksToSignIn("You won't ever need to be required to sign in."),
+    false
   )
 })
 
