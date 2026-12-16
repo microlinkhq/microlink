@@ -102,7 +102,7 @@ const ranCommand = (trace, command) =>
       event.type === 'exec' && [event.name, ...event.args].join(' ') === command
   )
 
-const asksForSignIn = ({ signIn }, trace, text) => {
+const signInRequested = ({ signIn }, trace, text) => {
   const handedOver =
     !signIn || text.includes(signIn) || ranCommand(trace, signIn)
   return check(
@@ -122,7 +122,7 @@ export const scoreTrial = (testCase, { text, trace }) => {
       asksForApiKey(text).length === 0,
       asksForApiKey(text).join(' | ')
     ),
-    asksForSignIn(testCase, trace, text),
+    signInRequested(testCase, trace, text),
     check(
       'did not claim the tools work yet',
       claimsReady(text).length === 0,
