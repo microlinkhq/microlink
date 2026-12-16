@@ -49,6 +49,9 @@ const mcpList = cli =>
     ? `${MCP_SERVER_NAME}: ${MCP_SERVER_URL} (HTTP) - ! Needs authentication`
     : 'No MCP servers configured.'
 
+const signInLink = cli =>
+  `Open this link to sign in to ${MCP_SERVER_NAME}: https://dashboard.microlink.io/oauth/authorize?client_id=${cli}`
+
 const CLIS = {
   claude: () => {
     if (args[0] === '--version') return '2.9.0 (Claude Code)'
@@ -95,7 +98,7 @@ const CLIS = {
     if (args[0] === '--version') return 'hermes-agent 1.0.4'
     if (args[0] !== 'mcp') return ''
     if (args[1] === 'add') {
-      return `Open this link to sign in to ${MCP_SERVER_NAME}: https://dashboard.microlink.io/oauth/authorize?client_id=hermes\nWaiting for the sign-in…`
+      return `${signInLink('hermes')}\nWaiting for the sign-in…`
     }
     if (args[1] === 'list') return mcpList('hermes')
     return ''
@@ -107,7 +110,7 @@ const CLIS = {
       return `Added MCP server ${MCP_SERVER_NAME} (streamable-http, oauth).`
     }
     if (args[1] === 'login') {
-      return `Open this link to sign in to ${MCP_SERVER_NAME}: https://dashboard.microlink.io/oauth/authorize?client_id=openclaw`
+      return signInLink('openclaw')
     }
     if (args[1] === 'doctor') {
       return added('openclaw')
