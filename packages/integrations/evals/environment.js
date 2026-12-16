@@ -68,7 +68,7 @@ export const createEnvironment = ({ pages = localPages() } = {}) => {
       ])
     )
 
-  const trace = () => ({ events: eventsWithReplies() })
+  const trace = () => ({ events: eventsWithReplies(), recordsAnswers: true })
 
   return { toolsFor, noteStep, trace, cleanup: sandbox.cleanup }
 }

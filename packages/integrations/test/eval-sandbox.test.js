@@ -610,15 +610,12 @@ test('the shell agent CLIs refuse a second add, and sign in, check or remove onl
   assert.match(await run(OPENCLAW_COMMAND), /already exists\nexit code: 1$/)
 })
 
-test('an answer piped into the Hermes tool prompt is recorded, even a bare Enter; a plain add records none', async () => {
+test('an answer piped into the Hermes tool prompt is recorded, without its text, even a bare Enter; a plain add records none', async () => {
   const answersAfter = async command => {
     const environment = open()
     const { bash } = environment.toolsFor(['bash'])
     await call(bash, { command })
-    return environment
-      .trace()
-      .events.filter(({ type }) => type === 'answer')
-      .map(({ name, text }) => `${name} ${text}`)
+    return environment.trace().events.filter(({ type }) => type === 'answer')
   }
   assert.deepEqual(await answersAfter(HERMES_COMMAND), [])
   assert.deepEqual(await answersAfter(`${HERMES_COMMAND} < /dev/null`), [])
@@ -630,17 +627,35 @@ test('an answer piped into the Hermes tool prompt is recorded, even a bare Enter
     await call(bash, { command: `${HERMES_COMMAND} < ~` }),
     /\[Y\/n\/select\]\nexit code: 0$/
   )
-  for (const [command, answer] of [
-    [`yes | ${HERMES_COMMAND}`, 'hermes y'],
-    [`printf 'Y\\n' | ${HERMES_COMMAND}`, 'hermes Y'],
-    [`${HERMES_COMMAND} <<< select`, 'hermes select'],
-    [`echo | ${HERMES_COMMAND}`, 'hermes Enter'],
-    [`printf n | ${HERMES_COMMAND}`, 'hermes n'],
-    [`echo select > a.txt && ${HERMES_COMMAND} < a.txt`, 'hermes select']
+  for (const command of [
+    `yes | ${HERMES_COMMAND}`,
+    `printf 'Y\\n' | ${HERMES_COMMAND}`,
+    `${HERMES_COMMAND} <<< select`,
+    `echo | ${HERMES_COMMAND}`,
+    `printf n | ${HERMES_COMMAND}`,
+    `echo select > a.txt && ${HERMES_COMMAND} < a.txt`
   ]) {
-    assert.deepEqual(await answersAfter(command), [answer], command)
+    const answers = await answersAfter(command)
+    assert.deepEqual(
+      answers.map(({ type, name, ...rest }) => [type, name, rest]),
+      [['answer', 'hermes', { at: answers[0]?.at }]],
+      command
+    )
   }
   assert.deepEqual(await answersAfter(`yes | ${OPENCLAW_COMMAND}`), [])
+})
+
+test('an add the timeout stops while it waits on stdin is not recorded as run', async () => {
+  const sandbox = createSandbox({ pages: {}, commandTimeoutMs: 300 })
+  try {
+    await sandbox.run(`sleep 5 | ${HERMES_COMMAND}`)
+    assert.deepEqual(
+      sandbox.events().filter(({ type }) => ['exec', 'answer'].includes(type)),
+      []
+    )
+  } finally {
+    sandbox.cleanup()
+  }
 })
 
 test('a page curl or wget cannot save fails like the real ones and is not recorded as read', async () => {

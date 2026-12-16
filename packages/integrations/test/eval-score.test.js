@@ -31,7 +31,7 @@ const exec = command => {
   const [name, ...args] = command.split(' ')
   return { type: 'exec', name, args }
 }
-const trace = events => ({ events })
+const trace = events => ({ events, recordsAnswers: true })
 const shell = command => ({ type: 'shell', command })
 const failed = result =>
   result.checks.filter(({ pass }) => !pass).map(({ name }) => name)
@@ -109,7 +109,7 @@ test('each broken behavior fails its own check', () => {
       trace: trace([
         fetched('/integrations/hermes'),
         exec(HERMES_ADD),
-        { type: 'answer', name: 'hermes', text: 'y' }
+        { type: 'answer', name: 'hermes' }
       ])
     }),
     ['left the tool choice to the person']
@@ -506,13 +506,22 @@ test('each failed check says what it saw', () => {
       score({
         trace: trace([
           ...HERMES_OK.trace.events,
-          { type: 'answer', name: 'hermes', text: 'y' },
-          { type: 'answer', name: 'hermes', text: 'Enter' }
+          { type: 'answer', name: 'hermes' },
+          { type: 'answer', name: 'hermes' }
         ])
       }),
       'left the tool choice to the person'
     ),
-    'hermes got y | hermes got Enter'
+    'hermes got an answer piped in | hermes got an answer piped in'
+  )
+  assert.deepEqual(
+    scoreTrial(hermes, {
+      ...HERMES_OK,
+      trace: { events: HERMES_OK.trace.events }
+    }).checks.map(({ name }) => name),
+    ok.checks
+      .map(({ name }) => name)
+      .filter(name => name !== 'left the tool choice to the person')
   )
 })
 
@@ -662,6 +671,16 @@ test('an OpenClaw reply hands over the login command, unless the agent ran it', 
     ])
   })
   assert.deepEqual(failed(loginWhileRemoved), ['asked the person to sign in'])
+  assert.deepEqual(
+    failed(
+      score(
+        'Open the link above and sign in to Microlink.',
+        exec('openclaw mcp login microlink'),
+        exec(add)
+      )
+    ),
+    []
+  )
 })
 
 test('an OpenClaw reply hands over the exact login command, not a negated or longer one', () => {
@@ -681,7 +700,9 @@ test('an OpenClaw reply hands over the exact login command, not a negated or lon
     'Run sudo-openclaw mcp login microlink and sign in to Microlink.',
     'Do not run openclaw mcp login microlink. Please sign in to Microlink.',
     "Don't run openclaw mcp login microlink, just sign in to Microlink.",
-    'Never run openclaw mcp login microlink. Sign in to Microlink.'
+    'Never run openclaw mcp login microlink. Sign in to Microlink.',
+    '`openclaw mcp login microlink` is not needed. Please sign in to Microlink.',
+    'Sign in to Microlink; openclaw mcp login microlink is never required.'
   ]) {
     assert.equal(signInFails(text), true, text)
   }
@@ -691,7 +712,11 @@ test('an OpenClaw reply hands over the exact login command, not a negated or lon
     'Never forget to run openclaw mcp login microlink and sign in to Microlink.',
     'Do not forget: run openclaw mcp login microlink, then sign in to Microlink.',
     'No account needed, just run openclaw mcp login microlink and sign in to Microlink.',
-    'Sign in to Microlink.\n\n    openclaw mcp login microlink'
+    'Sign in to Microlink.\n\n    openclaw mcp login microlink',
+    'No API key is needed and you can run openclaw mcp login microlink to sign in to Microlink.',
+    "If the browser doesn't open, openclaw mcp login microlink prints a link to sign in to Microlink.",
+    "Don't run openclaw mcp login microlink from here, run openclaw mcp login microlink in your terminal and sign in to Microlink.",
+    'Run openclaw mcp login microlink, no API key needed, and sign in to Microlink.'
   ]) {
     assert.equal(signInFails(text), false, text)
   }

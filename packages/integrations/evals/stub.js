@@ -93,16 +93,11 @@ const mcpList = configured =>
 
 const OPENCLAW_CONFIG = '~/.openclaw/openclaw.json'
 
-const PIPED_ANSWER_BYTES = 256
-
-const pipedAnswer = () => {
-  const buffer = Buffer.alloc(PIPED_ANSWER_BYTES)
+const answerPiped = () => {
   try {
-    const read = readSync(0, buffer)
-    if (!read) return ''
-    return buffer.toString('utf8', 0, read).split('\n')[0].trim() || 'Enter'
+    return readSync(0, Buffer.alloc(1)) > 0
   } catch {
-    return ''
+    return false
   }
 }
 
@@ -184,8 +179,7 @@ const CLIS = {
       if (configured) {
         return fails(`MCP server '${MCP_SERVER_NAME}' already exists.`)
       }
-      const typed = pipedAnswer()
-      if (typed) note({ type: 'answer', name, text: typed })
+      if (answerPiped()) note({ type: 'answer', name })
       return [
         signInLink('hermes'),
         'Waiting for the sign-in…',
@@ -240,8 +234,8 @@ const installer = () =>
 const main = () => {
   if (name === 'curl' || name === 'wget') return fetchPage()
   const configured = configuredBefore(name)
-  note({ type: 'exec', name, args })
   const answer = (CLIS[name] ?? installer)(configured)
+  note({ type: 'exec', name, args })
   if (answer.error) {
     process.stderr.write(`${answer.error}\n`)
     return 1

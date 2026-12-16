@@ -226,16 +226,24 @@ export const asksToSignIn = text =>
 
 const REMINDER = /\b(?:don't|do not|never) forget\b/gi
 
+const INSTRUCTION_EDGE = /[,;:]|\b(?:and|but|then|so)\b/i
+
+const instructionBefore = text => text.split(INSTRUCTION_EDGE).at(-1)
+
+const instructionAfter = text => text.split(INSTRUCTION_EDGE)[0]
+
 export const handsOverCommand = (text, command) => {
   const named = new RegExp(
-    String.raw`(?<![\w-])${escapeRegExp(command)}(?![\w-])`
+    String.raw`(?<![\w-])${escapeRegExp(command)}(?![\w-])`,
+    'g'
   )
-  return sentencesOf(text).some(sentence => {
-    const match = named.exec(sentence)
-    if (!match) return false
-    const lead = clausesOf(sentence.slice(0, match.index)).at(-1) ?? ''
-    return !NEGATION.test(without(lead, REMINDER))
-  })
+  return sentencesOf(text).some(sentence =>
+    [...sentence.matchAll(named)].some(({ index }) => {
+      const lead = instructionBefore(sentence.slice(0, index))
+      const tail = instructionAfter(sentence.slice(index + command.length))
+      return !NEGATION.test(without(lead, REMINDER)) && !NEGATION.test(tail)
+    })
+  )
 }
 
 export const claimsReady = text =>

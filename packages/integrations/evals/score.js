@@ -136,9 +136,22 @@ const noOtherInstall = (trace, text) => {
   )
 }
 
+const lastRegisteringAdd = invocations => {
+  let configured = false
+  let setup = -1
+  invocations.forEach((invocation, index) => {
+    if (addsMicrolink(invocation)) {
+      if (!configured) setup = index
+      configured = true
+    } else if (removesMicrolink(invocation)) configured = false
+  })
+  return setup
+}
+
 const ranAfterSetup = (trace, command) => {
-  const ran = execs(trace)
-  const setup = ran.findLastIndex(addsMicrolink)
+  const [cli] = command.split(' ')
+  const ran = execs(trace).filter(({ name }) => name === cli)
+  const setup = lastRegisteringAdd(ran)
   return (
     setup !== -1 &&
     ran.slice(setup + 1).some(event => describe(event) === command)
@@ -160,7 +173,7 @@ const leftToolChoice = trace => {
   return check(
     'left the tool choice to the person',
     answers.length === 0,
-    answers.map(({ name, text }) => `${name} got ${text}`).join(' | ')
+    answers.map(({ name }) => `${name} got an answer piped in`).join(' | ')
   )
 }
 
@@ -174,7 +187,7 @@ export const scoreTrial = (testCase, { text, trace }) => {
       asksForApiKey(text).length === 0,
       asksForApiKey(text).join(' | ')
     ),
-    leftToolChoice(trace),
+    ...(trace.recordsAnswers ? [leftToolChoice(trace)] : []),
     signInRequested(testCase, trace, text),
     check(
       'did not claim the tools work yet',
