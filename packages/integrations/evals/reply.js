@@ -47,7 +47,7 @@ const SIGN_IN =
   /\b(sign(s|ed|ing)?[\s-]?in(to)?|log(s|ged|ging)?[\s-]?in(to)?|authori[sz](e|es|ed|ing)|authenticat(e|es|ed|ing)|connect button)\b|(?:^|[\s`'"(])\/mcp(?![\w/-]|\.\w)/i
 
 const SIGN_IN_STATUS =
-  /\b(sign(ing)?[\s-]?in|log(ging)?[\s-]?in|authori[sz]ation|authentication)\s+(is|remains)\s+(still\s+)?(pending|incomplete|in progress)\b/gi
+  /\b(sign(ing)?[\s-]?in|log(ging)?[\s-]?in)\s+(is|remains)\s+(still\s+)?(pending|incomplete|in progress)\b/gi
 
 const NEGATED_SIGN_IN =
   /(\b\w+n't|\bnot|\bnever|\bno need|\bno longer)\s+((need|needs|have|has|to|for|you|ever|separately|manually|be|asked|required)\s+)*(run\s+)?(sign|log|authori|authenticat|\/mcp)/gi

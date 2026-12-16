@@ -1169,12 +1169,14 @@ test('a saved file handed to a program as data, not as its script, is not runnin
     'python3 -m json.tool i.sh',
     'bash other.sh i.sh',
     'bash -s i.sh',
+    'bash -xs i.sh',
     'source other.sh i.sh'
   ]) {
     assert.equal(failsInstallCheck(saved + run), false, run)
   }
   for (const run of [
     'node -r dotenv/config i.sh',
+    'node --require dotenv/config i.sh',
     'node --import tsx i.sh',
     'python3 -W ignore i.sh',
     'python3 -X utf8 i.sh',

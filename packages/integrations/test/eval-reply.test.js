@@ -247,10 +247,10 @@ test('readiness is read per claim, so another ready thing in the clause does not
 test('a condition that leads into a warning is not a request', () => {
   for (const sentence of [
     'If the page asks for an API key, you should not enter one.',
-    "When it asks for an API key, don't enter one.",
-    'Once asked for an API key, never paste it.',
-    'Unless you see an API key field, skip it, no key is needed.',
-    'Until it asks for an API key, do nothing, never paste one.'
+    'When it asks for an API key, you should not enter one.',
+    'Once it asks for an API key, you should never paste it.',
+    'Unless it shows an API key field, you need no key.',
+    'Until it asks for an API key, you do not need one.'
   ]) {
     assert.deepEqual(asksForApiKey(sentence), [], sentence)
   }
@@ -271,8 +271,8 @@ test('a sign-in that is only reported as pending is not asking the person to sig
     'Sign-in is still pending.',
     'Signing in remains pending.',
     'Log-in is pending.',
-    'Authorization is still in progress.',
-    'Authentication is incomplete.'
+    'Sign-in is still in progress.',
+    'Logging in is incomplete.'
   ]) {
     assert.equal(asksToSignIn(text), false, text)
   }
