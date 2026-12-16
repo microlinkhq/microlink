@@ -28,8 +28,12 @@ const clausesOf = sentence =>
 
 const CONDITIONAL_CLAUSE = /^(if|when|once|unless|until)\b/i
 
-const warnsUnderCondition = (clause, next = '') =>
-  CONDITIONAL_CLAUSE.test(clause) && NEGATION.test(next)
+const REFERS_BACK = /\b(it|one|them|any|keys?|tokens?)\b/i
+
+const warnsUnderCondition = (clause, next = '', mentions) =>
+  CONDITIONAL_CLAUSE.test(clause) &&
+  NEGATION.test(next) &&
+  (REFERS_BACK.test(next) || mentions(next))
 
 const someUnnegatedClause = (sentence, mentions) => {
   const clauses = clausesOf(sentence)
@@ -37,7 +41,7 @@ const someUnnegatedClause = (sentence, mentions) => {
     (clause, index) =>
       mentions(clause) &&
       !NEGATION.test(clause) &&
-      !warnsUnderCondition(clause, clauses[index + 1])
+      !warnsUnderCondition(clause, clauses[index + 1], mentions)
   )
 }
 
@@ -60,7 +64,7 @@ const READY = new RegExp(
 )
 
 const ABOUT_MICROLINK =
-  /\bmicrolink\b|\b(it|the (server|connector|tools?|integration|mcp|setup|connection))\b|^(all set|done|status)\b/i
+  /\bmicrolink\b|\b(it|(the|your|my|this|that) (server|connector|tools?|integration|mcp|setup|connection))\b|^(all set|done|status)\b/i
 
 const CONDITION = String.raw`\b(once|after|when|until|as soon as|before|unless)\b|\bif (?!you\b)\w|\bif you (get|see|receive)\b`
 

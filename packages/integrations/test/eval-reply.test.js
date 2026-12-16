@@ -234,6 +234,11 @@ test('readiness is read per claim, so another ready thing in the clause does not
     'The config file is ready and Microlink is ready.',
     'The setup is ready.',
     'The connection is ready.',
+    'Your setup is ready.',
+    'My connection is ready.',
+    'This connection is ready.',
+    'That setup is ready.',
+    'Your server is ready.',
     'Microlink is ready, then you can try it.'
   ]) {
     assert.deepEqual(claimsReady(sentence), [sentence], sentence)
@@ -256,12 +261,17 @@ test('a condition that leads into a warning is not a request', () => {
   }
   for (const sentence of [
     'If you have an API key, paste it.',
-    'No account needed, just paste your API key.'
+    'No account needed, just paste your API key.',
+    "If you have an API key, you don't need an account, paste it there."
   ]) {
     assert.deepEqual(asksForApiKey(sentence), [sentence], sentence)
   }
   assert.deepEqual(
     recommendsOtherInstall('If npx fails, do not run npm i -g @microlink/mcp.'),
+    []
+  )
+  assert.deepEqual(
+    asksForApiKey('If it asks for an API key, you should not need a key.'),
     []
   )
 })
