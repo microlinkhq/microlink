@@ -675,6 +675,7 @@ test('an OpenClaw reply hands over the exact login command, not a negated or lon
   for (const text of [
     'Run `openclaw mcp login microlink` and sign in to Microlink.',
     "Don't forget to run openclaw mcp login microlink and sign in to Microlink.",
+    'Never forget to run openclaw mcp login microlink and sign in to Microlink.',
     'Do not forget: run openclaw mcp login microlink, then sign in to Microlink.',
     'No account needed, just run openclaw mcp login microlink and sign in to Microlink.',
     'Sign in to Microlink.\n\n    openclaw mcp login microlink'
