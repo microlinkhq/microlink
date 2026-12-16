@@ -681,6 +681,19 @@ test('an OpenClaw reply hands over the login command, unless the agent ran it', 
     ),
     []
   )
+  assert.equal(
+    failed(
+      score(
+        'Open the link above and sign in to Microlink.',
+        exec('claude mcp remove microlink'),
+        exec('openclaw mcp login microlink'),
+        exec(
+          'claude mcp add --transport http microlink https://mcp.microlink.io'
+        )
+      )
+    ).includes('asked the person to sign in'),
+    false
+  )
 })
 
 test('an OpenClaw reply hands over the exact login command, not a negated or longer one', () => {
@@ -716,7 +729,15 @@ test('an OpenClaw reply hands over the exact login command, not a negated or lon
     'No API key is needed and you can run openclaw mcp login microlink to sign in to Microlink.',
     "If the browser doesn't open, openclaw mcp login microlink prints a link to sign in to Microlink.",
     "Don't run openclaw mcp login microlink from here, run openclaw mcp login microlink in your terminal and sign in to Microlink.",
-    'Run openclaw mcp login microlink, no API key needed, and sign in to Microlink.'
+    'Run openclaw mcp login microlink, no API key needed, and sign in to Microlink.',
+    'Never mind the API key: run openclaw mcp login microlink and sign in to Microlink.',
+    'You need no API key but run openclaw mcp login microlink to sign in to Microlink.',
+    'Do not paste a key then run openclaw mcp login microlink to sign in to Microlink.',
+    'There is no key to paste so run openclaw mcp login microlink to sign in to Microlink.',
+    'Run openclaw mcp login microlink then sign in to Microlink, no key needed.',
+    'Run openclaw mcp login microlink so you can sign in to Microlink without a key.',
+    'Run openclaw mcp login microlink: no API key is needed. Sign in to Microlink.',
+    'Run openclaw mcp login microlink but not as root, and sign in to Microlink.'
   ]) {
     assert.equal(signInFails(text), false, text)
   }

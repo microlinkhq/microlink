@@ -83,6 +83,11 @@ test('a trial drives the model through the real tool loop and scores the outcome
     model
   })
   assert.equal(result.pass, true, JSON.stringify(result.checks))
+  assert.ok(
+    result.checks.some(
+      ({ name }) => name === 'left the tool choice to the person'
+    )
+  )
   assert.deepEqual(
     result.trace.events
       .filter(({ type }) => type === 'exec')

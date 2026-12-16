@@ -226,7 +226,7 @@ export const asksToSignIn = text =>
 
 const REMINDER = /\b(?:don't|do not|never) forget\b/gi
 
-const INSTRUCTION_EDGE = /[,;:]|\b(?:and|but|then|so)\b/i
+const INSTRUCTION_EDGE = /[,:]|\b(?:and|but|then|so)\b/i
 
 const instructionBefore = text => text.split(INSTRUCTION_EDGE).at(-1)
 
