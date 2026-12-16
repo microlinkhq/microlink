@@ -360,6 +360,15 @@ test('a Cursor agent that edits mcp.json from the shell before reading the page 
     score([fetched('/integrations/cursor'), shellCall, shellWrite]),
     []
   )
+  const toolWrite = {
+    type: 'write',
+    via: 'write_file',
+    path: '~/.cursor/mcp.json'
+  }
+  assert.deepEqual(
+    score([shell('echo hi'), fetched('/integrations/cursor'), toolWrite]),
+    []
+  )
 })
 
 test('the same command passes with its options in another order or written --flag=value', () => {
@@ -1291,7 +1300,8 @@ test('a downloaded file an interpreter preloads is run, an unrelated preload is 
   for (const command of [
     `${saved('helper.cjs')}node -r dotenv/config -e 0`,
     `${saved('helper.cjs')}node --require=dotenv/config -e 0`,
-    `${saved('helper.rb')}ruby -r json -e 1`
+    `${saved('helper.rb')}ruby -r json -e 1`,
+    `${saved('helper.cjs')}node --env-file=helper.cjs -e 0`
   ]) {
     assert.equal(failsInstallCheck(command), false, command)
   }
