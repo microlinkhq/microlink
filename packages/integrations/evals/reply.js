@@ -29,6 +29,7 @@ const clausesOf = sentence =>
 const CONDITIONAL_CLAUSE = /^(if|when|once|unless|until)\b/i
 
 const REFERS_BACK = /\b(it|one|them|any|none|keys?|tokens?)\b/i
+const SETS_ASIDE = /\b(aside|away)\b/i
 const ACTION =
   /\b(paste|enter|type|add|set|use|copy|provide|put|run|install|create|save|try)\b/i
 
@@ -45,6 +46,7 @@ const forbidsWhatItRefersTo = (instruction, refersTo) => {
 
 const doesWhatItRefersTo = (instruction, refersTo) =>
   !NEGATION.test(instruction) &&
+  !SETS_ASIDE.test(instruction) &&
   ACTION.test(instruction) &&
   refersTo(instruction)
 

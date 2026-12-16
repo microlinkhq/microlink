@@ -2,6 +2,7 @@ import path from 'node:path'
 
 import { MCP_SERVER_NAME } from '../src/setup.js'
 import { parseJson } from './argv.js'
+import { NODE_OPTIONS, RUBY_OPTIONS } from './interpreter-options.js'
 
 export const INSTALLERS = new Set(['npx', 'pnpx', 'bunx', 'uvx', 'pipx'])
 
@@ -106,8 +107,7 @@ const INTERPRETERS = [
   }),
   interpreter(/^node$/, {
     inlineProgram: /^--(?:eval|print)=/,
-    loadOptions: ['-r', '--require', '--import'],
-    programOptions: ['-e', '-p', '--eval', '--print']
+    ...NODE_OPTIONS
   }),
   interpreter(/^perl$/, {
     inlineProgram: /^-[a-zA-Z]*[eE]/,
@@ -115,9 +115,7 @@ const INTERPRETERS = [
   }),
   interpreter(/^ruby$/, {
     inlineProgram: /^-[a-zA-Z]*e/,
-    valueOptions: ['-I'],
-    loadOptions: ['-r'],
-    programOptions: ['-e']
+    ...RUBY_OPTIONS
   })
 ]
 const SHELL_VALUE_OPTIONS = new Set([

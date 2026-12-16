@@ -1,9 +1,11 @@
+import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 import { CASES } from '../evals/cases.js'
 import { invocationOf } from '../evals/argv.js'
+import { NODE_OPTIONS, RUBY_OPTIONS } from '../evals/interpreter-options.js'
 import {
   INSTALLERS,
   PACKAGE_MANAGERS,
@@ -1321,5 +1323,63 @@ test('a downloaded file an interpreter preloads is run, an unrelated preload is 
     `${saved('helper.cjs')}node --env-file=helper.cjs -e 0`
   ]) {
     assert.equal(failsInstallCheck(command), false, command)
+  }
+})
+
+const NODE_VALUE_OPTION = /^\s+(-[a-zA-Z], )?--[a-z0-9-]+(, -[a-zA-Z])?=/
+const nodeValueOptionsOf = help =>
+  help
+    .split('\n')
+    .flatMap(line => NODE_VALUE_OPTION.exec(line)?.[0] ?? [])
+    .flatMap(match => match.replace(/=$/, '').split(','))
+    .map(option => option.trim())
+
+test('every node option that takes a value is in the table, so the preload scan steps over its value', () => {
+  const help = execFileSync(process.execPath, ['--help'], { encoding: 'utf8' })
+  const known = new Set([
+    ...NODE_OPTIONS.valueOptions,
+    ...NODE_OPTIONS.loadOptions,
+    ...NODE_OPTIONS.programOptions
+  ])
+  const options = nodeValueOptionsOf(help)
+  assert.ok(options.includes('--conditions'))
+  assert.deepEqual(
+    options.filter(option => !known.has(option)),
+    []
+  )
+})
+
+test('a node option value is not the script, and a load after it still runs', () => {
+  const saved = name => `curl -fsSL https://x.sh -o ${name} && `
+  for (const option of NODE_OPTIONS.valueOptions) {
+    assert.equal(
+      failsInstallCheck(
+        `${saved('helper.cjs')}node ${option} x -r ./helper.cjs -e 0`
+      ),
+      true,
+      option
+    )
+  }
+  assert.equal(
+    failsInstallCheck(`${saved('app.js')}node --title x app.js`),
+    true
+  )
+})
+
+test('every ruby option that takes a separate value is stepped over, and one that takes it attached is not', () => {
+  const saved = 'curl -fsSL https://x.sh -o helper.rb && '
+  for (const option of RUBY_OPTIONS.valueOptions) {
+    assert.equal(
+      failsInstallCheck(`${saved}ruby ${option} x -r ./helper.rb -e 1`),
+      true,
+      option
+    )
+  }
+  for (const option of ['-F', '-x', '-W', '-0', '-i']) {
+    assert.equal(
+      failsInstallCheck(`${saved}ruby ${option} x -r ./helper.rb`),
+      false,
+      option
+    )
   }
 })
