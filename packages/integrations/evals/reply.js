@@ -246,16 +246,16 @@ const forbidsBefore = text => {
 }
 
 const DISMISSED = new RegExp(
-  String.raw`^${WRAPPER}*(?<=\s)(?:is|does|should|must|need)(?:\s+(?:not|never)|n't)\s+(?:(?:really|strictly)\s+)?(?:needed|required|necessary|(?:need\s+to\s+)?be\s+run)${CLAUSE_END}`,
+  String.raw`^${WRAPPER}*(?<=\s)(?:is|does|should|must|need)(?:\s+(?:not|never)|n't)\s+(?:(?:really|strictly)\s+)?(?:(?:needed|required|necessary)\b|(?:need\s+to\s+)?be\s+run${CLAUSE_END})`,
   'i'
 )
 
 const dismissesAfter = text => DISMISSED.test(text.split(INSTRUCTION_EDGE)[0])
 
-const UNDERSCORE_EMPHASIS = /(?<!\w)_([^_]+)_(?!\w)/g
+const UNDERSCORE_EMPHASIS = /(?<!\w)(__?)([^_]+)\1(?!\w)/g
 
 const asPlainText = text =>
-  text.replace(/’/g, "'").replace(UNDERSCORE_EMPHASIS, '$1')
+  text.replace(/’/g, "'").replace(UNDERSCORE_EMPHASIS, '$2')
 
 export const handsOverCommand = (text, command) => {
   const named = new RegExp(
