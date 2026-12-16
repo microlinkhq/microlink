@@ -30,20 +30,23 @@ const CONDITIONAL_CLAUSE = /^(if|when|once|unless|until)\b/i
 
 const REFERS_BACK = /\b(it|one|them|any|keys?|tokens?)\b/i
 
-const splitAtNegation = clause => {
-  const negation = NEGATION.exec(clause)
-  if (negation === null) return null
-  return {
-    chosen: clause.slice(0, negation.index),
-    forbidden: clause.slice(negation.index)
-  }
+const INSTRUCTION_BREAK = /\b(?:and|but|then|so)\b/i
+
+const forbidsWhatItRefersTo = (instruction, refersTo) => {
+  const negation = NEGATION.exec(instruction)
+  return (
+    negation !== null &&
+    refersTo(instruction.slice(negation.index)) &&
+    !refersTo(instruction.slice(0, negation.index))
+  )
 }
 
 const warnsUnderCondition = (clause, next = '', mentions) => {
-  const parts = splitAtNegation(next)
-  if (!CONDITIONAL_CLAUSE.test(clause) || parts === null) return false
+  if (!CONDITIONAL_CLAUSE.test(clause)) return false
   const refersTo = text => REFERS_BACK.test(text) || mentions(text)
-  return refersTo(parts.forbidden) && !refersTo(parts.chosen)
+  return next
+    .split(INSTRUCTION_BREAK)
+    .some(instruction => forbidsWhatItRefersTo(instruction, refersTo))
 }
 
 const someUnnegatedClause = (sentence, mentions) => {
