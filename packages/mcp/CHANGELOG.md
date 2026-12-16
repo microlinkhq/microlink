@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.19.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.18.7...%40microlink%2Fmcp%402.19.0) (2026-12-16)
+
+### Features
+
+* **mcp:** send the Microlink title, website and logo at initialize ([#127](https://github.com/microlinkhq/microlink/issues/127)) ([acb3676](https://github.com/microlinkhq/microlink/commit/acb367628174d82b7b0fce9b8935fed0cabfc8a4))
+
 ## [2.18.7](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.18.6...%40microlink%2Fmcp%402.18.7) (2026-12-15)
 
 **Note:** Version bump only for package @microlink/mcp

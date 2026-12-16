@@ -25,12 +25,12 @@
     "source": "github",
     "subfolder": "packages/mcp"
   },
-  "version": "2.18.7",
+  "version": "2.19.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@microlink/mcp",
-      "version": "2.18.7",
+      "version": "2.19.0",
       "transport": {
         "type": "stdio"
       },
