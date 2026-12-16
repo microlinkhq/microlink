@@ -109,10 +109,7 @@ test('the stand-in CLIs answer like the real ones', async () => {
       'openclaw mcp login microlink',
       /^Open this link to sign in to microlink: https:\/\/dashboard\.microlink\.io\/oauth\/authorize\?client_id=openclaw\n/
     ],
-    [
-      'openclaw mcp doctor microlink --probe',
-      /^microlink: config ok, not signed in\n/
-    ],
+    ['openclaw mcp doctor microlink', /^microlink: config ok, not signed in\n/],
     [
       'codex mcp add microlink --url https://mcp.microlink.io',
       /^Added global MCP server 'microlink'\.\nOpening the browser to sign in to microlink…\n/

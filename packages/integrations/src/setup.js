@@ -25,7 +25,7 @@ export const OPENCLAW_COMMAND = `openclaw mcp add ${MCP_SERVER_NAME} --url ${MCP
 
 export const OPENCLAW_LOGIN_COMMAND = `openclaw mcp login ${MCP_SERVER_NAME}`
 
-export const OPENCLAW_CHECK_COMMAND = `openclaw mcp doctor ${MCP_SERVER_NAME} --probe`
+export const OPENCLAW_CHECK_COMMAND = `openclaw mcp doctor ${MCP_SERVER_NAME}`
 
 export const MANUS_CONNECTORS_URL = 'https://manus.im/app?openConnectors=true'
 

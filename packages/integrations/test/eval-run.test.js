@@ -530,6 +530,25 @@ test('rescore scores a saved report again, keeps errored runs and exits like the
       console.error = consoleError
     }
     assert.deepEqual(errors, ['Usage: pnpm eval:rescore <report.json>'])
+    const retired = {
+      ...report,
+      results: [report.results[0], { ...report.results[0], case: 'cursor' }]
+    }
+    assert.throws(
+      () => rescore(retired),
+      /^Error: the report has cases this checkout does not run: cursor$/
+    )
+    writeFileSync(file, JSON.stringify(retired))
+    errors.length = 0
+    console.error = message => errors.push(message)
+    try {
+      assert.equal(rescoreMain(['node', 'rescore', file]), 2)
+    } finally {
+      console.error = consoleError
+    }
+    assert.deepEqual(errors, [
+      'the report has cases this checkout does not run: cursor'
+    ])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

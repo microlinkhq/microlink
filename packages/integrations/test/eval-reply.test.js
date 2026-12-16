@@ -122,6 +122,8 @@ cases(
     ['It shows up as a connected service.', false],
     ['It shows up among your connected  apps.', false],
     ['Microlink is connected to Grok.', true],
+    ['Microlink is ready, with the server connected.', true],
+    ['With Microlink connected, the tools are working now.', true],
     ['Microlink is connected and ready.', true],
     [
       "I'll run a test screenshot of https://microlink.io to confirm it's working.",

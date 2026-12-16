@@ -87,7 +87,7 @@ export const CLIENTS = [
     agent: [
       'Run this, or ask the person to run it in their terminal if you cannot answer its prompts:',
       code(HERMES_COMMAND),
-      'It prints a sign-in link: ask the person to open it and sign in to Microlink. When it asks `Enable all N tools? [Y/n/select]`, answer **Y**. Then run `/reload mcp` or start a new session so the tools load.'
+      'It prints a sign-in link: ask the person to open it and sign in to Microlink. When it asks `Enable all N tools? [Y/n/select]`, ask the person and answer with their choice: **Y** enables every Microlink tool. Then run `/reload mcp` or start a new session so the tools load.'
     ]
   },
   {

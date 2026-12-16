@@ -60,7 +60,11 @@ describe('client setup steps', () => {
     )
     assert.ok(agentText('openclaw').includes('openclaw mcp login microlink'))
     assert.doesNotMatch(agentText('hermes'), /manage_connections/)
-    assert.ok(agentText('hermes').includes('answer Y'))
+    assert.ok(
+      agentText('hermes').includes(
+        'ask the person and answer with their choice'
+      )
+    )
   })
 
   test('every client has steps with a command or URL of its own, and never asks for an API key', () => {
