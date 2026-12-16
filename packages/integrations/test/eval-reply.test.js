@@ -129,6 +129,15 @@ cases(
     ['With Microlink connected.', true],
     ['1. With Microlink connected, you can ask me for a screenshot.', false],
     ['1) With Microlink connected, you can ask me for a screenshot.', false],
+    ['**With Microlink connected**, you can ask me for a screenshot.', false],
+    ['_With Microlink connected_ you can ask me for a screenshot.', false],
+    ['With **Microlink** connected, you can ask me for a screenshot.', false],
+    ['With `microlink` connected, you can ask me for a screenshot.', false],
+    [
+      '**With Microlink connected to your account**, you can ask me for a screenshot.',
+      false
+    ],
+    ['**With Microlink connected.**', true],
     [
       'I finished setup with Microlink connected, so you can ask me for a screenshot.',
       true
