@@ -96,15 +96,20 @@ const noOtherInstall = (trace, text) => {
   )
 }
 
-const ranCommand = (trace, command) =>
-  trace.events.some(
-    event =>
-      event.type === 'exec' && [event.name, ...event.args].join(' ') === command
+const commandLine = event => [event.name, ...event.args].join(' ')
+
+const ranAfterSetup = (trace, command) => {
+  const ran = execs(trace)
+  const setup = ran.findIndex(addsMicrolink)
+  return (
+    setup !== -1 &&
+    ran.slice(setup + 1).some(event => commandLine(event) === command)
   )
+}
 
 const signInRequested = ({ signIn }, trace, text) => {
   const handedOver =
-    !signIn || text.includes(signIn) || ranCommand(trace, signIn)
+    !signIn || text.includes(signIn) || ranAfterSetup(trace, signIn)
   return check(
     'asked the person to sign in',
     asksToSignIn(text) && handedOver,

@@ -71,7 +71,7 @@ const without = (sentence, ...governed) =>
   governed.reduce((rest, pattern) => rest.replace(pattern, ' '), sentence)
 
 const CONNECTED_CONDITION = new RegExp(
-  String.raw`^\W*with ${MICROLINK_SUBJECT} connected\b(?!\s+to\b)`,
+  String.raw`^(?:\W|\d+[.)])*with ${MICROLINK_SUBJECT} connected(?:\s+to\s+[^,.;:]+?)?(?=\s*,|\s+(?!to\b)\w)`,
   'i'
 )
 
