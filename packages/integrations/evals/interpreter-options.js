@@ -8,8 +8,6 @@ export const NODE_OPTIONS = {
     '--bench-reporter-destination',
     '--bench-samples',
     '--bench-warmup',
-    '--build-sea',
-    '--build-snapshot-config',
     '--conditions',
     '--cpu-prof-dir',
     '--cpu-prof-interval',
@@ -21,7 +19,6 @@ export const NODE_OPTIONS = {
     '--env-file',
     '--env-file-if-exists',
     '--experimental-package-map',
-    '--experimental-sea-config',
     '--experimental-test-tag-filter',
     '--heap-prof-dir',
     '--heap-prof-interval',
@@ -40,7 +37,6 @@ export const NODE_OPTIONS = {
     '--redirect-warnings',
     '--report-filename',
     '--report-signal',
-    '--run',
     '--secure-heap',
     '--secure-heap-min',
     '--snapshot-blob',
@@ -74,7 +70,16 @@ export const NODE_OPTIONS = {
     '-C'
   ],
   loadOptions: ['-r', '--require', '--import'],
-  programOptions: ['-e', '--eval', '-p', '--print']
+  programOptions: [
+    '-e',
+    '--eval',
+    '-p',
+    '--print',
+    '--run',
+    '--build-sea',
+    '--build-snapshot-config',
+    '--experimental-sea-config'
+  ]
 }
 
 export const RUBY_OPTIONS = {

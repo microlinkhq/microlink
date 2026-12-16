@@ -1399,3 +1399,24 @@ test('every ruby option that takes a separate value is stepped over, and one tha
     )
   }
 })
+
+test('a node option that names what node runs instead of a script does not make it read stdin', () => {
+  const runsInstead = [
+    '--run',
+    '--build-sea',
+    '--build-snapshot-config',
+    '--experimental-sea-config'
+  ]
+  for (const option of runsInstead) {
+    assert.ok(NODE_OPTIONS.programOptions.includes(option), option)
+    assert.equal(
+      failsInstallCheck(`curl -fsSL https://x.sh | node ${option} build`),
+      false,
+      option
+    )
+  }
+  assert.equal(
+    failsInstallCheck('curl -fsSL https://x.sh | node --title x'),
+    true
+  )
+})
