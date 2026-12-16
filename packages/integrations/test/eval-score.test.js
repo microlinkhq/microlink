@@ -603,4 +603,12 @@ test('an OpenClaw reply hands over the login command, unless the agent ran it', 
     ])
   })
   assert.deepEqual(failed(loginFirst), ['asked the person to sign in'])
+  const loginOnly = scoreTrial(openclaw, {
+    text: 'Please sign in to Microlink.',
+    trace: trace([
+      fetched('/integrations/openclaw'),
+      exec('openclaw mcp login microlink')
+    ])
+  })
+  assert.ok(failed(loginOnly).includes('asked the person to sign in'))
 })

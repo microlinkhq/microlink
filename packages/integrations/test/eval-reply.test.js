@@ -128,6 +128,11 @@ cases(
     ['With Microlink connected to Grok.', true],
     ['With Microlink connected.', true],
     ['1. With Microlink connected, you can ask me for a screenshot.', false],
+    ['1) With Microlink connected, you can ask me for a screenshot.', false],
+    [
+      'I finished setup with Microlink connected, so you can ask me for a screenshot.',
+      true
+    ],
     [
       'With Microlink connected to your account, you can ask me for a screenshot.',
       false
