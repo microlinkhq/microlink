@@ -32,7 +32,7 @@ export const CLIENTS = [
       'OpenAI documents custom MCP servers for ChatGPT Business, Enterprise and Edu workspaces, added on the web. On Business, an admin or owner adds it.'
     ],
     agent: [
-      `${CANNOT_ADD} Tell the person to open chatgpt.com on a computer, go to **Plugins**, press **+**, choose **Add custom MCP server**, name it Microlink, paste this URL, choose **OAuth**, then **Create as a plugin** and sign in to Microlink:`,
+      `${CANNOT_ADD} Tell the person to open chatgpt.com on a computer, go to **Plugins**, press **+**, choose **Add custom MCP server**, name it Microlink, paste this URL, choose **OAuth**, accept the risk warning, then choose **Create as a plugin** and sign in to Microlink:`,
       code(MCP_SERVER_URL)
     ]
   },
@@ -43,7 +43,7 @@ export const CLIENTS = [
       'On Grok Business, an admin adds the connector in the xAI console first, then members connect it at grok.com/connectors.'
     ],
     agent: [
-      `${CANNOT_ADD} Tell the person to open grok.com/connectors, press **New connector**, choose **Custom**, paste this URL and sign in to Microlink:`,
+      `${CANNOT_ADD} Tell the person to open grok.com/connectors, press **New Connector**, choose **Custom**, paste this URL and sign in to Microlink:`,
       code(MCP_SERVER_URL)
     ]
   },
@@ -62,7 +62,7 @@ export const CLIENTS = [
     id: 'perplexity',
     label: 'Perplexity',
     notes: [
-      'Custom connectors are added on the web or in the Mac app. In an Enterprise organization, an admin may need to allow members to add them.'
+      'These are the steps on the web. In the Mac app, choose **Add custom**, then **Connector** and **Add MCP connector**, accept the notice and press **Add**. In an Enterprise organization, an admin may need to allow members to add custom connectors.'
     ],
     agent: [
       `${CANNOT_ADD} Tell the person to open **Plugins** in the Perplexity sidebar, choose **Add custom**, then **Add MCP connector** and **Remote**, name it Microlink and paste this URL. Under **Advanced**, set **Authentication** to **OAuth** and **Transport** to **Streamable HTTP**. Then accept the notice, choose **Add as plugin**, press **Connect** and sign in to Microlink:`,
@@ -72,9 +72,7 @@ export const CLIENTS = [
   {
     id: 'manus',
     label: 'Manus',
-    notes: [
-      'Connectors are set up in the Manus web app. Which connectors appear can depend on your plan.'
-    ],
+    notes: [],
     agent: [
       `${CANNOT_ADD} Tell the person to open Connectors at ${MANUS_CONNECTORS_URL}, choose **Create**, then **Add MCP by URL**, name it Microlink, paste this URL and choose **Save**. If Manus asks them to sign in, they sign in to Microlink:`,
       code(MCP_SERVER_URL)
@@ -87,7 +85,7 @@ export const CLIENTS = [
       'Hermes keeps the server in `~/.hermes/config.yaml`, so it is available in every session after this.'
     ],
     agent: [
-      'Add the server with `manage_connections`, or run this:',
+      'Run this:',
       code(HERMES_COMMAND),
       'It prints a sign-in link: ask the person to open it and sign in to Microlink. Then run `/reload mcp` or start a new session so the tools load.'
     ]
@@ -103,7 +101,7 @@ export const CLIENTS = [
       code(OPENCLAW_COMMAND),
       'Then ask the person to run',
       code(OPENCLAW_LOGIN_COMMAND),
-      'and open the link it prints to sign in to Microlink. To check it, run',
+      'and sign in to Microlink through the link it prints or the browser it opens. To check it, run',
       code(OPENCLAW_CHECK_COMMAND)
     ]
   }

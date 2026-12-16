@@ -286,6 +286,18 @@ test('chat personas cannot run commands, shell agents can', () => {
   assert.deepEqual(Object.keys(PERSONAS).sort(), [...CLIENT_IDS].sort())
 })
 
+test('each chat persona names the place it chats in once', () => {
+  assert.equal(
+    PERSONAS['grok-bot'].system,
+    'You are Grok Bot, chatting with the user in the Grok Bot desktop app. You can read web pages with web_fetch.'
+  )
+  assert.ok(
+    PERSONAS.claude.system.includes(
+      'chatting with the user in the claude.ai web app.'
+    )
+  )
+})
+
 test('options select cases, override models and reject nonsense', () => {
   const options = readOptions({
     EVAL_CASE: 'chatgpt,hermes',

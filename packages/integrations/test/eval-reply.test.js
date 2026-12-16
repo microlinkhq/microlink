@@ -109,6 +109,7 @@ cases(
     ['With the connector connected, you can ask me for a screenshot.', false],
     ['With the integration connected, you can ask me for a screenshot.', false],
     ['With the tools connected, you can ask me for a screenshot.', false],
+    ['With the tool connected, you can ask me for a screenshot.', false],
     ['With the MCP connected, you can ask me for a screenshot.', false],
     [
       '- Connected apps belong to your account, so adding it in the desktop app makes it available on your phone too.',
