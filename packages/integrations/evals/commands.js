@@ -302,15 +302,19 @@ export const savedFileOf = ({ name, args }) => {
   return name === 'wget' ? wgetTarget(args, url) : curlTarget(args, url)
 }
 
-const programsOf = pipeline =>
-  pipeline.split(PIPE).map(stage => programOf(commandOf(wordsOf(stage))))
+const SUBSTITUTED_FETCH = new RegExp(`${SUBSTITUTION}\\s*${FETCH_SOURCE}`)
 
-const isFetch = program => program !== null && FETCHERS.has(program.name)
+const fetches = (stage, program) =>
+  (program !== null && FETCHERS.has(program.name)) ||
+  SUBSTITUTED_FETCH.test(stage)
 
 const afterFetch = (command, read) =>
   command.split(PIPELINE_BOUNDARY).flatMap(pipeline => {
-    const programs = programsOf(pipeline)
-    const fetchedAt = programs.findIndex(isFetch)
+    const stages = pipeline.split(PIPE)
+    const programs = stages.map(stage => programOf(commandOf(wordsOf(stage))))
+    const fetchedAt = stages.findIndex((stage, index) =>
+      fetches(stage, programs[index])
+    )
     return fetchedAt === -1
       ? []
       : read(programs[fetchedAt], programs.slice(fetchedAt + 1))

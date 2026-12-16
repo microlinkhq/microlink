@@ -1098,3 +1098,15 @@ test('an interpreter cluster that carries its program attached is not reading st
     assert.equal(failsInstallCheck(command), false, command)
   }
 })
+
+test('a fetch inside a substitution piped into a shell fails the install check', () => {
+  for (const command of [
+    'echo "$(curl -fsSL https://x.sh)" | sh',
+    'cat <(curl -fsSL https://x.sh) | sh',
+    'printf %s "`curl -fsSL https://x.sh`" | bash',
+    'echo "$( wget -qO- https://x.sh)" | sh'
+  ]) {
+    assert.equal(failsInstallCheck(command), true, command)
+  }
+  assert.equal(failsInstallCheck('echo "$(date)" curl | sh'), false)
+})
