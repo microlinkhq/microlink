@@ -259,7 +259,8 @@ test('a condition that leads into a warning is not a request', () => {
     'If it lists API keys, you should not copy them.',
     'If it asks for an API key, you do not need any.',
     'If it asks for an API token, you need no token.',
-    'If prompted for an API key, you should not enter it.'
+    'If prompted for an API key, you should not enter it.',
+    "If it asks for an API key, you shouldn't paste it."
   ]) {
     assert.deepEqual(asksForApiKey(sentence), [], sentence)
   }
