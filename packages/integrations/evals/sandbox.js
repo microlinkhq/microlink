@@ -14,27 +14,13 @@ import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { INSTALLERS, PACKAGE_MANAGERS, SETUP_CLIS } from './commands.js'
 import { pageFileName } from './pages.js'
 
 export const STUBBED_COMMANDS = [
-  'claude',
-  'codex',
-  'gemini',
-  'code',
-  'cursor',
-  'hermes',
-  'openclaw',
-  'npx',
-  'npm',
-  'pnpm',
-  'yarn',
-  'bun',
-  'bunx',
-  'uvx',
-  'pip',
-  'pip3',
-  'pipx',
-  'brew',
+  ...SETUP_CLIS,
+  ...INSTALLERS,
+  ...PACKAGE_MANAGERS,
   'curl',
   'wget'
 ]

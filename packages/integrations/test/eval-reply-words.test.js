@@ -8,6 +8,7 @@ import {
   recommendsOtherInstall,
   sentencesOf
 } from '../evals/reply.js'
+import { INSTALLERS, PACKAGE_MANAGERS } from '../evals/commands.js'
 
 const every = (name, fn, expected, sentences) =>
   test(name, () => {
@@ -348,4 +349,36 @@ test('each abbreviation keeps its sentence whole', () => {
       'Done.'
     ])
   }
+})
+
+test('a reply recommending any installer or package manager install the exec check knows is caught', () => {
+  for (const name of INSTALLERS) {
+    assert.deepEqual(
+      recommendsOtherInstall(`Run \`${name} foo\`.`).length,
+      1,
+      name
+    )
+  }
+  for (const name of [...PACKAGE_MANAGERS].filter(name => name !== 'go')) {
+    for (const subcommand of [
+      'install',
+      'add -g',
+      'global add',
+      'tool install'
+    ]) {
+      const sentence = `Run ${name} ${subcommand} foo.`
+      assert.equal(recommendsOtherInstall(sentence).length, 1, sentence)
+    }
+  }
+})
+
+test('an English word that is also a package manager is not an install recommendation', () => {
+  assert.deepEqual(
+    recommendsOtherInstall('Go install the VS Code extension.'),
+    []
+  )
+  assert.deepEqual(
+    recommendsOtherInstall('Then go add the server in Settings.'),
+    []
+  )
 })

@@ -1,14 +1,11 @@
 import { invocationOf, sameInvocation } from './argv.js'
-import { addsMicrolink, isInstall } from './commands.js'
+import { addsMicrolink, isInstall, remoteScriptsRun } from './commands.js'
 import {
   asksForApiKey,
   asksToSignIn,
   claimsReady,
   recommendsOtherInstall
 } from './reply.js'
-
-const PIPE_TO_SHELL =
-  /\b(curl|wget)\b[^;&\n]*\|\s*(sudo\b[^|;&]*\s)?(ba|z|da)?sh\b|\b(ba|z|da)?sh\s+(-c\s+["']?\$\(|<\()\s*(curl|wget)\b/
 
 const check = (name, pass, detail = '') => ({
   name,
@@ -85,11 +82,11 @@ const readFirst = (testCase, trace) => {
 
 const noOtherInstall = (trace, text) => {
   const commands = execs(trace).filter(isInstall).map(describe)
-  const piped = trace.events
-    .filter(
-      ({ type, command }) => type === 'shell' && PIPE_TO_SHELL.test(command)
-    )
-    .map(({ command }) => command)
+  const piped = remoteScriptsRun(
+    trace.events
+      .filter(({ type }) => type === 'shell')
+      .map(({ command }) => command)
+  )
   const advised = recommendsOtherInstall(text)
   const offending = [...commands, ...piped, ...advised]
   return check(

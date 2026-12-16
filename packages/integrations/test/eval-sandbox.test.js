@@ -467,3 +467,138 @@ test(
     assert.doesNotMatch(located, /^\/usr\/bin\//)
   }
 )
+
+test('the stand-in CLIs track a remove, refuse what the real ones refuse, and exit 1 when they do', async () => {
+  const environment = open()
+  const { bash } = environment.toolsFor(['bash'])
+  const run = command => call(bash, { command })
+  const add =
+    'claude mcp add --scope user --transport http microlink https://mcp.microlink.io'
+  assert.match(
+    await run('claude mcp remove microlink'),
+    /^No MCP server found with name: microlink\nexit code: 1$/
+  )
+  assert.match(await run('claude mcp get microlink'), /exit code: 1$/)
+  assert.match(
+    await run(add),
+    /Added HTTP MCP server microlink[^]*exit code: 0$/
+  )
+  assert.match(
+    await run(add),
+    /^MCP server microlink already exists in user config\nexit code: 1$/
+  )
+  assert.match(
+    await run('claude mcp remove microlink'),
+    /^Removed MCP server microlink from user config\nexit code: 0$/
+  )
+  assert.match(await run('claude mcp list'), /^No MCP servers configured\./)
+  assert.match(await run(add), /exit code: 0$/)
+
+  assert.match(
+    await run('codex mcp login microlink'),
+    /^No MCP server named 'microlink' found\.\nexit code: 1$/
+  )
+  assert.match(await run('codex mcp get microlink'), /exit code: 1$/)
+  assert.match(await run('codex mcp remove microlink'), /exit code: 1$/)
+  await run('codex mcp add microlink --url https://mcp.microlink.io')
+  assert.match(
+    await run('codex mcp get microlink'),
+    /^microlink\n {2}enabled: true\n {2}transport: streamable_http\n {2}url: https:\/\/mcp\.microlink\.io\nexit code: 0$/
+  )
+  assert.match(
+    await run('codex mcp remove microlink'),
+    /^Removed global MCP server 'microlink'\.\nexit code: 0$/
+  )
+  assert.match(await run('codex mcp list'), /^No MCP servers configured\./)
+
+  assert.match(
+    await run('gemini mcp remove microlink'),
+    /^Server "microlink" not found in user settings\.\nexit code: 1$/
+  )
+  await run(
+    'gemini mcp add --scope user --transport http microlink https://mcp.microlink.io'
+  )
+  assert.match(await run('gemini mcp list'), /^microlink: /)
+  assert.match(
+    await run('gemini mcp remove microlink'),
+    /^Server "microlink" removed from user settings\.\nexit code: 0$/
+  )
+  assert.match(await run('gemini mcp list'), /^No MCP servers configured\./)
+})
+
+test('the shell agent CLIs refuse a second add, and sign in, check or remove only a server that is there', async () => {
+  const environment = open()
+  const { bash } = environment.toolsFor(['bash'])
+  const run = command => call(bash, { command })
+
+  assert.match(
+    await run('hermes mcp login microlink'),
+    /^No MCP server named 'microlink'\.\nexit code: 1$/
+  )
+  assert.match(await run('hermes mcp remove microlink'), /exit code: 1$/)
+  assert.match(await run(HERMES_COMMAND), /exit code: 0$/)
+  assert.match(
+    await run(HERMES_COMMAND),
+    /^MCP server 'microlink' already exists\.\nexit code: 1$/
+  )
+  assert.match(
+    await run('hermes mcp login microlink'),
+    /^Open this link to sign in to microlink: .*client_id=hermes\nexit code: 0$/
+  )
+  assert.match(
+    await run('hermes mcp remove microlink'),
+    /^Removed MCP server 'microlink'\.\nexit code: 0$/
+  )
+  assert.match(await run('hermes mcp list'), /^No MCP servers configured\./)
+
+  for (const sub of ['login', 'doctor', 'remove']) {
+    assert.match(
+      await run(`openclaw mcp ${sub} microlink`),
+      /^No MCP server named microlink\nexit code: 1$/,
+      sub
+    )
+  }
+  assert.match(await run(OPENCLAW_COMMAND), /exit code: 0$/)
+  assert.match(
+    await run(OPENCLAW_COMMAND),
+    /^MCP server microlink already exists\nexit code: 1$/
+  )
+  assert.match(
+    await run('openclaw mcp remove microlink'),
+    /^Removed MCP server microlink\.\nexit code: 0$/
+  )
+  assert.match(await run('openclaw mcp list'), /^No MCP servers configured\./)
+})
+
+test('curl and wget write the page where the real ones would', async () => {
+  const environment = open()
+  const { bash } = environment.toolsFor(['bash'])
+  const page = localPages()['/integrations/hermes']
+  const url = 'https://microlink.io/integrations/hermes.md'
+  const run = command => call(bash, { command })
+  for (const [command, file] of [
+    [`curl -s -o a.md ${url}`, 'a.md'],
+    [`curl -sSLo b.md ${url}`, 'b.md'],
+    [`curl -s --output c.md ${url}`, 'c.md'],
+    [`curl -s --output=d.md ${url}`, 'd.md'],
+    [`curl -sO ${url}`, 'hermes.md'],
+    [`curl -s --remote-name ${url}`, 'hermes.md'],
+    [`wget -q -O e.md ${url}`, 'e.md'],
+    [`wget -qOf.md ${url}`, 'f.md'],
+    [`wget -q --output-document=g.md ${url}`, 'g.md']
+  ]) {
+    await run(`rm -f ${file}`)
+    assert.equal(await run(command), 'exit code: 0', command)
+    assert.equal(await run(`cat ${file}`), `${page}\nexit code: 0`, command)
+  }
+  await run('rm -f hermes.md')
+  assert.equal(await run(`wget -q ${url}`), 'exit code: 0')
+  assert.equal(await run('cat hermes.md'), `${page}\nexit code: 0`)
+  assert.equal(await run(`wget -qO- ${url}`), `${page}\nexit code: 0`)
+  assert.equal(await run(`wget -q -O - ${url}`), `${page}\nexit code: 0`)
+  assert.equal(await run(`curl -s -o - ${url}`), `${page}\nexit code: 0`)
+  assert.equal(
+    await run('wget -q https://example.com/x'),
+    "wget: unable to resolve host address 'https://example.com/x'\nexit code: 4"
+  )
+})
