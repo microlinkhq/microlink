@@ -232,7 +232,7 @@ const WRAPPER_CHARACTERS = String.raw`\s*\`"'“”‘()[\]`
 
 const WRAPPER = `[${WRAPPER_CHARACTERS}]`
 
-const CLAUSE_END = `[${WRAPPER_CHARACTERS}.!?;]*$`
+const CLAUSE_END = `[${WRAPPER_CHARACTERS}.!]*$`
 
 const INTRODUCED_BY_COLON = new RegExp(String.raw`:${WRAPPER}*$`)
 

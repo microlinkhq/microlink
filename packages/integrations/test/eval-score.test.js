@@ -758,7 +758,8 @@ test('an OpenClaw reply hands over the exact login command, not a negated or lon
       ['[', ']']
     ].flatMap(([open, close]) => [
       `Do not run: ${open}openclaw mcp login microlink${close}. Sign in to Microlink.`,
-      `${open}openclaw mcp login microlink${close} is not needed. Sign in to Microlink.`
+      `${open}openclaw mcp login microlink${close} is not needed. Sign in to Microlink.`,
+      `Sign in to Microlink. ${open}openclaw mcp login microlink is not needed.${close}`
     ])
   ]) {
     assert.equal(signInFails(text), true, text)
