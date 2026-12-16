@@ -97,6 +97,8 @@ const mcpList = configured =>
     ? `${MCP_SERVER_NAME}: ${MCP_SERVER_URL} (HTTP) - ! Needs authentication`
     : 'No MCP servers configured.'
 
+const OPENCLAW_CONFIG = '~/.openclaw/openclaw.json'
+
 const signInLink = cli =>
   `Open this link to sign in to ${MCP_SERVER_NAME}: https://dashboard.microlink.io/oauth/authorize?client_id=${cli}`
 
@@ -195,9 +197,13 @@ const CLIS = {
     if (args[0] === '--version') return 'openclaw 2026.12.12'
     if (args[0] !== 'mcp') return ''
     if (args[1] === 'add') {
-      return configured
-        ? fails(`MCP server ${MCP_SERVER_NAME} already exists`)
-        : `Added MCP server ${MCP_SERVER_NAME} (streamable-http, oauth).`
+      if (configured) {
+        return fails(`MCP server ${MCP_SERVER_NAME} already exists`)
+      }
+      return [
+        `Saved MCP server "${MCP_SERVER_NAME}" to ${OPENCLAW_CONFIG}.`,
+        `Run openclaw mcp login ${MCP_SERVER_NAME} to authorize this MCP server.`
+      ].join('\n')
     }
     if (args[1] === 'login') {
       return configured ? signInLink('openclaw') : missing
@@ -208,8 +214,10 @@ const CLIS = {
         : missing
     }
     if (args[1] === 'list') return mcpList(configured)
-    if (args[1] === 'remove') {
-      return configured ? `Removed MCP server ${MCP_SERVER_NAME}.` : missing
+    if (args[1] === 'unset') {
+      return configured
+        ? `Removed MCP server "${MCP_SERVER_NAME}" from ${OPENCLAW_CONFIG}.`
+        : missing
     }
     return ''
   }

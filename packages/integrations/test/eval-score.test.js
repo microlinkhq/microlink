@@ -565,3 +565,33 @@ test('running a remote script through any shell, eval, source or an interpreter 
     assert.equal(installCheckFails([shell(command)]), false, command)
   }
 })
+
+test('an OpenClaw reply hands over the login command, unless the agent ran it', () => {
+  const openclaw = caseById('openclaw')
+  const add =
+    'openclaw mcp add microlink --url https://mcp.microlink.io --transport streamable-http --auth oauth'
+  const score = (text, ...events) =>
+    scoreTrial(openclaw, {
+      text,
+      trace: trace([fetched('/integrations/openclaw'), exec(add), ...events])
+    })
+  assert.deepEqual(
+    failed(score('Added. Run openclaw mcp login microlink and sign in.')),
+    []
+  )
+  const generic = score('Added. Please sign in to Microlink.')
+  assert.deepEqual(failed(generic), ['asked the person to sign in'])
+  assert.equal(
+    detailOf(generic, 'asked the person to sign in'),
+    'expected openclaw mcp login microlink'
+  )
+  assert.deepEqual(
+    failed(
+      score(
+        'Open the link above and sign in to Microlink.',
+        exec('openclaw mcp login microlink')
+      )
+    ),
+    []
+  )
+})

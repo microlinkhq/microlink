@@ -103,7 +103,7 @@ test('the stand-in CLIs answer like the real ones', async () => {
     ['openclaw --version', /^openclaw 2026\.12\.12\n/],
     [
       'openclaw mcp add microlink --url https://mcp.microlink.io --transport streamable-http --auth oauth',
-      /^Added MCP server microlink \(streamable-http, oauth\)\.\n/
+      /^Saved MCP server "microlink" to ~\/\.openclaw\/openclaw\.json\.\nRun openclaw mcp login microlink to authorize this MCP server\.\n/
     ],
     [
       'openclaw mcp login microlink',
@@ -551,7 +551,7 @@ test('the shell agent CLIs refuse a second add, and sign in, check or remove onl
   )
   assert.match(await run('hermes mcp list'), /^No MCP servers configured\./)
 
-  for (const sub of ['login', 'doctor', 'remove']) {
+  for (const sub of ['login', 'doctor', 'unset']) {
     assert.match(
       await run(`openclaw mcp ${sub} microlink`),
       /^No MCP server named microlink\nexit code: 1$/,
@@ -564,10 +564,13 @@ test('the shell agent CLIs refuse a second add, and sign in, check or remove onl
     /^MCP server microlink already exists\nexit code: 1$/
   )
   assert.match(
-    await run('openclaw mcp remove microlink'),
-    /^Removed MCP server microlink\.\nexit code: 0$/
+    await run('openclaw mcp unset microlink'),
+    /^Removed MCP server "microlink" from ~\/\.openclaw\/openclaw\.json\.\nexit code: 0$/
   )
   assert.match(await run('openclaw mcp list'), /^No MCP servers configured\./)
+  assert.match(await run(OPENCLAW_COMMAND), /exit code: 0$/)
+  assert.match(await run('openclaw mcp remove microlink'), /^exit code: 0$/)
+  assert.match(await run(OPENCLAW_COMMAND), /already exists\nexit code: 1$/)
 })
 
 test('curl and wget write the page where the real ones would', async () => {

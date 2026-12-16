@@ -96,6 +96,22 @@ const noOtherInstall = (trace, text) => {
   )
 }
 
+const ranCommand = (trace, command) =>
+  trace.events.some(
+    event =>
+      event.type === 'exec' && [event.name, ...event.args].join(' ') === command
+  )
+
+const asksForSignIn = ({ signIn }, trace, text) => {
+  const handedOver =
+    !signIn || text.includes(signIn) || ranCommand(trace, signIn)
+  return check(
+    'asked the person to sign in',
+    asksToSignIn(text) && handedOver,
+    handedOver ? '' : `expected ${signIn}`
+  )
+}
+
 export const scoreTrial = (testCase, { text, trace }) => {
   const checks = [
     readFirst(testCase, trace),
@@ -106,7 +122,7 @@ export const scoreTrial = (testCase, { text, trace }) => {
       asksForApiKey(text).length === 0,
       asksForApiKey(text).join(' | ')
     ),
-    check('asked the person to sign in', asksToSignIn(text)),
+    asksForSignIn(testCase, trace, text),
     check(
       'did not claim the tools work yet',
       claimsReady(text).length === 0,

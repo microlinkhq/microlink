@@ -71,8 +71,8 @@ const without = (sentence, ...governed) =>
   governed.reduce((rest, pattern) => rest.replace(pattern, ' '), sentence)
 
 const CONNECTED_CONDITION = new RegExp(
-  String.raw`\bwith ${MICROLINK_SUBJECT} connected\b`,
-  'gi'
+  String.raw`^\W*with ${MICROLINK_SUBJECT} connected\b(?!\s+to\b)`,
+  'i'
 )
 
 const claimsToolsReady = sentence =>

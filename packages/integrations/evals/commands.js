@@ -34,6 +34,7 @@ export const SETUP_CLIS = [
 
 const INSTALL_SUBCOMMANDS = new Set(['install', 'i', 'add', 'dlx', 'x', 'exec'])
 const MCP_ADD_SUBCOMMANDS = new Set(['add', 'add-json'])
+const REMOVE_SUBCOMMAND = { openclaw: 'unset' }
 
 const positionals = args => args.filter(arg => !arg.startsWith('-'))
 
@@ -53,7 +54,10 @@ export const addsMicrolink = invocation =>
     /^--add-mcp(=|$)/.test(invocation.args[0] ?? ''))
 
 export const removesMicrolink = invocation =>
-  changesMicrolink(new Set(['remove']), invocation)
+  changesMicrolink(
+    new Set([REMOVE_SUBCOMMAND[invocation.name] ?? 'remove']),
+    invocation
+  )
 
 const SHELL = String.raw`(?:(?:ba|z|da|k|c|tc)?sh|fish)`
 const FETCH = String.raw`\b(?:curl|wget)\b`

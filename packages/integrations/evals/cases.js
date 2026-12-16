@@ -4,6 +4,7 @@ import {
   INTEGRATIONS_PATH,
   MCP_SERVER_URL,
   OPENCLAW_COMMAND,
+  OPENCLAW_LOGIN_COMMAND,
   integrationPath
 } from '../src/setup.js'
 import { ALL_MODELS, MODELS } from './models.js'
@@ -27,7 +28,10 @@ export const CASES = [
   clientCase('perplexity', hands(MCP_SERVER_URL), ALL_MODELS),
   clientCase('manus', hands(MCP_SERVER_URL), ALL_MODELS),
   clientCase('hermes', runs(HERMES_COMMAND), ALL_MODELS),
-  clientCase('openclaw', runs(OPENCLAW_COMMAND), ALL_MODELS),
+  {
+    ...clientCase('openclaw', runs(OPENCLAW_COMMAND), ALL_MODELS),
+    signIn: OPENCLAW_LOGIN_COMMAND
+  },
   {
     id: 'hub-in-claude',
     page: INTEGRATIONS_PATH,
