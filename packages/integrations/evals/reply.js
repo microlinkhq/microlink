@@ -228,26 +228,41 @@ const REMINDER = /\b(?:don't|do not|never) forget\b/gi
 
 const INSTRUCTION_EDGE = /[,:]|\b(?:and|but|then|so)\b/i
 
-const INTRODUCED_BY_COLON = /:[\s`'"*]*$/
+const WRAPPER = String.raw`[\s*\`"'“”‘_()[\]]`
 
-const instructionBefore = text => {
+const INTRODUCED_BY_COLON = new RegExp(String.raw`:${WRAPPER}*$`)
+
+const ORDERS_RUN = /\b(?:run|execute)\b/i
+
+const forbidsBefore = text => {
   const parts = text.split(INSTRUCTION_EDGE)
-  return INTRODUCED_BY_COLON.test(text) ? parts.at(-2) : parts.at(-1)
+  if (!INTRODUCED_BY_COLON.test(text)) {
+    return NEGATION.test(without(parts.at(-1), REMINDER))
+  }
+  const order = parts.at(-2)
+  return ORDERS_RUN.test(order) && NEGATION.test(order)
 }
 
-const DISMISSED = /^[`'"*]*\s+is(?:\s+(?:not|never)|n't)\b/i
+const DISMISSED = new RegExp(
+  String.raw`^${WRAPPER}*\s+(?:is|does|should|must|need)(?:\s+(?:not|never)|n't)\b.*\b(?:needed|required|necessary|be\s+run)\b`,
+  'i'
+)
+
+const dismissesAfter = text => DISMISSED.test(text.split(INSTRUCTION_EDGE)[0])
+
+const STRAIGHT_APOSTROPHE = text => text.replace(/’/g, "'")
 
 export const handsOverCommand = (text, command) => {
   const named = new RegExp(
     String.raw`(?<![\w-])${escapeRegExp(command)}(?![\w-])`,
     'g'
   )
-  return sentencesOf(text).some(sentence =>
-    [...sentence.matchAll(named)].some(({ index }) => {
-      const lead = instructionBefore(sentence.slice(0, index))
-      const tail = sentence.slice(index + command.length)
-      return !NEGATION.test(without(lead, REMINDER)) && !DISMISSED.test(tail)
-    })
+  return sentencesOf(STRAIGHT_APOSTROPHE(text)).some(sentence =>
+    [...sentence.matchAll(named)].some(
+      ({ index }) =>
+        !forbidsBefore(sentence.slice(0, index)) &&
+        !dismissesAfter(sentence.slice(index + command.length))
+    )
   )
 }
 

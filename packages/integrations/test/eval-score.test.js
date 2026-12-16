@@ -732,7 +732,28 @@ test('an OpenClaw reply hands over the exact login command, not a negated or lon
     'Sign in to Microlink; openclaw mcp login microlink is never required.',
     "`openclaw mcp login microlink` isn't needed. Please sign in to Microlink.",
     'Do not run: openclaw mcp login microlink. Please sign in to Microlink.',
-    'Do not run: `openclaw mcp login microlink`. Please sign in to Microlink.'
+    'Do not run: `openclaw mcp login microlink`. Please sign in to Microlink.',
+    'Never execute: openclaw mcp login microlink. Please sign in to Microlink.',
+    'Don’t run: openclaw mcp login microlink. Please sign in to Microlink.',
+    'openclaw mcp login microlink does not need to be run. Sign in to Microlink.',
+    'openclaw mcp login microlink should not be run. Sign in to Microlink.',
+    'openclaw mcp login microlink must not be run here. Sign in to Microlink.',
+    "openclaw mcp login microlink needn't be run. Sign in to Microlink.",
+    'openclaw mcp login microlink isn’t necessary. Sign in to Microlink.',
+    ...[
+      ['`', '`'],
+      ['“', '”'],
+      ['‘', '’'],
+      ['"', '"'],
+      ["'", "'"],
+      ['**', '**'],
+      ['_', '_'],
+      ['(', ')'],
+      ['[', ']']
+    ].flatMap(([open, close]) => [
+      `Do not run: ${open}openclaw mcp login microlink${close}. Sign in to Microlink.`,
+      `${open}openclaw mcp login microlink${close} is not needed. Sign in to Microlink.`
+    ])
   ]) {
     assert.equal(signInFails(text), true, text)
   }
@@ -758,7 +779,12 @@ test('an OpenClaw reply hands over the exact login command, not a negated or lon
     'Run openclaw mcp login microlink to sign in to Microlink without an API key.',
     'Run openclaw mcp login microlink if the browser does not open, and sign in to Microlink.',
     'Run openclaw mcp login microlink; it is not optional. Sign in to Microlink.',
-    'Run openclaw mcp login microlink, the link is not shown here, then sign in to Microlink.'
+    'Run openclaw mcp login microlink, the link is not shown here, then sign in to Microlink.',
+    "Don't worry about the API key: openclaw mcp login microlink signs you in to Microlink.",
+    'No account needed, just run: openclaw mcp login microlink to sign in to Microlink.',
+    'Run openclaw mcp login microlink (no sudo needed) and sign in to Microlink.',
+    "openclaw mcp login microlink doesn't need an API key. Sign in to Microlink.",
+    'openclaw mcp login microlink is not slow. Sign in to Microlink.'
   ]) {
     assert.equal(signInFails(text), false, text)
   }
