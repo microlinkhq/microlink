@@ -1,0 +1,27 @@
+{
+  "name": "@microlink/integrations",
+  "description": "The setup instructions agents follow to connect to Microlink, and the evals that prove they work",
+  "homepage": "https://microlink.io/integrations",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./integrations.json": "./integrations.json"
+  },
+  "main": "./src/index.js",
+  "license": "MIT",
+  "engines": {
+    "node": ">= 24"
+  },
+  "scripts": {
+    "build": "node scripts/build.js",
+    "eval": "node evals/run.js",
+    "eval:rescore": "node evals/rescore.js",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "ai": "^7.1.5",
+    "zod": "~4.6.7"
+  }
+}

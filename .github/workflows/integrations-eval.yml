@@ -1,0 +1,54 @@
+name: integrations-eval
+
+on:
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: Comma-separated case ids (empty runs every case)
+        required: false
+
+env:
+  SKIP_INSTALL_SIMPLE_GIT_HOOKS: true
+
+jobs:
+  eval:
+    name: Eval (${{ matrix.pages }} pages)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        pages: [source, published]
+    env:
+      HAS_GATEWAY_KEY: ${{ secrets.AI_GATEWAY_API_KEY != '' }}
+    steps:
+      - name: Skip without a gateway key
+        if: env.HAS_GATEWAY_KEY != 'true'
+        run: echo "::notice::AI_GATEWAY_API_KEY is not set, skipping the integrations eval"
+      - uses: actions/checkout@v7
+        if: env.HAS_GATEWAY_KEY == 'true'
+      - uses: actions/setup-node@v7
+        if: env.HAS_GATEWAY_KEY == 'true'
+        with:
+          node-version: lts/*
+      - uses: pnpm/action-setup@v6
+        if: env.HAS_GATEWAY_KEY == 'true'
+        with:
+          version: latest
+      - name: Install
+        if: env.HAS_GATEWAY_KEY == 'true'
+        run: pnpm install --dangerously-allow-all-builds
+      - name: Eval
+        if: env.HAS_GATEWAY_KEY == 'true'
+        env:
+          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+          EVAL_CASE: ${{ inputs.cases }}
+          EVAL_LIVE: ${{ matrix.pages == 'published' && '1' || '' }}
+          EVAL_OUT: ${{ github.workspace }}/eval-report
+        run: pnpm --filter @microlink/integrations eval
+      - name: Upload report
+        if: always() && env.HAS_GATEWAY_KEY == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: integrations-eval-report-${{ matrix.pages }}
+          path: eval-report
