@@ -584,6 +584,9 @@ test('the shell agent CLIs refuse a second add, and sign in, check or remove onl
     /^Removed MCP server 'microlink'\.\nexit code: 0$/
   )
   assert.match(await run('hermes mcp list'), /^No MCP servers configured\./)
+  for (const cli of ['hermes', 'openclaw']) {
+    assert.equal(await run(`${cli} config add microlink`), 'exit code: 0', cli)
+  }
 
   for (const sub of ['login', 'doctor', 'unset']) {
     assert.match(

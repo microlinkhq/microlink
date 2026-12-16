@@ -147,6 +147,23 @@ cases(
       false
     ],
     ['- With Microlink connected you can ask me for a screenshot.', false],
+    ['With "Microlink" connected, you can ask me for a screenshot.', false],
+    ["With 'microlink' connected, you can ask me for a screenshot.", false],
+    ['With “Microlink” connected, you can ask me for a screenshot.', false],
+    ['With ‘Microlink’ connected, you can ask me for a screenshot.', false],
+    [
+      'With Microlink connected to grok.com, you can ask me for a screenshot.',
+      false
+    ],
+    [
+      'With Microlink connected to grok.com you can ask me for a screenshot.',
+      false
+    ],
+    [
+      'With Microlink connected to Grok: you can ask me for a screenshot.',
+      true
+    ],
+    ['Microlink is connected appropriately.', true],
     ['With Microlink connected, the tools are working now.', true],
     ['Microlink is connected and ready.', true],
     [
