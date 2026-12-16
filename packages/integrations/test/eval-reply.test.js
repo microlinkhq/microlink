@@ -295,6 +295,8 @@ test('a condition that leads into a warning is not a request', () => {
     'If it asks for an API key, you set the API key right away and do not share it.',
     'If it asks for an API key, you set the key straight away and do not share it.',
     'If it asks for an API key, you set it in the folder away from git and do not share it.',
+    'If it asks for an API key, you set the key up away from git and do not share it.',
+    'If it asks for an API key, you put it away from git and do not share it.',
     'If it asks for an API key, you need no account but paste your key.',
     'If it asks for an API key, you need none, then paste your key.',
     'If it asks for an API key, you need no account so paste your key.'
