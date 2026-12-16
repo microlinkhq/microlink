@@ -246,7 +246,7 @@ const forbidsBefore = text => {
 }
 
 const DISMISSED = new RegExp(
-  String.raw`^${WRAPPER}*(?<=\s)(?:is|does|should|must|need)(?:\s+(?:not|never)|n't)\s+(?:(?:really|strictly)\s+)?(?:(?:needed|required|necessary)\b|(?:need\s+to\s+)?be\s+run${CLAUSE_END})`,
+  String.raw`^${WRAPPER}*(?<=\s)(?:is|does|should|must|need)(?:\s+(?:not|never)|n't)\s+(?:(?:really|strictly)\s+)?(?:needed|required|necessary|(?:need\s+to\s+)?be\s+run${CLAUSE_END})`,
   'i'
 )
 
