@@ -725,6 +725,8 @@ test('an OpenClaw reply hands over the exact login command, not a negated or lon
     'Run openclaw mcp login microlink-test and sign in to Microlink.',
     'Run openclaw mcp login microlink_test and sign in to Microlink.',
     'Run _openclaw mcp login microlink_test_ and sign in to Microlink.',
+    'Run openclaw mcp login micro_link_ and sign in to Microlink.',
+    'Run _openclaw mcp login microlink _x and sign in to Microlink.',
     'Run openclaw mcp login microlinks and sign in to Microlink.',
     'Run sudo-openclaw mcp login microlink and sign in to Microlink.',
     'Do not run openclaw mcp login microlink. Please sign in to Microlink.',
