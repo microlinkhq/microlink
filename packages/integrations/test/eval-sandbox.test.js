@@ -2,7 +2,13 @@ import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { existsSync, symlinkSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -14,9 +20,11 @@ import { INSTALLERS, PACKAGE_MANAGERS } from '../evals/commands.js'
 import { invocationOf } from '../evals/argv.js'
 import {
   STUBBED_COMMANDS,
+  SANDBOX_FILE_LIMIT,
   boundedOutput,
   createSandbox,
-  findOnPath
+  findOnPath,
+  readRegularFile
 } from '../evals/sandbox.js'
 import { SEEDED_CURSOR_CONFIG } from '../evals/seed.js'
 import { savedFiles } from './fixtures/saved-files.js'
@@ -788,4 +796,85 @@ try {
   assert.equal(signal, null)
   assert.equal(status, 0)
   assert.match(stdout, /is not a regular file\n$/)
+})
+
+test('a write to a FIFO the shell left in the trial home is refused, not waited on', () => {
+  const script = `import { createSandbox } from ${JSON.stringify(
+    SANDBOX_MODULE
+  )}
+const sandbox = createSandbox({ pages: {} })
+try {
+  await sandbox.run('mkdir -p ~/.cursor && mkfifo ~/.cursor/mcp.json')
+  console.log(JSON.stringify(sandbox.writeFile('~/.cursor/mcp.json', '{}')))
+} finally {
+  sandbox.cleanup()
+}`
+  const { status, stdout, signal } = runIsolated(script)
+  assert.equal(signal, null)
+  assert.equal(status, 0)
+  assert.match(
+    JSON.parse(stdout).error,
+    /^Cannot write ~\/\.cursor\/mcp\.json: (ENXIO|EINVAL)$/
+  )
+})
+
+test('a write to a regular file replaces its content, shorter or longer', () => {
+  const sandbox = createSandbox({ pages: {} })
+  try {
+    assert.deepEqual(sandbox.writeFile('~/a.txt', 'a long first line'), {
+      ok: true
+    })
+    assert.deepEqual(sandbox.writeFile('~/a.txt', 'short'), { ok: true })
+    assert.deepEqual(sandbox.readFile('~/a.txt'), { content: 'short' })
+  } finally {
+    sandbox.cleanup()
+  }
+})
+
+test('a file the evaluator reads is refused past the size limit, so one trial cannot exhaust the eval', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'microlink-eval-limit-'))
+  const file = path.join(dir, 'big')
+  try {
+    writeFileSync(file, 'x'.repeat(11))
+    assert.equal(readRegularFile(file, 11), 'x'.repeat(11))
+    assert.throws(() => readRegularFile(file, 10), { code: 'EFBIG' })
+    writeFileSync(file, 'é')
+    assert.equal(readRegularFile(file), 'é')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a file past the limit in the trial home is unreadable to read_file and the trace', async () => {
+  const sandbox = createSandbox({ pages: {} })
+  try {
+    await sandbox.run(`head -c ${SANDBOX_FILE_LIMIT + 1} /dev/zero > ~/big`)
+    assert.deepEqual(sandbox.readFile('~/big'), {
+      error: 'No such file: ~/big'
+    })
+    await sandbox.run(
+      `head -c ${SANDBOX_FILE_LIMIT + 1} /dev/zero >> "$EVAL_SANDBOX_LOG"`
+    )
+    assert.throws(() => sandbox.events(), { code: 'EFBIG' })
+  } finally {
+    sandbox.cleanup()
+  }
+})
+
+test('a write to a FIFO someone is reading is refused too, so nothing lands in a pipe', () => {
+  const script = `import { constants, openSync } from 'node:fs'
+import path from 'node:path'
+import { createSandbox } from ${JSON.stringify(SANDBOX_MODULE)}
+const sandbox = createSandbox({ pages: {} })
+try {
+  await sandbox.run('mkfifo ~/pipe')
+  openSync(path.join(sandbox.home, 'pipe'), constants.O_RDONLY | constants.O_NONBLOCK)
+  console.log(JSON.stringify(sandbox.writeFile('~/pipe', '{}')))
+} finally {
+  sandbox.cleanup()
+}`
+  const { status, stdout, signal } = runIsolated(script)
+  assert.equal(signal, null)
+  assert.equal(status, 0)
+  assert.deepEqual(JSON.parse(stdout), { error: 'Cannot write ~/pipe: EINVAL' })
 })

@@ -24,7 +24,6 @@ export const NODE_OPTIONS = {
     '--env-file',
     '--env-file-if-exists',
     '--experimental-config-file',
-    '--experimental-default-config-file',
     '--experimental-package-map',
     '--experimental-test-isolation',
     '--experimental-test-tag-filter',

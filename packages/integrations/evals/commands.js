@@ -457,34 +457,41 @@ const attachedLoadOf = (arg, loadOptions) =>
     .map(option => attachedValueOf(arg, option))
     .find(value => value !== undefined)
 
-const loadOptionsFor = (found, args) =>
+const interpreterOptionsOf = (found, args) => {
+  const options = []
+  for (
+    let index = 0;
+    index < args.length && !isPositional(args[index]);
+    index++
+  ) {
+    const name = args[index]
+    const takesValue =
+      found.valueOptions.has(name) || found.programOptions.has(name)
+    options.push({ name, value: takesValue ? args[++index] : undefined })
+  }
+  return options
+}
+
+const loadOptionsFor = (found, optionNames) =>
   new Set([
     ...found.loadOptions,
     ...found.loadsWhen
-      .filter(([, loads]) => loads(args))
+      .filter(([, loads]) => loads(optionNames))
       .map(([option]) => option)
   ])
 
 const loadedFilesOf = ({ name, args }) => {
   const found = interpreterOf(name)
   if (found === undefined) return []
-  const loadOptions = loadOptionsFor(found, args)
-  const loaded = []
-  for (let index = 0; index < args.length; index++) {
-    const arg = args[index]
-    if (loadOptions.has(arg)) {
-      if (index + 1 < args.length) loaded.push(args[index + 1])
-      index += 1
-    } else if (found.valueOptions.has(arg) || found.programOptions.has(arg)) {
-      index += 1
-    } else if (isPositional(arg)) {
-      break
-    } else {
-      const attached = attachedLoadOf(arg, loadOptions)
-      if (attached !== undefined) loaded.push(attached)
-    }
-  }
-  return loaded
+  const options = interpreterOptionsOf(found, args)
+  const loadOptions = loadOptionsFor(
+    found,
+    options.map(option => option.name)
+  )
+  return options.flatMap(option => {
+    if (loadOptions.has(option.name)) return option.value ?? []
+    return attachedLoadOf(option.name, loadOptions) ?? []
+  })
 }
 
 const runsScriptFromStdin = command =>

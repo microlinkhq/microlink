@@ -5,11 +5,12 @@ import {
   constants,
   existsSync,
   fstatSync,
+  ftruncateSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
   openSync,
-  readFileSync,
+  readSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -93,13 +94,42 @@ const isolated = (root, command) =>
     ? [SANDBOX_EXEC, ['-p', profile(root), '/bin/bash', '-c', command]]
     : ['/bin/bash', ['-c', command]]
 
-export const readRegularFile = file => {
+export const SANDBOX_FILE_LIMIT = 4 * 1024 * 1024
+
+const refuse = (file, reason, code) =>
+  Object.assign(new Error(`${file} ${reason}`), { code })
+
+const regularFileSizeOf = (descriptor, file) => {
+  const stats = fstatSync(descriptor)
+  if (!stats.isFile()) throw refuse(file, 'is not a regular file', 'EINVAL')
+  return stats.size
+}
+
+export const readRegularFile = (file, limit = SANDBOX_FILE_LIMIT) => {
   const descriptor = openSync(file, constants.O_RDONLY | constants.O_NONBLOCK)
   try {
-    if (!fstatSync(descriptor).isFile()) {
-      throw new Error(`${file} is not a regular file`)
+    const size = regularFileSizeOf(descriptor, file)
+    if (size > limit) {
+      throw refuse(file, `is larger than ${limit} bytes`, 'EFBIG')
     }
-    return readFileSync(descriptor, 'utf8')
+    const buffer = Buffer.alloc(size)
+    const read = readSync(descriptor, buffer, 0, size, 0)
+    return buffer.toString('utf8', 0, read)
+  } finally {
+    closeSync(descriptor)
+  }
+}
+
+export const writeRegularFile = (file, content) => {
+  const descriptor = openSync(
+    file,
+    constants.O_WRONLY | constants.O_CREAT | constants.O_NONBLOCK,
+    0o666
+  )
+  try {
+    regularFileSizeOf(descriptor, file)
+    ftruncateSync(descriptor, 0)
+    writeFileSync(descriptor, content)
   } finally {
     closeSync(descriptor)
   }
@@ -254,7 +284,7 @@ export const createSandbox = ({
     if (!absolute) return { error: `Permission denied: ${file}` }
     try {
       mkdirSync(path.dirname(absolute), { recursive: true })
-      writeFileSync(absolute, content)
+      writeRegularFile(absolute, content)
       return { ok: true }
     } catch ({ code }) {
       return { error: `Cannot write ${file}: ${code}` }
