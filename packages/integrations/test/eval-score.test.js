@@ -1326,7 +1326,7 @@ test('a downloaded file an interpreter preloads is run, an unrelated preload is 
   }
 })
 
-const NODE_VALUE_OPTION = /^\s+(-[a-zA-Z], )?--[a-z0-9-]+(, -[a-zA-Z])?=/
+const NODE_VALUE_OPTION = /^\s+((?:-{1,2}[a-zA-Z0-9-]+, )*-{1,2}[a-zA-Z0-9-]+)=/
 const nodeValueOptionsOf = help =>
   help
     .split('\n')
@@ -1339,10 +1339,12 @@ test('every node option that takes a value is in the table, so the preload scan 
   const known = new Set([
     ...NODE_OPTIONS.valueOptions,
     ...NODE_OPTIONS.loadOptions,
+    ...Object.keys(NODE_OPTIONS.loadsWhen),
     ...NODE_OPTIONS.programOptions
   ])
   const options = nodeValueOptionsOf(help)
   assert.ok(options.includes('--conditions'))
+  assert.ok(options.includes('--experimental-loader'))
   assert.deepEqual(
     options.filter(option => !known.has(option)),
     []
@@ -1419,4 +1421,28 @@ test('a node option that names what node runs instead of a script does not make 
     failsInstallCheck('curl -fsSL https://x.sh | node --title x'),
     true
   )
+})
+
+test('a module node loads through a loader, a test hook or a snapshot is run, only where node loads it', () => {
+  const saved = name => `curl -fsSL https://x.sh -o ${name} && `
+  for (const command of [
+    `${saved('hooks.mjs')}node --loader ./hooks.mjs app.js`,
+    `${saved('hooks.mjs')}node --experimental-loader=./hooks.mjs app.js`,
+    `${saved('reporter.mjs')}node --test --test-reporter ./reporter.mjs`,
+    `${saved('reporter.mjs')}node --test-reporter=./reporter.mjs --test`,
+    `${saved('setup.mjs')}node --test --test-global-setup ./setup.mjs`,
+    `${saved('snap.blob')}node --snapshot-blob snap.blob`,
+    `${saved('snap.blob')}node --snapshot-blob=snap.blob app.js`
+  ]) {
+    assert.equal(failsInstallCheck(command), true, command)
+  }
+  for (const command of [
+    `${saved('reporter.mjs')}node --test-reporter ./reporter.mjs app.js`,
+    `${saved('setup.mjs')}node --test-global-setup ./setup.mjs app.js`,
+    `${saved(
+      'snap.blob'
+    )}node --snapshot-blob snap.blob --build-snapshot entry.js`
+  ]) {
+    assert.equal(failsInstallCheck(command), false, command)
+  }
 })

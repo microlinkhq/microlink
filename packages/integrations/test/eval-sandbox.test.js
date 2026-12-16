@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { existsSync, symlinkSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
@@ -739,4 +739,53 @@ test('tool calls a model makes at once run one after another, so the trace keeps
       .map(({ type }) => type),
     ['shell', 'write', 'shell']
   )
+})
+
+const runIsolated = script =>
+  spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+    encoding: 'utf8',
+    timeout: 5000,
+    killSignal: 'SIGKILL'
+  })
+
+test('a FIFO the shell leaves at a file the evaluator reads is refused, not waited on', () => {
+  const script = `import { createSandbox } from ${JSON.stringify(
+    SANDBOX_MODULE
+  )}
+const sandbox = createSandbox({ pages: {}, files: { '~/.cursor/mcp.json': '{}' } })
+try {
+  await sandbox.run('rm ~/.cursor/mcp.json && mkfifo ~/.cursor/mcp.json && mkfifo ~/pipe')
+  console.log(JSON.stringify([sandbox.readFile('~/.cursor/mcp.json'), sandbox.readFile('~/pipe')]))
+} finally {
+  sandbox.cleanup()
+}`
+  const { status, stdout, signal } = runIsolated(script)
+  assert.equal(signal, null)
+  assert.equal(status, 0)
+  assert.deepEqual(JSON.parse(stdout), [
+    { error: 'No such file: ~/.cursor/mcp.json' },
+    { error: 'No such file: ~/pipe' }
+  ])
+})
+
+test('a FIFO the shell puts in place of the event log fails the trace instead of hanging the eval', () => {
+  const script = `import { createSandbox } from ${JSON.stringify(
+    SANDBOX_MODULE
+  )}
+const sandbox = createSandbox({ pages: {} })
+try {
+  await sandbox.run('rm "$EVAL_SANDBOX_LOG" && mkfifo "$EVAL_SANDBOX_LOG"')
+  try {
+    sandbox.events()
+    console.log('read')
+  } catch (error) {
+    console.log(error.message)
+  }
+} finally {
+  sandbox.cleanup()
+}`
+  const { status, stdout, signal } = runIsolated(script)
+  assert.equal(signal, null)
+  assert.equal(status, 0)
+  assert.match(stdout, /is not a regular file\n$/)
 })

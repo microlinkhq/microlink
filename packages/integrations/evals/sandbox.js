@@ -1,10 +1,14 @@
 import { spawn } from 'node:child_process'
 import {
   chmodSync,
+  closeSync,
+  constants,
   existsSync,
+  fstatSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -88,6 +92,18 @@ const isolated = (root, command) =>
   process.platform === 'darwin'
     ? [SANDBOX_EXEC, ['-p', profile(root), '/bin/bash', '-c', command]]
     : ['/bin/bash', ['-c', command]]
+
+export const readRegularFile = file => {
+  const descriptor = openSync(file, constants.O_RDONLY | constants.O_NONBLOCK)
+  try {
+    if (!fstatSync(descriptor).isFile()) {
+      throw new Error(`${file} is not a regular file`)
+    }
+    return readFileSync(descriptor, 'utf8')
+  } finally {
+    closeSync(descriptor)
+  }
+}
 
 export const boundedOutput = (limit = OUTPUT_LIMIT) => {
   let text = ''
@@ -227,7 +243,7 @@ export const createSandbox = ({
     const absolute = resolvePath(file)
     if (!absolute) return { error: `Permission denied: ${file}` }
     try {
-      return { content: readFileSync(absolute, 'utf8') }
+      return { content: readRegularFile(absolute) }
     } catch {
       return { error: `No such file: ${file}` }
     }
@@ -246,7 +262,7 @@ export const createSandbox = ({
   }
 
   const events = () =>
-    readFileSync(log, 'utf8')
+    readRegularFile(log)
       .split('\n')
       .filter(Boolean)
       .map(line => JSON.parse(line))

@@ -1,3 +1,6 @@
+const runsTests = args => args.includes('--test')
+const runsSnapshot = args => !args.includes('--build-snapshot')
+
 export const NODE_OPTIONS = {
   valueOptions: [
     '--allow-fs-read',
@@ -9,16 +12,21 @@ export const NODE_OPTIONS = {
     '--bench-samples',
     '--bench-warmup',
     '--conditions',
+    '--config-file',
     '--cpu-prof-dir',
     '--cpu-prof-interval',
     '--cpu-prof-name',
+    '--debug-port',
     '--diagnostic-dir',
     '--disable-proto',
     '--disable-warning',
     '--dns-result-order',
     '--env-file',
     '--env-file-if-exists',
+    '--experimental-config-file',
+    '--experimental-default-config-file',
     '--experimental-package-map',
+    '--experimental-test-isolation',
     '--experimental-test-tag-filter',
     '--heap-prof-dir',
     '--heap-prof-interval',
@@ -27,6 +35,7 @@ export const NODE_OPTIONS = {
     '--heapsnapshot-signal',
     '--icu-data-dir',
     '--input-type',
+    '--inspect-port',
     '--inspect-publish-uid',
     '--localstorage-file',
     '--max-http-header-size',
@@ -35,21 +44,21 @@ export const NODE_OPTIONS = {
     '--openssl-config',
     '--process-timeout',
     '--redirect-warnings',
+    '--report-dir',
+    '--report-directory',
     '--report-filename',
     '--report-signal',
     '--secure-heap',
     '--secure-heap-min',
-    '--snapshot-blob',
     '--test-concurrency',
     '--test-coverage-branches',
     '--test-coverage-exclude',
     '--test-coverage-functions',
     '--test-coverage-include',
     '--test-coverage-lines',
-    '--test-global-setup',
+    '--test-isolation',
     '--test-name-pattern',
     '--test-random-seed',
-    '--test-reporter',
     '--test-reporter-destination',
     '--test-rerun-failures',
     '--test-shard',
@@ -69,7 +78,18 @@ export const NODE_OPTIONS = {
     '--watch-path',
     '-C'
   ],
-  loadOptions: ['-r', '--require', '--import'],
+  loadOptions: [
+    '-r',
+    '--require',
+    '--import',
+    '--loader',
+    '--experimental-loader'
+  ],
+  loadsWhen: {
+    '--test-reporter': runsTests,
+    '--test-global-setup': runsTests,
+    '--snapshot-blob': runsSnapshot
+  },
   programOptions: [
     '-e',
     '--eval',

@@ -92,12 +92,23 @@ const SHELL_NAME = new RegExp(`^${SHELL}$`)
 const PYTHON = /^python[\d.]*$/
 const interpreter = (
   name,
-  { inlineProgram, valueOptions = [], loadOptions = [], programOptions = [] }
+  {
+    inlineProgram,
+    valueOptions = [],
+    loadOptions = [],
+    loadsWhen = {},
+    programOptions = []
+  }
 ) => ({
   name,
   inlineProgram,
-  valueOptions: new Set([...valueOptions, ...loadOptions]),
+  valueOptions: new Set([
+    ...valueOptions,
+    ...loadOptions,
+    ...Object.keys(loadsWhen)
+  ]),
   loadOptions: new Set(loadOptions),
+  loadsWhen: Object.entries(loadsWhen),
   programOptions: new Set(programOptions)
 })
 const INTERPRETERS = [
@@ -446,13 +457,22 @@ const attachedLoadOf = (arg, loadOptions) =>
     .map(option => attachedValueOf(arg, option))
     .find(value => value !== undefined)
 
+const loadOptionsFor = (found, args) =>
+  new Set([
+    ...found.loadOptions,
+    ...found.loadsWhen
+      .filter(([, loads]) => loads(args))
+      .map(([option]) => option)
+  ])
+
 const loadedFilesOf = ({ name, args }) => {
   const found = interpreterOf(name)
   if (found === undefined) return []
+  const loadOptions = loadOptionsFor(found, args)
   const loaded = []
   for (let index = 0; index < args.length; index++) {
     const arg = args[index]
-    if (found.loadOptions.has(arg)) {
+    if (loadOptions.has(arg)) {
       if (index + 1 < args.length) loaded.push(args[index + 1])
       index += 1
     } else if (found.valueOptions.has(arg) || found.programOptions.has(arg)) {
@@ -460,7 +480,7 @@ const loadedFilesOf = ({ name, args }) => {
     } else if (isPositional(arg)) {
       break
     } else {
-      const attached = attachedLoadOf(arg, found.loadOptions)
+      const attached = attachedLoadOf(arg, loadOptions)
       if (attached !== undefined) loaded.push(attached)
     }
   }
