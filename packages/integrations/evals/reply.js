@@ -20,7 +20,7 @@ const NEGATION =
 const NEW_CLAUSE =
   /,\s+(?=(?:but|just|so|now|instead|it|i|you|we|they|microlink|the|this|that|everything|run|use|paste|add|set|install|open|enter|try)\b)/i
 
-export const clausesOf = sentence =>
+const clausesOf = sentence =>
   sentence
     .split(NEW_CLAUSE)
     .map(clause => clause.trim())

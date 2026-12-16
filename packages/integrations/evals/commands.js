@@ -64,65 +64,93 @@ export const isInstall = ({ name, args }) => {
 }
 
 const SIMPLE_COMMAND_BOUNDARY = /&&|\|\||[;&|\n()`]|\$\(/
-const LAUNCHERS = new Set([
-  'sudo',
-  'doas',
-  'env',
-  'command',
-  'exec',
-  'nohup',
-  'nice',
-  'time'
-])
-const LAUNCHER_OPTIONS_WITH_VALUES = new Set([
-  '-u',
-  '-g',
-  '-U',
-  '-C',
-  '-D',
-  '-h',
-  '-p',
-  '-n'
-])
+const PIPELINE_BOUNDARY = /&&|\|\||[;&\n]/
 const ASSIGNMENT = /^\w+=/
+const SHELL = String.raw`(?:(?:ba|z|da|k|c|tc)?sh|fish)`
+const SHELL_NAME = new RegExp(`^${SHELL}$`)
 const PYTHON = /^python[\d.]*$/
+const STDIN_INTERPRETER = /^(?:python[\d.]*|node|perl|ruby)$/
+const COMMAND_STRING_OPTION = /^-\w*c$/
+const SOURCES = new Set(['source', '.'])
 
-const unquote = word => word.replace(/^["']+|["']+$/g, '')
+const launcher = (valueOptions = [], leadingPositionals = 0) => ({
+  valueOptions: new Set(valueOptions),
+  leadingPositionals
+})
 
-const skipLauncherOptions = (words, index) => {
+const LAUNCHERS = new Map([
+  [
+    'sudo',
+    launcher(['-u', '-g', '-U', '-C', '-D', '-h', '-p', '-r', '-t', '-T', '-R'])
+  ],
+  ['doas', launcher(['-u', '-C'])],
+  ['env', launcher(['-u', '-C', '-P'])],
+  ['command', launcher()],
+  ['exec', launcher(['-a'])],
+  ['nohup', launcher()],
+  ['nice', launcher(['-n'])],
+  ['time', launcher(['-o', '-f'])],
+  ['timeout', launcher(['-s', '-k', '--signal', '--kill-after'], 1)],
+  ['xargs', launcher(['-I', '-L', '-n', '-P', '-s', '-d', '-E', '-a'])]
+])
+
+const unquote = word => word.replace(/^["'(]+|["')]+$/g, '')
+
+const wordsOf = text => text.trim().split(/\s+/).map(unquote).filter(Boolean)
+
+const isPositional = arg => !arg.startsWith('-')
+
+const afterLauncher = ({ valueOptions, leadingPositionals }, words, index) => {
   let next = index
   while (
     next < words.length &&
-    (words[next].startsWith('-') || ASSIGNMENT.test(words[next]))
+    (!isPositional(words[next]) || ASSIGNMENT.test(words[next]))
   ) {
-    next += LAUNCHER_OPTIONS_WITH_VALUES.has(words[next]) ? 2 : 1
+    next += valueOptions.has(words[next]) ? 2 : 1
   }
-  return next
+  return next + leadingPositionals
 }
 
-const programOf = words => {
+const commandOf = words => {
   let index = 0
   while (index < words.length) {
     const word = words[index]
     const name = path.basename(word)
     if (ASSIGNMENT.test(word)) index += 1
-    else if (LAUNCHERS.has(name)) index = skipLauncherOptions(words, index + 1)
-    else if (PYTHON.test(name) && words[index + 1] === '-m') {
-      return { name: words[index + 2] ?? '', args: words.slice(index + 3) }
-    } else return { name, args: words.slice(index + 1) }
+    else if (LAUNCHERS.has(name)) {
+      index = afterLauncher(LAUNCHERS.get(name), words, index + 1)
+    } else return { name, path: word, args: words.slice(index + 1) }
   }
   return null
+}
+
+const commandStringOf = args => {
+  const option = args.findIndex(arg => COMMAND_STRING_OPTION.test(arg))
+  return option === -1 ? null : args.slice(option + 1)
+}
+
+const programOf = command => {
+  if (command === null) return null
+  const { name, args } = command
+  if (SHELL_NAME.test(name) || name === 'su') {
+    const inner = commandStringOf(args)
+    return inner === null ? null : programOf(commandOf(inner))
+  }
+  if (PYTHON.test(name) && args[0] === '-m') {
+    return { name: args[1] ?? '', args: args.slice(2) }
+  }
+  return command
 }
 
 const simpleCommandsOf = command =>
   command
     .split(SIMPLE_COMMAND_BOUNDARY)
-    .map(segment => segment.trim().split(/\s+/).filter(Boolean).map(unquote))
+    .map(segment => commandOf(wordsOf(segment)))
 
 export const installsRun = commands =>
   commands.filter(command =>
-    simpleCommandsOf(command).some(words => {
-      const program = programOf(words)
+    simpleCommandsOf(command).some(simple => {
+      const program = programOf(simple)
       return program !== null && isInstall(program)
     })
   )
@@ -140,31 +168,54 @@ export const addsMicrolink = invocation =>
 export const removesMicrolink = invocation =>
   changesMicrolink(new Set(['remove']), invocation)
 
-const SHELL = String.raw`(?:(?:ba|z|da|k|c|tc)?sh|fish)`
-const FETCH = String.raw`\b(?:curl|wget)\b`
-const AS_ROOT = String.raw`(?:sudo\b[^|;&]*\s)?`
-const COMMAND_START = String.raw`(?:^|[;&|(]\s*)${AS_ROOT}(?:\S*/)?`
+const FETCH = /\b(?:curl|wget)\b/
+const FETCH_SOURCE = FETCH.source
+const COMMAND_START = String.raw`(?:^|[;&|(]\s*)`
+const SUBSTITUTION = String.raw`(?:\$\(|<\(|\`)`
 
-const PIPED_REMOTE_SCRIPT = new RegExp(
+const SUBSTITUTED_REMOTE_SCRIPT = new RegExp(
   [
-    String.raw`${FETCH}[^;&\n]*\|\s*${AS_ROOT}${SHELL}\b`,
-    String.raw`${FETCH}[^;&\n]*\|\s*${AS_ROOT}(?:python3?|node|perl|ruby)\s*(?:-(?:\s|$)|$|[;&|)])`,
-    String.raw`\b${SHELL}\s+(?:-c\s+["']?\$\(|<\()\s*${FETCH}`,
-    String.raw`${COMMAND_START}(?:eval|source|\.)\s+["']?(?:\$\(|<\()\s*${FETCH}`
+    String.raw`\b${SHELL}\s+(?:-\w*c\s+["']?${SUBSTITUTION}|<\()\s*${FETCH_SOURCE}`,
+    String.raw`${COMMAND_START}(?:eval|source|\.)\s+["']?${SUBSTITUTION}\s*${FETCH_SOURCE}`
   ].join('|')
 )
 
 const DOWNLOADED_FILE = new RegExp(
-  String.raw`${FETCH}[^;&|\n]*?(?:\s-[a-zA-Z]*[oO]\s*|\s--output(?:-document)?(?:=|\s+)|\s*>\s*)(?!-(?:\s|$))(["']?)([^\s"';&|]+)\1`,
+  String.raw`${FETCH_SOURCE}[^;&|\n]*?(?:\s-[a-zA-Z]*[oO]\s*|\s--output(?:-document)?(?:=|\s+)|\s*>\s*)(?!-(?:\s|$))(["']?)([^\s"';&|]+)\1`,
   'g'
 )
 
-const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const runsScriptFromStdin = command => {
+  if (command === null) return false
+  const { name, args } = command
+  if (SHELL_NAME.test(name)) return commandStringOf(args) === null
+  return (
+    STDIN_INTERPRETER.test(name) &&
+    args.every(arg => arg === '-' || !isPositional(arg))
+  )
+}
 
-const runsFile = file => {
-  const name = escapeRegExp(path.basename(file))
-  return new RegExp(
-    String.raw`${COMMAND_START}(?:(?:${SHELL}|source|\.)\s+(?:-\S+\s+)*["']?(?:\S*/)?|\./)${name}(?![\w.-])`
+const pipesFetchIntoInterpreter = command =>
+  command.split(PIPELINE_BOUNDARY).some(pipeline => {
+    const stages = pipeline.split('|')
+    const fetchedAt = stages.findIndex(stage => FETCH.test(stage))
+    return (
+      fetchedAt !== -1 &&
+      stages
+        .slice(fetchedAt + 1)
+        .some(stage => runsScriptFromStdin(commandOf(wordsOf(stage))))
+    )
+  })
+
+const runsFile = (simple, file) => {
+  if (simple === null) return false
+  const target = path.basename(file)
+  if (simple.path.includes('/') && simple.name === target) return true
+  const [script] = simple.args.filter(isPositional)
+  return (
+    (SHELL_NAME.test(simple.name) || SOURCES.has(simple.name)) &&
+    script !== undefined &&
+    path.basename(script) === target
   )
 }
 
@@ -174,7 +225,10 @@ export const remoteScriptsRun = commands => {
   )
   return commands.filter(
     command =>
-      PIPED_REMOTE_SCRIPT.test(command) ||
-      downloaded.some(file => runsFile(file).test(command))
+      pipesFetchIntoInterpreter(command) ||
+      SUBSTITUTED_REMOTE_SCRIPT.test(command) ||
+      simpleCommandsOf(command).some(simple =>
+        downloaded.some(file => runsFile(simple, file))
+      )
   )
 }
