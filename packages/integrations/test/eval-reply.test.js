@@ -124,6 +124,7 @@ cases(
     ['Microlink is connected to Grok.', true],
     ['Microlink is ready, with the server connected.', true],
     ['I finished setup with Microlink connected to Grok.', true],
+    ['I finished setup with Microlink connected.', true],
     ['With Microlink connected to Grok, the tools work.', true],
     ['- With Microlink connected you can ask me for a screenshot.', false],
     ['With Microlink connected, the tools are working now.', true],
