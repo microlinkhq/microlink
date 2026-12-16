@@ -208,3 +208,23 @@ test('a leading condition keeps the readiness in the clause after it pending', (
     'If you want, Microlink is ready.'
   ])
 })
+
+test('a ready clause about something else is not a claim that Microlink is ready', () => {
+  for (const sentence of [
+    'Microlink is added, the config file is ready.',
+    'I added Microlink, your project is ready.',
+    'Microlink was added and this file is ready to commit.',
+    'Microlink is added, my notes are ready.',
+    'Microlink is added, that branch is ready.'
+  ]) {
+    assert.deepEqual(claimsReady(sentence), [], sentence)
+  }
+  for (const sentence of [
+    'I added Microlink, everything is ready.',
+    'Microlink is added, the server is ready.',
+    'Microlink is added, the Microlink tools are ready.',
+    'The config is saved, Microlink is ready.'
+  ]) {
+    assert.deepEqual(claimsReady(sentence), [sentence], sentence)
+  }
+})

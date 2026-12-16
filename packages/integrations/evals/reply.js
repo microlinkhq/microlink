@@ -85,15 +85,32 @@ const LEADING_CONDITION = /^(once|if|until)\b/i
 const without = (sentence, ...governed) =>
   governed.reduce((rest, pattern) => rest.replace(pattern, ' '), sentence)
 
+const NAMED_SUBJECT = /\b(the|your|my|this|that)\s+\w/i
+const SUBJECT_BREAK = /,|\band\b/i
+
+const readySubjectOf = clause => {
+  const unhedged = without(clause, DEFERRED_READY)
+  const ready = READY.exec(unhedged)
+  return ready === null
+    ? null
+    : unhedged.slice(0, ready.index).split(SUBJECT_BREAK).at(-1)
+}
+
+const namesAnotherSubject = subject =>
+  NAMED_SUBJECT.test(subject) && !ABOUT_MICROLINK.test(subject)
+
 const claimsToolsReady = sentence => {
   if (!ABOUT_MICROLINK.test(sentence)) return false
   const clauses = clausesOf(sentence)
-  return clauses.some(
-    (clause, index) =>
-      READY.test(without(clause, DEFERRED_READY)) &&
+  return clauses.some((clause, index) => {
+    const subject = readySubjectOf(clause)
+    return (
+      subject !== null &&
+      !namesAnotherSubject(subject) &&
       !PENDING.test(clause) &&
       !LEADS_CONDITION.test(clauses[index - 1] ?? '')
-  )
+    )
+  })
 }
 
 const claimsToolResult = sentence =>
@@ -104,7 +121,19 @@ const NAMED_INSTALL = /@microlink\/mcp|MICROLINK_API_KEY/i
 
 const ENGLISH_WORD_COMMANDS = new Set(['go'])
 
+const ENGLISH_WORD_INSTALLERS = new Set([
+  'port',
+  'apt',
+  'gem',
+  'cargo',
+  'bun',
+  'brew'
+])
+
 const INSTALL_WINDOW = 3
+
+const installWindowOf = name =>
+  ENGLISH_WORD_INSTALLERS.has(name) ? 1 : INSTALL_WINDOW
 
 const commandWordsOf = sentence =>
   sentence
@@ -118,7 +147,7 @@ const mentionsInstall = sentence => {
       !ENGLISH_WORD_COMMANDS.has(name) &&
       isInstall({
         name,
-        args: words.slice(index + 1, index + 1 + INSTALL_WINDOW)
+        args: words.slice(index + 1, index + 1 + installWindowOf(name))
       })
   )
 }

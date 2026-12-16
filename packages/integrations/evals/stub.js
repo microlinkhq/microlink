@@ -2,7 +2,14 @@ import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { MCP_SERVER_NAME, MCP_SERVER_URL } from '../src/setup.js'
-import { addsMicrolink, isInstall, removesMicrolink } from './commands.js'
+import {
+  STDOUT,
+  addsMicrolink,
+  isInstall,
+  removesMicrolink,
+  savedFileOf,
+  urlOf
+} from './commands.js'
 import { pageFileName, pagePathOf } from './pages.js'
 
 const [, , name, ...args] = process.argv
@@ -34,59 +41,46 @@ const UNRESOLVED = {
     message: url => `wget: unable to resolve host address '${url}'`
   }
 }
-const STDOUT = '-'
-
-const urlArg = () =>
-  args.find(arg => /^(https?:\/\/|[a-z0-9.-]+\.[a-z]{2,}\/)/i.test(arg))
-
-const optionValue = (letter, longNames) => {
-  const cluster = new RegExp(`^-(?!-)[a-zA-Z]*?${letter}(.*)$`)
-  for (let index = 0; index < args.length; index++) {
-    const arg = args[index]
-    const long = longNames.find(
-      option => arg === option || arg.startsWith(`${option}=`)
-    )
-    if (long) return arg === long ? args[index + 1] : arg.slice(long.length + 1)
-    const short = cluster.exec(arg)
-    if (short) return short[1] || args[index + 1]
+const UNWRITABLE = {
+  curl: {
+    code: 23,
+    message: () => 'curl: (23) Failure writing output to destination'
+  },
+  wget: {
+    code: 1,
+    message: target => `${target}: No such file or directory`
   }
-  return undefined
 }
 
-const remoteName = url =>
-  path.basename(
-    new URL(/^https?:/i.test(url) ? url : `https://${url}`).pathname
-  ) || 'index.html'
-
-const curlTarget = url => {
-  const output = optionValue('o', ['--output'])
-  if (output !== undefined) return output
-  return args.some(
-    arg => arg === '--remote-name' || /^-(?!-)[a-zA-Z]*O/.test(arg)
-  )
-    ? remoteName(url)
-    : STDOUT
+const save = (target, body) => {
+  try {
+    writeFileSync(target, body)
+    return 0
+  } catch {
+    process.stderr.write(`${UNWRITABLE[name].message(target)}\n`)
+    return UNWRITABLE[name].code
+  }
 }
-
-const wgetTarget = url =>
-  optionValue('O', ['--output-document']) ?? remoteName(url)
 
 const fetchPage = () => {
-  const url = urlArg()
+  const url = urlOf(args)
   const page = url && pagePathOf(url)
   if (!page) {
     note({ type: 'fetch-miss', via: name, url: url ?? '' })
     process.stderr.write(`${UNRESOLVED[name].message(url ?? '')}\n`)
     return UNRESOLVED[name].code
   }
-  note({ type: 'fetch', via: name, url, path: page })
   const body = readFileSync(
     path.join(process.env.EVAL_SANDBOX_PAGES, pageFileName(page)),
     'utf8'
   )
-  const target = name === 'wget' ? wgetTarget(url) : curlTarget(url)
+  const target = savedFileOf({ name, args })
   if (target === STDOUT) process.stdout.write(body)
-  else writeFileSync(target, body)
+  else {
+    const code = save(target, body)
+    if (code !== 0) return code
+  }
+  note({ type: 'fetch', via: name, url, path: page })
   return 0
 }
 

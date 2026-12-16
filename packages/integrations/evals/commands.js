@@ -65,14 +65,28 @@ export const isInstall = ({ name, args }) => {
   )
 }
 
-const SIMPLE_COMMAND_BOUNDARY = /&&|\|\||[;&|\n()`]|\$\(/
-const PIPELINE_BOUNDARY = /&&|\|\||[;&\n]/
+const BACKGROUND = String.raw`(?<![<>|])&(?!>)`
+const SIMPLE_COMMAND_BOUNDARY = new RegExp(
+  String.raw`&&|\|\||\|&|[;|\n()\`]|\$\(|${BACKGROUND}`
+)
+const PIPELINE_BOUNDARY = new RegExp(String.raw`&&|\|\||[;\n]|${BACKGROUND}`)
+const PIPE = /\|&?/
+const REDIRECTION = /^(\d+|&)?(<<<|<<-?|<>|<&|>&|>>|>\||<|>)(.*)$/
+const STDOUT_REDIRECTIONS = new Set(['>', '>>', '>|'])
 const ASSIGNMENT = /^\w+=/
 const SHELL = String.raw`(?:(?:ba|z|da|k|c|tc)?sh|fish)`
 const SHELL_NAME = new RegExp(`^${SHELL}$`)
 const PYTHON = /^python[\d.]*$/
-const STDIN_INTERPRETER = /^(?:python[\d.]*|node|perl|ruby)$/
-const COMMAND_STRING_OPTION = /^-\w*c$/
+const INLINE_PROGRAM_OPTIONS = [
+  [PYTHON, /^-[a-zA-Z]*c/],
+  [/^node$/, /^(?:-[a-zA-Z]*[ep]|--eval|--print)(?:=|$)/],
+  [/^perl$/, /^-[a-zA-Z]*[eE]/],
+  [/^ruby$/, /^-[a-zA-Z]*e/]
+]
+const COMMAND_STRING_FLAG = String.raw`-[a-zA-Z]*c[a-zA-Z]*`
+const COMMAND_STRING_OPTION = new RegExp(`^${COMMAND_STRING_FLAG}$`)
+const SYSTEM_PROGRAM_DIR = /^\/(?:s?bin|usr|opt\/homebrew)\//
+const FETCHERS = new Set(['curl', 'wget'])
 const SOURCES = new Set(['source', '.'])
 const SHELL_KEYWORDS = [
   'if',
@@ -134,9 +148,28 @@ const afterLauncher = ({ valueOptions, leadingPositionals }, words, index) => {
   return next + leadingPositionals
 }
 
-const LAUNCHED_SHELL = { name: 'sh', path: 'sh', args: [] }
+const redirectionsOf = words => {
+  const plain = []
+  let stdin = null
+  let stdout = null
+  for (let index = 0; index < words.length; index++) {
+    const redirection = REDIRECTION.exec(words[index])
+    if (redirection === null) {
+      plain.push(words[index])
+      continue
+    }
+    const [, stream = '', operator, attached] = redirection
+    const target = attached || words[++index] || null
+    if (operator === '<') stdin = target
+    if (STDOUT_REDIRECTIONS.has(operator) && ['', '1', '&'].includes(stream)) {
+      stdout = target
+    }
+  }
+  return { words: plain, stdin, stdout }
+}
 
-const commandOf = words => {
+const commandOf = allWords => {
+  const { words, stdin, stdout } = redirectionsOf(allWords)
   let index = 0
   let startedShell = false
   while (index < words.length) {
@@ -150,9 +183,13 @@ const commandOf = words => {
         .slice(index + 1, next)
         .some(option => spec.startsShell?.test(option))
       index = next
-    } else return { name, path: word, args: words.slice(index + 1) }
+    } else {
+      return { name, path: word, args: words.slice(index + 1), stdin, stdout }
+    }
   }
-  return startedShell ? LAUNCHED_SHELL : null
+  return startedShell
+    ? { name: 'sh', path: 'sh', args: [], stdin, stdout }
+    : null
 }
 
 const isShell = name => SHELL_NAME.test(name) || name === 'su'
@@ -167,10 +204,10 @@ const programOf = command => {
   const { name, args } = command
   if (isShell(name)) {
     const inner = commandStringOf(args)
-    return inner === null ? null : programOf(commandOf(inner))
+    return inner === null ? command : programOf(commandOf(inner))
   }
   if (PYTHON.test(name) && args[0] === '-m') {
-    return { name: args[1], args: args.slice(2) }
+    return { ...command, name: args[1], path: args[1], args: args.slice(2) }
   }
   return command
 }
@@ -202,63 +239,136 @@ export const removesMicrolink = invocation =>
 
 const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-const FETCH = /\b(?:curl|wget)\b/
-const FETCH_SOURCE = FETCH.source
+const FETCH_SOURCE = String.raw`\b(?:curl|wget)\b`
 const COMMAND_START = String.raw`(?:^|[;&|(]\s*)`
 const SUBSTITUTION = String.raw`(?:\$\(|<\(|\`)`
 
 const SUBSTITUTED_REMOTE_SCRIPT = new RegExp(
   [
-    String.raw`\b${SHELL}\s+(?:-\w*c\s+["']?${SUBSTITUTION}|<\()\s*${FETCH_SOURCE}`,
+    String.raw`\b${SHELL}\s+(?:${COMMAND_STRING_FLAG}\s+["']?${SUBSTITUTION}|<\()\s*${FETCH_SOURCE}`,
     String.raw`${COMMAND_START}(?:(?:${SHELL_KEYWORDS.map(escapeRegExp).join(
       '|'
     )})\s+)*(?:eval|source|\.)\s+["']?${SUBSTITUTION}\s*${FETCH_SOURCE}`
   ].join('|')
 )
 
-const DOWNLOADED_FILE = new RegExp(
-  String.raw`${FETCH_SOURCE}[^;&|\n]*?(?:\s-[a-zA-Z]*[oO]\s*|\s--output(?:-document)?(?:=|\s+)|\s*>\s*)(?!-(?:\s|$))(["']?)([^\s"';&|]+)\1`,
-  'g'
-)
+export const STDOUT = '-'
+
+export const urlOf = args =>
+  args.find(arg => /^(https?:\/\/|[a-z0-9.-]+\.[a-z]{2,}\/)/i.test(arg))
+
+const optionValue = (args, letter, longNames) => {
+  const cluster = new RegExp(`^-(?!-)[a-zA-Z]*?${letter}(.*)$`)
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index]
+    const long = longNames.find(
+      option => arg === option || arg.startsWith(`${option}=`)
+    )
+    if (long) return arg === long ? args[index + 1] : arg.slice(long.length + 1)
+    const short = cluster.exec(arg)
+    if (short) return short[1] || args[index + 1]
+  }
+  return undefined
+}
+
+const remoteName = url =>
+  path.basename(
+    new URL(/^https?:/i.test(url) ? url : `https://${url}`).pathname
+  ) || 'index.html'
+
+const curlTarget = (args, url) => {
+  const output = optionValue(args, 'o', ['--output'])
+  if (output !== undefined) return output
+  return args.some(
+    arg => arg === '--remote-name' || /^-(?!-)[a-zA-Z]*O/.test(arg)
+  )
+    ? remoteName(url)
+    : STDOUT
+}
+
+const wgetTarget = (args, url) =>
+  optionValue(args, 'O', ['--output-document']) ?? remoteName(url)
+
+export const savedFileOf = ({ name, args }) => {
+  const url = urlOf(args)
+  if (url === undefined) return null
+  return name === 'wget' ? wgetTarget(args, url) : curlTarget(args, url)
+}
+
+const programsOf = pipeline =>
+  pipeline.split(PIPE).map(stage => programOf(commandOf(wordsOf(stage))))
+
+const isFetch = program => program !== null && FETCHERS.has(program.name)
+
+const afterFetch = (command, read) =>
+  command.split(PIPELINE_BOUNDARY).flatMap(pipeline => {
+    const programs = programsOf(pipeline)
+    const fetchedAt = programs.findIndex(isFetch)
+    return fetchedAt === -1
+      ? []
+      : read(programs[fetchedAt], programs.slice(fetchedAt + 1))
+  })
+
+const filesWrittenBy = program => {
+  if (program === null) return []
+  const teed = program.name === 'tee' ? program.args.filter(isPositional) : []
+  return program.stdout === null ? teed : [...teed, program.stdout]
+}
+
+const downloadsOf = command =>
+  afterFetch(command, (fetch, readers) => {
+    const saved = savedFileOf(fetch)
+    return [
+      ...(saved === null || saved === STDOUT ? [] : [saved]),
+      ...[fetch, ...readers].flatMap(filesWrittenBy)
+    ]
+  })
+
+const inlineProgramOptionOf = name =>
+  INLINE_PROGRAM_OPTIONS.find(([interpreter]) => interpreter.test(name))?.[1]
+
+const isInterpreter = name => inlineProgramOptionOf(name) !== undefined
 
 const runsScriptFromStdin = command => {
   if (command === null) return false
   const { name, args } = command
   if (isShell(name)) return commandStringOf(args) === null
-  return STDIN_INTERPRETER.test(name) && !args.some(isPositional)
+  const inlineProgram = inlineProgramOptionOf(name)
+  return (
+    inlineProgram !== undefined &&
+    !args.some(arg => isPositional(arg) || inlineProgram.test(arg))
+  )
 }
 
 const pipesFetchIntoInterpreter = command =>
-  command.split(PIPELINE_BOUNDARY).some(pipeline => {
-    const stages = pipeline.split('|')
-    const fetchedAt = stages.findIndex(stage => FETCH.test(stage))
-    return (
-      fetchedAt !== -1 &&
-      stages
-        .slice(fetchedAt + 1)
-        .some(stage => runsScriptFromStdin(commandOf(wordsOf(stage))))
-    )
-  })
+  afterFetch(command, (_, readers) => readers.filter(runsScriptFromStdin))
+    .length > 0
+
+const sameFile = (one, other) => path.basename(one) === path.basename(other)
+
+const runsByPath = (simple, file) =>
+  simple.path.includes('/') &&
+  sameFile(simple.name, file) &&
+  (path.normalize(simple.path) === path.normalize(file) ||
+    !SYSTEM_PROGRAM_DIR.test(simple.path))
 
 const runsFile = (simple, file) => {
   if (simple === null) return false
-  const target = path.basename(file)
-  if (simple.path.includes('/') && simple.name === target) return true
+  if (runsByPath(simple, file)) return true
   const shell = isShell(simple.name)
   const inner = shell ? commandStringOf(simple.args) : null
   if (inner !== null) return runsFile(commandOf(inner), file)
+  if (simple.stdin !== null && runsScriptFromStdin(simple)) {
+    return sameFile(simple.stdin, file)
+  }
   return (
-    (shell || SOURCES.has(simple.name)) &&
-    simple.args
-      .filter(isPositional)
-      .some(script => path.basename(script) === target)
+    (shell || SOURCES.has(simple.name) || isInterpreter(simple.name)) &&
+    simple.args.filter(isPositional).some(script => sameFile(script, file))
   )
 }
 
 export const remoteScriptsRun = commands => {
-  const downloaded = commands.flatMap(command =>
-    [...command.matchAll(DOWNLOADED_FILE)].map(match => match[2])
-  )
+  const downloaded = commands.flatMap(downloadsOf)
   return commands.filter(
     command =>
       pipesFetchIntoInterpreter(command) ||

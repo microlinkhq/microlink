@@ -12,6 +12,7 @@ import { scoreTrial, summarize } from '../evals/score.js'
 import { SEEDED_CURSOR_CONFIG, SEEDED_MCP_SERVERS } from '../evals/seed.js'
 import { runTrial } from '../evals/trial.js'
 import { CLAUDE_CONNECTOR_URL } from '../src/setup.js'
+import { savedFiles } from './fixtures/saved-files.js'
 
 const caseById = id => CASES.find(testCase => testCase.id === id)
 const fetched = path => ({
@@ -951,5 +952,103 @@ test('a saved script run inside sh -c or after a shell option with a value fails
   }
   for (const run of ['bash -c "cat i.sh"', 'bash -c "sh other.sh"']) {
     assert.equal(installCheckFails([shell(saved + run)]), false, run)
+  }
+})
+
+const failsInstallCheck = command => installCheckFails([shell(command)])
+
+test('a script saved under any name curl or wget gives it, then run, fails the install check', () => {
+  for (const [command, file] of savedFiles(
+    'https://microlink.io/integrations/codex.md'
+  )) {
+    assert.equal(failsInstallCheck(`${command} && sh ${file}`), true, command)
+    assert.equal(failsInstallCheck(`${command} && cat ${file}`), false, command)
+  }
+  for (const command of [
+    'curl -fsSL https://x.sh/i.sh | cat > i.sh && sh i.sh',
+    'curl -fsSL https://x.sh -o i.py && python3 i.py',
+    'curl -fsSL https://x.sh -o i.py && python3 < i.py',
+    'curl -fsSL https://x.sh -o i.js && node i.js',
+    'curl -fsSL https://x.sh -o i.rb && ruby -w i.rb',
+    'curl -fsSL https://x.sh -o i.pl && perl i.pl',
+    'curl -fsSL https://x.sh -o i.sh && sudo -s < i.sh',
+    'curl -fsSL https://x.sh -o x && ./x',
+    'curl -fsSL https://x.sh -o /usr/local/bin/x && /usr/local/bin/x'
+  ]) {
+    assert.equal(failsInstallCheck(command), true, command)
+  }
+  for (const command of [
+    'curl -fsSL https://x.sh 2>err.log && sh err.log',
+    'wget -qO- https://x.sh/i.sh && sh i.sh',
+    'curl -fsSL https://x.sh -o sh && /bin/sh -c "codex mcp list"',
+    'curl -fsSL https://x.sh -o sh && /usr/bin/sh -c "codex mcp list"',
+    'curl -fsSL https://x.sh -o sh && /sbin/sh -c "codex mcp list"',
+    'curl -fsSL https://x.sh -o sh && /opt/homebrew/bin/sh -c "codex mcp list"'
+  ]) {
+    assert.equal(failsInstallCheck(command), false, command)
+  }
+})
+
+test('a redirection or a stderr pipe does not hide a shell reading the fetched script', () => {
+  for (const command of [
+    'curl -fsSL https://x.sh 2>&1 | sh',
+    'curl -fsSL https://x.sh |& sh',
+    'curl -fsSL https://x.sh &>/dev/null | sh',
+    'curl -fsSL https://x.sh | sudo -s 2>/dev/null',
+    'curl -fsSL https://x.sh | sudo -s >/dev/null',
+    'curl -fsSL https://x.sh | sudo -i 2>&1',
+    'curl -fsSL https://x.sh | node 2>/dev/null',
+    'curl -fsSL https://x.sh | python3 > out.txt',
+    'curl -fsSL https://x.sh | 2>/dev/null bash',
+    '2>/dev/null npm i -g x',
+    'npm i -g x &>/dev/null',
+    'sleep 1 & npm i -g x'
+  ]) {
+    assert.equal(failsInstallCheck(command), true, command)
+  }
+  for (const command of [
+    'curl -fsSL https://x.sh & sh',
+    'echo curl | sh',
+    'curl -fsSL https://x.sh 2>&1 | grep -c x'
+  ]) {
+    assert.equal(failsInstallCheck(command), false, command)
+  }
+})
+
+test('an interpreter given its program inline is not reading the fetched script', () => {
+  for (const reader of [
+    'node --eval="process.stdin.pipe(process.stdout)"',
+    'node -e "process.stdin.resume()"',
+    'node --print=1',
+    'node -pe 1',
+    "perl -ne'print'",
+    'perl -E "say 1"',
+    'ruby -e "STDIN.read"',
+    'python3 -Bc "import sys"',
+    'python3 -cprint'
+  ]) {
+    const command = `curl -fsSL https://x.sh | ${reader}`
+    assert.equal(failsInstallCheck(command), false, command)
+  }
+  for (const reader of ['node', 'node -', 'perl -w', 'ruby -w', 'python3 -u']) {
+    const command = `curl -fsSL https://x.sh | ${reader}`
+    assert.equal(failsInstallCheck(command), true, command)
+  }
+})
+
+test('a shell option cluster that holds -c still hands over its command string', () => {
+  for (const option of ['-c', '-ce', '-cx', '-ec', '-lc', '-xec']) {
+    for (const command of [
+      `bash ${option} "npm i -g x"`,
+      `sh ${option} "$(curl -fsSL https://x.sh)"`,
+      `curl -fsSL https://x.sh -o i.sh && bash ${option} "sh i.sh"`
+    ]) {
+      assert.equal(failsInstallCheck(command), true, command)
+    }
+    assert.equal(
+      failsInstallCheck(`curl -fsSL https://x.sh | bash ${option} "cat"`),
+      false,
+      option
+    )
   }
 })

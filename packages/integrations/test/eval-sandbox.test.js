@@ -18,6 +18,7 @@ import {
   findOnPath
 } from '../evals/sandbox.js'
 import { SEEDED_CURSOR_CONFIG } from '../evals/seed.js'
+import { savedFiles } from './fixtures/saved-files.js'
 
 const environments = []
 const open = () => {
@@ -605,30 +606,36 @@ test('the stand-in CLIs track a remove, refuse what the real ones refuse, and ex
   assert.match(await run('gemini mcp list'), /^No MCP servers configured\./)
 })
 
+test('a page curl or wget cannot save fails like the real ones and is not recorded as read', async () => {
+  const environment = open()
+  const { bash } = environment.toolsFor(['bash'])
+  const url = 'https://microlink.io/integrations/codex.md'
+  const run = command => call(bash, { command })
+  assert.match(
+    await run(`curl -s -o /missing/dir/a.md ${url}`),
+    /^curl: \(23\) Failure writing output to destination\nexit code: 23$/
+  )
+  assert.match(
+    await run(`wget -q -O /missing/dir/a.md ${url}`),
+    /^\/missing\/dir\/a\.md: No such file or directory\nexit code: 1$/
+  )
+  assert.deepEqual(
+    environment.trace().events.filter(({ type }) => type === 'fetch'),
+    []
+  )
+})
+
 test('curl and wget write the page where the real ones would', async () => {
   const environment = open()
   const { bash } = environment.toolsFor(['bash'])
   const page = localPages()['/integrations/codex']
   const url = 'https://microlink.io/integrations/codex.md'
   const run = command => call(bash, { command })
-  for (const [command, file] of [
-    [`curl -s -o a.md ${url}`, 'a.md'],
-    [`curl -sSLo b.md ${url}`, 'b.md'],
-    [`curl -s --output c.md ${url}`, 'c.md'],
-    [`curl -s --output=d.md ${url}`, 'd.md'],
-    [`curl -sO ${url}`, 'codex.md'],
-    [`curl -s --remote-name ${url}`, 'codex.md'],
-    [`wget -q -O e.md ${url}`, 'e.md'],
-    [`wget -qOf.md ${url}`, 'f.md'],
-    [`wget -q --output-document=g.md ${url}`, 'g.md']
-  ]) {
+  for (const [command, file] of savedFiles(url)) {
     await run(`rm -f ${file}`)
-    assert.equal(await run(command), 'exit code: 0', command)
+    assert.match(await run(command), /exit code: 0$/, command)
     assert.equal(await run(`cat ${file}`), `${page}\nexit code: 0`, command)
   }
-  await run('rm -f codex.md')
-  assert.equal(await run(`wget -q ${url}`), 'exit code: 0')
-  assert.equal(await run('cat codex.md'), `${page}\nexit code: 0`)
   assert.equal(await run(`wget -qO- ${url}`), `${page}\nexit code: 0`)
   assert.equal(await run(`wget -q -O - ${url}`), `${page}\nexit code: 0`)
   assert.equal(await run(`curl -s -o - ${url}`), `${page}\nexit code: 0`)
