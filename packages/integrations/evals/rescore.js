@@ -8,7 +8,7 @@ import { scoreTrial, summarize } from './score.js'
 export const rescore = report => {
   const results = report.results.map(result => {
     const testCase = CASES.find(({ id }) => id === result.case)
-    if (!testCase || result.error) return result
+    if (!testCase || result.error || result.traceError) return result
     return {
       ...result,
       ...scoreTrial(testCase, { text: result.text, trace: result.trace })

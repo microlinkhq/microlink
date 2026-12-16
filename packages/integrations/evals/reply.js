@@ -29,7 +29,8 @@ const clausesOf = sentence =>
 const CONDITIONAL_CLAUSE = /^(if|when|once|unless|until)\b/i
 
 const REFERS_BACK = /\b(it|one|them|any|none|keys?|tokens?)\b/i
-const SETS_ASIDE = /\b(set|put)\b(?:\s+\S+){0,2}\s+(aside|away)\b/i
+const SETS_ASIDE =
+  /\b(set|put)\b(?:\s+\S+){0,3}(?<!\b(?:right|straight))\s+(aside|away)\b/i
 const ACTION =
   /\b(paste|enter|type|add|set|use|copy|provide|put|run|install|create|save|try)\b/i
 

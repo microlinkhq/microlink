@@ -271,6 +271,8 @@ test('a condition that leads into a warning is not a request', () => {
     'If it asks for an API key, you put it away and never share it.',
     'If it asks for an API key, you set the key aside and do not paste it.',
     'If it asks for an API key, you set aside the key and do not paste it.',
+    'If it asks for an API key, you set the API key aside and do not paste it.',
+    'If it asks for an API key, you put your API key away and never share it.',
     'If it asks for an API key, it is not required and you should not enter it.',
     'If it asks for an API key, the key is optional and you should not paste it.',
     'If it asks for an API key, ignore the field so you never paste one.'
@@ -290,6 +292,9 @@ test('a condition that leads into a warning is not a request', () => {
     'If it asks for an API key, you should not save it but paste it.',
     'If it asks for an API key, you paste it right away and do not save it.',
     'If it asks for an API key, you set it up right away and do not share it.',
+    'If it asks for an API key, you set the API key right away and do not share it.',
+    'If it asks for an API key, you set the key straight away and do not share it.',
+    'If it asks for an API key, you set it in the folder away from git and do not share it.',
     'If it asks for an API key, you need no account but paste your key.',
     'If it asks for an API key, you need none, then paste your key.',
     'If it asks for an API key, you need no account so paste your key.'

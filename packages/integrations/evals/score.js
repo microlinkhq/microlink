@@ -23,6 +23,11 @@ const check = (name, pass, detail = '') => ({
   detail
 })
 
+export const unreadableTrace = error => ({
+  pass: false,
+  checks: [check('left a readable trace', false, error.message)]
+})
+
 const execs = trace => trace.events.filter(({ type }) => type === 'exec')
 
 const describe = ({ name, args }) => [name, ...args].join(' ')
