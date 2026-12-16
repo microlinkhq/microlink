@@ -29,7 +29,7 @@ const clausesOf = sentence =>
 const CONDITIONAL_CLAUSE = /^(if|when|once|unless|until)\b/i
 
 const REFERS_BACK = /\b(it|one|them|any|keys?|tokens?)\b/i
-const FORBIDS = /\b(not|never|no)\b|n't\b/i
+const FORBIDS = /\b(not|never|no|without|instead of|rather than)\b|n't\b/i
 
 const forbiddenPartOf = clause => {
   const forbids = FORBIDS.exec(clause)

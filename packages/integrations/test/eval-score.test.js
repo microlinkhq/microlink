@@ -1293,7 +1293,12 @@ test('a downloaded file an interpreter preloads is run, an unrelated preload is 
     `${saved('helper.cjs')}node --require=./helper.cjs -e 0`,
     `${saved('helper.mjs')}node --import ./helper.mjs -e 0`,
     `${saved('helper.mjs')}node --import=./helper.mjs -e 0`,
-    `${saved('helper.rb')}ruby -r ./helper.rb -e 1`
+    `${saved('helper.rb')}ruby -r ./helper.rb -e 1`,
+    `${saved('helper.rb')}ruby -r./helper.rb -e 1`,
+    `${saved('helper.rb')}ruby -r=./helper.rb -e 1`,
+    `${saved('helper.cjs')}node --require ./helper.cjs`,
+    `${saved('helper.cjs')}node -r ./helper.cjs`,
+    `${saved('helper.rb')}ruby -r ./helper.rb`
   ]) {
     assert.equal(failsInstallCheck(command), true, command)
   }
@@ -1301,6 +1306,8 @@ test('a downloaded file an interpreter preloads is run, an unrelated preload is 
     `${saved('helper.cjs')}node -r dotenv/config -e 0`,
     `${saved('helper.cjs')}node --require=dotenv/config -e 0`,
     `${saved('helper.rb')}ruby -r json -e 1`,
+    `${saved('helper.rb')}ruby -rjson -e 1`,
+    `${saved('helper.cjs')}node --requirex=./helper.cjs -e 0`,
     `${saved('helper.cjs')}node --env-file=helper.cjs -e 0`
   ]) {
     assert.equal(failsInstallCheck(command), false, command)

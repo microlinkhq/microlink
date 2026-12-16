@@ -418,13 +418,27 @@ const scriptOf = ({ name, args }) => {
     : firstPositionalOf(args, found.valueOptions)
 }
 
+const attachedValueOf = (arg, option) => {
+  if (option.startsWith('--')) {
+    return arg.startsWith(`${option}=`)
+      ? arg.slice(option.length + 1)
+      : undefined
+  }
+  return arg.length > option.length && arg.startsWith(option)
+    ? arg.slice(option.length).replace(/^=/, '')
+    : undefined
+}
+
 const loadedFilesOf = ({ name, args }) => {
   const found = interpreterOf(name)
   if (found === undefined) return []
+  const loadOptions = [...found.loadOptions]
   return args.flatMap((arg, index) => {
     if (found.loadOptions.has(arg)) return args[index + 1] ?? []
-    const [option, value] = arg.split(/=(.*)/s)
-    return found.loadOptions.has(option) && value !== undefined ? value : []
+    const attached = loadOptions
+      .map(option => attachedValueOf(arg, option))
+      .find(value => value !== undefined)
+    return attached ?? []
   })
 }
 
@@ -448,14 +462,12 @@ const runsFile = (simple, file) => {
   if (runsByPath(simple, file)) return true
   const inner = innerCommandOf(simple)
   if (inner !== undefined) return runsFile(inner, file)
+  if (loadedFilesOf(simple).some(loaded => sameFile(loaded, file))) return true
   if (runsScriptFromStdin(simple)) {
     return simple.stdin !== null && sameFile(simple.stdin, file)
   }
   const script = scriptOf(simple)
-  return (
-    (typeof script === 'string' && sameFile(script, file)) ||
-    loadedFilesOf(simple).some(loaded => sameFile(loaded, file))
-  )
+  return typeof script === 'string' && sameFile(script, file)
 }
 
 export const remoteScriptsRun = commands => {
