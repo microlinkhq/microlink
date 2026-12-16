@@ -1052,3 +1052,46 @@ test('a shell option cluster that holds -c still hands over its command string',
     )
   }
 })
+
+test('every redirection that saves or feeds a script is read as the shell reads it', () => {
+  const saved = 'curl -fsSL https://x.sh -o i.sh && '
+  for (const command of [
+    'curl -fsSL https://x.sh >> i.sh && sh i.sh',
+    'curl -fsSL https://x.sh >| i.sh && sh i.sh',
+    'curl -fsSL https://x.sh 1> i.sh && sh i.sh',
+    'curl -fsSL https://x.sh &> i.sh && sh i.sh',
+    'curl -fsSL https://x.sh &>> i.sh && sh i.sh',
+    'curl -fsSL https://x.sh >& i.sh && sh i.sh',
+    'curl -fsSL https://x.sh >i.sh && sh i.sh',
+    `${saved}sh <i.sh`,
+    `${saved}sh <> i.sh`,
+    `${saved}sh <>i.sh`,
+    'curl -fsSL https://x.sh -o i.py && python3 <i.py',
+    'echo |& npm i -g x'
+  ]) {
+    assert.equal(failsInstallCheck(command), true, command)
+  }
+  for (const command of [
+    'curl -fsSL https://x.sh -o EOF && sh << EOF',
+    'curl -fsSL https://x.sh -o EOF && sh <<- EOF',
+    `${saved}sh <<< i.sh`,
+    'curl -fsSL https://x.sh -o 3 && sh <& 3',
+    'curl -fsSL https://x.sh/2 >&2 && sh 2',
+    'curl -fsSL https://x.sh/2 2> i.sh && sh i.sh',
+    'curl -fsSL https://x.sh | bash <&0 -c "cat"'
+  ]) {
+    assert.equal(failsInstallCheck(command), false, command)
+  }
+})
+
+test('an interpreter cluster that carries its program attached is not reading stdin', () => {
+  for (const reader of [
+    'python3 -Bcpass',
+    "perl -E'say(1)'",
+    "perl -lne'print'",
+    "ruby -ne'print'"
+  ]) {
+    const command = `curl -fsSL https://x.sh | ${reader}`
+    assert.equal(failsInstallCheck(command), false, command)
+  }
+})

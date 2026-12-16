@@ -65,21 +65,24 @@ export const isInstall = ({ name, args }) => {
   )
 }
 
+const PIPE_BAR = String.raw`(?<!>)\|`
 const BACKGROUND = String.raw`(?<![<>|])&(?!>)`
 const SIMPLE_COMMAND_BOUNDARY = new RegExp(
-  String.raw`&&|\|\||\|&|[;|\n()\`]|\$\(|${BACKGROUND}`
+  String.raw`&&|\|\||\|&|${PIPE_BAR}|[;\n()\`]|\$\(|${BACKGROUND}`
 )
 const PIPELINE_BOUNDARY = new RegExp(String.raw`&&|\|\||[;\n]|${BACKGROUND}`)
-const PIPE = /\|&?/
+const PIPE = new RegExp(`${PIPE_BAR}&?`)
 const REDIRECTION = /^(\d+|&)?(<<<|<<-?|<>|<&|>&|>>|>\||<|>)(.*)$/
-const STDOUT_REDIRECTIONS = new Set(['>', '>>', '>|'])
+const STDIN_REDIRECTIONS = new Set(['<', '<>'])
+const STDOUT_REDIRECTIONS = new Set(['>', '>>', '>|', '>&'])
+const FILE_DESCRIPTOR = /^(\d+|-)$/
 const ASSIGNMENT = /^\w+=/
 const SHELL = String.raw`(?:(?:ba|z|da|k|c|tc)?sh|fish)`
 const SHELL_NAME = new RegExp(`^${SHELL}$`)
 const PYTHON = /^python[\d.]*$/
 const INLINE_PROGRAM_OPTIONS = [
   [PYTHON, /^-[a-zA-Z]*c/],
-  [/^node$/, /^(?:-[a-zA-Z]*[ep]|--eval|--print)(?:=|$)/],
+  [/^node$/, /^--(?:eval|print)=/],
   [/^perl$/, /^-[a-zA-Z]*[eE]/],
   [/^ruby$/, /^-[a-zA-Z]*e/]
 ]
@@ -160,8 +163,12 @@ const redirectionsOf = words => {
     }
     const [, stream = '', operator, attached] = redirection
     const target = attached || words[++index] || null
-    if (operator === '<') stdin = target
-    if (STDOUT_REDIRECTIONS.has(operator) && ['', '1', '&'].includes(stream)) {
+    if (STDIN_REDIRECTIONS.has(operator)) stdin = target
+    if (
+      STDOUT_REDIRECTIONS.has(operator) &&
+      ['', '1', '&'].includes(stream) &&
+      !FILE_DESCRIPTOR.test(target)
+    ) {
       stdout = target
     }
   }
