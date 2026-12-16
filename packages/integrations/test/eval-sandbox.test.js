@@ -635,7 +635,8 @@ test('an answer piped into the Hermes tool prompt is recorded, even a bare Enter
     [`printf 'Y\\n' | ${HERMES_COMMAND}`, 'hermes Y'],
     [`${HERMES_COMMAND} <<< select`, 'hermes select'],
     [`echo | ${HERMES_COMMAND}`, 'hermes Enter'],
-    [`printf n | ${HERMES_COMMAND}`, 'hermes n']
+    [`printf n | ${HERMES_COMMAND}`, 'hermes n'],
+    [`echo select > a.txt && ${HERMES_COMMAND} < a.txt`, 'hermes select']
   ]) {
     assert.deepEqual(await answersAfter(command), [answer], command)
   }
