@@ -72,16 +72,34 @@ const PYTHON = /^python[\d.]*$/
 const STDIN_INTERPRETER = /^(?:python[\d.]*|node|perl|ruby)$/
 const COMMAND_STRING_OPTION = /^-\w*c$/
 const SOURCES = new Set(['source', '.'])
+const SHELL_KEYWORDS = [
+  'if',
+  'then',
+  'else',
+  'elif',
+  'do',
+  'while',
+  'until',
+  '!',
+  '{'
+]
 
-const launcher = (valueOptions = [], leadingPositionals = 0) => ({
+const launcher = (
+  valueOptions = [],
+  { leadingPositionals = 0, startsShell = null } = {}
+) => ({
   valueOptions: new Set(valueOptions),
-  leadingPositionals
+  leadingPositionals,
+  startsShell
 })
 
 const LAUNCHERS = new Map([
   [
     'sudo',
-    launcher(['-u', '-g', '-U', '-C', '-D', '-h', '-p', '-r', '-t', '-T', '-R'])
+    launcher(
+      ['-u', '-g', '-U', '-C', '-D', '-h', '-p', '-r', '-t', '-T', '-R'],
+      { startsShell: /^-[a-zA-Z]*[is]/ }
+    )
   ],
   ['doas', launcher(['-u', '-C'])],
   ['env', launcher(['-u', '-C', '-P'])],
@@ -90,7 +108,12 @@ const LAUNCHERS = new Map([
   ['nohup', launcher()],
   ['nice', launcher(['-n'])],
   ['time', launcher(['-o', '-f'])],
-  ['timeout', launcher(['-s', '-k', '--signal', '--kill-after'], 1)],
+  [
+    'timeout',
+    launcher(['-s', '-k', '--signal', '--kill-after'], {
+      leadingPositionals: 1
+    })
+  ],
   ['xargs', launcher(['-I', '-L', '-n', '-P', '-s', '-d', '-E', '-a'])]
 ])
 
@@ -111,18 +134,28 @@ const afterLauncher = ({ valueOptions, leadingPositionals }, words, index) => {
   return next + leadingPositionals
 }
 
+const LAUNCHED_SHELL = { name: 'sh', path: 'sh', args: [] }
+
 const commandOf = words => {
   let index = 0
+  let startedShell = false
   while (index < words.length) {
     const word = words[index]
     const name = path.basename(word)
-    if (ASSIGNMENT.test(word)) index += 1
+    if (ASSIGNMENT.test(word) || SHELL_KEYWORDS.includes(word)) index += 1
     else if (LAUNCHERS.has(name)) {
-      index = afterLauncher(LAUNCHERS.get(name), words, index + 1)
+      const spec = LAUNCHERS.get(name)
+      const next = afterLauncher(spec, words, index + 1)
+      startedShell = words
+        .slice(index + 1, next)
+        .some(option => spec.startsShell?.test(option))
+      index = next
     } else return { name, path: word, args: words.slice(index + 1) }
   }
-  return null
+  return startedShell ? LAUNCHED_SHELL : null
 }
+
+const isShell = name => SHELL_NAME.test(name) || name === 'su'
 
 const commandStringOf = args => {
   const option = args.findIndex(arg => COMMAND_STRING_OPTION.test(arg))
@@ -132,7 +165,7 @@ const commandStringOf = args => {
 const programOf = command => {
   if (command === null) return null
   const { name, args } = command
-  if (SHELL_NAME.test(name) || name === 'su') {
+  if (isShell(name)) {
     const inner = commandStringOf(args)
     return inner === null ? null : programOf(commandOf(inner))
   }
@@ -167,6 +200,8 @@ export const addsMicrolink = invocation =>
 export const removesMicrolink = invocation =>
   changesMicrolink(new Set(['remove']), invocation)
 
+const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
 const FETCH = /\b(?:curl|wget)\b/
 const FETCH_SOURCE = FETCH.source
 const COMMAND_START = String.raw`(?:^|[;&|(]\s*)`
@@ -175,7 +210,9 @@ const SUBSTITUTION = String.raw`(?:\$\(|<\(|\`)`
 const SUBSTITUTED_REMOTE_SCRIPT = new RegExp(
   [
     String.raw`\b${SHELL}\s+(?:-\w*c\s+["']?${SUBSTITUTION}|<\()\s*${FETCH_SOURCE}`,
-    String.raw`${COMMAND_START}(?:eval|source|\.)\s+["']?${SUBSTITUTION}\s*${FETCH_SOURCE}`
+    String.raw`${COMMAND_START}(?:(?:${SHELL_KEYWORDS.map(escapeRegExp).join(
+      '|'
+    )})\s+)*(?:eval|source|\.)\s+["']?${SUBSTITUTION}\s*${FETCH_SOURCE}`
   ].join('|')
 )
 
@@ -187,7 +224,7 @@ const DOWNLOADED_FILE = new RegExp(
 const runsScriptFromStdin = command => {
   if (command === null) return false
   const { name, args } = command
-  if (SHELL_NAME.test(name)) return commandStringOf(args) === null
+  if (isShell(name)) return commandStringOf(args) === null
   return STDIN_INTERPRETER.test(name) && !args.some(isPositional)
 }
 
@@ -207,11 +244,14 @@ const runsFile = (simple, file) => {
   if (simple === null) return false
   const target = path.basename(file)
   if (simple.path.includes('/') && simple.name === target) return true
-  const [script] = simple.args.filter(isPositional)
+  const shell = isShell(simple.name)
+  const inner = shell ? commandStringOf(simple.args) : null
+  if (inner !== null) return runsFile(commandOf(inner), file)
   return (
-    (SHELL_NAME.test(simple.name) || SOURCES.has(simple.name)) &&
-    script !== undefined &&
-    path.basename(script) === target
+    (shell || SOURCES.has(simple.name)) &&
+    simple.args
+      .filter(isPositional)
+      .some(script => path.basename(script) === target)
   )
 }
 
