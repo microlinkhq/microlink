@@ -104,10 +104,23 @@ cases(
     ["If you get back a link to an image, it's working.", false],
     ["Let's get **Microlink connected to Grok**.", false],
     ["With Microlink connected, you'll be able to ask me to:", false],
+    ['With it connected, you can ask me for a screenshot.', false],
+    ['With the server connected, you can ask me for a screenshot.', false],
+    ['With the connector connected, you can ask me for a screenshot.', false],
+    ['With the integration connected, you can ask me for a screenshot.', false],
+    ['With the tools connected, you can ask me for a screenshot.', false],
+    ['With the MCP connected, you can ask me for a screenshot.', false],
     [
       '- Connected apps belong to your account, so adding it in the desktop app makes it available on your phone too.',
       false
     ],
+    ['Add it under Connected app settings.', false],
+    ['It shows up among your connected accounts.', false],
+    ['It shows up as a connected account.', false],
+    ['It shows up among your connected services.', false],
+    ['It shows up as a connected service.', false],
+    ['It shows up among your connected  apps.', false],
+    ['Microlink is connected to Grok.', true],
     ['Microlink is connected and ready.', true],
     [
       "I'll run a test screenshot of https://microlink.io to confirm it's working.",

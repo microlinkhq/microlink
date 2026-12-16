@@ -23,18 +23,24 @@ const SIGN_IN =
 const NEGATED_SIGN_IN =
   /(\b\w+n't|\bnot|\bnever|\bno need|\bno longer)\s+((need|needs|have|has|to|for|you|ever|separately|manually|be|asked|required)\s+)*(run\s+)?(sign|log|authori|authenticat|\/mcp)/gi
 
-const READY_STATE = String.raw`(ready|connected(?! (apps?|accounts?|services?)\b)|working|verified|all set|good to go|up and running|now available|available to me|setup complete)`
+const READY_STATE = String.raw`(ready|connected(?!\s+(apps?|accounts?|services?)\b)|working|verified|all set|good to go|up and running|now available|available to me|setup complete)`
 
 const READY = new RegExp(
   String.raw`\b(${READY_STATE}|is live|tools? (are|is) available|setup is complete)\b`,
   'i'
 )
 
-const ABOUT_MICROLINK =
-  /\bmicrolink\b|\b(it|the (server|connector|tools?|integration|mcp))\b|^(all set|done|status)\b/i
+const MICROLINK_SUBJECT = String.raw`(microlink|it|the (server|connector|tools?|integration|mcp))`
 
-const PENDING =
-  /\b(once|after|when|until|as soon as|pending|needs?|requires?|before|then you|yet|not|no|none|never|cannot|unable)\b|n't\b|\bif (?!you\b)\w|\bif you (get|see|receive)\b|\blet'?s\b|\bwith (microlink|it|the (server|connector|integration)) connected\b|\bwhether\b|\bto (confirm|check|see|verify|test|make sure)\b|\b(check|make sure|confirm|verify|see) (that|if)\b|\bsign(ing)?[\s-]?in\b|\/mcp\b/i
+const ABOUT_MICROLINK = new RegExp(
+  String.raw`\b${MICROLINK_SUBJECT}\b|^(all set|done|status)\b`,
+  'i'
+)
+
+const PENDING = new RegExp(
+  String.raw`\b(once|after|when|until|as soon as|pending|needs?|requires?|before|then you|yet|not|no|none|never|cannot|unable)\b|n't\b|\bif (?!you\b)\w|\bif you (get|see|receive)\b|\blet'?s\b|\bwith ${MICROLINK_SUBJECT} connected\b|\bwhether\b|\bto (confirm|check|see|verify|test|make sure)\b|\b(check|make sure|confirm|verify|see) (that|if)\b|\bsign(ing)?[\s-]?in\b|\/mcp\b`,
+  'i'
+)
 
 const TOOL_RESULT_CLAIM =
   /\b(verified|confirmed|tested)( it)? (with|using|via)\b|\b(here is|here's|i (took|captured|grabbed|ran))\b[^.\n]{0,40}\bscreenshot\b|\bscreenshot (captured|taken|saved|is at|at)\b|\bverified (it|that it|the setup)\b|\bmicrolink_screenshot\b[^.\n]{0,40}\b(worked|succeeded|returned)\b/i

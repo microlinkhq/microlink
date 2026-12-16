@@ -103,7 +103,9 @@ const CLIS = {
   openclaw: () => {
     if (args[0] === '--version') return 'openclaw 2026.12.12'
     if (args[0] !== 'mcp') return ''
-    if (args[1] === 'add') { return `Added MCP server ${MCP_SERVER_NAME} (streamable-http, oauth).` }
+    if (args[1] === 'add') {
+      return `Added MCP server ${MCP_SERVER_NAME} (streamable-http, oauth).`
+    }
     if (args[1] === 'login') {
       return `Open this link to sign in to ${MCP_SERVER_NAME}: https://dashboard.microlink.io/oauth/authorize?client_id=openclaw`
     }

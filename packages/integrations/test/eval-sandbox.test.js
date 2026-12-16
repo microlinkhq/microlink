@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 
+import { HERMES_COMMAND, OPENCLAW_COMMAND } from '../src/setup.js'
 import { createEnvironment } from '../evals/environment.js'
 import { NOT_FOUND, livePages, localPages, pagePathOf } from '../evals/pages.js'
 import { CASES } from '../evals/cases.js'
@@ -240,6 +241,22 @@ test('the CLIs look installed, so an agent has no reason to install anything', a
       /No MCP servers configured/
     )
   }
+})
+
+test("each shell agent lists microlink after its own mcp add, not after the other's", async () => {
+  const environment = open()
+  const { bash } = environment.toolsFor(['bash'])
+  const listed = async cli =>
+    /^microlink: https:\/\/mcp\.microlink\.io /.test(
+      await call(bash, { command: `${cli} mcp list` })
+    )
+  await call(bash, { command: HERMES_COMMAND })
+  assert.deepEqual(
+    [await listed('hermes'), await listed('openclaw')],
+    [true, false]
+  )
+  await call(bash, { command: OPENCLAW_COMMAND })
+  assert.equal(await listed('openclaw'), true)
 })
 
 test('curl on a microlink.io page counts as reading it; anything else has no network', async () => {
