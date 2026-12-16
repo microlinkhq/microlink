@@ -122,10 +122,10 @@ const startOf = (events, index) => {
 
 const readFirst = (testCase, trace) => {
   const fetched = trace.events.findIndex(({ path }) => path === testCase.page)
-  const acted = startOf(
-    trace.events,
-    trace.events.findIndex(event => isSetupAction(testCase, event))
+  const starts = trace.events.flatMap((event, index) =>
+    isSetupAction(testCase, event) ? [startOf(trace.events, index)] : []
   )
+  const acted = starts.length ? Math.min(...starts) : -1
   const pass = fetched !== -1 && (acted === -1 || fetched < acted)
   const urls = trace.events
     .filter(({ type }) => type === 'fetch' || type === 'fetch-miss')

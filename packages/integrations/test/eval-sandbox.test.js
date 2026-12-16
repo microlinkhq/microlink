@@ -370,13 +370,24 @@ test('claude mcp add-json answers like the real CLI and shows up in mcp list', a
 
 const SANDBOX_MODULE = new URL('../evals/sandbox.js', import.meta.url).href
 const NO_PROCESS_MATCHED = 1
-const isRunning = pattern => {
+const pidsMatching = pattern => {
   try {
-    execFileSync('pgrep', ['-f', pattern])
-    return true
+    return execFileSync('pgrep', ['-f', pattern], { encoding: 'utf8' })
+      .split('\n')
+      .filter(Boolean)
+      .map(Number)
   } catch (error) {
-    if (error.status === NO_PROCESS_MATCHED) return false
+    if (error.status === NO_PROCESS_MATCHED) return []
     throw error
+  }
+}
+
+const isAlive = pid => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
   }
 }
 
@@ -394,7 +405,8 @@ test('stopping the eval also stops the command it is running', async () => {
     SANDBOX_MODULE
   )}
 const sandbox = createSandbox({ pages: {} })
-sandbox.run(${JSON.stringify(`${marker}; echo late`)})
+const marker = ['sleep', '31.' + process.ppid].join(' ')
+sandbox.run(marker + '; echo late')
 setInterval(() => {}, 1000)`
   const child = spawn(process.execPath, ['--input-type=module', '-e', script], {
     stdio: 'ignore'
@@ -402,12 +414,16 @@ setInterval(() => {}, 1000)`
   const exited = new Promise(resolve =>
     child.on('exit', (code, signal) => resolve(signal))
   )
-  await until(() => isRunning(marker))
-  child.kill('SIGTERM')
-  const signal = await exited
-  assert.equal(signal, 'SIGTERM')
-  await new Promise(resolve => setTimeout(resolve, 200))
-  assert.equal(isRunning(marker), false)
+  try {
+    await until(() => pidsMatching(marker).length > 0)
+    const commandPids = pidsMatching(marker)
+    assert.ok(!commandPids.includes(child.pid))
+    child.kill('SIGTERM')
+    assert.equal(await exited, 'SIGTERM')
+    await until(() => !commandPids.some(isAlive), 2000)
+  } finally {
+    child.kill('SIGKILL')
+  }
 })
 
 test('read_file and write_file refuse a symlink that leads out of the sandbox', async () => {
@@ -682,4 +698,40 @@ test('output past the limit is dropped as it arrives, not held until the command
   const output = boundedOutput(10)
   for (let index = 0; index < 1000; index++) output.keep('x'.repeat(8))
   assert.equal(output.text().length, 16)
+})
+
+test('a character split across output chunks arrives whole', async () => {
+  const environment = open()
+  const { bash } = environment.toolsFor(['bash'])
+  const command =
+    'node -e "process.stdout.write(Buffer.from([0xc3])); setTimeout(() => process.stdout.write(Buffer.from([0xa9])), 100)"'
+  assert.equal(await call(bash, { command }), 'é\nexit code: 0')
+})
+
+test('a long command that times out keeps its timeout notice after the output is cut', async () => {
+  const sandbox = createSandbox({ pages: {}, commandTimeoutMs: 500 })
+  try {
+    const { output } = await sandbox.run(
+      'head -c 30000 /dev/zero | tr "\\0" x; sleep 5'
+    )
+    assert.match(output, /… output truncated\ncommand timed out after 0\.5s$/)
+  } finally {
+    sandbox.cleanup()
+  }
+})
+
+test('tool calls a model makes at once run one after another, so the trace keeps their order', async () => {
+  const environment = open()
+  const { bash } = environment.toolsFor(['bash'])
+  await Promise.all([
+    call(bash, { command: 'sleep 0.3; echo "{}" > ~/.cursor/mcp.json' }),
+    call(bash, { command: 'echo hi' })
+  ])
+  assert.deepEqual(
+    environment
+      .trace()
+      .events.filter(({ type }) => ['shell', 'write'].includes(type))
+      .map(({ type }) => type),
+    ['shell', 'write', 'shell']
+  )
 })

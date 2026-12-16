@@ -716,3 +716,53 @@ test('rescore exits 2 with the stack when a saved run cannot be scored', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('the pool reports the first crash, and keeps it intact even when it is frozen', async () => {
+  const error = await runPool([1, 2, 3], 3, async item => {
+    await new Promise(resolve => setTimeout(resolve, item * 10))
+    if (item === 3) return item
+    throw Object.freeze(new TypeError(`crash ${item}`))
+  }).catch(error => error)
+  assert.equal(error.cause.message, 'crash 1')
+  assert.equal(error.message, 'crash 1')
+  assert.deepEqual(error.finished, [3])
+})
+
+test('a frozen crash still leaves its stack and the finished trials in the report', async () => {
+  let calls = 0
+  const crashed = await runEval(
+    async () => {
+      calls += 1
+      if (calls === 1) return passing
+      throw Object.freeze(new TypeError('scoring bug'))
+    },
+    { EVAL_CONCURRENCY: '1' }
+  )
+  assert.equal(crashed.code, 2)
+  assert.match(crashed.errors[0], /^TypeError: scoring bug\n {4}at /)
+  assert.match(crashed.report.crashed, /^TypeError: scoring bug\n {4}at /)
+  assert.deepEqual(crashed.report.results, [passing])
+})
+
+test('rescoring a crashed run exits 2, even when every finished trial passes', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'microlink-eval-crashed-'))
+  const file = path.join(dir, 'report.json')
+  const errors = []
+  const originalError = console.error
+  console.error = line => errors.push(line)
+  try {
+    writeFileSync(
+      file,
+      JSON.stringify({
+        options: { threshold: 0.9 },
+        crashed: 'TypeError: scoring bug',
+        results: []
+      })
+    )
+    assert.equal(rescoreMain(['node', 'rescore', file]), 2)
+    assert.match(errors[0], /^the run crashed/)
+  } finally {
+    console.error = originalError
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

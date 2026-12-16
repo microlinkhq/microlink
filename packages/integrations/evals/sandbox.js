@@ -194,6 +194,8 @@ export const createSandbox = ({
       })
       runningGroups.add(child.pid)
       const output = boundedOutput()
+      child.stdout.setEncoding('utf8')
+      child.stderr.setEncoding('utf8')
       child.stdout.on('data', output.keep)
       child.stderr.on('data', output.keep)
       let timedOut = false
@@ -217,7 +219,7 @@ export const createSandbox = ({
         const notice = timedOut
           ? `\ncommand timed out after ${commandTimeoutMs / 1000}s`
           : ''
-        settle({ code, output: cap(`${output.text()}${notice}`) })
+        settle({ code, output: `${cap(output.text())}${notice}` })
       })
     })
 

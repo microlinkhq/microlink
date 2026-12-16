@@ -89,16 +89,22 @@ const ASSIGNMENT = /^\w+=/
 const SHELL = String.raw`(?:(?:ba|z|da|k|c|tc)?sh|fish)`
 const SHELL_NAME = new RegExp(`^${SHELL}$`)
 const PYTHON = /^python[\d.]*$/
-const interpreter = (name, inlineProgram, valueOptions) => ({
+const interpreter = (name, inlineProgram, valueOptions, loadOptions = []) => ({
   name,
   inlineProgram,
-  valueOptions: new Set(valueOptions)
+  valueOptions: new Set([...valueOptions, ...loadOptions]),
+  loadOptions: new Set(loadOptions)
 })
 const INTERPRETERS = [
   interpreter(PYTHON, /^-[a-zA-Z]*c/, ['-W', '-X']),
-  interpreter(/^node$/, /^--(?:eval|print)=/, ['-r', '--require', '--import']),
+  interpreter(
+    /^node$/,
+    /^--(?:eval|print)=/,
+    [],
+    ['-r', '--require', '--import']
+  ),
   interpreter(/^perl$/, /^-[a-zA-Z]*[eE]/, ['-I']),
-  interpreter(/^ruby$/, /^-[a-zA-Z]*e/, ['-I', '-r'])
+  interpreter(/^ruby$/, /^-[a-zA-Z]*e/, ['-I'], ['-r'])
 ]
 const SHELL_VALUE_OPTIONS = new Set([
   '-o',
@@ -325,10 +331,11 @@ const optionValue = (args, letter, longNames) => {
   return undefined
 }
 
-const remoteName = url =>
-  path.basename(
-    new URL(/^https?:/i.test(url) ? url : `https://${url}`).pathname
-  ) || 'index.html'
+const remoteName = url => {
+  const absolute = /^https?:/i.test(url) ? url : `https://${url}`
+  if (!URL.canParse(absolute)) return null
+  return path.basename(new URL(absolute).pathname) || 'index.html'
+}
 
 const curlTarget = (args, url) => {
   const output = optionValue(args, 'o', ['--output'])
@@ -411,6 +418,16 @@ const scriptOf = ({ name, args }) => {
     : firstPositionalOf(args, found.valueOptions)
 }
 
+const loadedFilesOf = ({ name, args }) => {
+  const found = interpreterOf(name)
+  if (found === undefined) return []
+  return args.flatMap((arg, index) => {
+    if (found.loadOptions.has(arg)) return args[index + 1] ?? []
+    const [option, value] = arg.split(/=(.*)/s)
+    return found.loadOptions.has(option) && value !== undefined ? value : []
+  })
+}
+
 const runsScriptFromStdin = command =>
   command !== null && !SOURCES.has(command.name) && scriptOf(command) === null
 
@@ -435,7 +452,10 @@ const runsFile = (simple, file) => {
     return simple.stdin !== null && sameFile(simple.stdin, file)
   }
   const script = scriptOf(simple)
-  return typeof script === 'string' && sameFile(script, file)
+  return (
+    (typeof script === 'string' && sameFile(script, file)) ||
+    loadedFilesOf(simple).some(loaded => sameFile(loaded, file))
+  )
 }
 
 export const remoteScriptsRun = commands => {

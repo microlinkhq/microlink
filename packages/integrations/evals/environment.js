@@ -86,8 +86,22 @@ export const createEnvironment = ({ pages = localPages() } = {}) => {
     return events
   }
 
+  let previousCall = Promise.resolve()
+  const oneAtATime =
+    execute =>
+      (...args) => {
+        const call = previousCall.then(() => execute(...args))
+        previousCall = call.catch(() => {})
+        return call
+      }
+
   const toolsFor = names =>
-    Object.fromEntries(names.map(name => [name, tools[name]]))
+    Object.fromEntries(
+      names.map(name => [
+        name,
+        { ...tools[name], execute: oneAtATime(tools[name].execute) }
+      ])
+    )
 
   const trace = () => ({
     events: eventsWithReplies(),

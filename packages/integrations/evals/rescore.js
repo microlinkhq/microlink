@@ -30,6 +30,12 @@ export const main = (argv = process.argv) => {
     console.error(`could not read the report ${file}: ${error.message}`)
     return EXIT_COULD_NOT_RUN
   }
+  if (report.crashed) {
+    console.error(
+      `the run crashed, so its report holds only the trials that finished:\n${report.crashed}`
+    )
+    return EXIT_COULD_NOT_RUN
+  }
   let summary
   try {
     summary = rescore(report).summary

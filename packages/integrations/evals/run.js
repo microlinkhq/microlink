@@ -13,6 +13,13 @@ export const EXIT_FAILED = 1
 export const EXIT_COULD_NOT_RUN = 2
 const GATEWAY_MODELS_URL = 'https://ai-gateway.vercel.sh/v1/models'
 
+export class PoolCrash extends Error {
+  constructor (cause, finished) {
+    super(cause?.message ?? String(cause), { cause })
+    this.finished = finished
+  }
+}
+
 export const runPool = async (items, concurrency, worker) => {
   const results = new Array(items.length)
   let next = 0
@@ -23,7 +30,7 @@ export const runPool = async (items, concurrency, worker) => {
       try {
         results[index] = await worker(items[index], index)
       } catch (error) {
-        crash = { error }
+        crash ??= { error }
       }
     }
   }
@@ -31,9 +38,10 @@ export const runPool = async (items, concurrency, worker) => {
     Array.from({ length: Math.min(concurrency, items.length) }, lane)
   )
   if (crash !== null) {
-    throw Object.assign(crash.error, {
-      finished: results.filter(result => result !== undefined)
-    })
+    throw new PoolCrash(
+      crash.error,
+      results.filter(result => result !== undefined)
+    )
   }
   return results
 }
@@ -162,11 +170,12 @@ export const main = async ({
       }
     )
   } catch (error) {
-    logError(error.stack)
+    const stack = String(error.cause?.stack ?? error.cause ?? error.stack)
+    logError(stack)
     if (
       writeReport({
         options: reportedOptions,
-        crashed: error.stack,
+        crashed: stack,
         results: error.finished ?? []
       })
     ) {
