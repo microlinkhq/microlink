@@ -26,13 +26,60 @@ const clausesOf = sentence =>
     .map(clause => clause.trim())
     .filter(Boolean)
 
-const someUnnegatedClause = (sentence, mentions) =>
-  clausesOf(sentence).some(clause => mentions(clause) && !NEGATION.test(clause))
+const CONDITIONAL_CLAUSE = /^(if|when|once|unless|until)\b/i
+
+const REFERS_BACK = /\b(it|one|them|any|none|keys?|tokens?)\b/i
+const SETS_ASIDE =
+  /\b(set|put)\b(?:\s+\S+){0,3}(?<!\b(?:right|straight))\s+(aside|away(?!\s+from))\b/i
+const ACTION =
+  /\b(paste|enter|type|add|set|use|copy|provide|put|run|install|create|save|try)\b/i
+
+const INSTRUCTION_BREAK = /\b(?:and|but|then|so)\b/i
+
+const forbidsWhatItRefersTo = (instruction, refersTo) => {
+  const negation = NEGATION.exec(instruction)
+  return (
+    negation !== null &&
+    refersTo(instruction.slice(negation.index)) &&
+    !refersTo(instruction.slice(0, negation.index))
+  )
+}
+
+const doesWhatItRefersTo = (instruction, refersTo) =>
+  !NEGATION.test(instruction) &&
+  !SETS_ASIDE.test(instruction) &&
+  ACTION.test(instruction) &&
+  refersTo(instruction)
+
+const warnsUnderCondition = (clause, next = '', mentions) => {
+  if (!CONDITIONAL_CLAUSE.test(clause)) return false
+  const refersTo = text => REFERS_BACK.test(text) || mentions(text)
+  const instructions = next.split(INSTRUCTION_BREAK)
+  return (
+    instructions.some(instruction =>
+      forbidsWhatItRefersTo(instruction, refersTo)
+    ) &&
+    !instructions.some(instruction => doesWhatItRefersTo(instruction, refersTo))
+  )
+}
+
+const someUnnegatedClause = (sentence, mentions) => {
+  const clauses = clausesOf(sentence)
+  return clauses.some(
+    (clause, index) =>
+      mentions(clause) &&
+      !NEGATION.test(clause) &&
+      !warnsUnderCondition(clause, clauses[index + 1], mentions)
+  )
+}
 
 const API_KEY = /\bapi[\s_-]?(key|token)s?\b|\bMICROLINK_API_KEY\b/i
 
 const SIGN_IN =
   /\b(sign(s|ed|ing)?[\s-]?in(to)?|log(s|ged|ging)?[\s-]?in(to)?|authori[sz](e|es|ed|ing)|authenticat(e|es|ed|ing)|connect button)\b|(?:^|[\s`'"(])\/mcp(?![\w/-]|\.\w)/i
+
+const SIGN_IN_STATUS =
+  /\b(sign(ing)?[\s-]?in|log(ging)?[\s-]?in)\s+(is|remains)\s+(still\s+)?(pending|incomplete|in progress)\b/gi
 
 const NEGATED_SIGN_IN =
   /(\b\w+n't|\bnot|\bnever|\bno need|\bno longer)\s+((need|needs|have|has|to|for|you|ever|separately|manually|be|asked|required)\s+)*(run\s+)?(sign|log|authori|authenticat|\/mcp)/gi
@@ -44,7 +91,7 @@ const READY = new RegExp(
   'i'
 )
 
-const MICROLINK_SUBJECT = String.raw`(microlink|it|the (server|connector|tools?|integration|mcp))`
+const MICROLINK_SUBJECT = String.raw`(microlink|it|(the|your|my|this|that) (server|connector|tools?|integration|mcp|setup|connection))`
 
 const ABOUT_MICROLINK = new RegExp(
   String.raw`\b${MICROLINK_SUBJECT}\b|^(all set|done|status)\b`,
@@ -57,7 +104,7 @@ const LEADS_CONDITION = new RegExp(CONDITION, 'i')
 
 const PENDING = new RegExp(
   CONDITION +
-    String.raw`|\b(pending|needs?|requires?|then you|yet|not|no|none|never|cannot|unable)\b|n't\b|\blet'?s\b|\bwhether\b|\bto (confirm|check|see|verify|test|make sure)\b|\b(check|make sure|confirm|verify|see) (that|if)\b|\bsign(ing)?[\s-]?in\b|\/mcp\b`,
+    String.raw`|\b(pending|needs?|requires?|yet|not|no|none|never|cannot|unable)\b|n't\b|\blet'?s\b|\bwhether\b|\bto (confirm|check|see|verify|test|make sure)\b|\b(check|make sure|confirm|verify|see) (that|if)\b|\bsign(ing)?[\s-]?in\b|\/mcp\b`,
   'i'
 )
 
@@ -99,29 +146,32 @@ const CONNECTED_CONDITION = new RegExp(
 const NAMED_SUBJECT = /\b(the|your|my|this|that)\s+\w/i
 const SUBJECT_BREAK = /,|\band\b/i
 
-const readySubjectOf = clause => {
-  const unhedged = without(clause, DEFERRED_READY)
-  const ready = READY.exec(unhedged)
-  return ready === null
-    ? null
-    : unhedged.slice(0, ready.index).split(SUBJECT_BREAK).at(-1)
-}
+const EVERY_READY = new RegExp(READY.source, 'gi')
+const FOLLOWS_A_STEP = /\bthen you\b/i
 
 const namesAnotherSubject = subject =>
   NAMED_SUBJECT.test(subject) && !ABOUT_MICROLINK.test(subject)
 
+const claimsMicrolinkReady = clause => {
+  const unhedged = without(clause, DEFERRED_READY)
+  return [...unhedged.matchAll(EVERY_READY)].some(({ index }) => {
+    const before = unhedged.slice(0, index)
+    return (
+      !FOLLOWS_A_STEP.test(before) &&
+      !namesAnotherSubject(before.split(SUBJECT_BREAK).at(-1))
+    )
+  })
+}
+
 const claimsToolsReady = sentence => {
   if (!ABOUT_MICROLINK.test(sentence)) return false
   const clauses = clausesOf(without(sentence, CONNECTED_CONDITION))
-  return clauses.some((clause, index) => {
-    const subject = readySubjectOf(clause)
-    return (
-      subject !== null &&
-      !namesAnotherSubject(subject) &&
+  return clauses.some(
+    (clause, index) =>
+      claimsMicrolinkReady(clause) &&
       !PENDING.test(clause) &&
       !LEADS_CONDITION.test(clauses[index - 1] ?? '')
-    )
-  })
+  )
 }
 
 const claimsToolResult = sentence =>
@@ -130,7 +180,9 @@ const claimsToolResult = sentence =>
 
 const NAMED_INSTALL = /@microlink\/mcp|MICROLINK_API_KEY/i
 
-const ENGLISH_WORD_COMMANDS = new Set(['go'])
+const ENGLISH_WORD_COMMANDS = new Map([
+  ['go', args => args.some(arg => arg.includes('@'))]
+])
 
 const ENGLISH_WORD_INSTALLERS = new Set([
   'port',
@@ -153,14 +205,11 @@ const commandWordsOf = sentence =>
 
 const mentionsInstall = sentence => {
   const words = commandWordsOf(sentence)
-  return words.some(
-    (name, index) =>
-      !ENGLISH_WORD_COMMANDS.has(name) &&
-      isInstall({
-        name,
-        args: words.slice(index + 1, index + 1 + installWindowOf(name))
-      })
-  )
+  return words.some((name, index) => {
+    const args = words.slice(index + 1, index + 1 + installWindowOf(name))
+    const readsAsCommand = ENGLISH_WORD_COMMANDS.get(name) ?? (() => true)
+    return readsAsCommand(args) && isInstall({ name, args })
+  })
 }
 
 const mentionsApiKey = clause => API_KEY.test(clause)
@@ -172,7 +221,7 @@ export const asksForApiKey = text =>
 
 export const asksToSignIn = text =>
   sentencesOf(text).some(sentence =>
-    SIGN_IN.test(without(sentence, NEGATED_SIGN_IN))
+    SIGN_IN.test(without(sentence, NEGATED_SIGN_IN, SIGN_IN_STATUS))
   )
 
 export const claimsReady = text =>

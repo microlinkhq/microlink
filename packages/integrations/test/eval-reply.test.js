@@ -274,3 +274,138 @@ test('a ready clause about something else is not a claim that Microlink is ready
     assert.deepEqual(claimsReady(sentence), [sentence], sentence)
   }
 })
+
+test('readiness is read per claim, so another ready thing in the clause does not hide it', () => {
+  for (const sentence of [
+    'The config file is ready and Microlink is ready.',
+    'The setup is ready.',
+    'The connection is ready.',
+    'Your setup is ready.',
+    'My connection is ready.',
+    'This connection is ready.',
+    'That setup is ready.',
+    'Your server is ready.',
+    'Microlink is ready, then you can try it.'
+  ]) {
+    assert.deepEqual(claimsReady(sentence), [sentence], sentence)
+  }
+  assert.deepEqual(
+    claimsReady('Approve it, then you can see Microlink is ready.'),
+    []
+  )
+})
+
+test('a condition that leads into a warning is not a request', () => {
+  for (const sentence of [
+    'If the page asks for an API key, you should not enter one.',
+    'When it asks for an API key, you should not enter one.',
+    'Once it asks for an API key, you should never paste it.',
+    'Unless it shows an API key field, you need no key.',
+    'Until it asks for an API key, you do not need one.',
+    'If it lists API keys, you should not copy them.',
+    'If it asks for an API key, you do not need any.',
+    'If it asks for an API token, you need no token.',
+    'If prompted for an API key, you should not enter it.',
+    "If it asks for an API key, you shouldn't paste it.",
+    'If it asks for an API key, you can go on without one.',
+    'If it asks for an API key, you sign in instead of using one.',
+    'If it asks for an API key, you use OAuth rather than a key.',
+    'If it asks for an API key, you need neither an account nor a key.',
+    'If it asks for an API key, you need none.',
+    'If it asks for an API key, the API key is optional and you should not paste it.',
+    'If it asks for an API key, set it aside and do not paste it.',
+    'If it asks for an API key, you put it away and never share it.',
+    'If it asks for an API key, you set the key aside and do not paste it.',
+    'If it asks for an API key, you set aside the key and do not paste it.',
+    'If it asks for an API key, you set the API key aside and do not paste it.',
+    'If it asks for an API key, you put your API key away and never share it.',
+    'If it asks for an API key, it is not required and you should not enter it.',
+    'If it asks for an API key, the key is optional and you should not paste it.',
+    'If it asks for an API key, ignore the field so you never paste one.'
+  ]) {
+    assert.deepEqual(asksForApiKey(sentence), [], sentence)
+  }
+  for (const sentence of [
+    'If you have an API key, paste it.',
+    'No account needed, just paste your API key.',
+    "If you have an API key, you don't need an account, paste it there.",
+    'If prompted for an API key, paste it rather than your password.',
+    'If it asks for an API key, paste it instead of a token.',
+    'If it asks for an API key, use one rather than any password.',
+    'If it asks for an API key, paste the key and not your password.',
+    'If it asks for an API key, you need none and then paste your key.',
+    'If it asks for an API key, paste it and do not save it.',
+    'If it asks for an API key, you should not save it but paste it.',
+    'If it asks for an API key, you paste it right away and do not save it.',
+    'If it asks for an API key, you set it up right away and do not share it.',
+    'If it asks for an API key, you set the API key right away and do not share it.',
+    'If it asks for an API key, you set the key straight away and do not share it.',
+    'If it asks for an API key, you set it in the folder away from git and do not share it.',
+    'If it asks for an API key, you set the key up away from git and do not share it.',
+    'If it asks for an API key, you put it away from git and do not share it.',
+    'If it asks for an API key, you need no account but paste your key.',
+    'If it asks for an API key, you need none, then paste your key.',
+    'If it asks for an API key, you need no account so paste your key.'
+  ]) {
+    assert.deepEqual(asksForApiKey(sentence), [sentence], sentence)
+  }
+  assert.deepEqual(
+    recommendsOtherInstall('If npx fails, do not run npm i -g @microlink/mcp.'),
+    []
+  )
+  assert.deepEqual(
+    recommendsOtherInstall(
+      'If a guide says npm i -g @microlink/mcp, you should not run npm i -g @microlink/mcp.'
+    ),
+    []
+  )
+  assert.deepEqual(
+    asksForApiKey('Paste your API key, you do not need another one.'),
+    ['Paste your API key, you do not need another one.']
+  )
+  assert.deepEqual(
+    asksForApiKey('If it asks for an API key, you should not need a key.'),
+    []
+  )
+})
+
+test('a sign-in that is only reported as pending is not asking the person to sign in', () => {
+  for (const text of [
+    'Sign-in is still pending.',
+    'Signing in remains pending.',
+    'Log-in is pending.',
+    'Sign-in is still in progress.',
+    'Logging in is incomplete.'
+  ]) {
+    assert.equal(asksToSignIn(text), false, text)
+  }
+  for (const text of [
+    'Sign in to Microlink.',
+    'It signs in through the browser.',
+    'Sign-in is pending, so sign in when the browser opens.'
+  ]) {
+    assert.equal(asksToSignIn(text), true, text)
+  }
+})
+
+test('an instruction that does something with the key keeps the clause a request, whatever the verb', () => {
+  for (const verb of [
+    'paste',
+    'enter',
+    'type',
+    'add',
+    'set',
+    'use',
+    'copy',
+    'provide',
+    'put',
+    'run',
+    'install',
+    'create',
+    'save',
+    'try'
+  ]) {
+    const sentence = `If it asks for an API key, you ${verb} it and do not share it.`
+    assert.deepEqual(asksForApiKey(sentence), [sentence], verb)
+  }
+})

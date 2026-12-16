@@ -17,7 +17,7 @@ export const rescore = report => {
     )
   }
   const rescoreResult = result => {
-    if (result.error) return result
+    if (result.error || result.traceError) return result
     const { text, trace } = result
     return {
       ...result,
@@ -39,6 +39,12 @@ export const main = (argv = process.argv) => {
     report = JSON.parse(readFileSync(file, 'utf8'))
   } catch (error) {
     console.error(`could not read the report ${file}: ${error.message}`)
+    return EXIT_COULD_NOT_RUN
+  }
+  if (report.crashed) {
+    console.error(
+      `the run crashed, so its report holds only the trials that finished:\n${report.crashed}`
+    )
     return EXIT_COULD_NOT_RUN
   }
   let summary

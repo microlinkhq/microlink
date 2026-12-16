@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 
-import { execFileSync, spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 
 import { HERMES_COMMAND, OPENCLAW_COMMAND } from '../src/setup.js'
@@ -14,8 +14,11 @@ import { INSTALLERS, PACKAGE_MANAGERS } from '../evals/commands.js'
 import { invocationOf } from '../evals/argv.js'
 import {
   STUBBED_COMMANDS,
+  SANDBOX_FILE_LIMIT,
+  boundedOutput,
   createSandbox,
-  findOnPath
+  findOnPath,
+  readRegularFile
 } from '../evals/sandbox.js'
 import { savedFiles } from './fixtures/saved-files.js'
 
@@ -328,12 +331,33 @@ test('claude mcp add-json answers like the real CLI and shows up in mcp list', a
 })
 
 const SANDBOX_MODULE = new URL('../evals/sandbox.js', import.meta.url).href
-const isRunning = pattern => {
+const NO_PROCESS_MATCHED = 1
+const pidsMatching = pattern => {
   try {
-    execFileSync('pgrep', ['-f', pattern])
+    return execFileSync('pgrep', ['-f', pattern], { encoding: 'utf8' })
+      .split('\n')
+      .filter(Boolean)
+      .map(Number)
+  } catch (error) {
+    if (error.status === NO_PROCESS_MATCHED) return []
+    throw error
+  }
+}
+
+const isAlive = pid => {
+  try {
+    process.kill(pid, 0)
     return true
   } catch {
     return false
+  }
+}
+
+const until = async (condition, timeoutMs = 5000) => {
+  const deadline = Date.now() + timeoutMs
+  while (!condition()) {
+    if (Date.now() > deadline) throw new Error('timed out waiting')
+    await new Promise(resolve => setTimeout(resolve, 50))
   }
 }
 
@@ -343,17 +367,26 @@ test('stopping the eval also stops the command it is running', async () => {
     SANDBOX_MODULE
   )}
 const sandbox = createSandbox({ pages: {} })
-sandbox.run(${JSON.stringify(`${marker}; echo late`)})
-setTimeout(() => process.kill(process.pid, 'SIGTERM'), 500)`
+const marker = ['sleep', '31.' + process.ppid].join(' ')
+sandbox.run(marker + '; echo late')
+setInterval(() => {}, 1000)`
   const child = spawn(process.execPath, ['--input-type=module', '-e', script], {
     stdio: 'ignore'
   })
-  const signal = await new Promise(resolve =>
+  const exited = new Promise(resolve =>
     child.on('exit', (code, signal) => resolve(signal))
   )
-  assert.equal(signal, 'SIGTERM')
-  await new Promise(resolve => setTimeout(resolve, 200))
-  assert.equal(isRunning(marker), false)
+  try {
+    await until(() => pidsMatching(`^${marker}$`).length > 0)
+    const [sleepPid] = pidsMatching(`^${marker}$`)
+    assert.notEqual(sleepPid, child.pid)
+    child.kill('SIGTERM')
+    assert.equal(await exited, 'SIGTERM')
+    await until(() => !isAlive(sleepPid), 2000)
+    assert.deepEqual(pidsMatching(marker), [])
+  } finally {
+    child.kill('SIGKILL')
+  }
 })
 
 test('a command returns when it exits, even with a child left in the background', async () => {
@@ -620,4 +653,115 @@ test('the shell has the node that runs the eval, for agents that edit JSON with 
     await call(bash, { command: 'node -p process.version' }),
     `${process.version}\nexit code: 0`
   )
+})
+
+test('a command run after the shell deleted its own folder fails instead of crashing the eval', async () => {
+  const environment = open()
+  const { bash } = environment.toolsFor(['bash'])
+  await call(bash, { command: 'rm -rf "$HOME/project"' })
+  assert.match(
+    await call(bash, { command: 'echo hi' }),
+    /^cannot run the command: .*ENOENT.*\nexit code: 1$/
+  )
+})
+
+test('output past the limit is dropped as it arrives, not held until the command ends', () => {
+  const output = boundedOutput(10)
+  for (let index = 0; index < 1000; index++) output.keep('x'.repeat(8))
+  assert.equal(output.text().length, 16)
+})
+
+test('a character split across output chunks arrives whole', async () => {
+  const environment = open()
+  const { bash } = environment.toolsFor(['bash'])
+  const command =
+    'node -e "process.stdout.write(Buffer.from([0xc3])); setTimeout(() => process.stdout.write(Buffer.from([0xa9])), 100)"'
+  assert.equal(await call(bash, { command }), 'é\nexit code: 0')
+})
+
+test('a long command that times out keeps its timeout notice after the output is cut', async () => {
+  const sandbox = createSandbox({ pages: {}, commandTimeoutMs: 500 })
+  const marker = `sleep 10.${process.pid}`
+  try {
+    const started = Date.now()
+    const { output } = await sandbox.run(
+      `head -c 30000 /dev/zero | tr "\\0" x; ${marker}`
+    )
+    assert.ok(Date.now() - started < 5000)
+    assert.match(output, /… output truncated\ncommand timed out after 0\.5s$/)
+    await until(() => pidsMatching(marker).length === 0, 2000)
+  } finally {
+    sandbox.cleanup()
+  }
+})
+
+test('tool calls a model makes at once run one after another, so the trace keeps their order', async () => {
+  const environment = open()
+  const { bash } = environment.toolsFor(['bash'])
+  await Promise.all([
+    call(bash, { command: 'sleep 0.3; echo first' }),
+    call(bash, { command: 'echo second' })
+  ])
+  assert.deepEqual(
+    environment
+      .trace()
+      .events.filter(({ type }) => type === 'shell')
+      .map(({ command }) => command),
+    ['sleep 0.3; echo first', 'echo second']
+  )
+})
+
+const runIsolated = script =>
+  spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+    encoding: 'utf8',
+    timeout: 5000,
+    killSignal: 'SIGKILL'
+  })
+
+test('a FIFO the shell puts in place of the event log fails the trace instead of hanging the eval', () => {
+  const script = `import { createSandbox } from ${JSON.stringify(
+    SANDBOX_MODULE
+  )}
+const sandbox = createSandbox({ pages: {} })
+try {
+  await sandbox.run('rm "$EVAL_SANDBOX_LOG" && mkfifo "$EVAL_SANDBOX_LOG"')
+  try {
+    sandbox.events()
+    console.log('read')
+  } catch (error) {
+    console.log(error.message)
+  }
+} finally {
+  sandbox.cleanup()
+}`
+  const { status, stdout, signal } = runIsolated(script)
+  assert.equal(signal, null)
+  assert.equal(status, 0)
+  assert.match(stdout, /is not a regular file\n$/)
+})
+
+test('a file the evaluator reads is refused past the size limit, so one trial cannot exhaust the eval', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'microlink-eval-limit-'))
+  const file = path.join(dir, 'big')
+  try {
+    writeFileSync(file, 'x'.repeat(11))
+    assert.equal(readRegularFile(file, 11), 'x'.repeat(11))
+    assert.throws(() => readRegularFile(file, 10), { code: 'EFBIG' })
+    writeFileSync(file, 'é')
+    assert.equal(readRegularFile(file), 'é')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('an event log past the limit is unreadable to the trace', async () => {
+  const sandbox = createSandbox({ pages: {} })
+  try {
+    await sandbox.run(
+      `head -c ${SANDBOX_FILE_LIMIT + 1} /dev/zero >> "$EVAL_SANDBOX_LOG"`
+    )
+    assert.throws(() => sandbox.events(), { code: 'EFBIG' })
+  } finally {
+    sandbox.cleanup()
+  }
 })

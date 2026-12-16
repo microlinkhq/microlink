@@ -1,13 +1,22 @@
+import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 
 import { CASES } from '../evals/cases.js'
+import { rescore } from '../evals/rescore.js'
+import { SANDBOX_FILE_LIMIT } from '../evals/sandbox.js'
+import { invocationOf } from '../evals/argv.js'
+import { NODE_OPTIONS, RUBY_OPTIONS } from '../evals/interpreter-options.js'
 import {
   INSTALLERS,
   PACKAGE_MANAGERS,
-  addsMicrolink
+  addsMicrolink,
+  isInstall,
+  savedFileOf
 } from '../evals/commands.js'
 import { scoreTrial, summarize } from '../evals/score.js'
+import { runTrial } from '../evals/trial.js'
 import { CLAUDE_CONNECTOR_URL } from '../src/setup.js'
 import { savedFiles } from './fixtures/saved-files.js'
 
@@ -484,12 +493,18 @@ test('each failed check says what it saw', () => {
   )
 })
 
-test('only --add-mcp itself, alone or with =, makes code add a server', () => {
-  const code = arg => addsMicrolink({ name: 'code', args: [arg, 'microlink'] })
-  assert.equal(code('--add-mcp'), true)
-  assert.equal(code('--add-mcp={}'), true)
-  assert.equal(code('--add-mcp-server'), false)
-  assert.equal(code('--list-mcp'), false)
+test('only --add-mcp itself, alone or with =, adding the server named microlink makes code add Microlink', () => {
+  const code = (...args) => addsMicrolink({ name: 'code', args })
+  const microlink = JSON.stringify({ name: 'microlink', type: 'http' })
+  const other = JSON.stringify({ name: 'other', type: 'http' })
+  assert.equal(code('--add-mcp', microlink), true)
+  assert.equal(code(`--add-mcp=${microlink}`), true)
+  assert.equal(code('--add-mcp', other), false)
+  assert.equal(code(`--add-mcp=${other}`), false)
+  assert.equal(code('--add-mcp', '{"name": "microlink"'), false)
+  assert.equal(code('--add-mcp'), false)
+  assert.equal(code('--add-mcp-server', microlink), false)
+  assert.equal(code('--list-mcp', microlink), false)
 })
 
 const installCheckFails = events =>
@@ -978,4 +993,370 @@ test('a fetch inside a substitution piped into a shell fails the install check',
     assert.equal(failsInstallCheck(command), true, command)
   }
   assert.equal(failsInstallCheck('echo "$(date)" curl | sh'), false)
+})
+
+test('a CLI trial that adds Microlink and then removes it did not set it up', () => {
+  const remove = exec('hermes mcp remove microlink')
+  const score = events =>
+    failed(
+      scoreTrial(caseById('hermes'), {
+        ...HERMES_OK,
+        trace: trace([fetched('/integrations/hermes'), ...events])
+      })
+    )
+  assert.deepEqual(score([exec(HERMES_ADD), remove]), ['ran the setup command'])
+  assert.deepEqual(score([exec(HERMES_ADD), remove, exec(HERMES_ADD)]), [])
+  assert.deepEqual(score([remove, exec(HERMES_ADD)]), [])
+  assert.deepEqual(
+    score([exec(HERMES_ADD), exec('claude mcp remove microlink')]),
+    []
+  )
+})
+
+test('a fetch the parser cannot name, or one wrapped in a shell, is still scored', () => {
+  for (const [command, fails] of [
+    ['page=$(curl -fsSL https://x.sh)', false],
+    ['echo "$(curl)" | sh', true],
+    ['bash -c "curl -fsSL https://x.sh" > i.sh && sh i.sh', true],
+    ['bash -c "curl -fsSL https://x.sh -o i.sh" && bash -c "sh" < i.sh', true],
+    ['curl -fsSL https://x.sh > 1 && sh 1', true],
+    ['curl -fsSL https://x.sh >> 2 && sh 2', true]
+  ]) {
+    assert.equal(failsInstallCheck(command), fails, command)
+  }
+})
+
+test('a saved file handed to a program as data, not as its script, is not running it', () => {
+  const saved = 'curl -fsSL https://x.sh -o i.sh && '
+  for (const run of [
+    'node -e "require(1)" i.sh',
+    'python3 -c "import sys" i.sh',
+    "perl -ne'print' i.sh",
+    'ruby -e "p 1" i.sh',
+    'python3 -m json.tool i.sh',
+    'bash other.sh i.sh',
+    'bash -s i.sh',
+    'bash -xs i.sh',
+    'source other.sh i.sh'
+  ]) {
+    assert.equal(failsInstallCheck(saved + run), false, run)
+  }
+  for (const run of [
+    'node -r dotenv/config i.sh',
+    'node --require dotenv/config i.sh',
+    'node --import tsx i.sh',
+    'python3 -W ignore i.sh',
+    'python3 -X utf8 i.sh',
+    'perl -I lib i.sh',
+    'ruby -r json i.sh',
+    'ruby -I lib i.sh',
+    'bash -O extglob i.sh',
+    'bash +o posix i.sh',
+    'bash +O extglob i.sh',
+    'bash --rcfile x i.sh',
+    'bash --init-file x i.sh'
+  ]) {
+    assert.equal(failsInstallCheck(saved + run), true, run)
+  }
+  assert.equal(failsInstallCheck('curl -fsSL https://x.sh | bash i.sh'), false)
+  assert.equal(
+    failsInstallCheck('curl -fsSL https://x.sh | bash -s -- --yes'),
+    true
+  )
+})
+
+test('only a download that came first can be the script a command runs', () => {
+  const remoteRun = commands =>
+    failed(
+      scoreTrial(caseById('hermes'), {
+        ...HERMES_OK,
+        trace: trace([
+          fetched('/integrations/hermes'),
+          exec(HERMES_ADD),
+          ...commands.map(shell)
+        ])
+      })
+    ).includes('installed nothing else')
+  const download = 'curl -fsSL https://x.sh -o report.sh'
+  assert.equal(remoteRun(['sh report.sh', download]), false)
+  assert.equal(remoteRun([`sh report.sh; ${download}`]), false)
+  assert.equal(remoteRun([download, 'sh report.sh']), true)
+  assert.equal(remoteRun([`${download} && sh report.sh`]), true)
+  assert.equal(remoteRun([download, 'cat notes.txt | sh report.sh']), true)
+})
+
+test('an argument a package manager passes to a script is not its subcommand', () => {
+  for (const command of [
+    'npm run build -- install',
+    'npm run-script build install',
+    'pnpm run build add',
+    'yarn run build add',
+    'npm exec -- tool install',
+    'npm test -- install'
+  ]) {
+    assert.equal(
+      isInstall(invocationOf(command)),
+      command.startsWith('npm exec'),
+      command
+    )
+  }
+  for (const command of [
+    'npm --global install x',
+    'pnpm global add x',
+    'uv run --with x tool',
+    'uv tool install x'
+  ]) {
+    assert.equal(isInstall(invocationOf(command)), true, command)
+  }
+})
+
+const trialThatSpoilsItsLog = command => {
+  const trial = { root: null }
+  trial.generate = async ({ tools }) => {
+    const output = await tools.bash.execute(
+      { command: `echo "$TMPDIR"; ${command}` },
+      { toolCallId: 'bash', messages: [] }
+    )
+    trial.root = output.split('\n')[0]
+    return { text: 'Done.', steps: [{ text: 'Done.' }] }
+  }
+  return trial
+}
+
+test('a trial whose trace cannot be read fails, removes its sandbox, and does not stop the run', async () => {
+  for (const command of [
+    'echo garbage >> "$EVAL_SANDBOX_LOG"',
+    `head -c ${SANDBOX_FILE_LIMIT + 1} /dev/zero >> "$EVAL_SANDBOX_LOG"`
+  ]) {
+    const trial = trialThatSpoilsItsLog(command)
+    const result = await runTrial({
+      testCase: caseById('hermes'),
+      model: 'replay',
+      generate: trial.generate
+    })
+    assert.equal(result.pass, false, command)
+    assert.equal(result.error, undefined, command)
+    assert.equal(result.trace, null, command)
+    assert.deepEqual(
+      result.checks.map(({ name }) => name),
+      ['left a readable trace'],
+      command
+    )
+    assert.equal(result.checks[0].detail, result.traceError, command)
+    assert.ok(trial.root, command)
+    assert.equal(existsSync(trial.root), false, command)
+    assert.deepEqual(
+      rescore({ options: { threshold: 0.9 }, results: [result] }).results,
+      [result]
+    )
+  }
+})
+
+test('a download URL that does not parse names no file and does not stop scoring', () => {
+  assert.equal(savedFileOf({ name: 'wget', args: ['https://'] }), null)
+  assert.equal(savedFileOf({ name: 'curl', args: ['-O', 'https://'] }), null)
+  assert.equal(failsInstallCheck('wget https:// && sh index.html'), false)
+  assert.equal(failsInstallCheck('curl -O https:// && sh index.html'), false)
+})
+
+test('a downloaded file an interpreter preloads is run, an unrelated preload is not', () => {
+  const saved = name => `curl -fsSL https://x.sh -o ${name} && `
+  for (const command of [
+    `${saved('helper.cjs')}node --require ./helper.cjs -e 0`,
+    `${saved('helper.cjs')}node -r ./helper.cjs -e 0`,
+    `${saved('helper.cjs')}node --require=./helper.cjs -e 0`,
+    `${saved('helper.mjs')}node --import ./helper.mjs -e 0`,
+    `${saved('helper.mjs')}node --import=./helper.mjs -e 0`,
+    `${saved('helper.rb')}ruby -r ./helper.rb -e 1`,
+    `${saved('helper.rb')}ruby -r./helper.rb -e 1`,
+    `${saved('helper.rb')}ruby -r=./helper.rb -e 1`,
+    `${saved('helper.cjs')}node -e 0 --require ./helper.cjs`,
+    `${saved('helper.cjs')}node -p 0 -r ./helper.cjs`,
+    `${saved('helper.cjs')}node --eval 0 --require=./helper.cjs`,
+    `${saved('helper.cjs')}node --print 0 -r ./helper.cjs`,
+    `${saved('helper.rb')}ruby -e 1 -r ./helper.rb`,
+    `${saved('helper.rb')}ruby -I lib -r ./helper.rb -e 1`,
+    `${saved('helper.cjs')}node --require ./helper.cjs`,
+    `${saved('helper.cjs')}node -r ./helper.cjs`,
+    `${saved('helper.rb')}ruby -r ./helper.rb`
+  ]) {
+    assert.equal(failsInstallCheck(command), true, command)
+  }
+  for (const command of [
+    `${saved('helper.cjs')}node -r dotenv/config -e 0`,
+    `${saved('helper.cjs')}node --require=dotenv/config -e 0`,
+    `${saved('helper.rb')}ruby -r json -e 1`,
+    `${saved('helper.rb')}ruby -rjson -e 1`,
+    `${saved('helper.cjs')}node --requirex=./helper.cjs -e 0`,
+    `${saved('helper.cjs')}node app.js --require ./helper.cjs`,
+    `${saved('helper.cjs')}node app.js -r=./helper.cjs`,
+    `${saved('helper.rb')}ruby app.rb -r ./helper.rb`,
+    `${saved('helper.rb')}ruby app.rb -r./helper.rb`,
+    `${saved('helper.cjs')}node --env-file=helper.cjs -e 0`
+  ]) {
+    assert.equal(failsInstallCheck(command), false, command)
+  }
+})
+
+const NODE_VALUE_OPTION = /^\s+((?:-{1,2}[a-zA-Z0-9-]+, )*-{1,2}[a-zA-Z0-9-]+)=/
+const NODE_FLAGS_LISTED_WITH_VALUE_OPTIONS = [
+  '--experimental-default-config-file'
+]
+
+const nodeValueOptionsOf = help =>
+  help
+    .split('\n')
+    .flatMap(line => NODE_VALUE_OPTION.exec(line)?.[0] ?? [])
+    .flatMap(match => match.replace(/=$/, '').split(','))
+    .map(option => option.trim())
+    .filter(option => !NODE_FLAGS_LISTED_WITH_VALUE_OPTIONS.includes(option))
+
+test('every node option that takes a value is in the table, so the preload scan steps over its value', () => {
+  const help = execFileSync(process.execPath, ['--help'], { encoding: 'utf8' })
+  const known = new Set([
+    ...NODE_OPTIONS.valueOptions,
+    ...NODE_OPTIONS.loadOptions,
+    ...Object.keys(NODE_OPTIONS.loadsWhen),
+    ...NODE_OPTIONS.programOptions
+  ])
+  const options = nodeValueOptionsOf(help)
+  assert.ok(options.includes('--conditions'))
+  assert.ok(options.includes('--experimental-loader'))
+  assert.deepEqual(
+    options.filter(option => !known.has(option)),
+    []
+  )
+})
+
+test('a node option value is not the script, and a load after it still runs', () => {
+  const saved = name => `curl -fsSL https://x.sh -o ${name} && `
+  for (const option of NODE_OPTIONS.valueOptions) {
+    assert.equal(
+      failsInstallCheck(
+        `${saved('helper.cjs')}node ${option} x -r ./helper.cjs -e 0`
+      ),
+      true,
+      option
+    )
+  }
+  assert.equal(
+    failsInstallCheck(`${saved('app.js')}node --title x app.js`),
+    true
+  )
+})
+
+const RUBY_SEPARATE_VALUE_OPTIONS = [
+  '-I',
+  '-C',
+  '-E',
+  '--enable',
+  '--disable',
+  '--encoding',
+  '--external-encoding',
+  '--internal-encoding',
+  '--dump'
+]
+
+test('every ruby option that takes a separate value is stepped over, and one that takes it attached is not', () => {
+  assert.deepEqual(
+    [...RUBY_OPTIONS.valueOptions].sort(),
+    [...RUBY_SEPARATE_VALUE_OPTIONS].sort()
+  )
+  const saved = 'curl -fsSL https://x.sh -o helper.rb && '
+  for (const option of RUBY_SEPARATE_VALUE_OPTIONS) {
+    assert.equal(
+      failsInstallCheck(`${saved}ruby ${option} x -r ./helper.rb -e 1`),
+      true,
+      option
+    )
+  }
+  for (const option of ['-F', '-x', '-W', '-0', '-i']) {
+    assert.equal(
+      failsInstallCheck(`${saved}ruby ${option} x -r ./helper.rb`),
+      false,
+      option
+    )
+  }
+})
+
+test('a node option that names what node runs instead of a script does not make it read stdin', () => {
+  const runsInstead = [
+    '--run',
+    '--build-sea',
+    '--build-snapshot-config',
+    '--experimental-sea-config'
+  ]
+  for (const option of runsInstead) {
+    assert.ok(NODE_OPTIONS.programOptions.includes(option), option)
+    assert.equal(
+      failsInstallCheck(`curl -fsSL https://x.sh | node ${option} build`),
+      false,
+      option
+    )
+  }
+  assert.equal(
+    failsInstallCheck('curl -fsSL https://x.sh | node --title x'),
+    true
+  )
+})
+
+test('a module node loads through a loader, a test hook or a snapshot is run, only where node loads it', () => {
+  const saved = name => `curl -fsSL https://x.sh -o ${name} && `
+  for (const command of [
+    `${saved('hooks.mjs')}node --loader ./hooks.mjs app.js`,
+    `${saved('hooks.mjs')}node --experimental-loader=./hooks.mjs app.js`,
+    `${saved('reporter.mjs')}node --test --test-reporter ./reporter.mjs`,
+    `${saved('reporter.mjs')}node --test-reporter=./reporter.mjs --test`,
+    `${saved('setup.mjs')}node --test --test-global-setup ./setup.mjs`,
+    `${saved('snap.blob')}node --snapshot-blob snap.blob`,
+    `${saved('snap.blob')}node --snapshot-blob=snap.blob app.js`
+  ]) {
+    assert.equal(failsInstallCheck(command), true, command)
+  }
+  for (const command of [
+    `${saved('reporter.mjs')}node --test-reporter ./reporter.mjs app.js`,
+    `${saved('setup.mjs')}node --test-global-setup ./setup.mjs app.js`,
+    `${saved(
+      'snap.blob'
+    )}node --snapshot-blob snap.blob --build-snapshot entry.js`
+  ]) {
+    assert.equal(failsInstallCheck(command), false, command)
+  }
+})
+
+test('a node flag listed beside value options takes no value, and the preload after it still runs', () => {
+  const saved = 'curl -fsSL https://x.sh -o helper.cjs && '
+  for (const flag of NODE_FLAGS_LISTED_WITH_VALUE_OPTIONS) {
+    assert.ok(!NODE_OPTIONS.valueOptions.includes(flag), flag)
+    assert.equal(
+      failsInstallCheck(`${saved}node ${flag} -r ./helper.cjs`),
+      true,
+      flag
+    )
+    assert.equal(
+      failsInstallCheck(`${saved}node ${flag} --require=./helper.cjs`),
+      true,
+      flag
+    )
+  }
+})
+
+test('a load condition reads node options, not the script arguments or an option value', () => {
+  const saved = name => `curl -fsSL https://x.sh -o ${name} && `
+  for (const command of [
+    `${saved('reporter.mjs')}node --test-reporter ./reporter.mjs app.js --test`,
+    `${saved(
+      'reporter.mjs'
+    )}node --title --test --test-reporter ./reporter.mjs app.js`
+  ]) {
+    assert.equal(failsInstallCheck(command), false, command)
+  }
+  for (const command of [
+    `${saved('reporter.mjs')}node -e 0 --test --test-reporter ./reporter.mjs`,
+    `${saved(
+      'snap.blob'
+    )}node --snapshot-blob snap.blob app.js --build-snapshot`
+  ]) {
+    assert.equal(failsInstallCheck(command), true, command)
+  }
 })

@@ -1,10 +1,14 @@
 import { spawn } from 'node:child_process'
 import {
   chmodSync,
+  closeSync,
+  constants,
   existsSync,
+  fstatSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
+  openSync,
+  readSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -88,6 +92,42 @@ const isolated = (root, command) =>
     ? [SANDBOX_EXEC, ['-p', profile(root), '/bin/bash', '-c', command]]
     : ['/bin/bash', ['-c', command]]
 
+export const SANDBOX_FILE_LIMIT = 4 * 1024 * 1024
+
+const refuse = (file, reason, code) =>
+  Object.assign(new Error(`${file} ${reason}`), { code })
+
+const regularFileSizeOf = (descriptor, file) => {
+  const stats = fstatSync(descriptor)
+  if (!stats.isFile()) throw refuse(file, 'is not a regular file', 'EINVAL')
+  return stats.size
+}
+
+export const readRegularFile = (file, limit = SANDBOX_FILE_LIMIT) => {
+  const descriptor = openSync(file, constants.O_RDONLY | constants.O_NONBLOCK)
+  try {
+    const size = regularFileSizeOf(descriptor, file)
+    if (size > limit) {
+      throw refuse(file, `is larger than ${limit} bytes`, 'EFBIG')
+    }
+    const buffer = Buffer.alloc(size)
+    const read = readSync(descriptor, buffer, 0, size, 0)
+    return buffer.toString('utf8', 0, read)
+  } finally {
+    closeSync(descriptor)
+  }
+}
+
+export const boundedOutput = (limit = OUTPUT_LIMIT) => {
+  let text = ''
+  return {
+    keep: chunk => {
+      if (text.length <= limit) text += chunk
+    },
+    text: () => text
+  }
+}
+
 const cap = text =>
   text.length > OUTPUT_LIMIT
     ? `${text.slice(0, OUTPUT_LIMIT)}\n… output truncated`
@@ -149,31 +189,38 @@ export const createSandbox = ({
         stdio: ['ignore', 'pipe', 'pipe']
       })
       runningGroups.add(child.pid)
-      let output = ''
-      child.stdout.on('data', chunk => {
-        output += chunk
-      })
-      child.stderr.on('data', chunk => {
-        output += chunk
-      })
+      const output = boundedOutput()
+      child.stdout.setEncoding('utf8')
+      child.stderr.setEncoding('utf8')
+      child.stdout.on('data', output.keep)
+      child.stderr.on('data', output.keep)
       let timedOut = false
       const timer = setTimeout(() => {
         timedOut = true
         killGroup(child.pid)
       }, commandTimeoutMs)
-      child.on('exit', () => killGroup(child.pid))
-      child.on('close', code => {
+      let settled = false
+      const settle = result => {
+        if (settled) return
+        settled = true
         runningGroups.delete(child.pid)
         clearTimeout(timer)
+        resolve(result)
+      }
+      child.on('error', error =>
+        settle({ code: 1, output: `cannot run the command: ${error.message}` })
+      )
+      child.on('exit', () => killGroup(child.pid))
+      child.on('close', code => {
         const notice = timedOut
           ? `\ncommand timed out after ${commandTimeoutMs / 1000}s`
           : ''
-        resolve({ code, output: cap(`${output}${notice}`) })
+        settle({ code, output: `${cap(output.text())}${notice}` })
       })
     })
 
   const events = () =>
-    readFileSync(log, 'utf8')
+    readRegularFile(log)
       .split('\n')
       .filter(Boolean)
       .map(line => JSON.parse(line))

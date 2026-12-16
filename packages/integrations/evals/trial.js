@@ -3,7 +3,7 @@ import { generateText, isStepCount } from 'ai'
 import { setupPrompt } from '../src/setup.js'
 import { createEnvironment } from './environment.js'
 import { PERSONAS } from './personas.js'
-import { scoreTrial } from './score.js'
+import { scoreTrial, unreadableTrace } from './score.js'
 
 export const MAX_STEPS = 10
 
@@ -35,18 +35,24 @@ export const runTrial = async ({
   const environment = createEnvironment(pages ? { pages } : {})
   const startedAt = Date.now()
   const base = { case: testCase.id, model: modelName(model) }
-  const generated = await attempt(() =>
-    generate({
-      model,
-      system: persona.system,
-      prompt: promptFor(testCase),
-      tools: environment.toolsFor(persona.tools),
-      stopWhen: isStepCount(MAX_STEPS),
-      onStepEnd: step => environment.noteStep(step.text)
-    })
-  )
-  const trace = environment.trace()
-  environment.cleanup()
+  let generated
+  let traced
+  try {
+    generated = await attempt(() =>
+      generate({
+        model,
+        system: persona.system,
+        prompt: promptFor(testCase),
+        tools: environment.toolsFor(persona.tools),
+        stopWhen: isStepCount(MAX_STEPS),
+        onStepEnd: step => environment.noteStep(step.text)
+      })
+    )
+    traced = await attempt(() => environment.trace())
+  } finally {
+    environment.cleanup()
+  }
+  const trace = traced.value ?? null
   const outcome = { ...base, ms: Date.now() - startedAt, trace }
   if (generated.error) {
     return {
@@ -57,5 +63,13 @@ export const runTrial = async ({
     }
   }
   const text = replyOf(generated.value)
+  if (traced.error) {
+    return {
+      ...outcome,
+      text,
+      traceError: traced.error.message,
+      ...unreadableTrace(traced.error)
+    }
+  }
   return { ...outcome, text, ...scoreTrial(testCase, { text, trace }) }
 }
