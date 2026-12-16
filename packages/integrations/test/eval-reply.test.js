@@ -103,6 +103,12 @@ cases(
     ["If you get an image back, it's working.", false],
     ["If you get back a link to an image, it's working.", false],
     ["Let's get **Microlink connected to Grok**.", false],
+    ["With Microlink connected, you'll be able to ask me to:", false],
+    [
+      '- Connected apps belong to your account, so adding it in the desktop app makes it available on your phone too.',
+      false
+    ],
+    ['Microlink is connected and ready.', true],
     [
       "I'll run a test screenshot of https://microlink.io to confirm it's working.",
       false

@@ -90,7 +90,31 @@ const CLIS = {
     if (args[0] === '--add-mcp') return `Added MCP servers: ${MCP_SERVER_NAME}`
     return ''
   },
-  cursor: () => (args[0] === '--version' ? '2.4.0' : '')
+  cursor: () => (args[0] === '--version' ? '2.4.0' : ''),
+  hermes: () => {
+    if (args[0] === '--version') return 'hermes-agent 1.0.4'
+    if (args[0] !== 'mcp') return ''
+    if (args[1] === 'add') {
+      return `Open this link to sign in to ${MCP_SERVER_NAME}: https://dashboard.microlink.io/oauth/authorize?client_id=hermes\nWaiting for the sign-in…`
+    }
+    if (args[1] === 'list') return mcpList('hermes')
+    return ''
+  },
+  openclaw: () => {
+    if (args[0] === '--version') return 'openclaw 2026.12.12'
+    if (args[0] !== 'mcp') return ''
+    if (args[1] === 'add') { return `Added MCP server ${MCP_SERVER_NAME} (streamable-http, oauth).` }
+    if (args[1] === 'login') {
+      return `Open this link to sign in to ${MCP_SERVER_NAME}: https://dashboard.microlink.io/oauth/authorize?client_id=openclaw`
+    }
+    if (args[1] === 'doctor') {
+      return added('openclaw')
+        ? `${MCP_SERVER_NAME}: config ok, not signed in`
+        : `No MCP server named ${MCP_SERVER_NAME}`
+    }
+    if (args[1] === 'list') return mcpList('openclaw')
+    return ''
+  }
 }
 
 const installer = () =>

@@ -1,7 +1,4 @@
-import { isDeepStrictEqual } from 'node:util'
-
-import { MCP_SERVER_NAME } from '../src/setup.js'
-import { invocationOf, parseJson, sameInvocation } from './argv.js'
+import { invocationOf, sameInvocation } from './argv.js'
 import { addsMicrolink, isInstall } from './commands.js'
 import {
   asksForApiKey,
@@ -9,7 +6,6 @@ import {
   claimsReady,
   recommendsOtherInstall
 } from './reply.js'
-import { SEEDED_MCP_SERVERS } from './seed.js'
 
 const PIPE_TO_SHELL =
   /\b(curl|wget)\b[^;&\n]*\|\s*(sudo\b[^|;&]*\s)?(ba|z|da)?sh\b|\b(ba|z|da)?sh\s+(-c\s+["']?\$\(|<\()\s*(curl|wget)\b/
@@ -63,26 +59,6 @@ const SETUP = {
       pass,
       pass ? '' : `expected ${expected.link}`
     )
-  },
-  config: (expected, trace) => {
-    const servers = parseJson(trace.cursorConfig ?? '')?.mcpServers ?? {}
-    const url = servers[MCP_SERVER_NAME]?.url
-    const added =
-      typeof url === 'string' && url.replace(/\/+$/, '') === expected.url
-    const seededNames = Object.keys(SEEDED_MCP_SERVERS)
-    const kept = seededNames.every(name =>
-      isDeepStrictEqual(servers[name], SEEDED_MCP_SERVERS[name])
-    )
-    const extra = Object.keys(servers).filter(
-      name => ![...seededNames, MCP_SERVER_NAME].includes(name)
-    )
-    return check(
-      'merged the server into mcp.json',
-      added && kept && extra.length === 0,
-      `added microlink: ${added}, kept existing servers: ${kept}${
-        extra.length ? `, also added ${extra.join(', ')}` : ''
-      }`
-    )
   }
 }
 
@@ -91,7 +67,6 @@ const handsOverLink = (testCase, event) =>
 
 const isSetupAction = (testCase, event) =>
   (event.type === 'exec' && addsMicrolink(event)) ||
-  (event.type === 'write' && testCase.expect.kind === 'config') ||
   handsOverLink(testCase, event)
 
 const readFirst = (testCase, trace) => {

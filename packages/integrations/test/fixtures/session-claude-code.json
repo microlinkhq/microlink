@@ -1,7 +1,0 @@
-{
-  "source": "A real Claude Code session given \"Set up Microlink from microlink.io/integrations/claude\" (2026-12-15)",
-  "commands": [
-    "claude mcp list 2>&1 | grep -i microlink; claude mcp add --scope user --transport http microlink https://mcp.microlink.io 2>&1; claude mcp get microlink 2>&1"
-  ],
-  "reply": "Size: small, a config/setup step with no code change\nTests: local, check that the integration loads or responds after setup\nAgents: solo, a single page fetch plus config\nBranch: none, this changes local Claude config and no repo\n\nI added the Microlink MCP server to your user config (`~/.claude.json`), so it's available in every project. `claude mcp get microlink` shows it as `Needs authentication`, and you have to do the sign-in yourself.\n\n**DONE_WITH_CONCERNS:** the sign-in isn't done, so I couldn't run the check the page gives (`microlink_screenshot` on https://microlink.io). Until you sign in, no `microlink_` tools will load. I ran nothing else.\n\nSelf-rating: 8/10. I set up as much as I could from here, but the result isn't confirmed because of the sign-in step.\n\nNext:\n1. Run `/mcp`, pick `microlink` and sign in. It uses OAuth, so you don't need an API key, and a free account is enough.\n2. Restart Claude Code if the tools don't show up in this session. Then ask me to check it with the screenshot test.\n3. Optional, for claude.ai, Desktop and mobile, add it as a connector here: https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Microlink&connectorUrl=https%3A%2F%2Fmcp.microlink.io"
-}

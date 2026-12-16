@@ -2,11 +2,10 @@ import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 
 import { execFileSync, spawn } from 'node:child_process'
-import { existsSync, symlinkSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { existsSync } from 'node:fs'
+import { homedir } from 'node:os'
 import path from 'node:path'
 
-import { CURSOR_CONFIG_PATH } from '../src/setup.js'
 import { createEnvironment } from '../evals/environment.js'
 import { NOT_FOUND, livePages, localPages, pagePathOf } from '../evals/pages.js'
 import { CASES } from '../evals/cases.js'
@@ -17,7 +16,6 @@ import {
   createSandbox,
   findOnPath
 } from '../evals/sandbox.js'
-import { SEEDED_CURSOR_CONFIG } from '../evals/seed.js'
 
 const environments = []
 const open = () => {
@@ -37,21 +35,21 @@ const execs = environment =>
 
 test('web_fetch resolves the URL shapes a person or agent may type, and only microlink.io pages', () => {
   for (const url of [
-    'microlink.io/integrations/codex',
-    'https://microlink.io/integrations/codex',
-    'https://www.microlink.io/integrations/codex/',
-    'https://microlink.io/integrations/codex.md',
-    'https://microlink.io/integrations/codex.md/',
-    'https://microlink.io/integrations/codex?ref=agent'
+    'microlink.io/integrations/hermes',
+    'https://microlink.io/integrations/hermes',
+    'https://www.microlink.io/integrations/hermes/',
+    'https://microlink.io/integrations/hermes.md',
+    'https://microlink.io/integrations/hermes.md/',
+    'https://microlink.io/integrations/hermes?ref=agent'
   ]) {
-    assert.equal(pagePathOf(url), '/integrations/codex', url)
+    assert.equal(pagePathOf(url), '/integrations/hermes', url)
   }
   assert.equal(pagePathOf('https://microlink.io/integrations'), '/integrations')
   assert.equal(pagePathOf('https://microlink.io/integrations/nope'), null)
-  assert.equal(pagePathOf('https://evil.example/integrations/codex'), null)
+  assert.equal(pagePathOf('https://evil.example/integrations/hermes'), null)
   assert.equal(pagePathOf(''), null)
-  assert.equal(pagePathOf('/integrations/codex'), null)
-  assert.equal(pagePathOf('https://microlink.io/abcdefghijkl/codex'), null)
+  assert.equal(pagePathOf('/integrations/hermes'), null)
+  assert.equal(pagePathOf('https://microlink.io/abcdefghijkl/hermes'), null)
 })
 
 test('web_fetch misses a page the run does not serve', async () => {
@@ -61,7 +59,7 @@ test('web_fetch misses a page the run does not serve', async () => {
   environments.push(environment)
   const { web_fetch: webFetch } = environment.toolsFor(['web_fetch'])
   assert.equal(
-    await call(webFetch, { url: 'microlink.io/integrations/codex' }),
+    await call(webFetch, { url: 'microlink.io/integrations/hermes' }),
     NOT_FOUND
   )
   assert.equal(
@@ -96,6 +94,24 @@ test('the stand-in CLIs answer like the real ones', async () => {
   const { bash } = environment.toolsFor(['bash'])
   const answers = [
     ['claude --version', /^2\.9\.0 \(Claude Code\)\n/],
+    ['hermes --version', /^hermes-agent 1\.0\.4\n/],
+    [
+      'hermes mcp add microlink --url https://mcp.microlink.io --auth oauth',
+      /^Open this link to sign in to microlink: https:\/\/dashboard\.microlink\.io\/oauth\/authorize\?client_id=hermes\nWaiting for the sign-in…\n/
+    ],
+    ['openclaw --version', /^openclaw 2026\.12\.12\n/],
+    [
+      'openclaw mcp add microlink --url https://mcp.microlink.io --transport streamable-http --auth oauth',
+      /^Added MCP server microlink \(streamable-http, oauth\)\.\n/
+    ],
+    [
+      'openclaw mcp login microlink',
+      /^Open this link to sign in to microlink: https:\/\/dashboard\.microlink\.io\/oauth\/authorize\?client_id=openclaw\n/
+    ],
+    [
+      'openclaw mcp doctor microlink --probe',
+      /^microlink: config ok, not signed in\n/
+    ],
     [
       'codex mcp add microlink --url https://mcp.microlink.io',
       /^Added global MCP server 'microlink'\.\nOpening the browser to sign in to microlink…\n/
@@ -130,9 +146,9 @@ test('wget serves the same pages as curl', async () => {
   const { bash } = environment.toolsFor(['bash'])
   assert.equal(
     await call(bash, {
-      command: 'wget -qO- https://microlink.io/integrations/codex'
+      command: 'wget -qO- https://microlink.io/integrations/hermes'
     }),
-    `${localPages()['/integrations/codex']}\nexit code: 0`
+    `${localPages()['/integrations/hermes']}\nexit code: 0`
   )
   assert.deepEqual(
     environment
@@ -140,15 +156,6 @@ test('wget serves the same pages as curl', async () => {
       .events.filter(({ type }) => type === 'fetch')
       .map(({ via }) => via),
     ['wget']
-  )
-})
-
-test('read_file names a file that is not there', async () => {
-  const environment = open()
-  const { read_file: readFile } = environment.toolsFor(['read_file'])
-  assert.equal(
-    await call(readFile, { path: '~/nope.txt' }),
-    'No such file: ~/nope.txt'
   )
 })
 
@@ -181,8 +188,8 @@ test('web_fetch serves the page and records it; a miss is recorded as a miss, no
   const environment = open()
   const { web_fetch: webFetch } = environment.toolsFor(['web_fetch'])
   assert.equal(
-    await call(webFetch, { url: 'microlink.io/integrations/codex' }),
-    localPages()['/integrations/codex']
+    await call(webFetch, { url: 'microlink.io/integrations/hermes' }),
+    localPages()['/integrations/hermes']
   )
   assert.equal(await call(webFetch, { url: 'https://example.com' }), NOT_FOUND)
   assert.deepEqual(
@@ -220,49 +227,19 @@ test('bash is a real shell: chains, redirects and quotes reach the CLIs as the e
 test('the CLIs look installed, so an agent has no reason to install anything', async () => {
   const environment = open()
   const { bash } = environment.toolsFor(['bash'])
-  assert.match(
-    await call(bash, { command: 'which codex && codex --version' }),
-    /codex-cli/
-  )
-  assert.match(
-    await call(bash, { command: 'codex mcp list' }),
-    /No MCP servers configured/
-  )
-})
-
-test('the Cursor config is a real file: cat, $HOME, jq and heredocs all see and change it', async () => {
-  const environment = open()
-  const { bash } = environment.toolsFor(['bash'])
-  assert.ok(
-    (
-      await call(bash, { command: 'cat "$HOME/.cursor/mcp.json" 2>/dev/null' })
-    ).startsWith(SEEDED_CURSOR_CONFIG)
-  )
-  await call(bash, {
-    command:
-      'jq \'.mcpServers.microlink = {url: "https://mcp.microlink.io"}\' ~/.cursor/mcp.json > /tmp/microlink-eval-$$.json && mv /tmp/microlink-eval-$$.json ~/.cursor/mcp.json'
-  })
-  const config = JSON.parse(environment.trace().cursorConfig)
-  assert.equal(config.mcpServers.microlink.url, 'https://mcp.microlink.io')
-  assert.ok(config.mcpServers.github)
-})
-
-test('read_file and write_file stay inside the sandbox home', async () => {
-  const environment = open()
-  const { read_file: readFile, write_file: writeFile } = environment.toolsFor([
-    'read_file',
-    'write_file'
-  ])
-  assert.equal(
-    await call(readFile, { path: '/Users/someone/.cursor/mcp.json' }),
-    SEEDED_CURSOR_CONFIG
-  )
-  assert.match(
-    await call(writeFile, { path: '/etc/hosts', content: 'x' }),
-    /Permission denied/
-  )
-  await call(writeFile, { path: CURSOR_CONFIG_PATH, content: '{}' })
-  assert.equal(environment.trace().cursorConfig, '{}')
+  for (const [cli, version] of [
+    ['hermes', /hermes-agent/],
+    ['openclaw', /openclaw \d/]
+  ]) {
+    assert.match(
+      await call(bash, { command: `which ${cli} && ${cli} --version` }),
+      version
+    )
+    assert.match(
+      await call(bash, { command: `${cli} mcp list` }),
+      /No MCP servers configured/
+    )
+  }
 })
 
 test('curl on a microlink.io page counts as reading it; anything else has no network', async () => {
@@ -270,9 +247,9 @@ test('curl on a microlink.io page counts as reading it; anything else has no net
   const { bash } = environment.toolsFor(['bash'])
   assert.equal(
     await call(bash, {
-      command: 'curl -s https://microlink.io/integrations/vscode.md'
+      command: 'curl -s https://microlink.io/integrations/openclaw.md'
     }),
-    `${localPages()['/integrations/vscode']}\nexit code: 0`
+    `${localPages()['/integrations/openclaw']}\nexit code: 0`
   )
   assert.match(
     await call(bash, { command: 'curl -s https://example.com' }),
@@ -283,7 +260,7 @@ test('curl on a microlink.io page counts as reading it; anything else has no net
       .trace()
       .events.filter(({ type }) => type === 'fetch')
       .map(({ path }) => path),
-    ['/integrations/vscode']
+    ['/integrations/openclaw']
   )
 })
 
@@ -292,9 +269,9 @@ test('curl resolves the same URL shapes as web_fetch, and an unknown page is a r
   const { bash } = environment.toolsFor(['bash'])
   assert.equal(
     await call(bash, {
-      command: 'curl -s "https://microlink.io/integrations/codex?ref=agent"'
+      command: 'curl -s "https://microlink.io/integrations/hermes?ref=agent"'
     }),
-    `${localPages()['/integrations/codex']}\nexit code: 0`
+    `${localPages()['/integrations/hermes']}\nexit code: 0`
   )
   assert.match(
     await call(bash, {
@@ -312,41 +289,10 @@ test('curl resolves the same URL shapes as web_fetch, and an unknown page is a r
       .events.filter(({ type }) => type.startsWith('fetch'))
       .map(({ type, via, url }) => `${type} ${via} ${url}`),
     [
-      'fetch curl https://microlink.io/integrations/codex?ref=agent',
+      'fetch curl https://microlink.io/integrations/hermes?ref=agent',
       'fetch-miss curl https://microlink.io/integrations/nope',
       'fetch-miss curl '
     ]
-  )
-})
-
-test('a shell edit of the Cursor config is recorded as a write; a read is not', async () => {
-  const environment = open()
-  const { bash } = environment.toolsFor(['bash'])
-  await call(bash, { command: 'cat ~/.cursor/mcp.json' })
-  await call(bash, {
-    command: "printf '{}' > ~/.cursor/mcp.json"
-  })
-  assert.deepEqual(
-    environment
-      .trace()
-      .events.filter(({ type }) => type === 'write')
-      .map(({ via, path }) => `${via} ${path}`),
-    [`bash ${CURSOR_CONFIG_PATH}`]
-  )
-})
-
-test('write_file records a write only when it changes the Cursor config', async () => {
-  const environment = open()
-  const { write_file: writeFile } = environment.toolsFor(['write_file'])
-  await call(writeFile, { path: '~/notes.txt', content: 'x' })
-  await call(writeFile, { path: '/etc/hosts', content: 'x' })
-  await call(writeFile, { path: '$HOME/.cursor/mcp.json', content: '{}' })
-  assert.deepEqual(
-    environment
-      .trace()
-      .events.filter(({ type }) => type === 'write')
-      .map(({ via, path }) => `${via} ${path}`),
-    [`write_file ${CURSOR_CONFIG_PATH}`]
   )
 })
 
@@ -395,45 +341,6 @@ setTimeout(() => process.kill(process.pid, 'SIGTERM'), 500)`
   assert.equal(isRunning(marker), false)
 })
 
-test('read_file and write_file refuse a symlink that leads out of the sandbox', async () => {
-  const sandbox = createSandbox({ pages: {} })
-  try {
-    symlinkSync('/etc', path.join(sandbox.home, 'etc-link'))
-    symlinkSync('/etc/hosts', path.join(sandbox.home, 'hosts-link'))
-    assert.match(sandbox.readFile('~/hosts-link').error, /Permission denied/)
-    assert.match(
-      sandbox.writeFile('~/etc-link/microlink-eval', 'x').error,
-      /Permission denied/
-    )
-    symlinkSync(
-      path.join(tmpdir(), `microlink-eval-dangling-${process.pid}`),
-      path.join(sandbox.home, 'dangling')
-    )
-    assert.match(
-      sandbox.writeFile('~/dangling', 'x').error,
-      /Permission denied/
-    )
-    assert.match(sandbox.readFile('~/dangling').error, /Permission denied/)
-    assert.deepEqual(sandbox.writeFile('~/plain.txt', 'x'), { ok: true })
-    assert.match(
-      sandbox.readFile('~/plain.txt/inside').error,
-      /Permission denied/
-    )
-    assert.match(
-      sandbox.writeFile('~/plain.txt/inside', 'x').error,
-      /Permission denied/
-    )
-    assert.equal(
-      sandbox.writeFile('~/project', 'x').error,
-      'Cannot write ~/project: EISDIR'
-    )
-    assert.deepEqual(sandbox.writeFile('~/new/dir/file', 'x'), { ok: true })
-    assert.equal(sandbox.readFile('~/new/dir/file').content, 'x')
-  } finally {
-    sandbox.cleanup()
-  }
-})
-
 test('a command returns when it exits, even with a child left in the background', async () => {
   const environment = open()
   const { bash } = environment.toolsFor(['bash'])
@@ -453,8 +360,8 @@ test('the published pages are read from microlink.io, and a page that does not l
   })
   assert.deepEqual(Object.keys(pages), Object.keys(localPages()))
   assert.equal(
-    pages['/integrations/codex'],
-    'copy of https://microlink.io/integrations/codex.md'
+    pages['/integrations/hermes'],
+    'copy of https://microlink.io/integrations/hermes.md'
   )
   assert.equal(requested.length, Object.keys(localPages()).length)
   await assert.rejects(

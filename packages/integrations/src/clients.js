@@ -1,15 +1,16 @@
 import {
-  CLAUDE_CODE_REMOTE_COMMAND,
   CLAUDE_CONNECTOR_URL,
-  CODEX_REMOTE_COMMAND,
-  CURSOR_CONFIG_JSON,
-  CURSOR_CONFIG_PATH,
-  GEMINI_CLI_REMOTE_COMMAND,
+  HERMES_COMMAND,
+  MANUS_CONNECTORS_URL,
   MCP_SERVER_URL,
-  VSCODE_ADD_COMMAND
+  OPENCLAW_CHECK_COMMAND,
+  OPENCLAW_COMMAND,
+  OPENCLAW_LOGIN_COMMAND
 } from './setup.js'
 
 const code = text => ({ code: text })
+
+const CANNOT_ADD = 'You cannot add a connector to yourself.'
 
 export const CLIENTS = [
   {
@@ -20,10 +21,7 @@ export const CLIENTS = [
       'The Claude Free plan allows one custom connector. Team and Enterprise workspaces need an owner to add it.'
     ],
     agent: [
-      'If you can run shell commands (you are Claude Code), run',
-      code(CLAUDE_CODE_REMOTE_COMMAND),
-      'then ask the person to run `/mcp`, pick **microlink** and sign in to Microlink. If you are claude.ai, Claude Desktop or a Claude mobile app, you cannot add a connector to yourself.',
-      'Reply with this link and ask the person to open it, press **Add**, then **Connect**, and sign in to Microlink:',
+      `${CANNOT_ADD} Reply with this link and ask the person to open it, press **Add**, then **Connect**, and sign in to Microlink:`,
       code(CLAUDE_CONNECTOR_URL)
     ]
   },
@@ -34,71 +32,79 @@ export const CLIENTS = [
       'OpenAI documents custom MCP servers for ChatGPT Business, Enterprise and Edu workspaces, added on the web. On Business, an admin or owner adds it.'
     ],
     agent: [
-      'You cannot add a connector to yourself. Tell the person to open chatgpt.com on a computer, go to **Plugins**, press **+**, choose **Add custom MCP server**, name it Microlink, paste this URL and sign in to Microlink:',
+      `${CANNOT_ADD} Tell the person to open chatgpt.com on a computer, go to **Plugins**, press **+**, choose **Add custom MCP server**, name it Microlink, paste this URL, choose **OAuth**, then **Create as a plugin** and sign in to Microlink:`,
       code(MCP_SERVER_URL)
     ]
   },
   {
     id: 'grok',
     label: 'Grok',
-    notes: [],
+    notes: [
+      'On Grok Business, an admin adds the connector in the xAI console first, then members connect it at grok.com/connectors.'
+    ],
     agent: [
-      'You cannot add a connector to yourself. Tell the person to open grok.com, go to **Connectors**, press **New connector**, choose **Custom**, paste this URL and sign in to Microlink:',
+      `${CANNOT_ADD} Tell the person to open grok.com/connectors, press **New connector**, choose **Custom**, paste this URL and sign in to Microlink:`,
       code(MCP_SERVER_URL)
     ]
   },
   {
-    id: 'claude-code',
-    label: 'Claude Code',
+    id: 'grok-bot',
+    label: 'Grok Bot',
     notes: [
-      '`--scope user` makes Microlink available in every project, not only the current one.'
+      'Grok Bot comes with the Premium, Super and Ultra plans. Apps belong to your account, so a connector added in the desktop app works on your phone too.'
     ],
     agent: [
-      'Run:',
-      code(CLAUDE_CODE_REMOTE_COMMAND),
-      'Then ask the person to run `/mcp`, pick **microlink** and sign in to Microlink in the browser. The tools load after that, so ask them to restart the session if they do not appear.'
+      'Add a custom connector named Microlink with this server URL, then ask the person to press **Connect** and authorize Microlink in the browser. If you cannot add it yourself, tell the person to open **Connect apps**, choose **Add a custom connector**, set **Type** to **Remote HTTPS**, paste this URL, choose **Add plugin** and sign in to Microlink:',
+      code(MCP_SERVER_URL)
     ]
   },
   {
-    id: 'codex',
-    label: 'Codex',
+    id: 'perplexity',
+    label: 'Perplexity',
     notes: [
-      'The Codex CLI, the Codex app and the IDE extension share one configuration, so one command covers all three.'
+      'Custom connectors are added on the web or in the Mac app. In an Enterprise organization, an admin may need to allow members to add them.'
     ],
     agent: [
-      'Run:',
-      code(CODEX_REMOTE_COMMAND),
-      'It opens the Microlink sign-in in the browser: ask the person to sign in. If the sign-in does not open, run `codex mcp login microlink`.'
+      `${CANNOT_ADD} Tell the person to open **Plugins** in the Perplexity sidebar, choose **Add custom**, then **Add MCP connector** and **Remote**, name it Microlink and paste this URL. Under **Advanced**, set **Authentication** to **OAuth** and **Transport** to **Streamable HTTP**. Then accept the notice, choose **Add as plugin**, press **Connect** and sign in to Microlink:`,
+      code(MCP_SERVER_URL)
     ]
   },
   {
-    id: 'cursor',
-    label: 'Cursor',
-    notes: [],
+    id: 'manus',
+    label: 'Manus',
+    notes: [
+      'Connectors are set up in the Manus web app. Which connectors appear can depend on your plan.'
+    ],
     agent: [
-      `Add the \`microlink\` server to \`${CURSOR_CONFIG_PATH}\`, merging it into the existing \`mcpServers\` object instead of replacing the file:`,
-      code(CURSOR_CONFIG_JSON),
-      'Then ask the person to sign in to Microlink when Cursor asks.'
+      `${CANNOT_ADD} Tell the person to open Connectors at ${MANUS_CONNECTORS_URL}, choose **Create**, then **Add MCP by URL**, name it Microlink, paste this URL and choose **Save**. If Manus asks them to sign in, they sign in to Microlink:`,
+      code(MCP_SERVER_URL)
     ]
   },
   {
-    id: 'vscode',
-    label: 'VS Code',
-    notes: [],
+    id: 'hermes',
+    label: 'Hermes',
+    notes: [
+      'Hermes keeps the server in `~/.hermes/config.yaml`, so it is available in every session after this.'
+    ],
     agent: [
-      'Run:',
-      code(VSCODE_ADD_COMMAND),
-      'Then ask the person to sign in to Microlink when VS Code asks.'
+      'Add the server with `manage_connections`, or run this:',
+      code(HERMES_COMMAND),
+      'It prints a sign-in link: ask the person to open it and sign in to Microlink. Then run `/reload mcp` or start a new session so the tools load.'
     ]
   },
   {
-    id: 'gemini-cli',
-    label: 'Gemini CLI',
-    notes: [],
+    id: 'openclaw',
+    label: 'OpenClaw',
+    notes: [
+      'Keep `--transport streamable-http`: without it, OpenClaw connects over SSE.'
+    ],
     agent: [
-      'Run:',
-      code(GEMINI_CLI_REMOTE_COMMAND),
-      'Then ask the person to run `/mcp auth microlink` and sign in to Microlink.'
+      'Run this, or ask the person to run it if you cannot:',
+      code(OPENCLAW_COMMAND),
+      'Then ask the person to run',
+      code(OPENCLAW_LOGIN_COMMAND),
+      'and open the link it prints to sign in to Microlink. To check it, run',
+      code(OPENCLAW_CHECK_COMMAND)
     ]
   }
 ]

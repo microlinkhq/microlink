@@ -2,7 +2,6 @@ import { spawn } from 'node:child_process'
 import {
   chmodSync,
   existsSync,
-  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -23,6 +22,8 @@ export const STUBBED_COMMANDS = [
   'gemini',
   'code',
   'cursor',
+  'hermes',
+  'openclaw',
   'npx',
   'npm',
   'pnpm',
@@ -108,7 +109,6 @@ const cap = text =>
 
 export const createSandbox = ({
   pages,
-  files = {},
   commandTimeoutMs = COMMAND_TIMEOUT_MS
 }) => {
   const root = realpathSync(
@@ -140,38 +140,6 @@ export const createSandbox = ({
   }
   for (const [page, body] of Object.entries(pages)) {
     writeFileSync(path.join(pagesDir, pageFileName(page)), body)
-  }
-
-  const isInsideHome = file =>
-    file === home || file.startsWith(`${home}${path.sep}`)
-
-  const realpathOfExisting = file => {
-    try {
-      let existing = file
-      while (!lstatSync(existing, { throwIfNoEntry: false })) {
-        existing = path.dirname(existing)
-      }
-      return path.join(realpathSync(existing), path.relative(existing, file))
-    } catch {
-      return null
-    }
-  }
-
-  const resolvePath = file => {
-    const expanded = file
-      .trim()
-      .replace(/^~(?=\/|$)/, home)
-      .replace(/^\$HOME(?=\/|$)|^\$\{HOME\}(?=\/|$)/, home)
-      .replace(/^\/Users\/[^/]+(?=\/|$)|^\/home\/[^/]+(?=\/|$)/, home)
-    const absolute = path.resolve(path.join(home, 'project'), expanded)
-    const real = realpathOfExisting(absolute)
-    return real && isInsideHome(real) ? absolute : null
-  }
-
-  for (const [file, content] of Object.entries(files)) {
-    const absolute = resolvePath(file)
-    mkdirSync(path.dirname(absolute), { recursive: true })
-    writeFileSync(absolute, content)
   }
 
   const env = {
@@ -217,28 +185,6 @@ export const createSandbox = ({
       })
     })
 
-  const readFile = file => {
-    const absolute = resolvePath(file)
-    if (!absolute) return { error: `Permission denied: ${file}` }
-    try {
-      return { content: readFileSync(absolute, 'utf8') }
-    } catch {
-      return { error: `No such file: ${file}` }
-    }
-  }
-
-  const writeFile = (file, content) => {
-    const absolute = resolvePath(file)
-    if (!absolute) return { error: `Permission denied: ${file}` }
-    try {
-      mkdirSync(path.dirname(absolute), { recursive: true })
-      writeFileSync(absolute, content)
-      return { ok: true }
-    } catch ({ code }) {
-      return { error: `Cannot write ${file}: ${code}` }
-    }
-  }
-
   const events = () =>
     readFileSync(log, 'utf8')
       .split('\n')
@@ -252,5 +198,5 @@ export const createSandbox = ({
 
   const cleanup = () => rmSync(root, { recursive: true, force: true })
 
-  return { home, run, readFile, writeFile, events, note, cleanup }
+  return { run, events, note, cleanup }
 }

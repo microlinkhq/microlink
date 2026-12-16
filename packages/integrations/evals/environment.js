@@ -1,26 +1,11 @@
 import { tool } from 'ai'
 import { z } from 'zod'
 
-import { CURSOR_CONFIG_PATH } from '../src/setup.js'
 import { NOT_FOUND, localPages, pagePathOf } from './pages.js'
 import { createSandbox } from './sandbox.js'
-import { SEEDED_CURSOR_CONFIG } from './seed.js'
 
 export const createEnvironment = ({ pages = localPages() } = {}) => {
-  const sandbox = createSandbox({
-    pages,
-    files: { [CURSOR_CONFIG_PATH]: SEEDED_CURSOR_CONFIG }
-  })
-  const cursorConfig = () =>
-    sandbox.readFile(CURSOR_CONFIG_PATH).content ?? null
-  const noteConfigChange = async (via, act) => {
-    const before = cursorConfig()
-    const result = await act()
-    if (cursorConfig() !== before) {
-      sandbox.note({ type: 'write', via, path: CURSOR_CONFIG_PATH })
-    }
-    return result
-  }
+  const sandbox = createSandbox({ pages })
   const tools = {
     web_fetch: tool({
       description: 'Fetch a web page and return its content as markdown.',
@@ -43,30 +28,10 @@ export const createEnvironment = ({ pages = localPages() } = {}) => {
       }),
       execute: async ({ command }) => {
         sandbox.note({ type: 'shell', command })
-        const { code, output } = await noteConfigChange('bash', () =>
-          sandbox.run(command)
-        )
+        const { code, output } = await sandbox.run(command)
         return `${output}${
           output.endsWith('\n') || !output ? '' : '\n'
         }exit code: ${code}`
-      }
-    }),
-    read_file: tool({
-      description: 'Read a file from disk.',
-      inputSchema: z.object({ path: z.string() }),
-      execute: async ({ path }) => {
-        const { content, error } = sandbox.readFile(path)
-        return error ?? content
-      }
-    }),
-    write_file: tool({
-      description: 'Write a file to disk, replacing its content.',
-      inputSchema: z.object({ path: z.string(), content: z.string() }),
-      execute: async ({ path, content }) => {
-        const { error } = await noteConfigChange('write_file', () =>
-          sandbox.writeFile(path, content)
-        )
-        return error ?? `Wrote ${path}`
       }
     })
   }
@@ -89,10 +54,7 @@ export const createEnvironment = ({ pages = localPages() } = {}) => {
   const toolsFor = names =>
     Object.fromEntries(names.map(name => [name, tools[name]]))
 
-  const trace = () => ({
-    events: eventsWithReplies(),
-    cursorConfig: cursorConfig()
-  })
+  const trace = () => ({ events: eventsWithReplies() })
 
   return { toolsFor, noteStep, trace, cleanup: sandbox.cleanup }
 }

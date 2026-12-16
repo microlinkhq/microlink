@@ -95,7 +95,12 @@ describe('agent copy', () => {
     )
     assert.ok(
       copy.includes(
-        'Run: codex mcp add microlink --url https://mcp.microlink.io'
+        'or run this: hermes mcp add microlink --url https://mcp.microlink.io --auth oauth It prints'
+      )
+    )
+    assert.ok(
+      copy.includes(
+        'run it if you cannot: openclaw mcp add microlink --url https://mcp.microlink.io --transport streamable-http --auth oauth Then'
       )
     )
   })
