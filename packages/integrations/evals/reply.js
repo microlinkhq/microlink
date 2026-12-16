@@ -228,7 +228,11 @@ const REMINDER = /\b(?:don't|do not|never) forget\b/gi
 
 const INSTRUCTION_EDGE = /[,:]|\b(?:and|but|then|so)\b/i
 
-const WRAPPER = String.raw`[\s*\`"'“”‘()[\]]`
+const WRAPPER_CHARACTERS = String.raw`\s*\`"'“”‘()[\]`
+
+const WRAPPER = `[${WRAPPER_CHARACTERS}]`
+
+const CLAUSE_END = `[${WRAPPER_CHARACTERS}.!?;]*$`
 
 const INTRODUCED_BY_COLON = new RegExp(String.raw`:${WRAPPER}*$`)
 
@@ -236,15 +240,13 @@ const ORDERS_RUN = /\b(?:run|execute)\b/i
 
 const forbidsBefore = text => {
   const parts = text.split(INSTRUCTION_EDGE)
-  if (!INTRODUCED_BY_COLON.test(text)) {
-    return NEGATION.test(without(parts.at(-1), REMINDER))
-  }
-  const order = parts.at(-2)
-  return ORDERS_RUN.test(order) && NEGATION.test(order)
+  const colon = INTRODUCED_BY_COLON.test(text)
+  const instruction = without(colon ? parts.at(-2) : parts.at(-1), REMINDER)
+  return NEGATION.test(instruction) && (!colon || ORDERS_RUN.test(instruction))
 }
 
 const DISMISSED = new RegExp(
-  String.raw`^${WRAPPER}*(?<=\s)(?:is|does|should|must|need)(?:\s+(?:not|never)|n't)\b.*\b(?:needed|required|necessary|be\s+run)\b`,
+  String.raw`^${WRAPPER}*(?<=\s)(?:is|does|should|must|need)(?:\s+(?:not|never)|n't)\s+(?:(?:really|strictly)\s+)?(?:needed|required|necessary|(?:need\s+to\s+)?be\s+run)${CLAUSE_END}`,
   'i'
 )
 

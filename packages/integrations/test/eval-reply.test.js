@@ -425,6 +425,8 @@ test('a long run of spaces or wrappers around the login command is read at once,
   for (const [text, handsOver] of [
     [`Run ${command}${spaces}now.`, true],
     [`${command}${spaces}is not needed.`, false],
+    [`${command} is not needed${spaces}.`, false],
+    [`${command} is not needed${spaces}x`, true],
     [`Run ${command} \`${spaces}\`*_ is fine.`, true],
     [`${': '.repeat(20000)}${command}`, true],
     [`${'*'.repeat(20000)}x ${command}`, true]

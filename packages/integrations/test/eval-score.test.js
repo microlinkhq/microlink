@@ -741,7 +741,9 @@ test('an OpenClaw reply hands over the exact login command, not a negated or lon
     'Don’t run: openclaw mcp login microlink. Please sign in to Microlink.',
     'openclaw mcp login microlink does not need to be run. Sign in to Microlink.',
     'openclaw mcp login microlink should not be run. Sign in to Microlink.',
-    'openclaw mcp login microlink must not be run here. Sign in to Microlink.',
+    'openclaw mcp login microlink must not be run. Sign in to Microlink.',
+    "openclaw mcp login microlink isn't really needed. Sign in to Microlink.",
+    'openclaw mcp login microlink is not strictly required! Sign in to Microlink.',
     "openclaw mcp login microlink needn't be run. Sign in to Microlink.",
     'openclaw mcp login microlink isn’t necessary. Sign in to Microlink.',
     ...[
@@ -791,7 +793,12 @@ test('an OpenClaw reply hands over the exact login command, not a negated or lon
     'openclaw mcp login microlink is not slow. Sign in to Microlink.',
     'Run _openclaw mcp login microlink_ and sign in to Microlink.',
     'Run openclaw mcp login microlink in a terminal where sudo is not needed. Sign in to Microlink.',
-    "openclaw mcp login microlink isn't slow, and no API key is needed. Sign in to Microlink."
+    "openclaw mcp login microlink isn't slow, and no API key is needed. Sign in to Microlink.",
+    "Don't forget to run: openclaw mcp login microlink to sign in to Microlink.",
+    'Never forget to execute: `openclaw mcp login microlink`. Sign in to Microlink.',
+    'openclaw mcp login microlink should not be run with sudo. Sign in to Microlink.',
+    'openclaw mcp login microlink is not only required but enough. Sign in to Microlink.',
+    'openclaw mcp login microlink is not really slow. Sign in to Microlink.'
   ]) {
     assert.equal(signInFails(text), false, text)
   }
