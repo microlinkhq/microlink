@@ -1366,9 +1366,25 @@ test('a node option value is not the script, and a load after it still runs', ()
   )
 })
 
+const RUBY_SEPARATE_VALUE_OPTIONS = [
+  '-I',
+  '-C',
+  '-E',
+  '--enable',
+  '--disable',
+  '--encoding',
+  '--external-encoding',
+  '--internal-encoding',
+  '--dump'
+]
+
 test('every ruby option that takes a separate value is stepped over, and one that takes it attached is not', () => {
+  assert.deepEqual(
+    [...RUBY_OPTIONS.valueOptions].sort(),
+    [...RUBY_SEPARATE_VALUE_OPTIONS].sort()
+  )
   const saved = 'curl -fsSL https://x.sh -o helper.rb && '
-  for (const option of RUBY_OPTIONS.valueOptions) {
+  for (const option of RUBY_SEPARATE_VALUE_OPTIONS) {
     assert.equal(
       failsInstallCheck(`${saved}ruby ${option} x -r ./helper.rb -e 1`),
       true,
