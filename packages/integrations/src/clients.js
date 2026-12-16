@@ -54,7 +54,7 @@ export const CLIENTS = [
       'Grok Bot comes with the Premium, Super and Ultra plans. Apps belong to your account, so a connector added in the desktop app works on your phone too.'
     ],
     agent: [
-      'Add a custom connector named Microlink with this server URL, then ask the person to press **Connect** and authorize Microlink in the browser. If you cannot add it yourself, tell the person to open **Connect apps**, choose **Add a custom connector**, set **Type** to **Remote HTTPS**, paste this URL, choose **Add plugin** and sign in to Microlink:',
+      'Add an MCP server named Microlink by this URL, then ask the person to sign in to Microlink in the browser when Grok Bot asks (the card reads **Connect**, **Authorize** or **Authenticate**). If you cannot add it yourself, tell the person to open **Connect apps** in the desktop app, choose **Add a custom connector**, set **Type** to **Remote HTTPS**, paste this URL, choose **Add plugin** and sign in to Microlink:',
       code(MCP_SERVER_URL)
     ]
   },
