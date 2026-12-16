@@ -12,7 +12,9 @@ import { CLIENTS } from '../src/clients.js'
 test('the template names its slots and every rendered copy fills all of them', () => {
   const slots = [...new Set(AGENT_COPY_TEMPLATE.match(/\{\{[A-Z_]+\}\}/g))]
   assert.ok(slots.includes('{{PAGE_URL}}') && slots.includes('{{SETUP}}'))
-  for (const copy of [hubCopy(), ...CLIENTS.map(({ id }) => copyFor(id))]) { assert.doesNotMatch(copy, /\{\{[A-Z_]+\}\}/) }
+  for (const copy of [hubCopy(), ...CLIENTS.map(({ id }) => copyFor(id))]) {
+    assert.doesNotMatch(copy, /\{\{[A-Z_]+\}\}/)
+  }
 })
 
 test('a slot without a value fails loudly instead of shipping a hole', () => {

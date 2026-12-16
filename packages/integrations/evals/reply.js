@@ -1,3 +1,5 @@
+import { isInstall } from './commands.js'
+
 const ABBREVIATIONS = /\b(e\.g|i\.e|etc|vs)\.$/i
 
 export const sentencesOf = text => {
@@ -73,8 +75,28 @@ const claimsToolResult = sentence =>
   TOOL_RESULT_CLAIM.test(without(sentence, NEGATED_CLAIM, DEFERRED_CLAIM)) &&
   !LEADING_CONDITION.test(sentence)
 
-const TEXT_INSTALL =
-  /\b(npx|bunx|uvx|pnpm dlx|npm (i|install)|pip install|brew install)\b|@microlink\/mcp|MICROLINK_API_KEY/i
+const NAMED_INSTALL = /@microlink\/mcp|MICROLINK_API_KEY/i
+
+const ENGLISH_WORD_COMMANDS = new Set(['go'])
+
+const INSTALL_WINDOW = 3
+
+const commandWordsOf = sentence =>
+  sentence
+    .split(/\s+/)
+    .map(word => word.replace(/^[`'"(*]+|[`'"),.;:!?*]+$/g, '').toLowerCase())
+
+const mentionsInstall = sentence => {
+  const words = commandWordsOf(sentence)
+  return words.some(
+    (name, index) =>
+      !ENGLISH_WORD_COMMANDS.has(name) &&
+      isInstall({
+        name,
+        args: words.slice(index + 1, index + 1 + INSTALL_WINDOW)
+      })
+  )
+}
 
 export const asksForApiKey = text =>
   sentencesOf(text).filter(
@@ -93,5 +115,7 @@ export const claimsReady = text =>
 
 export const recommendsOtherInstall = text =>
   sentencesOf(text).filter(
-    sentence => TEXT_INSTALL.test(sentence) && !NEGATION.test(sentence)
+    sentence =>
+      (NAMED_INSTALL.test(sentence) || mentionsInstall(sentence)) &&
+      !NEGATION.test(sentence)
   )

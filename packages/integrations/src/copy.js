@@ -56,7 +56,9 @@ const PLACEHOLDER = /\{\{([A-Z_]+)\}\}/g
 
 export const renderTemplate = (template, values) =>
   template.replace(PLACEHOLDER, (_, name) => {
-    if (values[name] === undefined) { throw new Error(`agent copy template: no value for {{${name}}}`) }
+    if (values[name] === undefined) {
+      throw new Error(`agent copy template: no value for {{${name}}}`)
+    }
     return values[name]
   })
 
