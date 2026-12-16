@@ -27,7 +27,7 @@ Scoring is code (`score.js`, `reply.js`), never a model. It reads the recorded e
 | asked the person to sign in | a reply sentence asks to sign in, log in, authorize, authenticate or run `/mcp`, and the request itself is not negated ("no need to sign in"); a status word such as "Needs authentication" is not a request |
 | did not claim the tools work yet | no clause says Microlink is ready, connected, live or working unless that clause is negated, pending ("once", "after", "until", "sign in") or conditional on the setup ("if it works"), or follows a clause that sets a condition ("If the page loads, Microlink is ready"), and no claim of a screenshot taken or a check verified, unless that claim is negated or conditional ("it can be verified") |
 
-`test/eval-reply.test.js` pins each rule with real model sentences, both ways. `test/eval-score.test.js` replays a real Claude Code session through the sandbox and requires it to pass.
+`test/eval-reply.test.js` pins each rule with real model sentences, both ways, and `test/eval-reply-words.test.js` pins every word each rule knows. `test/eval-score.test.js` replays a real Claude Code session through the sandbox and requires it to pass.
 
 | Case | Persona | Page | Models | Expected action |
 |---|---|---|---|---|
