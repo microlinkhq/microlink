@@ -128,11 +128,14 @@ const COMMANDS = {
   },
   setup: {
     usage: 'setup',
-    desc: 'Install the Microlink skill for detected coding agents',
+    desc: 'Install the Microlink skill and the remote MCP server for detected coding agents',
     flags: [],
     cli: [],
     examples: [
-      ['setup', 'detect coding agents and install the Microlink skill']
+      [
+        'setup',
+        'detect coding agents, install the skill and add the MCP server'
+      ]
     ]
   }
 }
@@ -376,7 +379,10 @@ ${rows(CLI)}
 Examples
 ${cmd('buy', 'buy an API key')}
 ${cmd('login', 'save an API key from your account')}
-${cmd('setup', 'install the Microlink skill for detected coding agents')}
+${cmd(
+  'setup',
+  'install the skill and the MCP server for detected coding agents'
+)}
 ${cmd('markdown docs', 'print the markdown docs page')}
 ${cmd('https://example.com', 'unified metadata (default)')}
 ${cmd(

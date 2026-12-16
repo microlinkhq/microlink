@@ -84,7 +84,8 @@ const run = async (argvInput, host) => {
         env,
         home: host.home,
         fetch: host.fetch,
-        which: host.which
+        which: host.which,
+        exec: host.exec
       })
       return finish(0)
     } catch (error) {

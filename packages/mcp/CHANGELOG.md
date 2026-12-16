@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.18.7](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.18.6...%40microlink%2Fmcp%402.18.7) (2026-12-15)
+
+**Note:** Version bump only for package @microlink/mcp
+
 ## [2.18.6](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.18.5...%40microlink%2Fmcp%402.18.6) (2026-12-15)
 
 ### Bug Fixes
