@@ -137,7 +137,7 @@ const programOf = command => {
     return inner === null ? null : programOf(commandOf(inner))
   }
   if (PYTHON.test(name) && args[0] === '-m') {
-    return { name: args[1] ?? '', args: args.slice(2) }
+    return { name: args[1], args: args.slice(2) }
   }
   return command
 }
@@ -162,8 +162,7 @@ const changesMicrolink = (subcommands, { args }) =>
 
 export const addsMicrolink = invocation =>
   changesMicrolink(MCP_ADD_SUBCOMMANDS, invocation) ||
-  (invocation.name === 'code' &&
-    /^--add-mcp(=|$)/.test(invocation.args[0] ?? ''))
+  (invocation.name === 'code' && /^--add-mcp(=|$)/.test(invocation.args[0]))
 
 export const removesMicrolink = invocation =>
   changesMicrolink(new Set(['remove']), invocation)
@@ -189,10 +188,7 @@ const runsScriptFromStdin = command => {
   if (command === null) return false
   const { name, args } = command
   if (SHELL_NAME.test(name)) return commandStringOf(args) === null
-  return (
-    STDIN_INTERPRETER.test(name) &&
-    args.every(arg => arg === '-' || !isPositional(arg))
-  )
+  return STDIN_INTERPRETER.test(name) && !args.some(isPositional)
 }
 
 const pipesFetchIntoInterpreter = command =>

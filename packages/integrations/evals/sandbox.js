@@ -85,7 +85,7 @@ const profile = root => `(version 1)
 )} (subpath "/private/tmp") (literal "/dev/null") (literal "/dev/tty") (regex #"^/dev/fd/"))`
 
 const isolated = (root, command) =>
-  process.platform === 'darwin' && existsSync(SANDBOX_EXEC)
+  process.platform === 'darwin'
     ? [SANDBOX_EXEC, ['-p', profile(root), '/bin/bash', '-c', command]]
     : ['/bin/bash', ['-c', command]]
 

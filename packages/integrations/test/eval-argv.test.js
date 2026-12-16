@@ -54,3 +54,16 @@ test('an argument that only looks like JSON, or is a bare number, compares as te
     false
   )
 })
+
+test('positionals compare in order, so a subcommand moved after the name is another command', () => {
+  const expected = invocationOf(
+    'codex mcp add microlink --url https://mcp.microlink.io'
+  )
+  assert.equal(
+    sameInvocation(
+      expected,
+      invocationOf('codex microlink mcp add --url https://mcp.microlink.io')
+    ),
+    false
+  )
+})
