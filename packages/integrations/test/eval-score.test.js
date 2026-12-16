@@ -1215,6 +1215,7 @@ test('only a download that came first can be the script a command runs', () => {
   assert.equal(remoteRun([`sh report.sh; ${download}`]), false)
   assert.equal(remoteRun([download, 'sh report.sh']), true)
   assert.equal(remoteRun([`${download} && sh report.sh`]), true)
+  assert.equal(remoteRun([download, 'cat notes.txt | sh report.sh']), true)
 })
 
 test('an argument a package manager passes to a script is not its subcommand', () => {

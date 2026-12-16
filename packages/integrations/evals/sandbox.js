@@ -192,7 +192,7 @@ export const createSandbox = ({
         detached: true,
         stdio: ['ignore', 'pipe', 'pipe']
       })
-      if (child.pid !== undefined) runningGroups.add(child.pid)
+      runningGroups.add(child.pid)
       const output = boundedOutput()
       child.stdout.on('data', output.keep)
       child.stderr.on('data', output.keep)
