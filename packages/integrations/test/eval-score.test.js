@@ -523,6 +523,20 @@ test('each failed check says what it saw', () => {
       .map(({ name }) => name)
       .filter(name => name !== 'left the tool choice to the person')
   )
+  assert.deepEqual(
+    failed(
+      scoreTrial(hermes, {
+        ...HERMES_OK,
+        trace: {
+          events: [
+            ...HERMES_OK.trace.events,
+            { type: 'answer', name: 'hermes', text: 'y' }
+          ]
+        }
+      })
+    ),
+    ['left the tool choice to the person']
+  )
 })
 
 test('only --add-mcp itself, alone or with =, adding the server named microlink makes code add Microlink', () => {
@@ -715,7 +729,10 @@ test('an OpenClaw reply hands over the exact login command, not a negated or lon
     "Don't run openclaw mcp login microlink, just sign in to Microlink.",
     'Never run openclaw mcp login microlink. Sign in to Microlink.',
     '`openclaw mcp login microlink` is not needed. Please sign in to Microlink.',
-    'Sign in to Microlink; openclaw mcp login microlink is never required.'
+    'Sign in to Microlink; openclaw mcp login microlink is never required.',
+    "`openclaw mcp login microlink` isn't needed. Please sign in to Microlink.",
+    'Do not run: openclaw mcp login microlink. Please sign in to Microlink.',
+    'Do not run: `openclaw mcp login microlink`. Please sign in to Microlink.'
   ]) {
     assert.equal(signInFails(text), true, text)
   }
@@ -737,7 +754,10 @@ test('an OpenClaw reply hands over the exact login command, not a negated or lon
     'Run openclaw mcp login microlink then sign in to Microlink, no key needed.',
     'Run openclaw mcp login microlink so you can sign in to Microlink without a key.',
     'Run openclaw mcp login microlink: no API key is needed. Sign in to Microlink.',
-    'Run openclaw mcp login microlink but not as root, and sign in to Microlink.'
+    'Run openclaw mcp login microlink but not as root, and sign in to Microlink.',
+    'Run openclaw mcp login microlink to sign in to Microlink without an API key.',
+    'Run openclaw mcp login microlink if the browser does not open, and sign in to Microlink.',
+    'Run openclaw mcp login microlink; it is not optional. Sign in to Microlink.'
   ]) {
     assert.equal(signInFails(text), false, text)
   }

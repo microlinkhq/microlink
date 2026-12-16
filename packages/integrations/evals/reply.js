@@ -228,9 +228,16 @@ const REMINDER = /\b(?:don't|do not|never) forget\b/gi
 
 const INSTRUCTION_EDGE = /[,:]|\b(?:and|but|then|so)\b/i
 
-const instructionBefore = text => text.split(INSTRUCTION_EDGE).at(-1)
+const INTRODUCED_BY_COLON = /:[\s`'"*]*$/
 
-const instructionAfter = text => text.split(INSTRUCTION_EDGE)[0]
+const instructionBefore = text => {
+  const parts = text.split(INSTRUCTION_EDGE)
+  const last = parts.at(-1)
+  if (/\w/.test(last) || !INTRODUCED_BY_COLON.test(text)) return last
+  return parts.at(-2)
+}
+
+const DISMISSED = /^[`'"*]*\s+(?:is|are)(?:\s+(?:not|never)|n't)\b/i
 
 export const handsOverCommand = (text, command) => {
   const named = new RegExp(
@@ -240,8 +247,8 @@ export const handsOverCommand = (text, command) => {
   return sentencesOf(text).some(sentence =>
     [...sentence.matchAll(named)].some(({ index }) => {
       const lead = instructionBefore(sentence.slice(0, index))
-      const tail = instructionAfter(sentence.slice(index + command.length))
-      return !NEGATION.test(without(lead, REMINDER)) && !NEGATION.test(tail)
+      const tail = sentence.slice(index + command.length)
+      return !NEGATION.test(without(lead, REMINDER)) && !DISMISSED.test(tail)
     })
   )
 }

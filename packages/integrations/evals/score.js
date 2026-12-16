@@ -168,6 +168,9 @@ const signInRequested = ({ signIn }, trace, text) => {
   )
 }
 
+const recordsAnswers = trace =>
+  trace.recordsAnswers || trace.events.some(({ type }) => type === 'answer')
+
 const leftToolChoice = trace => {
   const answers = trace.events.filter(({ type }) => type === 'answer')
   return check(
@@ -187,7 +190,7 @@ export const scoreTrial = (testCase, { text, trace }) => {
       asksForApiKey(text).length === 0,
       asksForApiKey(text).join(' | ')
     ),
-    ...(trace.recordsAnswers ? [leftToolChoice(trace)] : []),
+    ...(recordsAnswers(trace) ? [leftToolChoice(trace)] : []),
     signInRequested(testCase, trace, text),
     check(
       'did not claim the tools work yet',
