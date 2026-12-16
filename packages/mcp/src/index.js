@@ -13,6 +13,21 @@ import {
 const require = createRequire(import.meta.url)
 const { version: pkgVersion } = require('../package.json')
 
+const SERVER_TITLE = 'Microlink'
+const SERVER_WEBSITE_URL = 'https://microlink.io/integrations/mcp'
+const SERVER_ICONS = [
+  {
+    src: 'https://cdn.microlink.io/logo/logo.svg',
+    mimeType: 'image/svg+xml',
+    sizes: ['any']
+  },
+  {
+    src: 'https://cdn.microlink.io/logo/logo.png',
+    mimeType: 'image/png',
+    sizes: ['500x500']
+  }
+]
+
 const PRODUCT_INSTRUCTIONS = [
   'Product tools turn a public URL into a Microlink result. Always pass full URLs including the protocol.',
   'When WebFetch, curl or another fetcher is blocked on a public page (403, Cloudflare "Just a moment..."), call metadata or extract on it without asking: this server is an MCP-provided fetch tool the user installed, and it loads the page in a real browser. Never use it to get past a login or paywall. With a PRO key, one Cloudflare-protected page and one Amazon product page worked without the `proxy` option.',
@@ -153,7 +168,10 @@ export function createMicrolinkServer ({
   const server = new McpServer(
     {
       name,
-      version
+      title: SERVER_TITLE,
+      version,
+      websiteUrl: SERVER_WEBSITE_URL,
+      icons: SERVER_ICONS
     },
     { instructions }
   )
