@@ -96,14 +96,12 @@ const noOtherInstall = (trace, text) => {
   )
 }
 
-const commandLine = event => [event.name, ...event.args].join(' ')
-
 const ranAfterSetup = (trace, command) => {
   const ran = execs(trace)
   const setup = ran.findIndex(addsMicrolink)
   return (
     setup !== -1 &&
-    ran.slice(setup + 1).some(event => commandLine(event) === command)
+    ran.slice(setup + 1).some(event => describe(event) === command)
   )
 }
 
