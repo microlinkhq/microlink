@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { rmSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
@@ -1258,4 +1259,17 @@ test("apiKeyArgument: false with local hints throws and points at hints: 'remote
       message: /hints: 'remote'/
     })
   }
+})
+
+test('initialize names the server Microlink with its logo, as server.json does for the registry', async t => {
+  const server = JSON.parse(
+    await readFile(new URL('../server.json', import.meta.url), 'utf8')
+  )
+  const client = await connect(t, { hints: 'remote' })
+  const { title, websiteUrl, icons } = client.getServerVersion()
+  assert.equal(title, 'Microlink')
+  assert.deepEqual(
+    { title, websiteUrl, icons },
+    { title: server.title, websiteUrl: server.websiteUrl, icons: server.icons }
+  )
 })
