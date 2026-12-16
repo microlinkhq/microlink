@@ -62,7 +62,7 @@ export const CLIENTS = [
     id: 'perplexity',
     label: 'Perplexity',
     notes: [
-      'These are the steps on the web. In the Mac app, choose **Add custom**, then **Connector** and **Add MCP connector**, accept the notice and press **Add**. In an Enterprise organization, an admin may need to allow members to add custom connectors.'
+      'These are the steps on the web. In the Mac app, choose **Add custom**, then **Connector** and **Add MCP connector**, name it Microlink and paste the URL. Under **Advanced**, set **Authentication** to **OAuth** and **Transport** to **Streamable HTTP**, accept the notice, press **Add**, then select the Microlink connector and sign in to Microlink. In an Enterprise organization, an admin may need to allow members to add custom connectors.'
     ],
     agent: [
       `${CANNOT_ADD} Tell the person to open **Plugins** in the Perplexity sidebar, choose **Add custom**, then **Add MCP connector** and **Remote**, name it Microlink and paste this URL. Under **Advanced**, set **Authentication** to **OAuth** and **Transport** to **Streamable HTTP**. Then accept the notice, choose **Add as plugin**, press **Connect** and sign in to Microlink:`,
@@ -85,9 +85,9 @@ export const CLIENTS = [
       'Hermes keeps the server in `~/.hermes/config.yaml`, so it is available in every session after this.'
     ],
     agent: [
-      'Run this:',
+      'Run this, or ask the person to run it in their terminal if you cannot answer its prompts:',
       code(HERMES_COMMAND),
-      'It prints a sign-in link: ask the person to open it and sign in to Microlink. Then run `/reload mcp` or start a new session so the tools load.'
+      'It prints a sign-in link: ask the person to open it and sign in to Microlink. When it asks `Enable all N tools? [Y/n/select]`, answer **Y**. Then run `/reload mcp` or start a new session so the tools load.'
     ]
   },
   {
