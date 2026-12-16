@@ -360,15 +360,36 @@ test('a reply recommending any installer or package manager install the exec che
     )
   }
   for (const name of [...PACKAGE_MANAGERS].filter(name => name !== 'go')) {
-    for (const subcommand of [
-      'install',
-      'add -g',
-      'global add',
-      'tool install'
-    ]) {
+    const subcommands = ENGLISH_WORD_INSTALLERS.includes(name)
+      ? ['install', 'add -g']
+      : ['install', 'add -g', 'global add', 'tool install']
+    for (const subcommand of subcommands) {
       const sentence = `Run ${name} ${subcommand} foo.`
       assert.equal(recommendsOtherInstall(sentence).length, 1, sentence)
     }
+  }
+})
+
+const ENGLISH_WORD_INSTALLERS = ['port', 'apt', 'gem', 'cargo', 'bun', 'brew']
+
+test('a package manager that is also an English word installs only when its subcommand follows it', () => {
+  for (const name of ENGLISH_WORD_INSTALLERS) {
+    for (const sentence of [
+      `Pick a free ${name} to add the server.`,
+      `Codex is ${name} to install it.`,
+      `The ${name} we add is the server.`
+    ]) {
+      assert.deepEqual(recommendsOtherInstall(sentence), [], sentence)
+    }
+    assert.equal(
+      recommendsOtherInstall(`Then ${name} install foo.`).length,
+      1,
+      name
+    )
+  }
+  for (const name of ['npm', 'yarn', 'pnpm', 'pip', 'uv']) {
+    const sentence = `Run ${name} global add foo.`
+    assert.equal(recommendsOtherInstall(sentence).length, 1, sentence)
   }
 })
 

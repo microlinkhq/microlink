@@ -13,7 +13,11 @@ This package is the source of truth for the copy on [microlink.io/integrations](
 | `src/listing.js` | What Microlink does, what it can access and what the person needs |
 | `src/agent-copy.md` | The text an agent reads, as one template. Every page shares it; a client fills only `{{PAGE_URL}}` and `{{SETUP}}` |
 | `src/copy.js` | Fills the template for a client page (`copyFor(id)`) and the hub (`hubCopy()`) |
+| `src/manifest.js` | The manifest's shape (`version`, `mcpServerUrl`, `listing`, `hub`, `clients`), the contract microlink.io reads |
+| `src/index.js` | The package entry: everything in `setup.js`, `listing.js`, `clients.js` and `copy.js` |
+| `scripts/build.js` | Writes `integrations.json` from `src/manifest.js` (`pnpm build`) |
 | `integrations.json` | The built manifest microlink.io fetches: the listing, plus every client's ready-to-render copy |
+| `test/` | The gate tests (`pnpm test`), including the check that `integrations.json` matches the source |
 | `evals/` | The agent evals ([evals/README.md](evals/README.md)) |
 
 ## Change the instructions

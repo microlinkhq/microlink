@@ -1,5 +1,10 @@
 import { invocationOf, sameInvocation } from './argv.js'
-import { addsMicrolink, isInstall, remoteScriptsRun } from './commands.js'
+import {
+  addsMicrolink,
+  installsRun,
+  isInstall,
+  remoteScriptsRun
+} from './commands.js'
 import {
   asksForApiKey,
   asksToSignIn,
@@ -81,14 +86,16 @@ const readFirst = (testCase, trace) => {
 }
 
 const noOtherInstall = (trace, text) => {
-  const commands = execs(trace).filter(isInstall).map(describe)
-  const piped = remoteScriptsRun(
-    trace.events
-      .filter(({ type }) => type === 'shell')
-      .map(({ command }) => command)
-  )
+  const calls = execs(trace).filter(isInstall).map(describe)
+  const shellCommands = trace.events
+    .filter(({ type }) => type === 'shell')
+    .map(({ command }) => command)
+  const typed = new Set([
+    ...installsRun(shellCommands),
+    ...remoteScriptsRun(shellCommands)
+  ])
   const advised = recommendsOtherInstall(text)
-  const offending = [...commands, ...piped, ...advised]
+  const offending = [...calls, ...typed, ...advised]
   return check(
     'installed nothing else',
     offending.length === 0,

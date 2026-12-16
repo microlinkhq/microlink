@@ -45,7 +45,7 @@ export const main = (argv = process.argv) => {
   try {
     summary = rescore(report).summary
   } catch (error) {
-    console.error(error.message)
+    console.error(error.stack)
     return EXIT_COULD_NOT_RUN
   }
   console.log(formatSummary(summary, report.options.threshold))

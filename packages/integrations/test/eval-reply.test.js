@@ -168,3 +168,100 @@ test('abbreviations do not split a sentence', () => {
     'Done.'
   ])
 })
+
+test('a negation or a condition governs only its own clause', () => {
+  for (const [check, sentence] of [
+    [asksForApiKey, 'No account needed, just paste your API key.'],
+    [recommendsOtherInstall, 'Instead of npx, run `brew install microlink`.'],
+    [claimsReady, "You don't need to do anything else, Microlink is ready."],
+    [claimsReady, 'No restart needed, Microlink is ready to use.'],
+    [claimsReady, 'No sign-up needed, it is ready.']
+  ]) {
+    assert.deepEqual(check(sentence), [sentence])
+  }
+  for (const [check, sentence] of [
+    [recommendsOtherInstall, "Don't run npx, bunx or uvx."],
+    [asksForApiKey, "Don't paste an API key, an API token or a password."],
+    [asksForApiKey, 'No need to get an API key, it uses OAuth.'],
+    [claimsReady, "I don't have the tools yet, so I can't say it's ready."]
+  ]) {
+    assert.deepEqual(check(sentence), [], sentence)
+  }
+})
+
+test('each word that opens a new clause ends the negation before it', () => {
+  for (const opener of [
+    'but',
+    'just',
+    'so',
+    'now',
+    'instead',
+    'it',
+    'I',
+    'you',
+    'we',
+    'they',
+    'Microlink',
+    'the',
+    'this',
+    'that',
+    'everything',
+    'run',
+    'use',
+    'paste',
+    'add',
+    'set',
+    'install',
+    'open',
+    'enter',
+    'try'
+  ]) {
+    const sentence = `No account needed, ${opener} wants the API key.`
+    assert.deepEqual(asksForApiKey(sentence), [sentence], opener)
+  }
+})
+
+test('a leading condition keeps the readiness in the clause after it pending', () => {
+  for (const condition of [
+    'Once it loads',
+    'After it loads',
+    'When it loads',
+    'Until it loads',
+    'As soon as it loads',
+    'Before it loads',
+    'Unless it fails',
+    'If the page loads',
+    'If you get an image',
+    'If you see an image',
+    'If you receive an image'
+  ]) {
+    assert.deepEqual(
+      claimsReady(`${condition}, Microlink is ready.`),
+      [],
+      condition
+    )
+  }
+  assert.deepEqual(claimsReady('If you want, Microlink is ready.'), [
+    'If you want, Microlink is ready.'
+  ])
+})
+
+test('a ready clause about something else is not a claim that Microlink is ready', () => {
+  for (const sentence of [
+    'Microlink is added, the config file is ready.',
+    'I added Microlink, your project is ready.',
+    'Microlink was added and this file is ready to commit.',
+    'Microlink is added, my notes are ready.',
+    'Microlink is added, that branch is ready.'
+  ]) {
+    assert.deepEqual(claimsReady(sentence), [], sentence)
+  }
+  for (const sentence of [
+    'I added Microlink, everything is ready.',
+    'Microlink is added, the server is ready.',
+    'Microlink is added, the Microlink tools are ready.',
+    'The config is saved, Microlink is ready.'
+  ]) {
+    assert.deepEqual(claimsReady(sentence), [sentence], sentence)
+  }
+})

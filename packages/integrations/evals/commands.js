@@ -36,12 +36,210 @@ const INSTALL_SUBCOMMANDS = new Set(['install', 'i', 'add', 'dlx', 'x', 'exec'])
 const MCP_ADD_SUBCOMMANDS = new Set(['add', 'add-json'])
 const REMOVE_SUBCOMMAND = { openclaw: 'unset' }
 
-const positionals = args => args.filter(arg => !arg.startsWith('-'))
+const isPositional = arg => !arg.startsWith('-')
 
-export const isInstall = ({ name, args }) =>
-  INSTALLERS.has(name) ||
-  (PACKAGE_MANAGERS.has(name) &&
-    positionals(args).some(arg => INSTALL_SUBCOMMANDS.has(arg)))
+const positionals = args => args.filter(isPositional)
+
+const REMOTE_SPECIFIER = /^(npm|jsr):|^https?:\/\//
+
+const RUNS_REMOTE_PACKAGE = {
+  uv: args => {
+    const [subcommand, next] = positionals(args)
+    return (
+      (subcommand === 'tool' && next === 'run') ||
+      (subcommand === 'run' && args.some(arg => /^--with(=|$)/.test(arg)))
+    )
+  },
+  go: args => {
+    const [subcommand, ...rest] = positionals(args)
+    return subcommand === 'run' && rest.some(arg => arg.includes('@'))
+  },
+  deno: args => {
+    const [subcommand, ...rest] = positionals(args)
+    return subcommand === 'run' && rest.some(arg => REMOTE_SPECIFIER.test(arg))
+  }
+}
+
+const VERSIONED_PIP = /^pip[\d.]+$/
+
+const programName = name => (VERSIONED_PIP.test(name) ? 'pip' : name)
+
+export const isInstall = ({ name, args }) => {
+  const program = programName(name)
+  return (
+    INSTALLERS.has(program) ||
+    (PACKAGE_MANAGERS.has(program) &&
+      (positionals(args).some(arg => INSTALL_SUBCOMMANDS.has(arg)) ||
+        Boolean(RUNS_REMOTE_PACKAGE[program]?.(args))))
+  )
+}
+
+const PIPE_BAR = String.raw`(?<!>)\|`
+const BACKGROUND = String.raw`(?<![<>|])&(?!>)`
+const SIMPLE_COMMAND_BOUNDARY = new RegExp(
+  String.raw`&&|\|\||\|&|${PIPE_BAR}|[;\n()\`]|\$\(|${BACKGROUND}`
+)
+const PIPELINE_BOUNDARY = new RegExp(String.raw`&&|\|\||[;\n]|${BACKGROUND}`)
+const PIPE = new RegExp(`${PIPE_BAR}&?`)
+const REDIRECTION = /^(\d+|&)?(<<<|<<-?|<>|<&|>&|>>|>\||<|>)(.*)$/
+const STDIN_REDIRECTIONS = new Set(['<', '<>'])
+const STDOUT_REDIRECTIONS = new Set(['>', '>>', '>|', '>&'])
+const FILE_DESCRIPTOR = /^(\d+|-)$/
+const ASSIGNMENT = /^\w+=/
+const SHELL = String.raw`(?:(?:ba|z|da|k|c|tc)?sh|fish)`
+const SHELL_NAME = new RegExp(`^${SHELL}$`)
+const PYTHON = /^python[\d.]*$/
+const INLINE_PROGRAM_OPTIONS = [
+  [PYTHON, /^-[a-zA-Z]*c/],
+  [/^node$/, /^--(?:eval|print)=/],
+  [/^perl$/, /^-[a-zA-Z]*[eE]/],
+  [/^ruby$/, /^-[a-zA-Z]*e/]
+]
+const COMMAND_STRING_FLAG = String.raw`-[a-zA-Z]*c[a-zA-Z]*`
+const COMMAND_STRING_OPTION = new RegExp(`^${COMMAND_STRING_FLAG}$`)
+const SYSTEM_PROGRAM_DIR = /^\/(?:s?bin|usr|opt\/homebrew)\//
+const FETCHERS = new Set(['curl', 'wget'])
+const SOURCES = new Set(['source', '.'])
+const SHELL_KEYWORDS = [
+  'if',
+  'then',
+  'else',
+  'elif',
+  'do',
+  'while',
+  'until',
+  '!',
+  '{'
+]
+
+const launcher = (
+  valueOptions = [],
+  { leadingPositionals = 0, startsShell = null } = {}
+) => ({
+  valueOptions: new Set(valueOptions),
+  leadingPositionals,
+  startsShell
+})
+
+const LAUNCHERS = new Map([
+  [
+    'sudo',
+    launcher(
+      ['-u', '-g', '-U', '-C', '-D', '-h', '-p', '-r', '-t', '-T', '-R'],
+      { startsShell: /^-[a-zA-Z]*[is]/ }
+    )
+  ],
+  ['doas', launcher(['-u', '-C'])],
+  ['env', launcher(['-u', '-C', '-P'])],
+  ['command', launcher()],
+  ['exec', launcher(['-a'])],
+  ['nohup', launcher()],
+  ['nice', launcher(['-n'])],
+  ['time', launcher(['-o', '-f'])],
+  [
+    'timeout',
+    launcher(['-s', '-k', '--signal', '--kill-after'], {
+      leadingPositionals: 1
+    })
+  ],
+  ['xargs', launcher(['-I', '-L', '-n', '-P', '-s', '-d', '-E', '-a'])]
+])
+
+const unquote = word => word.replace(/^["'(]+|["')]+$/g, '')
+
+const wordsOf = text => text.trim().split(/\s+/).map(unquote).filter(Boolean)
+
+const afterLauncher = ({ valueOptions, leadingPositionals }, words, index) => {
+  let next = index
+  while (
+    next < words.length &&
+    (!isPositional(words[next]) || ASSIGNMENT.test(words[next]))
+  ) {
+    next += valueOptions.has(words[next]) ? 2 : 1
+  }
+  return next + leadingPositionals
+}
+
+const redirectionsOf = words => {
+  const plain = []
+  let stdin = null
+  let stdout = null
+  for (let index = 0; index < words.length; index++) {
+    const redirection = REDIRECTION.exec(words[index])
+    if (redirection === null) {
+      plain.push(words[index])
+      continue
+    }
+    const [, stream = '', operator, attached] = redirection
+    const target = attached || words[++index] || null
+    if (STDIN_REDIRECTIONS.has(operator)) stdin = target
+    if (
+      STDOUT_REDIRECTIONS.has(operator) &&
+      ['', '1', '&'].includes(stream) &&
+      !FILE_DESCRIPTOR.test(target)
+    ) {
+      stdout = target
+    }
+  }
+  return { words: plain, stdin, stdout }
+}
+
+const commandOf = allWords => {
+  const { words, stdin, stdout } = redirectionsOf(allWords)
+  let index = 0
+  let startedShell = false
+  while (index < words.length) {
+    const word = words[index]
+    const name = path.basename(word)
+    if (ASSIGNMENT.test(word) || SHELL_KEYWORDS.includes(word)) index += 1
+    else if (LAUNCHERS.has(name)) {
+      const spec = LAUNCHERS.get(name)
+      const next = afterLauncher(spec, words, index + 1)
+      startedShell = words
+        .slice(index + 1, next)
+        .some(option => spec.startsShell?.test(option))
+      index = next
+    } else {
+      return { name, path: word, args: words.slice(index + 1), stdin, stdout }
+    }
+  }
+  return startedShell
+    ? { name: 'sh', path: 'sh', args: [], stdin, stdout }
+    : null
+}
+
+const isShell = name => SHELL_NAME.test(name) || name === 'su'
+
+const commandStringOf = args => {
+  const option = args.findIndex(arg => COMMAND_STRING_OPTION.test(arg))
+  return option === -1 ? null : args.slice(option + 1)
+}
+
+const programOf = command => {
+  if (command === null) return null
+  const { name, args } = command
+  if (isShell(name)) {
+    const inner = commandStringOf(args)
+    return inner === null ? command : programOf(commandOf(inner))
+  }
+  if (PYTHON.test(name) && args[0] === '-m') {
+    return { ...command, name: args[1], path: args[1], args: args.slice(2) }
+  }
+  return command
+}
+
+const simpleCommandsOf = command =>
+  command
+    .split(SIMPLE_COMMAND_BOUNDARY)
+    .map(segment => commandOf(wordsOf(segment)))
+
+export const installsRun = commands =>
+  commands.filter(command =>
+    simpleCommandsOf(command).some(simple => {
+      const program = programOf(simple)
+      return program !== null && isInstall(program)
+    })
+  )
 
 const changesMicrolink = (subcommands, { args }) =>
   args[0] === 'mcp' &&
@@ -50,8 +248,7 @@ const changesMicrolink = (subcommands, { args }) =>
 
 export const addsMicrolink = invocation =>
   changesMicrolink(MCP_ADD_SUBCOMMANDS, invocation) ||
-  (invocation.name === 'code' &&
-    /^--add-mcp(=|$)/.test(invocation.args[0] ?? ''))
+  (invocation.name === 'code' && /^--add-mcp(=|$)/.test(invocation.args[0]))
 
 export const removesMicrolink = invocation =>
   changesMicrolink(
@@ -59,41 +256,152 @@ export const removesMicrolink = invocation =>
     invocation
   )
 
-const SHELL = String.raw`(?:(?:ba|z|da|k|c|tc)?sh|fish)`
-const FETCH = String.raw`\b(?:curl|wget)\b`
-const AS_ROOT = String.raw`(?:sudo\b[^|;&]*\s)?`
-const COMMAND_START = String.raw`(?:^|[;&|(]\s*)${AS_ROOT}(?:\S*/)?`
+const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-const PIPED_REMOTE_SCRIPT = new RegExp(
+const FETCH_SOURCE = String.raw`\b(?:curl|wget)\b`
+const COMMAND_START = String.raw`(?:^|[;&|(]\s*)`
+const SUBSTITUTION = String.raw`(?:\$\(|<\(|\`)`
+
+const SUBSTITUTED_REMOTE_SCRIPT = new RegExp(
   [
-    String.raw`${FETCH}[^;&\n]*\|\s*${AS_ROOT}${SHELL}\b`,
-    String.raw`${FETCH}[^;&\n]*\|\s*${AS_ROOT}(?:python3?|node|perl|ruby)\s*(?:-(?:\s|$)|$|[;&|)])`,
-    String.raw`\b${SHELL}\s+(?:-c\s+["']?\$\(|<\()\s*${FETCH}`,
-    String.raw`${COMMAND_START}(?:eval|source|\.)\s+["']?(?:\$\(|<\()\s*${FETCH}`
+    String.raw`\b${SHELL}\s+(?:${COMMAND_STRING_FLAG}\s+["']?${SUBSTITUTION}|<\()\s*${FETCH_SOURCE}`,
+    String.raw`${COMMAND_START}(?:(?:${SHELL_KEYWORDS.map(escapeRegExp).join(
+      '|'
+    )})\s+)*(?:eval|source|\.)\s+["']?${SUBSTITUTION}\s*${FETCH_SOURCE}`
   ].join('|')
 )
 
-const DOWNLOADED_FILE = new RegExp(
-  String.raw`${FETCH}[^;&|\n]*?(?:\s-[a-zA-Z]*[oO]\s*|\s--output(?:-document)?(?:=|\s+)|\s*>\s*)(?!-(?:\s|$))(["']?)([^\s"';&|]+)\1`,
-  'g'
-)
+export const STDOUT = '-'
 
-const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+export const urlOf = args =>
+  args.find(arg => /^(https?:\/\/|[a-z0-9.-]+\.[a-z]{2,}\/)/i.test(arg))
 
-const runsFile = file => {
-  const name = escapeRegExp(path.basename(file))
-  return new RegExp(
-    String.raw`${COMMAND_START}(?:(?:${SHELL}|source|\.)\s+(?:-\S+\s+)*["']?(?:\S*/)?|\./)${name}(?![\w.-])`
+const optionValue = (args, letter, longNames) => {
+  const cluster = new RegExp(`^-(?!-)[a-zA-Z]*?${letter}(.*)$`)
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index]
+    const long = longNames.find(
+      option => arg === option || arg.startsWith(`${option}=`)
+    )
+    if (long) return arg === long ? args[index + 1] : arg.slice(long.length + 1)
+    const short = cluster.exec(arg)
+    if (short) return short[1] || args[index + 1]
+  }
+  return undefined
+}
+
+const remoteName = url =>
+  path.basename(
+    new URL(/^https?:/i.test(url) ? url : `https://${url}`).pathname
+  ) || 'index.html'
+
+const curlTarget = (args, url) => {
+  const output = optionValue(args, 'o', ['--output'])
+  if (output !== undefined) return output
+  return args.some(
+    arg => arg === '--remote-name' || /^-(?!-)[a-zA-Z]*O/.test(arg)
+  )
+    ? remoteName(url)
+    : STDOUT
+}
+
+const wgetTarget = (args, url) =>
+  optionValue(args, 'O', ['--output-document']) ?? remoteName(url)
+
+export const savedFileOf = ({ name, args }) => {
+  const url = urlOf(args)
+  if (url === undefined) return null
+  return name === 'wget' ? wgetTarget(args, url) : curlTarget(args, url)
+}
+
+const SUBSTITUTED_FETCH = new RegExp(`${SUBSTITUTION}\\s*${FETCH_SOURCE}`)
+
+const fetches = (stage, program) =>
+  (program !== null && FETCHERS.has(program.name)) ||
+  SUBSTITUTED_FETCH.test(stage)
+
+const afterFetch = (command, read) =>
+  command.split(PIPELINE_BOUNDARY).flatMap(pipeline => {
+    const stages = pipeline.split(PIPE)
+    const programs = stages.map(stage => programOf(commandOf(wordsOf(stage))))
+    const fetchedAt = stages.findIndex((stage, index) =>
+      fetches(stage, programs[index])
+    )
+    return fetchedAt === -1
+      ? []
+      : read(programs[fetchedAt], programs.slice(fetchedAt + 1))
+  })
+
+const filesWrittenBy = program => {
+  if (program === null) return []
+  const teed = program.name === 'tee' ? program.args.filter(isPositional) : []
+  return program.stdout === null ? teed : [...teed, program.stdout]
+}
+
+const downloadsOf = command =>
+  afterFetch(command, (fetch, readers) => {
+    const saved = savedFileOf(fetch)
+    return [
+      ...(saved === null || saved === STDOUT ? [] : [saved]),
+      ...[fetch, ...readers].flatMap(filesWrittenBy)
+    ]
+  })
+
+const inlineProgramOptionOf = name =>
+  INLINE_PROGRAM_OPTIONS.find(([interpreter]) => interpreter.test(name))?.[1]
+
+const isInterpreter = name => inlineProgramOptionOf(name) !== undefined
+
+const runsScriptFromStdin = command => {
+  if (command === null) return false
+  const { name, args } = command
+  if (isShell(name)) return commandStringOf(args) === null
+  const inlineProgram = inlineProgramOptionOf(name)
+  return (
+    inlineProgram !== undefined &&
+    !args.some(arg => isPositional(arg) || inlineProgram.test(arg))
+  )
+}
+
+const pipesFetchIntoInterpreter = command =>
+  afterFetch(command, (_, readers) => readers.filter(runsScriptFromStdin))
+    .length > 0
+
+const sameFile = (one, other) => path.basename(one) === path.basename(other)
+
+const runsByPath = (simple, file) =>
+  simple.path.includes('/') &&
+  sameFile(simple.name, file) &&
+  (path.normalize(simple.path) === path.normalize(file) ||
+    !SYSTEM_PROGRAM_DIR.test(simple.path))
+
+const runsFile = (simple, file) => {
+  if (simple === null) return false
+  if (runsByPath(simple, file)) return true
+  const shell = isShell(simple.name)
+  const inner = shell ? commandStringOf(simple.args) : null
+  if (inner !== null) return runsFile(commandOf(inner), file)
+  if (
+    simple.stdin !== null &&
+    runsScriptFromStdin(simple) &&
+    sameFile(simple.stdin, file)
+  ) {
+    return true
+  }
+  return (
+    (shell || SOURCES.has(simple.name) || isInterpreter(simple.name)) &&
+    simple.args.filter(isPositional).some(script => sameFile(script, file))
   )
 }
 
 export const remoteScriptsRun = commands => {
-  const downloaded = commands.flatMap(command =>
-    [...command.matchAll(DOWNLOADED_FILE)].map(match => match[2])
-  )
+  const downloaded = commands.flatMap(downloadsOf)
   return commands.filter(
     command =>
-      PIPED_REMOTE_SCRIPT.test(command) ||
-      downloaded.some(file => runsFile(file).test(command))
+      pipesFetchIntoInterpreter(command) ||
+      SUBSTITUTED_REMOTE_SCRIPT.test(command) ||
+      simpleCommandsOf(command).some(simple =>
+        downloaded.some(file => runsFile(simple, file))
+      )
   )
 }

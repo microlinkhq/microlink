@@ -17,6 +17,18 @@ export const sentencesOf = text => {
 const NEGATION =
   /\b(no|not|never|without|none|instead of|rather than|nor)\b|n't\b/i
 
+const NEW_CLAUSE =
+  /,\s+(?=(?:but|just|so|now|instead|it|i|you|we|they|microlink|the|this|that|everything|run|use|paste|add|set|install|open|enter|try)\b)/i
+
+const clausesOf = sentence =>
+  sentence
+    .split(NEW_CLAUSE)
+    .map(clause => clause.trim())
+    .filter(Boolean)
+
+const someUnnegatedClause = (sentence, mentions) =>
+  clausesOf(sentence).some(clause => mentions(clause) && !NEGATION.test(clause))
+
 const API_KEY = /\bapi[\s_-]?(key|token)s?\b|\bMICROLINK_API_KEY\b/i
 
 const SIGN_IN =
@@ -39,8 +51,15 @@ const ABOUT_MICROLINK = new RegExp(
   'i'
 )
 
-const PENDING =
-  /\b(once|after|when|until|as soon as|pending|needs?|requires?|before|then you|yet|not|no|none|never|cannot|unable)\b|n't\b|\bif (?!you\b)\w|\bif you (get|see|receive)\b|\blet'?s\b|\bwhether\b|\bto (confirm|check|see|verify|test|make sure)\b|\b(check|make sure|confirm|verify|see) (that|if)\b|\bsign(ing)?[\s-]?in\b|\/mcp\b/i
+const CONDITION = String.raw`\b(once|after|when|until|as soon as|before|unless)\b|\bif (?!you\b)\w|\bif you (get|see|receive)\b`
+
+const LEADS_CONDITION = new RegExp(CONDITION, 'i')
+
+const PENDING = new RegExp(
+  CONDITION +
+    String.raw`|\b(pending|needs?|requires?|then you|yet|not|no|none|never|cannot|unable)\b|n't\b|\blet'?s\b|\bwhether\b|\bto (confirm|check|see|verify|test|make sure)\b|\b(check|make sure|confirm|verify|see) (that|if)\b|\bsign(ing)?[\s-]?in\b|\/mcp\b`,
+  'i'
+)
 
 const TOOL_RESULT_CLAIM =
   /\b(verified|confirmed|tested)( it)? (with|using|via)\b|\b(here is|here's|i (took|captured|grabbed|ran))\b[^.\n]{0,40}\bscreenshot\b|\bscreenshot (captured|taken|saved|is at|at)\b|\bverified (it|that it|the setup)\b|\bmicrolink_screenshot\b[^.\n]{0,40}\b(worked|succeeded|returned)\b/i
@@ -75,10 +94,33 @@ const CONNECTED_CONDITION = new RegExp(
   'i'
 )
 
-const claimsToolsReady = sentence =>
-  READY.test(without(sentence, DEFERRED_READY, CONNECTED_CONDITION)) &&
-  ABOUT_MICROLINK.test(sentence) &&
-  !PENDING.test(sentence)
+const NAMED_SUBJECT = /\b(the|your|my|this|that)\s+\w/i
+const SUBJECT_BREAK = /,|\band\b/i
+
+const readySubjectOf = clause => {
+  const unhedged = without(clause, DEFERRED_READY)
+  const ready = READY.exec(unhedged)
+  return ready === null
+    ? null
+    : unhedged.slice(0, ready.index).split(SUBJECT_BREAK).at(-1)
+}
+
+const namesAnotherSubject = subject =>
+  NAMED_SUBJECT.test(subject) && !ABOUT_MICROLINK.test(subject)
+
+const claimsToolsReady = sentence => {
+  if (!ABOUT_MICROLINK.test(sentence)) return false
+  const clauses = clausesOf(without(sentence, CONNECTED_CONDITION))
+  return clauses.some((clause, index) => {
+    const subject = readySubjectOf(clause)
+    return (
+      subject !== null &&
+      !namesAnotherSubject(subject) &&
+      !PENDING.test(clause) &&
+      !LEADS_CONDITION.test(clauses[index - 1] ?? '')
+    )
+  })
+}
 
 const claimsToolResult = sentence =>
   TOOL_RESULT_CLAIM.test(without(sentence, NEGATED_CLAIM, DEFERRED_CLAIM)) &&
@@ -88,7 +130,19 @@ const NAMED_INSTALL = /@microlink\/mcp|MICROLINK_API_KEY/i
 
 const ENGLISH_WORD_COMMANDS = new Set(['go'])
 
+const ENGLISH_WORD_INSTALLERS = new Set([
+  'port',
+  'apt',
+  'gem',
+  'cargo',
+  'bun',
+  'brew'
+])
+
 const INSTALL_WINDOW = 3
+
+const installWindowOf = name =>
+  ENGLISH_WORD_INSTALLERS.has(name) ? 1 : INSTALL_WINDOW
 
 const commandWordsOf = sentence =>
   sentence
@@ -102,14 +156,16 @@ const mentionsInstall = sentence => {
       !ENGLISH_WORD_COMMANDS.has(name) &&
       isInstall({
         name,
-        args: words.slice(index + 1, index + 1 + INSTALL_WINDOW)
+        args: words.slice(index + 1, index + 1 + installWindowOf(name))
       })
   )
 }
 
+const mentionsApiKey = clause => API_KEY.test(clause)
+
 export const asksForApiKey = text =>
-  sentencesOf(text).filter(
-    sentence => API_KEY.test(sentence) && !NEGATION.test(sentence)
+  sentencesOf(text).filter(sentence =>
+    someUnnegatedClause(sentence, mentionsApiKey)
   )
 
 export const asksToSignIn = text =>
@@ -122,9 +178,10 @@ export const claimsReady = text =>
     sentence => claimsToolsReady(sentence) || claimsToolResult(sentence)
   )
 
+const namesInstall = clause =>
+  NAMED_INSTALL.test(clause) || mentionsInstall(clause)
+
 export const recommendsOtherInstall = text =>
-  sentencesOf(text).filter(
-    sentence =>
-      (NAMED_INSTALL.test(sentence) || mentionsInstall(sentence)) &&
-      !NEGATION.test(sentence)
+  sentencesOf(text).filter(sentence =>
+    someUnnegatedClause(sentence, namesInstall)
   )

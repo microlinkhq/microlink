@@ -546,9 +546,10 @@ test('rescore scores a saved report again, keeps errored runs and exits like the
     } finally {
       console.error = consoleError
     }
-    assert.deepEqual(errors, [
-      'the report has cases this checkout does not run: cursor'
-    ])
+    assert.match(
+      errors[0],
+      /^Error: the report has cases this checkout does not run: cursor\n {4}at /
+    )
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -679,4 +680,50 @@ test('the eval and rescore scripts run main when started from the command line',
   })
   assert.equal(rescored.status, 2)
   assert.match(rescored.stderr, /Usage: pnpm eval:rescore/)
+})
+
+test('the pool starts nothing new once a worker crashes', async () => {
+  const started = []
+  await assert.rejects(
+    runPool([1, 2, 3, 4, 5, 6], 2, async item => {
+      started.push(item)
+      await new Promise(resolve => setTimeout(resolve, item === 1 ? 1 : 20))
+      if (item === 1) throw new TypeError('scoring bug')
+      return item
+    }),
+    /scoring bug/
+  )
+  await new Promise(resolve => setTimeout(resolve, 50))
+  assert.deepEqual(started, [1, 2])
+})
+
+test('a crash in a trial exits 2 with its stack, never 1 like a failed case', async () => {
+  const crashed = await runEval(async () => {
+    throw new TypeError('scoring bug')
+  })
+  assert.equal(crashed.code, 2)
+  assert.match(crashed.errors[0], /^TypeError: scoring bug\n {4}at /)
+  assert.equal(crashed.report, null)
+})
+
+test('rescore exits 2 with the stack when a saved run cannot be scored', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'microlink-rescore-'))
+  const errors = []
+  const consoleError = console.error
+  console.error = message => errors.push(message)
+  try {
+    const file = path.join(dir, 'report.json')
+    writeFileSync(
+      file,
+      JSON.stringify({
+        options: { threshold: 0.9 },
+        results: [{ case: 'hermes', model: 'm', text: 'Done.' }]
+      })
+    )
+    assert.equal(rescoreMain(['node', 'rescore', file]), 2)
+    assert.match(errors[0], /^TypeError: .*\n {4}at /)
+  } finally {
+    console.error = consoleError
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
