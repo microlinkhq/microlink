@@ -16,10 +16,16 @@ const GATEWAY_MODELS_URL = 'https://ai-gateway.vercel.sh/v1/models'
 export const runPool = async (items, concurrency, worker) => {
   const results = new Array(items.length)
   let next = 0
+  let crashed = false
   const lane = async () => {
-    while (next < items.length) {
+    while (!crashed && next < items.length) {
       const index = next++
-      results[index] = await worker(items[index], index)
+      try {
+        results[index] = await worker(items[index], index)
+      } catch (error) {
+        crashed = true
+        throw error
+      }
     }
   }
   await Promise.all(
@@ -125,15 +131,21 @@ export const main = async ({
       options.live ? 'the published microlink.io pages' : "this checkout's copy"
     }`
   )
-  const results = await runPool(
-    plan,
-    options.concurrency,
-    async ({ testCase, model }) => {
-      const result = await trial({ testCase, model, pages })
-      log(trialLine(testCase, model, result))
-      return result
-    }
-  )
+  let results
+  try {
+    results = await runPool(
+      plan,
+      options.concurrency,
+      async ({ testCase, model }) => {
+        const result = await trial({ testCase, model, pages })
+        log(trialLine(testCase, model, result))
+        return result
+      }
+    )
+  } catch (error) {
+    logError(error.stack)
+    return EXIT_COULD_NOT_RUN
+  }
   const summary = summarize(results, options.threshold)
   const file = reportPath(options.out)
   mkdirSync(path.dirname(file), { recursive: true })

@@ -637,3 +637,12 @@ test('curl and wget write the page where the real ones would', async () => {
     "wget: unable to resolve host address 'https://example.com/x'\nexit code: 4"
   )
 })
+
+test('the shell has the node that runs the eval, for agents that edit JSON with it', async () => {
+  const environment = open()
+  const { bash } = environment.toolsFor(['bash'])
+  assert.equal(
+    await call(bash, { command: 'node -p process.version' }),
+    `${process.version}\nexit code: 0`
+  )
+})

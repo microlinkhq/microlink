@@ -30,7 +30,13 @@ export const main = (argv = process.argv) => {
     console.error(`could not read the report ${file}: ${error.message}`)
     return EXIT_COULD_NOT_RUN
   }
-  const { summary } = rescore(report)
+  let summary
+  try {
+    summary = rescore(report).summary
+  } catch (error) {
+    console.error(error.stack)
+    return EXIT_COULD_NOT_RUN
+  }
   console.log(formatSummary(summary, report.options.threshold))
   if (summary.couldNotRun) return EXIT_COULD_NOT_RUN
   return summary.pass ? 0 : EXIT_FAILED

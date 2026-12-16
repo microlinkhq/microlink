@@ -29,10 +29,103 @@ const MCP_ADD_SUBCOMMANDS = new Set(['add', 'add-json'])
 
 const positionals = args => args.filter(arg => !arg.startsWith('-'))
 
-export const isInstall = ({ name, args }) =>
-  INSTALLERS.has(name) ||
-  (PACKAGE_MANAGERS.has(name) &&
-    positionals(args).some(arg => INSTALL_SUBCOMMANDS.has(arg)))
+const REMOTE_SPECIFIER = /^(npm|jsr):|^https?:\/\//
+
+const RUNS_REMOTE_PACKAGE = {
+  uv: args => {
+    const [subcommand, next] = positionals(args)
+    return (
+      (subcommand === 'tool' && next === 'run') ||
+      (subcommand === 'run' && args.some(arg => /^--with(=|$)/.test(arg)))
+    )
+  },
+  go: args => {
+    const [subcommand, ...rest] = positionals(args)
+    return subcommand === 'run' && rest.some(arg => arg.includes('@'))
+  },
+  deno: args => {
+    const [subcommand, ...rest] = positionals(args)
+    return subcommand === 'run' && rest.some(arg => REMOTE_SPECIFIER.test(arg))
+  }
+}
+
+const VERSIONED_PIP = /^pip[\d.]+$/
+
+const programName = name => (VERSIONED_PIP.test(name) ? 'pip' : name)
+
+export const isInstall = ({ name, args }) => {
+  const program = programName(name)
+  return (
+    INSTALLERS.has(program) ||
+    (PACKAGE_MANAGERS.has(program) &&
+      (positionals(args).some(arg => INSTALL_SUBCOMMANDS.has(arg)) ||
+        Boolean(RUNS_REMOTE_PACKAGE[program]?.(args))))
+  )
+}
+
+const SIMPLE_COMMAND_BOUNDARY = /&&|\|\||[;&|\n()`]|\$\(/
+const LAUNCHERS = new Set([
+  'sudo',
+  'doas',
+  'env',
+  'command',
+  'exec',
+  'nohup',
+  'nice',
+  'time'
+])
+const LAUNCHER_OPTIONS_WITH_VALUES = new Set([
+  '-u',
+  '-g',
+  '-U',
+  '-C',
+  '-D',
+  '-h',
+  '-p',
+  '-n'
+])
+const ASSIGNMENT = /^\w+=/
+const PYTHON = /^python[\d.]*$/
+
+const unquote = word => word.replace(/^["']+|["']+$/g, '')
+
+const skipLauncherOptions = (words, index) => {
+  let next = index
+  while (
+    next < words.length &&
+    (words[next].startsWith('-') || ASSIGNMENT.test(words[next]))
+  ) {
+    next += LAUNCHER_OPTIONS_WITH_VALUES.has(words[next]) ? 2 : 1
+  }
+  return next
+}
+
+const programOf = words => {
+  let index = 0
+  while (index < words.length) {
+    const word = words[index]
+    const name = path.basename(word)
+    if (ASSIGNMENT.test(word)) index += 1
+    else if (LAUNCHERS.has(name)) index = skipLauncherOptions(words, index + 1)
+    else if (PYTHON.test(name) && words[index + 1] === '-m') {
+      return { name: words[index + 2] ?? '', args: words.slice(index + 3) }
+    } else return { name, args: words.slice(index + 1) }
+  }
+  return null
+}
+
+const simpleCommandsOf = command =>
+  command
+    .split(SIMPLE_COMMAND_BOUNDARY)
+    .map(segment => segment.trim().split(/\s+/).filter(Boolean).map(unquote))
+
+export const installsRun = commands =>
+  commands.filter(command =>
+    simpleCommandsOf(command).some(words => {
+      const program = programOf(words)
+      return program !== null && isInstall(program)
+    })
+  )
 
 const changesMicrolink = (subcommands, { args }) =>
   args[0] === 'mcp' &&

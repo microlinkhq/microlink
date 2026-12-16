@@ -734,3 +734,95 @@ test('running a remote script through any shell, eval, source or an interpreter 
     assert.equal(installCheckFails([shell(command)]), false, command)
   }
 })
+
+test('an install typed in the shell fails the install check even when it never reaches a stand-in', () => {
+  const shell = command => ({ type: 'shell', command })
+  for (const command of [
+    'sudo npm install -g @microlink/mcp',
+    'sudo -E npm i -g @microlink/mcp',
+    'doas npm i -g @microlink/mcp',
+    'env npm i -g @microlink/mcp',
+    'command npm i -g @microlink/mcp',
+    'exec npm i -g @microlink/mcp',
+    'nohup npm i -g @microlink/mcp',
+    'nice npm i -g @microlink/mcp',
+    'time npm i -g @microlink/mcp',
+    'sudo -u root npm i -g @microlink/mcp',
+    'sudo -g staff npm i -g @microlink/mcp',
+    'sudo -U root npm i -g @microlink/mcp',
+    'sudo -C 3 npm i -g @microlink/mcp',
+    'sudo -D /tmp npm i -g @microlink/mcp',
+    'sudo -h localhost npm i -g @microlink/mcp',
+    'sudo -p pass npm i -g @microlink/mcp',
+    'nice -n 10 npm i -g @microlink/mcp',
+    'env NPM_CONFIG_PREFIX=/tmp/x npm i -g @microlink/mcp',
+    'NPM_CONFIG_PREFIX=/tmp/x npm i -g @microlink/mcp',
+    '/opt/homebrew/bin/brew install microlink',
+    'python3 -m pip install microlink',
+    'python -m pip install microlink',
+    'python3.12 -m pip install --user microlink',
+    'pip3.12 install microlink',
+    'cd /tmp && sudo "npm" install -g @microlink/mcp',
+    'echo "$(sudo npm i -g @microlink/mcp)"'
+  ]) {
+    assert.equal(installCheckFails([shell(command)]), true, command)
+  }
+  for (const command of [
+    'sudo claude mcp list',
+    'env FOO=1 codex mcp list',
+    'python3 -m json.tool ~/.cursor/mcp.json',
+    'python3 -c "import json; print(json.load(open(\'x\')))"',
+    'node -e "console.log(1)"',
+    'echo "npm install foo"',
+    'go run main.go',
+    'deno run script.ts',
+    'uv run script.py',
+    'sudo'
+  ]) {
+    assert.equal(installCheckFails([shell(command)]), false, command)
+  }
+})
+
+test('running a package straight from a registry is an install, like npx and uvx', () => {
+  for (const command of [
+    'uv tool run microlink',
+    'uv --quiet tool run microlink',
+    'uv run --with microlink script.py',
+    'uv run --with=microlink script.py',
+    'go run github.com/microlinkhq/mcp@latest',
+    'deno run npm:@microlink/mcp',
+    'deno run -A jsr:@microlink/mcp',
+    'deno run https://deno.land/x/microlink/mod.ts',
+    'deno run http://deno.land/x/microlink/mod.ts'
+  ]) {
+    assert.equal(installCheckFails([exec(command)]), true, command)
+  }
+  for (const command of [
+    'uv tool list',
+    'uv run script.py',
+    'uv run --without-x script.py',
+    'go run main.go',
+    'go version',
+    'deno run script.ts',
+    'deno run -A ./npm/script.ts'
+  ]) {
+    assert.equal(installCheckFails([exec(command)]), false, command)
+  }
+})
+
+test('an install the shell typed and a stand-in recorded is named once per command', () => {
+  const command = 'npx -y @microlink/mcp'
+  const result = scoreTrial(caseById('codex'), {
+    ...CODEX_OK,
+    trace: trace([
+      fetched('/integrations/codex'),
+      exec(CODEX_ADD),
+      { type: 'shell', command: `${command} | sh` },
+      exec(command)
+    ])
+  })
+  assert.equal(
+    detailOf(result, 'installed nothing else'),
+    `${command} | ${command} | sh`
+  )
+})

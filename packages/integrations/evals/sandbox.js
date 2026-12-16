@@ -120,6 +120,7 @@ export const createSandbox = ({
     )
     chmodSync(file, 0o755)
   }
+  symlinkSync(realpathSync(process.execPath), path.join(bin, 'node'))
   for (const name of HOST_TOOLS) {
     const tool = findOnPath(name)
     if (tool) {
