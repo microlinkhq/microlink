@@ -27,7 +27,9 @@ export const SETUP_CLIS = ['claude', 'codex', 'gemini', 'code', 'cursor']
 const INSTALL_SUBCOMMANDS = new Set(['install', 'i', 'add', 'dlx', 'x', 'exec'])
 const MCP_ADD_SUBCOMMANDS = new Set(['add', 'add-json'])
 
-const positionals = args => args.filter(arg => !arg.startsWith('-'))
+const isPositional = arg => !arg.startsWith('-')
+
+const positionals = args => args.filter(isPositional)
 
 const REMOTE_SPECIFIER = /^(npm|jsr):|^https?:\/\//
 
@@ -120,8 +122,6 @@ const LAUNCHERS = new Map([
 const unquote = word => word.replace(/^["'(]+|["')]+$/g, '')
 
 const wordsOf = text => text.trim().split(/\s+/).map(unquote).filter(Boolean)
-
-const isPositional = arg => !arg.startsWith('-')
 
 const afterLauncher = ({ valueOptions, leadingPositionals }, words, index) => {
   let next = index
