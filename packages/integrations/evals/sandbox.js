@@ -89,6 +89,16 @@ const isolated = (root, command) =>
     ? [SANDBOX_EXEC, ['-p', profile(root), '/bin/bash', '-c', command]]
     : ['/bin/bash', ['-c', command]]
 
+export const boundedOutput = (limit = OUTPUT_LIMIT) => {
+  let text = ''
+  return {
+    keep: chunk => {
+      if (text.length <= limit) text += chunk
+    },
+    text: () => text
+  }
+}
+
 const cap = text =>
   text.length > OUTPUT_LIMIT
     ? `${text.slice(0, OUTPUT_LIMIT)}\n… output truncated`
@@ -182,27 +192,32 @@ export const createSandbox = ({
         detached: true,
         stdio: ['ignore', 'pipe', 'pipe']
       })
-      runningGroups.add(child.pid)
-      let output = ''
-      child.stdout.on('data', chunk => {
-        output += chunk
-      })
-      child.stderr.on('data', chunk => {
-        output += chunk
-      })
+      if (child.pid !== undefined) runningGroups.add(child.pid)
+      const output = boundedOutput()
+      child.stdout.on('data', output.keep)
+      child.stderr.on('data', output.keep)
       let timedOut = false
       const timer = setTimeout(() => {
         timedOut = true
         killGroup(child.pid)
       }, commandTimeoutMs)
-      child.on('exit', () => killGroup(child.pid))
-      child.on('close', code => {
+      let settled = false
+      const settle = result => {
+        if (settled) return
+        settled = true
         runningGroups.delete(child.pid)
         clearTimeout(timer)
+        resolve(result)
+      }
+      child.on('error', error =>
+        settle({ code: 1, output: `cannot run the command: ${error.message}` })
+      )
+      child.on('exit', () => killGroup(child.pid))
+      child.on('close', code => {
         const notice = timedOut
           ? `\ncommand timed out after ${commandTimeoutMs / 1000}s`
           : ''
-        resolve({ code, output: cap(`${output}${notice}`) })
+        settle({ code, output: cap(`${output.text()}${notice}`) })
       })
     })
 

@@ -14,6 +14,7 @@ import { INSTALLERS, PACKAGE_MANAGERS } from '../evals/commands.js'
 import { invocationOf } from '../evals/argv.js'
 import {
   STUBBED_COMMANDS,
+  boundedOutput,
   createSandbox,
   findOnPath
 } from '../evals/sandbox.js'
@@ -368,12 +369,22 @@ test('claude mcp add-json answers like the real CLI and shows up in mcp list', a
 })
 
 const SANDBOX_MODULE = new URL('../evals/sandbox.js', import.meta.url).href
+const NO_PROCESS_MATCHED = 1
 const isRunning = pattern => {
   try {
     execFileSync('pgrep', ['-f', pattern])
     return true
-  } catch {
-    return false
+  } catch (error) {
+    if (error.status === NO_PROCESS_MATCHED) return false
+    throw error
+  }
+}
+
+const until = async (condition, timeoutMs = 5000) => {
+  const deadline = Date.now() + timeoutMs
+  while (!condition()) {
+    if (Date.now() > deadline) throw new Error('timed out waiting')
+    await new Promise(resolve => setTimeout(resolve, 50))
   }
 }
 
@@ -384,13 +395,16 @@ test('stopping the eval also stops the command it is running', async () => {
   )}
 const sandbox = createSandbox({ pages: {} })
 sandbox.run(${JSON.stringify(`${marker}; echo late`)})
-setTimeout(() => process.kill(process.pid, 'SIGTERM'), 500)`
+setInterval(() => {}, 1000)`
   const child = spawn(process.execPath, ['--input-type=module', '-e', script], {
     stdio: 'ignore'
   })
-  const signal = await new Promise(resolve =>
+  const exited = new Promise(resolve =>
     child.on('exit', (code, signal) => resolve(signal))
   )
+  await until(() => isRunning(marker))
+  child.kill('SIGTERM')
+  const signal = await exited
   assert.equal(signal, 'SIGTERM')
   await new Promise(resolve => setTimeout(resolve, 200))
   assert.equal(isRunning(marker), false)
@@ -652,4 +666,20 @@ test('the shell has the node that runs the eval, for agents that edit JSON with 
     await call(bash, { command: 'node -p process.version' }),
     `${process.version}\nexit code: 0`
   )
+})
+
+test('a command run after the shell deleted its own folder fails instead of crashing the eval', async () => {
+  const environment = open()
+  const { bash } = environment.toolsFor(['bash'])
+  await call(bash, { command: 'rm -rf "$HOME/project"' })
+  assert.match(
+    await call(bash, { command: 'echo hi' }),
+    /^cannot run the command: .*ENOENT.*\nexit code: 1$/
+  )
+})
+
+test('output past the limit is dropped as it arrives, not held until the command ends', () => {
+  const output = boundedOutput(10)
+  for (let index = 0; index < 1000; index++) output.keep('x'.repeat(8))
+  assert.equal(output.text().length, 16)
 })

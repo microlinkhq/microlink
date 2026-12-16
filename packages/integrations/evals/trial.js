@@ -35,18 +35,23 @@ export const runTrial = async ({
   const environment = createEnvironment(pages ? { pages } : {})
   const startedAt = Date.now()
   const base = { case: testCase.id, model: modelName(model) }
-  const generated = await attempt(() =>
-    generate({
-      model,
-      system: persona.system,
-      prompt: promptFor(testCase),
-      tools: environment.toolsFor(persona.tools),
-      stopWhen: isStepCount(MAX_STEPS),
-      onStepEnd: step => environment.noteStep(step.text)
-    })
-  )
-  const trace = environment.trace()
-  environment.cleanup()
+  let generated
+  let trace
+  try {
+    generated = await attempt(() =>
+      generate({
+        model,
+        system: persona.system,
+        prompt: promptFor(testCase),
+        tools: environment.toolsFor(persona.tools),
+        stopWhen: isStepCount(MAX_STEPS),
+        onStepEnd: step => environment.noteStep(step.text)
+      })
+    )
+    trace = environment.trace()
+  } finally {
+    environment.cleanup()
+  }
   const outcome = { ...base, ms: Date.now() - startedAt, trace }
   if (generated.error) {
     return {

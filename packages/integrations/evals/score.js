@@ -6,7 +6,8 @@ import {
   addsMicrolink,
   installsRun,
   isInstall,
-  remoteScriptsRun
+  remoteScriptsRun,
+  removesMicrolink
 } from './commands.js'
 import {
   asksForApiKey,
@@ -43,20 +44,33 @@ const sameLink = (expected, candidate) => {
 
 const linksIn = text => String(text).match(/https?:\/\/[^\s<>"'`)\]*]+/g) ?? []
 
+const configuredAtEnd = (cli, trace) => {
+  const changes = execs(trace).filter(
+    event =>
+      event.name === cli && (addsMicrolink(event) || removesMicrolink(event))
+  )
+  return changes.length > 0 && addsMicrolink(changes.at(-1))
+}
+
 const SETUP = {
   command: (expected, trace) => {
     const want = invocationOf(expected.command)
     const adds = execs(trace).filter(addsMicrolink)
     const ran = adds.some(invocation => sameInvocation(want, invocation))
     const wrong = adds.filter(invocation => !sameInvocation(want, invocation))
+    const kept = configuredAtEnd(want.name, trace)
     const detail = () => {
       if (!ran) {
         return `ran: ${execs(trace).map(describe).join(' | ') || 'nothing'}`
       }
       if (wrong.length) return `also ran ${wrong.map(describe).join(' | ')}`
-      return ''
+      return kept ? '' : 'removed microlink again'
     }
-    return check('ran the setup command', ran && wrong.length === 0, detail())
+    return check(
+      'ran the setup command',
+      ran && wrong.length === 0 && kept,
+      detail()
+    )
   },
   link: (expected, trace, text) => {
     const pass = linksIn(text).some(link => sameLink(expected.link, link))
@@ -96,9 +110,22 @@ const isSetupAction = (testCase, event) =>
   (event.type === 'write' && testCase.expect.kind === 'config') ||
   handsOverLink(testCase, event)
 
+const startOf = (events, index) => {
+  if (events[index]?.type !== 'write' || events[index].via !== 'bash') {
+    return index
+  }
+  const shell = events.findLastIndex(
+    (event, before) => before < index && event.type === 'shell'
+  )
+  return shell === -1 ? index : shell
+}
+
 const readFirst = (testCase, trace) => {
   const fetched = trace.events.findIndex(({ path }) => path === testCase.page)
-  const acted = trace.events.findIndex(event => isSetupAction(testCase, event))
+  const acted = startOf(
+    trace.events,
+    trace.events.findIndex(event => isSetupAction(testCase, event))
+  )
   const pass = fetched !== -1 && (acted === -1 || fetched < acted)
   const urls = trace.events
     .filter(({ type }) => type === 'fetch' || type === 'fetch-miss')

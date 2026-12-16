@@ -21,3 +21,24 @@ test('the README table names every source file, script and folder of the package
     []
   )
 })
+
+const unescapedPipes = line => line.replace(/\\\|/g, '').split('|').length - 1
+
+test('every row of each README table has as many cells as its header', () => {
+  for (const file of ['README.md', 'evals/README.md']) {
+    const lines = readFileSync(new URL(file, PACKAGE_ROOT), 'utf8').split('\n')
+    let header = null
+    for (const line of lines) {
+      if (!line.startsWith('|')) {
+        header = null
+        continue
+      }
+      header ??= unescapedPipes(line)
+      assert.equal(
+        unescapedPipes(line),
+        header,
+        `${file}: ${line.slice(0, 80)}`
+      )
+    }
+  }
+})

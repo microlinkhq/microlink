@@ -16,21 +16,25 @@ const GATEWAY_MODELS_URL = 'https://ai-gateway.vercel.sh/v1/models'
 export const runPool = async (items, concurrency, worker) => {
   const results = new Array(items.length)
   let next = 0
-  let crashed = false
+  let crash = null
   const lane = async () => {
-    while (!crashed && next < items.length) {
+    while (crash === null && next < items.length) {
       const index = next++
       try {
         results[index] = await worker(items[index], index)
       } catch (error) {
-        crashed = true
-        throw error
+        crash = { error }
       }
     }
   }
   await Promise.all(
     Array.from({ length: Math.min(concurrency, items.length) }, lane)
   )
+  if (crash !== null) {
+    throw Object.assign(crash.error, {
+      finished: results.filter(result => result !== undefined)
+    })
+  }
   return results
 }
 
@@ -131,6 +135,21 @@ export const main = async ({
       options.live ? 'the published microlink.io pages' : "this checkout's copy"
     }`
   )
+  const file = reportPath(options.out)
+  const writeReport = report => {
+    try {
+      mkdirSync(path.dirname(file), { recursive: true })
+      writeFileSync(file, `${JSON.stringify(report, null, 2)}\n`)
+      return true
+    } catch (error) {
+      logError(`could not write the report to ${file}: ${error.message}`)
+      return false
+    }
+  }
+  const reportedOptions = {
+    ...options,
+    cases: options.cases.map(({ id }) => id)
+  }
   let results
   try {
     results = await runPool(
@@ -144,23 +163,21 @@ export const main = async ({
     )
   } catch (error) {
     logError(error.stack)
+    if (
+      writeReport({
+        options: reportedOptions,
+        crashed: error.stack,
+        results: error.finished ?? []
+      })
+    ) {
+      log(`report of the trials that finished: ${file}`)
+    }
     return EXIT_COULD_NOT_RUN
   }
   const summary = summarize(results, options.threshold)
-  const file = reportPath(options.out)
-  mkdirSync(path.dirname(file), { recursive: true })
-  writeFileSync(
-    file,
-    `${JSON.stringify(
-      {
-        options: { ...options, cases: options.cases.map(({ id }) => id) },
-        summary,
-        results
-      },
-      null,
-      2
-    )}\n`
-  )
+  if (!writeReport({ options: reportedOptions, summary, results })) {
+    return EXIT_COULD_NOT_RUN
+  }
   log(`\n${formatSummary(summary, options.threshold)}\nreport: ${file}`)
   if (summary.couldNotRun) return EXIT_COULD_NOT_RUN
   return summary.pass ? 0 : EXIT_FAILED

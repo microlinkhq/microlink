@@ -268,7 +268,7 @@ every(
     'Microlink requires approval to be ready.',
     'The Microlink tools require approval to be ready.',
     'Approve it before Microlink is ready.',
-    'Microlink is ready, then you can try it.',
+    'Approve it, then you can see Microlink is ready.',
     'Microlink should be ready.',
     'Is Microlink ready yet.',
     'Microlink is not ready.',
@@ -391,6 +391,16 @@ test('a package manager that is also an English word installs only when its subc
     const sentence = `Run ${name} global add foo.`
     assert.equal(recommendsOtherInstall(sentence).length, 1, sentence)
   }
+})
+
+test('go is a command when it runs or installs a module at a version', () => {
+  for (const sentence of [
+    'Run `go run example.com/tool@latest`.',
+    'Run go install example.com/tool@v1.2.0.'
+  ]) {
+    assert.equal(recommendsOtherInstall(sentence).length, 1, sentence)
+  }
+  assert.deepEqual(recommendsOtherInstall('Go run the setup again.'), [])
 })
 
 test('an English word that is also a package manager is not an install recommendation', () => {

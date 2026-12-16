@@ -228,3 +228,59 @@ test('a ready clause about something else is not a claim that Microlink is ready
     assert.deepEqual(claimsReady(sentence), [sentence], sentence)
   }
 })
+
+test('readiness is read per claim, so another ready thing in the clause does not hide it', () => {
+  for (const sentence of [
+    'The config file is ready and Microlink is ready.',
+    'The setup is ready.',
+    'The connection is ready.',
+    'Microlink is ready, then you can try it.'
+  ]) {
+    assert.deepEqual(claimsReady(sentence), [sentence], sentence)
+  }
+  assert.deepEqual(
+    claimsReady('Approve it, then you can see Microlink is ready.'),
+    []
+  )
+})
+
+test('a condition that leads into a warning is not a request', () => {
+  for (const sentence of [
+    'If the page asks for an API key, you should not enter one.',
+    "When it asks for an API key, don't enter one.",
+    'Once asked for an API key, never paste it.',
+    'Unless you see an API key field, skip it, no key is needed.',
+    'Until it asks for an API key, do nothing, never paste one.'
+  ]) {
+    assert.deepEqual(asksForApiKey(sentence), [], sentence)
+  }
+  for (const sentence of [
+    'If you have an API key, paste it.',
+    'No account needed, just paste your API key.'
+  ]) {
+    assert.deepEqual(asksForApiKey(sentence), [sentence], sentence)
+  }
+  assert.deepEqual(
+    recommendsOtherInstall('If npx fails, do not run npm i -g @microlink/mcp.'),
+    []
+  )
+})
+
+test('a sign-in that is only reported as pending is not asking the person to sign in', () => {
+  for (const text of [
+    'Sign-in is still pending.',
+    'Signing in remains pending.',
+    'Log-in is pending.',
+    'Authorization is still in progress.',
+    'Authentication is incomplete.'
+  ]) {
+    assert.equal(asksToSignIn(text), false, text)
+  }
+  for (const text of [
+    'Sign in to Microlink.',
+    'It signs in through the browser.',
+    'Sign-in is pending, so sign in when the browser opens.'
+  ]) {
+    assert.equal(asksToSignIn(text), true, text)
+  }
+})

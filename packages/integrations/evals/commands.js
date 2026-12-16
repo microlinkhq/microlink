@@ -1,6 +1,7 @@
 import path from 'node:path'
 
 import { MCP_SERVER_NAME } from '../src/setup.js'
+import { parseJson } from './argv.js'
 
 export const INSTALLERS = new Set(['npx', 'pnpx', 'bunx', 'uvx', 'pipx'])
 
@@ -31,6 +32,14 @@ const isPositional = arg => !arg.startsWith('-')
 
 const positionals = args => args.filter(isPositional)
 
+const SCRIPT_RUNNERS = new Set(['run', 'run-script'])
+
+const subcommandsOf = args => {
+  const end = args.indexOf('--')
+  const named = positionals(end === -1 ? args : args.slice(0, end))
+  return SCRIPT_RUNNERS.has(named[0]) ? [] : named
+}
+
 const REMOTE_SPECIFIER = /^(npm|jsr):|^https?:\/\//
 
 const RUNS_REMOTE_PACKAGE = {
@@ -60,7 +69,7 @@ export const isInstall = ({ name, args }) => {
   return (
     INSTALLERS.has(program) ||
     (PACKAGE_MANAGERS.has(program) &&
-      (positionals(args).some(arg => INSTALL_SUBCOMMANDS.has(arg)) ||
+      (subcommandsOf(args).some(arg => INSTALL_SUBCOMMANDS.has(arg)) ||
         Boolean(RUNS_REMOTE_PACKAGE[program]?.(args))))
   )
 }
@@ -80,12 +89,26 @@ const ASSIGNMENT = /^\w+=/
 const SHELL = String.raw`(?:(?:ba|z|da|k|c|tc)?sh|fish)`
 const SHELL_NAME = new RegExp(`^${SHELL}$`)
 const PYTHON = /^python[\d.]*$/
-const INLINE_PROGRAM_OPTIONS = [
-  [PYTHON, /^-[a-zA-Z]*c/],
-  [/^node$/, /^--(?:eval|print)=/],
-  [/^perl$/, /^-[a-zA-Z]*[eE]/],
-  [/^ruby$/, /^-[a-zA-Z]*e/]
+const interpreter = (name, inlineProgram, valueOptions) => ({
+  name,
+  inlineProgram,
+  valueOptions: new Set(valueOptions)
+})
+const INTERPRETERS = [
+  interpreter(PYTHON, /^-[a-zA-Z]*c/, ['-W', '-X']),
+  interpreter(/^node$/, /^--(?:eval|print)=/, ['-r', '--require', '--import']),
+  interpreter(/^perl$/, /^-[a-zA-Z]*[eE]/, ['-I']),
+  interpreter(/^ruby$/, /^-[a-zA-Z]*e/, ['-I', '-r'])
 ]
+const SHELL_VALUE_OPTIONS = new Set([
+  '-o',
+  '-O',
+  '+o',
+  '+O',
+  '--rcfile',
+  '--init-file'
+])
+const SHELL_READS_STDIN = /^-[a-zA-Z]*s/
 const COMMAND_STRING_FLAG = String.raw`-[a-zA-Z]*c[a-zA-Z]*`
 const COMMAND_STRING_OPTION = new RegExp(`^${COMMAND_STRING_FLAG}$`)
 const SYSTEM_PROGRAM_DIR = /^\/(?:s?bin|usr|opt\/homebrew)\//
@@ -164,10 +187,12 @@ const redirectionsOf = words => {
     const [, stream = '', operator, attached] = redirection
     const target = attached || words[++index] || null
     if (STDIN_REDIRECTIONS.has(operator)) stdin = target
+    const duplicatesDescriptor =
+      operator === '>&' && FILE_DESCRIPTOR.test(target)
     if (
       STDOUT_REDIRECTIONS.has(operator) &&
       ['', '1', '&'].includes(stream) &&
-      !FILE_DESCRIPTOR.test(target)
+      !duplicatesDescriptor
     ) {
       stdout = target
     }
@@ -206,13 +231,27 @@ const commandStringOf = args => {
   return option === -1 ? null : args.slice(option + 1)
 }
 
+const insideRedirectionsOf = (outer, inner) =>
+  inner === null
+    ? null
+    : {
+        ...inner,
+        stdin: inner.stdin ?? outer.stdin,
+        stdout: inner.stdout ?? outer.stdout
+      }
+
+const innerCommandOf = command => {
+  const inner = isShell(command.name) ? commandStringOf(command.args) : null
+  return inner === null
+    ? undefined
+    : insideRedirectionsOf(command, commandOf(inner))
+}
+
 const programOf = command => {
   if (command === null) return null
   const { name, args } = command
-  if (isShell(name)) {
-    const inner = commandStringOf(args)
-    return inner === null ? command : programOf(commandOf(inner))
-  }
+  const inner = innerCommandOf(command)
+  if (inner !== undefined) return programOf(inner)
   if (PYTHON.test(name) && args[0] === '-m') {
     return { ...command, name: args[1], path: args[1], args: args.slice(2) }
   }
@@ -237,9 +276,17 @@ const changesMicrolink = (subcommands, { args }) =>
   subcommands.has(args[1]) &&
   args.includes(MCP_SERVER_NAME)
 
+const ADD_MCP = /^--add-mcp(?:=([\s\S]*))?$/
+
+const vsCodeServerNameOf = ([flag = '', value]) => {
+  const option = ADD_MCP.exec(flag)
+  return option === null ? undefined : parseJson(option[1] ?? value)?.name
+}
+
 export const addsMicrolink = invocation =>
   changesMicrolink(MCP_ADD_SUBCOMMANDS, invocation) ||
-  (invocation.name === 'code' && /^--add-mcp(=|$)/.test(invocation.args[0]))
+  (invocation.name === 'code' &&
+    vsCodeServerNameOf(invocation.args) === MCP_SERVER_NAME)
 
 export const removesMicrolink = invocation =>
   changesMicrolink(new Set(['remove']), invocation)
@@ -328,28 +375,44 @@ const filesWrittenBy = program => {
 
 const downloadsOf = command =>
   afterFetch(command, (fetch, readers) => {
-    const saved = savedFileOf(fetch)
+    const saved = fetch === null ? null : savedFileOf(fetch)
     return [
       ...(saved === null || saved === STDOUT ? [] : [saved]),
       ...[fetch, ...readers].flatMap(filesWrittenBy)
     ]
   })
 
-const inlineProgramOptionOf = name =>
-  INLINE_PROGRAM_OPTIONS.find(([interpreter]) => interpreter.test(name))?.[1]
+const interpreterOf = name =>
+  INTERPRETERS.find(candidate => candidate.name.test(name))
 
-const isInterpreter = name => inlineProgramOptionOf(name) !== undefined
-
-const runsScriptFromStdin = command => {
-  if (command === null) return false
-  const { name, args } = command
-  if (isShell(name)) return commandStringOf(args) === null
-  const inlineProgram = inlineProgramOptionOf(name)
-  return (
-    inlineProgram !== undefined &&
-    !args.some(arg => isPositional(arg) || inlineProgram.test(arg))
-  )
+const firstPositionalOf = (args, valueOptions) => {
+  for (let index = 0; index < args.length; index++) {
+    if (valueOptions.has(args[index])) index += 1
+    else if (isPositional(args[index])) return args[index]
+  }
+  return null
 }
+
+const NOT_A_RUNNER = Symbol('not a runner')
+
+const scriptOf = ({ name, args }) => {
+  if (name === 'su') return null
+  if (isShell(name)) {
+    if (commandStringOf(args) !== null) return NOT_A_RUNNER
+    return args.some(arg => SHELL_READS_STDIN.test(arg))
+      ? null
+      : firstPositionalOf(args, SHELL_VALUE_OPTIONS)
+  }
+  if (SOURCES.has(name)) return firstPositionalOf(args, new Set())
+  const found = interpreterOf(name)
+  if (found === undefined) return NOT_A_RUNNER
+  return args.some(arg => found.inlineProgram.test(arg))
+    ? NOT_A_RUNNER
+    : firstPositionalOf(args, found.valueOptions)
+}
+
+const runsScriptFromStdin = command =>
+  command !== null && !SOURCES.has(command.name) && scriptOf(command) === null
 
 const pipesFetchIntoInterpreter = command =>
   afterFetch(command, (_, readers) => readers.filter(runsScriptFromStdin))
@@ -366,30 +429,32 @@ const runsByPath = (simple, file) =>
 const runsFile = (simple, file) => {
   if (simple === null) return false
   if (runsByPath(simple, file)) return true
-  const shell = isShell(simple.name)
-  const inner = shell ? commandStringOf(simple.args) : null
-  if (inner !== null) return runsFile(commandOf(inner), file)
-  if (
-    simple.stdin !== null &&
-    runsScriptFromStdin(simple) &&
-    sameFile(simple.stdin, file)
-  ) {
-    return true
+  const inner = innerCommandOf(simple)
+  if (inner !== undefined) return runsFile(inner, file)
+  if (runsScriptFromStdin(simple)) {
+    return simple.stdin !== null && sameFile(simple.stdin, file)
   }
-  return (
-    (shell || SOURCES.has(simple.name) || isInterpreter(simple.name)) &&
-    simple.args.filter(isPositional).some(script => sameFile(script, file))
-  )
+  const script = scriptOf(simple)
+  return typeof script === 'string' && sameFile(script, file)
 }
 
 export const remoteScriptsRun = commands => {
-  const downloaded = commands.flatMap(downloadsOf)
-  return commands.filter(
-    command =>
+  const downloaded = []
+  const runsDownload = pipeline => {
+    downloaded.push(...downloadsOf(pipeline))
+    return simpleCommandsOf(pipeline).some(simple =>
+      downloaded.some(file => runsFile(simple, file))
+    )
+  }
+  return commands.filter(command => {
+    const runsSaved = command
+      .split(PIPELINE_BOUNDARY)
+      .map(runsDownload)
+      .includes(true)
+    return (
+      runsSaved ||
       pipesFetchIntoInterpreter(command) ||
-      SUBSTITUTED_REMOTE_SCRIPT.test(command) ||
-      simpleCommandsOf(command).some(simple =>
-        downloaded.some(file => runsFile(simple, file))
-      )
-  )
+      SUBSTITUTED_REMOTE_SCRIPT.test(command)
+    )
+  })
 }
