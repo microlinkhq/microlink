@@ -1268,6 +1268,10 @@ test('initialize names the server Microlink with its logo, as server.json does f
   const client = await connect(t, { hints: 'remote' })
   const { title, websiteUrl, icons } = client.getServerVersion()
   assert.equal(title, 'Microlink')
+  assert.ok(
+    icons.some(icon => icon.mimeType === 'image/png'),
+    'clients must render PNG, SVG is optional'
+  )
   assert.deepEqual(
     { title, websiteUrl, icons },
     { title: server.title, websiteUrl: server.websiteUrl, icons: server.icons }

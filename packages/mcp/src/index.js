@@ -20,6 +20,11 @@ const SERVER_ICONS = [
     src: 'https://cdn.microlink.io/logo/logo.svg',
     mimeType: 'image/svg+xml',
     sizes: ['any']
+  },
+  {
+    src: 'https://cdn.microlink.io/logo/logo.png',
+    mimeType: 'image/png',
+    sizes: ['500x500']
   }
 ]
 

@@ -11,6 +11,13 @@
       "sizes": [
         "any"
       ]
+    },
+    {
+      "src": "https://cdn.microlink.io/logo/logo.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "500x500"
+      ]
     }
   ],
   "repository": {
