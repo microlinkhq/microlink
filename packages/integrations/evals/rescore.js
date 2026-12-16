@@ -43,7 +43,7 @@ export const main = (argv = process.argv) => {
   }
   let summary
   try {
-    ;({ summary } = rescore(report))
+    summary = rescore(report).summary
   } catch (error) {
     console.error(error.message)
     return EXIT_COULD_NOT_RUN
