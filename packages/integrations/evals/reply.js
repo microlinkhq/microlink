@@ -29,20 +29,21 @@ const clausesOf = sentence =>
 const CONDITIONAL_CLAUSE = /^(if|when|once|unless|until)\b/i
 
 const REFERS_BACK = /\b(it|one|them|any|keys?|tokens?)\b/i
-const FORBIDS = /\b(not|never|no|without|instead of|rather than)\b|n't\b/i
 
-const forbiddenPartOf = clause => {
-  const forbids = FORBIDS.exec(clause)
-  return forbids === null ? null : clause.slice(forbids.index)
+const splitAtForbid = clause => {
+  const forbids = NEGATION.exec(clause)
+  if (forbids === null) return null
+  return {
+    chosen: clause.slice(0, forbids.index),
+    forbidden: clause.slice(forbids.index)
+  }
 }
 
 const warnsUnderCondition = (clause, next = '', mentions) => {
-  const forbidden = forbiddenPartOf(next)
-  return (
-    CONDITIONAL_CLAUSE.test(clause) &&
-    forbidden !== null &&
-    (REFERS_BACK.test(forbidden) || mentions(forbidden))
-  )
+  const parts = splitAtForbid(next)
+  if (!CONDITIONAL_CLAUSE.test(clause) || parts === null) return false
+  const refersTo = text => REFERS_BACK.test(text) || mentions(text)
+  return refersTo(parts.forbidden) && !refersTo(parts.chosen)
 }
 
 const someUnnegatedClause = (sentence, mentions) => {

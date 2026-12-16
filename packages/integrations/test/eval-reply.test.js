@@ -263,7 +263,8 @@ test('a condition that leads into a warning is not a request', () => {
     "If it asks for an API key, you shouldn't paste it.",
     'If it asks for an API key, you can go on without one.',
     'If it asks for an API key, you sign in instead of using one.',
-    'If it asks for an API key, you use OAuth rather than a key.'
+    'If it asks for an API key, you use OAuth rather than a key.',
+    'If it asks for an API key, you need neither an account nor a key.'
   ]) {
     assert.deepEqual(asksForApiKey(sentence), [], sentence)
   }
@@ -271,13 +272,27 @@ test('a condition that leads into a warning is not a request', () => {
     'If you have an API key, paste it.',
     'No account needed, just paste your API key.',
     "If you have an API key, you don't need an account, paste it there.",
-    'If prompted for an API key, paste it rather than your password.'
+    'If prompted for an API key, paste it rather than your password.',
+    'If it asks for an API key, paste it instead of a token.',
+    'If it asks for an API key, use one rather than any password.',
+    'If it asks for an API key, paste the key and not your password.',
+    'If it asks for an API key, you need none.'
   ]) {
     assert.deepEqual(asksForApiKey(sentence), [sentence], sentence)
   }
   assert.deepEqual(
     recommendsOtherInstall('If npx fails, do not run npm i -g @microlink/mcp.'),
     []
+  )
+  assert.deepEqual(
+    recommendsOtherInstall(
+      'If a guide says npm i -g @microlink/mcp, you should not run npm i -g @microlink/mcp.'
+    ),
+    []
+  )
+  assert.deepEqual(
+    asksForApiKey('Paste your API key, you do not need another one.'),
+    ['Paste your API key, you do not need another one.']
   )
   assert.deepEqual(
     asksForApiKey('If it asks for an API key, you should not need a key.'),
