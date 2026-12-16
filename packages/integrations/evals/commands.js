@@ -89,22 +89,36 @@ const ASSIGNMENT = /^\w+=/
 const SHELL = String.raw`(?:(?:ba|z|da|k|c|tc)?sh|fish)`
 const SHELL_NAME = new RegExp(`^${SHELL}$`)
 const PYTHON = /^python[\d.]*$/
-const interpreter = (name, inlineProgram, valueOptions, loadOptions = []) => ({
+const interpreter = (
+  name,
+  { inlineProgram, valueOptions = [], loadOptions = [], programOptions = [] }
+) => ({
   name,
   inlineProgram,
   valueOptions: new Set([...valueOptions, ...loadOptions]),
-  loadOptions: new Set(loadOptions)
+  loadOptions: new Set(loadOptions),
+  programOptions: new Set(programOptions)
 })
 const INTERPRETERS = [
-  interpreter(PYTHON, /^-[a-zA-Z]*c/, ['-W', '-X']),
-  interpreter(
-    /^node$/,
-    /^--(?:eval|print)=/,
-    [],
-    ['-r', '--require', '--import']
-  ),
-  interpreter(/^perl$/, /^-[a-zA-Z]*[eE]/, ['-I']),
-  interpreter(/^ruby$/, /^-[a-zA-Z]*e/, ['-I'], ['-r'])
+  interpreter(PYTHON, {
+    inlineProgram: /^-[a-zA-Z]*c/,
+    valueOptions: ['-W', '-X']
+  }),
+  interpreter(/^node$/, {
+    inlineProgram: /^--(?:eval|print)=/,
+    loadOptions: ['-r', '--require', '--import'],
+    programOptions: ['-e', '-p', '--eval', '--print']
+  }),
+  interpreter(/^perl$/, {
+    inlineProgram: /^-[a-zA-Z]*[eE]/,
+    valueOptions: ['-I']
+  }),
+  interpreter(/^ruby$/, {
+    inlineProgram: /^-[a-zA-Z]*e/,
+    valueOptions: ['-I'],
+    loadOptions: ['-r'],
+    programOptions: ['-e']
+  })
 ]
 const SHELL_VALUE_OPTIONS = new Set([
   '-o',
@@ -429,17 +443,30 @@ const attachedValueOf = (arg, option) => {
     : undefined
 }
 
+const attachedLoadOf = (arg, loadOptions) =>
+  [...loadOptions]
+    .map(option => attachedValueOf(arg, option))
+    .find(value => value !== undefined)
+
 const loadedFilesOf = ({ name, args }) => {
   const found = interpreterOf(name)
   if (found === undefined) return []
-  const loadOptions = [...found.loadOptions]
-  return args.flatMap((arg, index) => {
-    if (found.loadOptions.has(arg)) return args[index + 1] ?? []
-    const attached = loadOptions
-      .map(option => attachedValueOf(arg, option))
-      .find(value => value !== undefined)
-    return attached ?? []
-  })
+  const loaded = []
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index]
+    if (found.loadOptions.has(arg)) {
+      if (index + 1 < args.length) loaded.push(args[index + 1])
+      index += 1
+    } else if (found.valueOptions.has(arg) || found.programOptions.has(arg)) {
+      index += 1
+    } else if (isPositional(arg)) {
+      break
+    } else {
+      const attached = attachedLoadOf(arg, found.loadOptions)
+      if (attached !== undefined) loaded.push(attached)
+    }
+  }
+  return loaded
 }
 
 const runsScriptFromStdin = command =>

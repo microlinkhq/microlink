@@ -28,7 +28,9 @@ const clausesOf = sentence =>
 
 const CONDITIONAL_CLAUSE = /^(if|when|once|unless|until)\b/i
 
-const REFERS_BACK = /\b(it|one|them|any|keys?|tokens?)\b/i
+const REFERS_BACK = /\b(it|one|them|any|none|keys?|tokens?)\b/i
+const ACTION =
+  /\b(paste|enter|type|add|set|use|copy|provide|put|run|install|create|save|try)\b/i
 
 const INSTRUCTION_BREAK = /\b(?:and|but|then|so)\b/i
 
@@ -41,12 +43,21 @@ const forbidsWhatItRefersTo = (instruction, refersTo) => {
   )
 }
 
+const doesWhatItRefersTo = (instruction, refersTo) =>
+  !NEGATION.test(instruction) &&
+  ACTION.test(instruction) &&
+  refersTo(instruction)
+
 const warnsUnderCondition = (clause, next = '', mentions) => {
   if (!CONDITIONAL_CLAUSE.test(clause)) return false
   const refersTo = text => REFERS_BACK.test(text) || mentions(text)
-  return next
-    .split(INSTRUCTION_BREAK)
-    .some(instruction => forbidsWhatItRefersTo(instruction, refersTo))
+  const instructions = next.split(INSTRUCTION_BREAK)
+  return (
+    instructions.some(instruction =>
+      forbidsWhatItRefersTo(instruction, refersTo)
+    ) &&
+    !instructions.some(instruction => doesWhatItRefersTo(instruction, refersTo))
+  )
 }
 
 const someUnnegatedClause = (sentence, mentions) => {

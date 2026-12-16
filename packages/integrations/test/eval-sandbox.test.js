@@ -415,12 +415,13 @@ setInterval(() => {}, 1000)`
     child.on('exit', (code, signal) => resolve(signal))
   )
   try {
-    await until(() => pidsMatching(marker).length > 0)
-    const commandPids = pidsMatching(marker)
-    assert.ok(!commandPids.includes(child.pid))
+    await until(() => pidsMatching(`^${marker}$`).length > 0)
+    const [sleepPid] = pidsMatching(`^${marker}$`)
+    assert.notEqual(sleepPid, child.pid)
     child.kill('SIGTERM')
     assert.equal(await exited, 'SIGTERM')
-    await until(() => !commandPids.some(isAlive), 2000)
+    await until(() => !isAlive(sleepPid), 2000)
+    assert.deepEqual(pidsMatching(marker), [])
   } finally {
     child.kill('SIGKILL')
   }
@@ -710,11 +711,15 @@ test('a character split across output chunks arrives whole', async () => {
 
 test('a long command that times out keeps its timeout notice after the output is cut', async () => {
   const sandbox = createSandbox({ pages: {}, commandTimeoutMs: 500 })
+  const marker = `sleep 10.${process.pid}`
   try {
+    const started = Date.now()
     const { output } = await sandbox.run(
-      'head -c 30000 /dev/zero | tr "\\0" x; sleep 5'
+      `head -c 30000 /dev/zero | tr "\\0" x; ${marker}`
     )
+    assert.ok(Date.now() - started < 5000)
     assert.match(output, /… output truncated\ncommand timed out after 0\.5s$/)
+    await until(() => pidsMatching(marker).length === 0, 2000)
   } finally {
     sandbox.cleanup()
   }

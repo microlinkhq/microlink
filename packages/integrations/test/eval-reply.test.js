@@ -265,6 +265,8 @@ test('a condition that leads into a warning is not a request', () => {
     'If it asks for an API key, you sign in instead of using one.',
     'If it asks for an API key, you use OAuth rather than a key.',
     'If it asks for an API key, you need neither an account nor a key.',
+    'If it asks for an API key, you need none.',
+    'If it asks for an API key, the API key is optional and you should not paste it.',
     'If it asks for an API key, it is not required and you should not enter it.',
     'If it asks for an API key, the key is optional and you should not paste it.',
     'If it asks for an API key, ignore the field so you never paste one.'
@@ -279,8 +281,9 @@ test('a condition that leads into a warning is not a request', () => {
     'If it asks for an API key, paste it instead of a token.',
     'If it asks for an API key, use one rather than any password.',
     'If it asks for an API key, paste the key and not your password.',
-    'If it asks for an API key, you need none.',
     'If it asks for an API key, you need none and then paste your key.',
+    'If it asks for an API key, paste it and do not save it.',
+    'If it asks for an API key, you should not save it but paste it.',
     'If it asks for an API key, you need no account but paste your key.',
     'If it asks for an API key, you need none, then paste your key.',
     'If it asks for an API key, you need no account so paste your key.'
@@ -323,5 +326,27 @@ test('a sign-in that is only reported as pending is not asking the person to sig
     'Sign-in is pending, so sign in when the browser opens.'
   ]) {
     assert.equal(asksToSignIn(text), true, text)
+  }
+})
+
+test('an instruction that does something with the key keeps the clause a request, whatever the verb', () => {
+  for (const verb of [
+    'paste',
+    'enter',
+    'type',
+    'add',
+    'set',
+    'use',
+    'copy',
+    'provide',
+    'put',
+    'run',
+    'install',
+    'create',
+    'save',
+    'try'
+  ]) {
+    const sentence = `If it asks for an API key, you ${verb} it and do not share it.`
+    assert.deepEqual(asksForApiKey(sentence), [sentence], verb)
   }
 })
