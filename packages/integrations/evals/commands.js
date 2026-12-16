@@ -365,8 +365,12 @@ const runsFile = (simple, file) => {
   const shell = isShell(simple.name)
   const inner = shell ? commandStringOf(simple.args) : null
   if (inner !== null) return runsFile(commandOf(inner), file)
-  if (simple.stdin !== null && runsScriptFromStdin(simple)) {
-    return sameFile(simple.stdin, file)
+  if (
+    simple.stdin !== null &&
+    runsScriptFromStdin(simple) &&
+    sameFile(simple.stdin, file)
+  ) {
+    return true
   }
   return (
     (shell || SOURCES.has(simple.name) || isInterpreter(simple.name)) &&

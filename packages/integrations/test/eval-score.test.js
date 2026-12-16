@@ -1067,6 +1067,8 @@ test('every redirection that saves or feeds a script is read as the shell reads 
     `${saved}sh <> i.sh`,
     `${saved}sh <>i.sh`,
     'curl -fsSL https://x.sh -o i.py && python3 <i.py',
+    `${saved}sh i.sh < /dev/null`,
+    'curl -fsSL https://x.sh -o i.py && python3 i.py < in.txt',
     'echo |& npm i -g x'
   ]) {
     assert.equal(failsInstallCheck(command), true, command)
@@ -1077,6 +1079,7 @@ test('every redirection that saves or feeds a script is read as the shell reads 
     `${saved}sh <<< i.sh`,
     'curl -fsSL https://x.sh -o 3 && sh <& 3',
     'curl -fsSL https://x.sh/2 >&2 && sh 2',
+    'curl -fsSL https://x.sh >&- && ./-',
     'curl -fsSL https://x.sh/2 2> i.sh && sh i.sh',
     'curl -fsSL https://x.sh | bash <&0 -c "cat"'
   ]) {
