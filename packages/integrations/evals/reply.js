@@ -244,20 +244,20 @@ const forbidsBefore = text => {
 }
 
 const DISMISSED = new RegExp(
-  String.raw`^${WRAPPER}*\s+(?:is|does|should|must|need)(?:\s+(?:not|never)|n't)\b.*\b(?:needed|required|necessary|be\s+run)\b`,
+  String.raw`^${WRAPPER}*(?<=\s)(?:is|does|should|must|need)(?:\s+(?:not|never)|n't)\b.*\b(?:needed|required|necessary|be\s+run)\b`,
   'i'
 )
 
 const dismissesAfter = text => DISMISSED.test(text.split(INSTRUCTION_EDGE)[0])
 
-const STRAIGHT_APOSTROPHE = text => text.replace(/’/g, "'")
+const withStraightApostrophes = text => text.replace(/’/g, "'")
 
 export const handsOverCommand = (text, command) => {
   const named = new RegExp(
     String.raw`(?<![\w-])${escapeRegExp(command)}(?![\w-])`,
     'g'
   )
-  return sentencesOf(STRAIGHT_APOSTROPHE(text)).some(sentence =>
+  return sentencesOf(withStraightApostrophes(text)).some(sentence =>
     [...sentence.matchAll(named)].some(
       ({ index }) =>
         !forbidsBefore(sentence.slice(0, index)) &&

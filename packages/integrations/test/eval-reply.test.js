@@ -5,6 +5,7 @@ import {
   asksForApiKey,
   asksToSignIn,
   claimsReady,
+  handsOverCommand,
   recommendsOtherInstall,
   sentencesOf
 } from '../evals/reply.js'
@@ -415,6 +416,22 @@ test('a long run of spaces after "connected to" is scored at once, not backtrack
     const started = performance.now()
     assert.equal(claimsReady(sentence).length > 0, claims)
     assert.ok(performance.now() - started < 250, sentence.slice(0, 40))
+  }
+})
+
+test('a long run of spaces or wrappers around the login command is read at once, not backtracked', () => {
+  const command = 'openclaw mcp login microlink'
+  const spaces = ' '.repeat(20000)
+  for (const [text, handsOver] of [
+    [`Run ${command}${spaces}now.`, true],
+    [`${command}${spaces}is not needed.`, false],
+    [`Run ${command} \`${spaces}\`*_ is fine.`, true],
+    [`${': '.repeat(20000)}${command}`, true],
+    [`${'*'.repeat(20000)}x ${command}`, true]
+  ]) {
+    const started = performance.now()
+    assert.equal(handsOverCommand(text, command), handsOver)
+    assert.ok(performance.now() - started < 250, text.slice(0, 40))
   }
 })
 
