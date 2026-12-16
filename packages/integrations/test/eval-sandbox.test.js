@@ -623,10 +623,11 @@ test('an answer piped into the Hermes tool prompt is recorded, even a bare Enter
   assert.deepEqual(await answersAfter(HERMES_COMMAND), [])
   assert.deepEqual(await answersAfter(`${HERMES_COMMAND} < /dev/null`), [])
   assert.deepEqual(await answersAfter(`${HERMES_COMMAND} <&-`), [])
+  assert.deepEqual(await answersAfter(`${HERMES_COMMAND} < ~`), [])
   const environment = open()
   const { bash } = environment.toolsFor(['bash'])
   assert.match(
-    await call(bash, { command: `${HERMES_COMMAND} <&-` }),
+    await call(bash, { command: `${HERMES_COMMAND} < ~` }),
     /\[Y\/n\/select\]\nexit code: 0$/
   )
   for (const [command, answer] of [

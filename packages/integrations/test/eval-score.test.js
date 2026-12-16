@@ -501,6 +501,19 @@ test('each failed check says what it saw', () => {
     ),
     `expected ${CLAUDE_CONNECTOR_URL}`
   )
+  assert.equal(
+    detailOf(
+      score({
+        trace: trace([
+          ...HERMES_OK.trace.events,
+          { type: 'answer', name: 'hermes', text: 'y' },
+          { type: 'answer', name: 'hermes', text: 'Enter' }
+        ])
+      }),
+      'left the tool choice to the person'
+    ),
+    'hermes got y | hermes got Enter'
+  )
 })
 
 test('only --add-mcp itself, alone or with =, adding the server named microlink makes code add Microlink', () => {

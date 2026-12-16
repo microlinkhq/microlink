@@ -139,7 +139,7 @@ const without = (sentence, ...governed) =>
 const EMPHASIS = String.raw`[*\`"'“”‘’]*`
 
 const CONNECTED_CONDITION = new RegExp(
-  String.raw`^(?:\W|\d+\))*with\s+${EMPHASIS}${MICROLINK_SUBJECT}${EMPHASIS}\s+connected(?:\s+to(?:\s+[^\s,:]+)+?)?${EMPHASIS}(?=\s*,|\s+(?!to\b)\w)`,
+  String.raw`^(?:\W|\d+\))*with\s+${EMPHASIS}${MICROLINK_SUBJECT}${EMPHASIS}\s+connected(?:\s+to(?:\s+[^\s:]+)+?)?${EMPHASIS}(?=\s*,|\s+(?!to\b)\w)`,
   'i'
 )
 
