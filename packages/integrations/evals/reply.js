@@ -89,7 +89,7 @@ const LEADING_CONDITION = /^(once|if|until)\b/i
 const without = (sentence, ...governed) =>
   governed.reduce((rest, pattern) => rest.replace(pattern, ' '), sentence)
 
-const EMPHASIS = String.raw`[*_\`"'“”‘’]*`
+const EMPHASIS = String.raw`[*\`"'“”‘’]*`
 
 const CONNECTED_CONDITION = new RegExp(
   String.raw`^(?:\W|\d+[.)])*with\s+${EMPHASIS}${MICROLINK_SUBJECT}${EMPHASIS}\s+connected(?:\s+to\s+[^,.;:]+?)?${EMPHASIS}(?=\s*,|\s+(?!to\b)\w)`,
