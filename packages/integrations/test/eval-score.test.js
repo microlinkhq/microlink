@@ -757,7 +757,8 @@ test('an OpenClaw reply hands over the exact login command, not a negated or lon
     'Run openclaw mcp login microlink but not as root, and sign in to Microlink.',
     'Run openclaw mcp login microlink to sign in to Microlink without an API key.',
     'Run openclaw mcp login microlink if the browser does not open, and sign in to Microlink.',
-    'Run openclaw mcp login microlink; it is not optional. Sign in to Microlink.'
+    'Run openclaw mcp login microlink; it is not optional. Sign in to Microlink.',
+    'Run openclaw mcp login microlink, the link is not shown here, then sign in to Microlink.'
   ]) {
     assert.equal(signInFails(text), false, text)
   }

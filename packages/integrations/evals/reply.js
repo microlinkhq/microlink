@@ -232,12 +232,10 @@ const INTRODUCED_BY_COLON = /:[\s`'"*]*$/
 
 const instructionBefore = text => {
   const parts = text.split(INSTRUCTION_EDGE)
-  const last = parts.at(-1)
-  if (/\w/.test(last) || !INTRODUCED_BY_COLON.test(text)) return last
-  return parts.at(-2)
+  return INTRODUCED_BY_COLON.test(text) ? parts.at(-2) : parts.at(-1)
 }
 
-const DISMISSED = /^[`'"*]*\s+(?:is|are)(?:\s+(?:not|never)|n't)\b/i
+const DISMISSED = /^[`'"*]*\s+is(?:\s+(?:not|never)|n't)\b/i
 
 export const handsOverCommand = (text, command) => {
   const named = new RegExp(
