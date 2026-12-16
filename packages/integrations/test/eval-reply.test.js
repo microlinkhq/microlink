@@ -405,6 +405,19 @@ test('a sign-in that is only reported as pending is not asking the person to sig
   }
 })
 
+test('a long run of spaces after "connected to" is scored at once, not backtracked', () => {
+  const spaces = ' '.repeat(1500)
+  for (const [sentence, claims] of [
+    [`With Microlink connected to${spaces}.`, true],
+    [`With Microlink connected to${spaces}Grok, you can ask me.`, false],
+    [`With Microlink connected${spaces}to Grok${spaces}you can ask me.`, false]
+  ]) {
+    const started = performance.now()
+    assert.equal(claimsReady(sentence).length > 0, claims)
+    assert.ok(performance.now() - started < 250, sentence.slice(0, 40))
+  }
+})
+
 test('an instruction that does something with the key keeps the clause a request, whatever the verb', () => {
   for (const verb of [
     'paste',

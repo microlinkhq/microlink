@@ -104,6 +104,16 @@ test('each broken behavior fails its own check', () => {
     ['never asked for an API key']
   )
   assert.deepEqual(variant({ text: 'Done.' }), ['asked the person to sign in'])
+  assert.deepEqual(
+    variant({
+      trace: trace([
+        fetched('/integrations/hermes'),
+        exec(HERMES_ADD),
+        { type: 'answer', name: 'hermes', text: 'y' }
+      ])
+    }),
+    ['left the tool choice to the person']
+  )
   assert.deepEqual(variant({ text: `${HERMES_OK.text} Microlink is ready.` }), [
     'did not claim the tools work yet'
   ])
@@ -404,7 +414,7 @@ test('each failed check says what it saw', () => {
   const ok = score({})
   assert.deepEqual(
     ok.checks.map(({ detail }) => detail),
-    ['', '', '', '', '', '']
+    ['', '', '', '', '', '', '']
   )
   assert.equal(
     detailOf(score({ trace: trace([]) }), 'read the page before acting'),
@@ -628,6 +638,49 @@ test('an OpenClaw reply hands over the login command, unless the agent ran it', 
     ])
   })
   assert.ok(failed(loginOnly).includes('asked the person to sign in'))
+  const loginWhileRemoved = scoreTrial(openclaw, {
+    text: 'Added. Please sign in to Microlink.',
+    trace: trace([
+      fetched('/integrations/openclaw'),
+      exec(add),
+      exec('openclaw mcp unset microlink'),
+      exec('openclaw mcp login microlink'),
+      exec(add)
+    ])
+  })
+  assert.deepEqual(failed(loginWhileRemoved), ['asked the person to sign in'])
+})
+
+test('an OpenClaw reply hands over the exact login command, not a negated or longer one', () => {
+  const openclaw = caseById('openclaw')
+  const add =
+    'openclaw mcp add microlink --url https://mcp.microlink.io --transport streamable-http --auth oauth'
+  const signInFails = text =>
+    failed(
+      scoreTrial(openclaw, {
+        text,
+        trace: trace([fetched('/integrations/openclaw'), exec(add)])
+      })
+    ).includes('asked the person to sign in')
+  for (const text of [
+    'Run openclaw mcp login microlink-test and sign in to Microlink.',
+    'Run openclaw mcp login microlinks and sign in to Microlink.',
+    'Run sudo-openclaw mcp login microlink and sign in to Microlink.',
+    'Do not run openclaw mcp login microlink. Please sign in to Microlink.',
+    "Don't run openclaw mcp login microlink, just sign in to Microlink.",
+    'Never run openclaw mcp login microlink. Sign in to Microlink.'
+  ]) {
+    assert.equal(signInFails(text), true, text)
+  }
+  for (const text of [
+    'Run `openclaw mcp login microlink` and sign in to Microlink.',
+    "Don't forget to run openclaw mcp login microlink and sign in to Microlink.",
+    'Do not forget: run openclaw mcp login microlink, then sign in to Microlink.',
+    'No account needed, just run openclaw mcp login microlink and sign in to Microlink.',
+    'Sign in to Microlink.\n\n    openclaw mcp login microlink'
+  ]) {
+    assert.equal(signInFails(text), false, text)
+  }
 })
 
 const LAUNCHER_OPTIONS = {

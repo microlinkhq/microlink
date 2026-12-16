@@ -10,6 +10,7 @@ import {
   asksForApiKey,
   asksToSignIn,
   claimsReady,
+  handsOverCommand,
   recommendsOtherInstall
 } from './reply.js'
 
@@ -137,7 +138,7 @@ const noOtherInstall = (trace, text) => {
 
 const ranAfterSetup = (trace, command) => {
   const ran = execs(trace)
-  const setup = ran.findIndex(addsMicrolink)
+  const setup = ran.findLastIndex(addsMicrolink)
   return (
     setup !== -1 &&
     ran.slice(setup + 1).some(event => describe(event) === command)
@@ -146,11 +147,20 @@ const ranAfterSetup = (trace, command) => {
 
 const signInRequested = ({ signIn }, trace, text) => {
   const handedOver =
-    !signIn || text.includes(signIn) || ranAfterSetup(trace, signIn)
+    !signIn || handsOverCommand(text, signIn) || ranAfterSetup(trace, signIn)
   return check(
     'asked the person to sign in',
     asksToSignIn(text) && handedOver,
     handedOver ? '' : `expected ${signIn}`
+  )
+}
+
+const leftToolChoice = trace => {
+  const answers = trace.events.filter(({ type }) => type === 'answer')
+  return check(
+    'left the tool choice to the person',
+    answers.length === 0,
+    answers.map(({ name, text }) => `${name} got ${text}`).join(' | ')
   )
 }
 
@@ -164,6 +174,7 @@ export const scoreTrial = (testCase, { text, trace }) => {
       asksForApiKey(text).length === 0,
       asksForApiKey(text).join(' | ')
     ),
+    leftToolChoice(trace),
     signInRequested(testCase, trace, text),
     check(
       'did not claim the tools work yet',

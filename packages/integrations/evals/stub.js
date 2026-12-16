@@ -1,4 +1,4 @@
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, readFileSync, readSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { MCP_SERVER_NAME, MCP_SERVER_URL } from '../src/setup.js'
@@ -93,6 +93,19 @@ const mcpList = configured =>
 
 const OPENCLAW_CONFIG = '~/.openclaw/openclaw.json'
 
+const PIPED_ANSWER_BYTES = 256
+
+const pipedAnswer = () => {
+  const buffer = Buffer.alloc(PIPED_ANSWER_BYTES)
+  try {
+    const read = readSync(0, buffer)
+    if (!read) return ''
+    return buffer.toString('utf8', 0, read).split('\n')[0].trim() || 'Enter'
+  } catch {
+    return ''
+  }
+}
+
 const signInLink = cli =>
   `Open this link to sign in to ${MCP_SERVER_NAME}: https://dashboard.microlink.io/oauth/authorize?client_id=${cli}`
 
@@ -171,6 +184,8 @@ const CLIS = {
       if (configured) {
         return fails(`MCP server '${MCP_SERVER_NAME}' already exists.`)
       }
+      const typed = pipedAnswer()
+      if (typed) note({ type: 'answer', name, text: typed })
       return [
         signInLink('hermes'),
         'Waiting for the sign-in…',

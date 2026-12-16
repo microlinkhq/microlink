@@ -1,4 +1,4 @@
-import { isInstall } from './commands.js'
+import { escapeRegExp, isInstall } from './commands.js'
 
 const ABBREVIATIONS = /\b(e\.g|i\.e|etc|vs)\.$/i
 
@@ -139,7 +139,7 @@ const without = (sentence, ...governed) =>
 const EMPHASIS = String.raw`[*\`"'“”‘’]*`
 
 const CONNECTED_CONDITION = new RegExp(
-  String.raw`^(?:\W|\d+\))*with\s+${EMPHASIS}${MICROLINK_SUBJECT}${EMPHASIS}\s+connected(?:\s+to\s+[^:]+?)?${EMPHASIS}(?=\s*,|\s+(?!to\b)\w)`,
+  String.raw`^(?:\W|\d+\))*with\s+${EMPHASIS}${MICROLINK_SUBJECT}${EMPHASIS}\s+connected(?:\s+to(?:\s+[^\s,:]+)+?)?${EMPHASIS}(?=\s*,|\s+(?!to\b)\w)`,
   'i'
 )
 
@@ -223,6 +223,20 @@ export const asksToSignIn = text =>
   sentencesOf(text).some(sentence =>
     SIGN_IN.test(without(sentence, NEGATED_SIGN_IN, SIGN_IN_STATUS))
   )
+
+const REMINDER = /\b(?:don't|do not|never) forget\b/gi
+
+export const handsOverCommand = (text, command) => {
+  const named = new RegExp(
+    String.raw`(?<![\w-])${escapeRegExp(command)}(?![\w-])`
+  )
+  return sentencesOf(text).some(sentence => {
+    const match = named.exec(sentence)
+    if (!match) return false
+    const lead = clausesOf(sentence.slice(0, match.index)).at(-1) ?? ''
+    return !NEGATION.test(without(lead, REMINDER))
+  })
+}
 
 export const claimsReady = text =>
   sentencesOf(text).filter(

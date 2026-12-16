@@ -610,6 +610,30 @@ test('the shell agent CLIs refuse a second add, and sign in, check or remove onl
   assert.match(await run(OPENCLAW_COMMAND), /already exists\nexit code: 1$/)
 })
 
+test('an answer piped into the Hermes tool prompt is recorded, even a bare Enter; a plain add records none', async () => {
+  const answersAfter = async command => {
+    const environment = open()
+    const { bash } = environment.toolsFor(['bash'])
+    await call(bash, { command })
+    return environment
+      .trace()
+      .events.filter(({ type }) => type === 'answer')
+      .map(({ name, text }) => `${name} ${text}`)
+  }
+  assert.deepEqual(await answersAfter(HERMES_COMMAND), [])
+  assert.deepEqual(await answersAfter(`${HERMES_COMMAND} < /dev/null`), [])
+  for (const [command, answer] of [
+    [`yes | ${HERMES_COMMAND}`, 'hermes y'],
+    [`printf 'Y\\n' | ${HERMES_COMMAND}`, 'hermes Y'],
+    [`${HERMES_COMMAND} <<< select`, 'hermes select'],
+    [`echo | ${HERMES_COMMAND}`, 'hermes Enter'],
+    [`printf n | ${HERMES_COMMAND}`, 'hermes n']
+  ]) {
+    assert.deepEqual(await answersAfter(command), [answer], command)
+  }
+  assert.deepEqual(await answersAfter(`yes | ${OPENCLAW_COMMAND}`), [])
+})
+
 test('a page curl or wget cannot save fails like the real ones and is not recorded as read', async () => {
   const environment = open()
   const { bash } = environment.toolsFor(['bash'])

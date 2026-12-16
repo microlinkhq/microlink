@@ -332,7 +332,7 @@ export const removesMicrolink = invocation =>
     invocation
   )
 
-const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+export const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 const FETCH_SOURCE = String.raw`\b(?:curl|wget)\b`
 const COMMAND_START = String.raw`(?:^|[;&|(]\s*)`
