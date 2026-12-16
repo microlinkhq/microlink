@@ -228,7 +228,7 @@ const REMINDER = /\b(?:don't|do not|never) forget\b/gi
 
 const INSTRUCTION_EDGE = /[,:]|\b(?:and|but|then|so)\b/i
 
-const WRAPPER = String.raw`[\s*\`"'“”‘_()[\]]`
+const WRAPPER = String.raw`[\s*\`"'“”‘()[\]]`
 
 const INTRODUCED_BY_COLON = new RegExp(String.raw`:${WRAPPER}*$`)
 
@@ -250,14 +250,17 @@ const DISMISSED = new RegExp(
 
 const dismissesAfter = text => DISMISSED.test(text.split(INSTRUCTION_EDGE)[0])
 
-const withStraightApostrophes = text => text.replace(/’/g, "'")
+const UNDERSCORE_EMPHASIS = /(?<!\w)_([^_]+)_(?!\w)/g
+
+const asPlainText = text =>
+  text.replace(/’/g, "'").replace(UNDERSCORE_EMPHASIS, '$1')
 
 export const handsOverCommand = (text, command) => {
   const named = new RegExp(
     String.raw`(?<![\w-])${escapeRegExp(command)}(?![\w-])`,
     'g'
   )
-  return sentencesOf(withStraightApostrophes(text)).some(sentence =>
+  return sentencesOf(asPlainText(text)).some(sentence =>
     [...sentence.matchAll(named)].some(
       ({ index }) =>
         !forbidsBefore(sentence.slice(0, index)) &&

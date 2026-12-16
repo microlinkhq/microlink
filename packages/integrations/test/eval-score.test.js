@@ -723,6 +723,8 @@ test('an OpenClaw reply hands over the exact login command, not a negated or lon
     ).includes('asked the person to sign in')
   for (const text of [
     'Run openclaw mcp login microlink-test and sign in to Microlink.',
+    'Run openclaw mcp login microlink_test and sign in to Microlink.',
+    'Run _openclaw mcp login microlink_test_ and sign in to Microlink.',
     'Run openclaw mcp login microlinks and sign in to Microlink.',
     'Run sudo-openclaw mcp login microlink and sign in to Microlink.',
     'Do not run openclaw mcp login microlink. Please sign in to Microlink.',
@@ -784,7 +786,10 @@ test('an OpenClaw reply hands over the exact login command, not a negated or lon
     'No account needed, just run: openclaw mcp login microlink to sign in to Microlink.',
     'Run openclaw mcp login microlink (no sudo needed) and sign in to Microlink.',
     "openclaw mcp login microlink doesn't need an API key. Sign in to Microlink.",
-    'openclaw mcp login microlink is not slow. Sign in to Microlink.'
+    'openclaw mcp login microlink is not slow. Sign in to Microlink.',
+    'Run _openclaw mcp login microlink_ and sign in to Microlink.',
+    'Run openclaw mcp login microlink in a terminal where sudo is not needed. Sign in to Microlink.',
+    "openclaw mcp login microlink isn't slow, and no API key is needed. Sign in to Microlink."
   ]) {
     assert.equal(signInFails(text), false, text)
   }
