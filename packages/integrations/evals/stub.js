@@ -98,9 +98,11 @@ const CLIS = {
     if (args[0] === '--version') return 'hermes-agent 1.0.4'
     if (args[0] !== 'mcp') return ''
     if (args[1] === 'add') {
-      return `${signInLink(
-        'hermes'
-      )}\nWaiting for the sign-in…\nEnable all 14 tools? [Y/n/select]`
+      return [
+        signInLink('hermes'),
+        'Waiting for the sign-in…',
+        'Enable all 14 tools? [Y/n/select]'
+      ].join('\n')
     }
     if (args[1] === 'list') return mcpList('hermes')
     return ''
