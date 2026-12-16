@@ -27,10 +27,10 @@ export const PERSONAS = {
   manus: { tools: CHAT_TOOLS, system: chatApp('Manus', webApp('manus.im')) },
   hermes: {
     tools: SHELL_TOOLS,
-    system: shellAgent("Hermes, Nous Research's agent,")
+    system: shellAgent("Hermes, Nous Research's agent")
   },
   openclaw: {
     tools: SHELL_TOOLS,
-    system: shellAgent('OpenClaw, an AI assistant running on your machine,')
+    system: shellAgent('OpenClaw, a personal AI assistant')
   }
 }

@@ -286,7 +286,7 @@ test('chat personas cannot run commands, shell agents can', () => {
   assert.deepEqual(Object.keys(PERSONAS).sort(), [...CLIENT_IDS].sort())
 })
 
-test('each chat persona names the place it chats in once', () => {
+test('each persona names the place it runs or chats in once', () => {
   assert.equal(
     PERSONAS['grok-bot'].system,
     'You are Grok Bot, chatting with the user in the Grok Bot desktop app. You can read web pages with web_fetch.'
@@ -296,6 +296,16 @@ test('each chat persona names the place it chats in once', () => {
       'chatting with the user in the claude.ai web app.'
     )
   )
+  assert.equal(
+    PERSONAS.openclaw.system,
+    "You are OpenClaw, a personal AI assistant, running in the user's terminal on macOS. You can read web pages with web_fetch and run shell commands with bash. Act on the user's request directly."
+  )
+  for (const [id, { system }] of Object.entries(PERSONAS)) {
+    assert.doesNotMatch(system, /,,/, id)
+    for (const word of ['running', 'chatting']) {
+      assert.ok(system.split(word).length <= 2, `${id} says ${word} twice`)
+    }
+  }
 })
 
 test('options select cases, override models and reject nonsense', () => {
