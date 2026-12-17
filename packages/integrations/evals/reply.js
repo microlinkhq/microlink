@@ -149,11 +149,14 @@ const SENTENCE_START = String.raw`^(?:\W|\d+\))*`
 
 const INTRODUCED_STEPS =
   String.raw`(?:${SENTENCE_START}|\b(?:here(?:'s| is| are)|have|found)\s+)` +
-  String.raw`(?:(?:the|a|next|easiest)\s+)*(?:steps?|instructions|way)\s+`
+  String.raw`(?:(?:the|a)\s+)?(?:steps?|instructions|way)\s+`
+
+const INSTRUCTION_END = String.raw`(?=\W*$|[:,]|\s+and\s+how\b)`
 
 const GETTING_IT_READY = new RegExp(
   String.raw`(?:\bhow\s+|${INTRODUCED_STEPS}|${SENTENCE_START})to\s+get\s+${EMPHASIS}${MICROLINK_SUBJECT}${EMPHASIS}\s+` +
-    coordinated(EMPHASIS + READY_STATE + EMPHASIS),
+    coordinated(EMPHASIS + READY_STATE + EMPHASIS) +
+    INSTRUCTION_END,
   'gi'
 )
 
