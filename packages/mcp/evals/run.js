@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   realpathSync,
@@ -267,7 +268,10 @@ async function main () {
     outDir,
     `${new Date().toISOString().replace(/[:.]/g, '-')}.json`
   )
-  writeFileSync(file, JSON.stringify({ threshold, report }, null, 2))
+  writeFileSync(file, JSON.stringify({ threshold, report }, null, 2), {
+    mode: 0o600
+  })
+  chmodSync(file, 0o600)
   console.log(`report: ${file}`)
 
   if (report.some(({ errors }) => errors > 0)) return EXIT_COULD_NOT_RUN

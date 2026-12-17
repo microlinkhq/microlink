@@ -420,6 +420,11 @@ test('a passing screenshot run exits 0 and the sandbox keeps the saved key off t
   assert.equal(stem.includes(':'), false)
   assert.equal(stem.includes('.'), false)
   assert.equal(reportOf(result).report[0].ok, true)
+  const reportFile = result.stdout
+    .split('\n')
+    .find(item => item.startsWith('report: '))
+    .slice('report: '.length)
+  assert.equal(statSync(reportFile).mode & 0o777, 0o600)
 })
 
 test('runs stay with the case that started them, and an invalid key never reads the saved one', t => {

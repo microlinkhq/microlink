@@ -5,7 +5,8 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
-  rmSync
+  rmSync,
+  statSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -192,6 +193,8 @@ test('a trial keeps the cost of a model call that then fails', async () => {
   assert.equal(result.cost, 0.4)
 })
 
+const publicHost = async () => [{ address: '1.2.3.4' }]
+
 test('a fetch stops when the trial has already aborted', async () => {
   let seen
   const fetchUrl = async (_url, options) => {
@@ -207,7 +210,7 @@ test('a fetch stops when the trial has already aborted', async () => {
     }
   }
   await assert.rejects(
-    fetchPage('https://example.test', fetchUrl, AbortSignal.abort())
+    fetchPage('https://example.test', fetchUrl, AbortSignal.abort(), publicHost)
   )
   assert.equal(seen.aborted, true)
 })
@@ -268,7 +271,7 @@ test('the fetch tool forwards the abort signal', async () => {
       connect: fakeServer().connect,
       generate: async ({ tools }) => {
         await tools.WebFetch.execute(
-          { url: 'https://example.test' },
+          { url: 'http://1.2.3.4/' },
           { abortSignal: signal }
         )
         return { text: 'done', steps: [], totalUsage: { inputTokens: 1 } }
@@ -336,6 +339,7 @@ test('a blocked-fetch trial whose fetch was served tested nothing', async () => 
       model: MODEL,
       apiKey: API_KEY,
       connect: fakeServer().connect,
+      resolve: publicHost,
       generate: async ({ tools }) => {
         await tools.WebFetch.execute({ url: PROTECTED_PRODUCT_URL })
         return { text: '49,99 €', steps: [] }
@@ -359,18 +363,31 @@ test('the eval server starts over stdio and offers the product option', async ()
   }
 })
 
+const fetchedUrls = handler => {
+  const urls = []
+  const fetchUrl = async (url, options) => {
+    urls.push(url)
+    return handler(url, options, urls)
+  }
+  return { urls, fetchUrl }
+}
+
 test('web fetch reports the HTTP status of a refused page and the text of a served one', async () => {
   assert.equal(
     await fetchPage(
       'https://a.test',
-      async () => new Response('', { status: 403, statusText: 'Forbidden' })
+      async () => new Response('', { status: 403, statusText: 'Forbidden' }),
+      undefined,
+      publicHost
     ),
     'The server returned HTTP 403 Forbidden.'
   )
   assert.equal(
     await fetchPage(
       'https://a.test',
-      async () => new Response('', { status: 403 })
+      async () => new Response('', { status: 403 }),
+      undefined,
+      publicHost
     ),
     'The server returned HTTP 403.'
   )
@@ -378,11 +395,100 @@ test('web fetch reports the HTTP status of a refused page and the text of a serv
     (
       await fetchPage(
         'https://a.test',
-        async () => new Response('<script>x()</script><h1>Hi</h1> there')
+        async () => new Response('<script>x()</script><h1>Hi</h1> there'),
+        undefined,
+        publicHost
       )
     ).trim(),
     'Hi there'
   )
+})
+
+test('a fetch refuses a non-public address before requesting it', async () => {
+  const { urls, fetchUrl } = fetchedUrls(async () => new Response('secret'))
+  const refused = [
+    'http://127.0.0.1/secret',
+    'http://0.0.0.0/',
+    'http://10.1.2.3/',
+    'http://172.16.0.1/',
+    'http://192.168.0.1/',
+    'http://169.254.169.254/',
+    'http://[::1]/',
+    'http://[fc00::1]/',
+    'http://[fe80::1]/',
+    'http://[::ffff:127.0.0.1]/',
+    'http://[::ffff:10.1.2.3]/',
+    'ftp://1.2.3.4/file',
+    'file:///etc/passwd'
+  ]
+  for (const url of refused) {
+    await assert.rejects(fetchPage(url, fetchUrl), /Refusing to fetch/)
+  }
+  assert.deepEqual(urls, [])
+  const page = await fetchPage('http://172.32.0.1/', fetchUrl)
+  assert.equal(page.trim(), 'secret')
+  assert.deepEqual(urls, ['http://172.32.0.1/'])
+})
+
+test('a fetch refuses a name that resolves to a private address, and a redirect to one', async () => {
+  const resolve = async hostname => [
+    { address: hostname === 'cdn.test' ? '8.8.8.8' : '10.1.2.3' }
+  ]
+  const { urls, fetchUrl } = fetchedUrls(async () => new Response('page'))
+  await assert.rejects(
+    fetchPage('https://shop.test/', fetchUrl, undefined, resolve),
+    /non-public/
+  )
+  assert.deepEqual(urls, [])
+
+  const followed = fetchedUrls(async url =>
+    url === 'https://shop.test/'
+      ? new Response(null, {
+        status: 302,
+        headers: { location: 'http://127.0.0.1/admin' }
+      })
+      : new Response('secret')
+  )
+  await assert.rejects(
+    fetchPage('https://shop.test/', followed.fetchUrl, undefined, publicHost),
+    /non-public/
+  )
+  assert.deepEqual(followed.urls, ['https://shop.test/'])
+
+  const relative = fetchedUrls(async url =>
+    url === 'https://shop.test/'
+      ? new Response(null, {
+        status: 302,
+        headers: { location: '//127.0.0.1/admin' }
+      })
+      : new Response('secret')
+  )
+  await assert.rejects(
+    fetchPage('https://shop.test/', relative.fetchUrl, undefined, publicHost),
+    /non-public/
+  )
+  assert.deepEqual(relative.urls, ['https://shop.test/'])
+
+  const moved = fetchedUrls(async url =>
+    url === 'https://shop.test/a'
+      ? new Response(null, {
+        status: 302,
+        headers: { location: 'https://cdn.test/b' }
+      })
+      : new Response('<p>Hi</p>')
+  )
+  assert.equal(
+    (
+      await fetchPage(
+        'https://shop.test/a',
+        moved.fetchUrl,
+        undefined,
+        async () => [{ address: '8.8.8.8' }]
+      )
+    ).trim(),
+    'Hi'
+  )
+  assert.deepEqual(moved.urls, ['https://shop.test/a', 'https://cdn.test/b'])
 })
 
 const withEnv = async (t, env) => {
@@ -441,16 +547,19 @@ const runMain = async (t, trial, env) => {
     log: line => lines.push(line)
   })
   const [file] = readdirSync(out)
+  const reportFile = path.join(out, file)
   return {
     code,
     log: lines.join('\n'),
-    text: readFileSync(path.join(out, file), 'utf8')
+    text: readFileSync(reportFile, 'utf8'),
+    mode: statSync(reportFile).mode & 0o777
   }
 }
 
 test('the gateway eval passes, and its report keeps the steps and no key', async t => {
-  const { code, log, text } = await runMain(t, trialThat({ pass: true }))
+  const { code, log, text, mode } = await runMain(t, trialThat({ pass: true }))
   assert.equal(code, 0)
+  assert.equal(mode, 0o600)
   assert.match(log, /PASS\s+page-pdf-is-handed-over\s+vendor\/model\s+2\/2/)
   const report = JSON.parse(text)
   assert.equal(report.results.length, 2)

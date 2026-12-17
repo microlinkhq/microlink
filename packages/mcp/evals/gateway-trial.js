@@ -1,7 +1,9 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { dynamicTool, generateText, isStepCount, jsonSchema, tool } from 'ai'
+import { lookup } from 'node:dns/promises'
 import { mkdtempSync, rmSync } from 'node:fs'
+import { BlockList, isIP } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -15,7 +17,50 @@ const CLIENT_INFO = { name: 'microlink-mcp-eval', version: '1.0.0' }
 const MAX_STEPS = 10
 const TRIAL_TIMEOUT_MS = 4 * 60 * 1000
 const FETCH_TIMEOUT_MS = 15 * 1000
+const FETCH_REDIRECTS = 5
 const FETCH_USER_AGENT = 'Mozilla/5.0 (compatible; assistant-web-fetch/1.0)'
+const BLOCKED_ADDRESS = new BlockList()
+for (const [address, prefix] of [
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.168.0.0', 16]
+]) {
+  BLOCKED_ADDRESS.addSubnet(address, prefix, 'ipv4')
+}
+BLOCKED_ADDRESS.addAddress('::1', 'ipv6')
+BLOCKED_ADDRESS.addSubnet('fc00::', 7, 'ipv6')
+BLOCKED_ADDRESS.addSubnet('fe80::', 10, 'ipv6')
+
+const resolveHost = hostname => lookup(hostname, { all: true, verbatim: true })
+
+const hostAddress = hostname =>
+  hostname.startsWith('[') && hostname.endsWith(']')
+    ? hostname.slice(1, -1)
+    : hostname
+
+const isBlockedAddress = address => {
+  const version = isIP(address)
+  if (version === 0) return true
+  return BLOCKED_ADDRESS.check(address, version === 6 ? 'ipv6' : 'ipv4')
+}
+
+const assertPublicHttp = async (target, resolve) => {
+  const parsed = new URL(target)
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('Refusing to fetch a non-http address.')
+  }
+  const host = hostAddress(parsed.hostname)
+  const records = isIP(host) ? [{ address: host }] : await resolve(host)
+  if (
+    records.length === 0 ||
+    records.some(record => isBlockedAddress(record.address))
+  ) {
+    throw new Error('Refusing to fetch a non-public address.')
+  }
+}
 const FETCH_TEXT_LIMIT = 20_000
 const REPLY_LENGTH = 1500
 
@@ -32,22 +77,47 @@ const textOf = ({ content }) =>
     .map(({ text }) => text)
     .join('\n')
 
-export const fetchPage = async (url, fetchUrl = fetch, signal) => {
-  const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS)
-  const response = await fetchUrl(url, {
-    headers: { 'user-agent': FETCH_USER_AGENT },
-    signal: signal ? AbortSignal.any([signal, timeout]) : timeout
-  })
-  if (!response.ok) {
-    const status = [response.status, response.statusText]
-    return `The server returned HTTP ${status.filter(Boolean).join(' ')}.`
+const redirectTo = (target, response) => {
+  const location = response.headers.get('location')
+  if (!location) return null
+  return new URL(location, target).href
+}
+
+export const fetchPage = async (
+  url,
+  fetchUrl = fetch,
+  signal,
+  resolve = resolveHost
+) => {
+  let current = url
+  for (let hop = 0; hop <= FETCH_REDIRECTS; hop++) {
+    await assertPublicHttp(current, resolve)
+    const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS)
+    const response = await fetchUrl(current, {
+      headers: { 'user-agent': FETCH_USER_AGENT },
+      redirect: 'manual',
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout
+    })
+    const next =
+      [301, 302, 303, 307, 308].includes(response.status) &&
+      hop < FETCH_REDIRECTS
+        ? redirectTo(current, response)
+        : null
+    if (next) {
+      current = next
+      continue
+    }
+    if (!response.ok) {
+      const status = [response.status, response.statusText]
+      return `The server returned HTTP ${status.filter(Boolean).join(' ')}.`
+    }
+    const html = await response.text()
+    return html
+      .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .slice(0, FETCH_TEXT_LIMIT)
   }
-  const html = await response.text()
-  return html
-    .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .slice(0, FETCH_TEXT_LIMIT)
 }
 
 export const createRecorder = () => {
@@ -121,13 +191,13 @@ const microlinkTools = async (client, record) => {
   )
 }
 
-const webFetchTool = record =>
+const webFetchTool = (record, resolve) =>
   tool({
     description: 'Fetch a web page and return its text.',
     inputSchema: z.object({ url: z.string().describe('The URL to fetch') }),
     execute: (input, { abortSignal } = {}) =>
       record('WebFetch', input, async () => ({
-        result: await fetchPage(input.url, fetch, abortSignal)
+        result: await fetchPage(input.url, fetch, abortSignal, resolve)
       }))
   })
 
@@ -143,7 +213,8 @@ export const runTrial = async ({
   model,
   apiKey,
   generate = generateText,
-  connect = connectServer
+  connect = connectServer,
+  resolve
 }) => {
   const startedAt = Date.now()
   const { calls, record } = createRecorder()
@@ -165,7 +236,7 @@ export const runTrial = async ({
       prompt: testCase.prompt,
       tools: {
         ...(await microlinkTools(client, record)),
-        WebFetch: webFetchTool(record)
+        WebFetch: webFetchTool(record, resolve)
       },
       stopWhen: isStepCount(MAX_STEPS),
       abortSignal: AbortSignal.timeout(TRIAL_TIMEOUT_MS),

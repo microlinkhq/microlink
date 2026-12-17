@@ -270,7 +270,7 @@ The result is under `data.product`, next to the fields of any `data` rules on th
 `price` is the one the site publishes in its JSON-LD, which some shops give without VAT. Each offer therefore says how it compares with the page:
 
 - `shownOnPage`: whether that price is visible on the page. `true` is not a guarantee: the same amount can belong to something else.
-- `priceWithVat`: the price shoppers see. Present when `price` is not visible, the product has one offer, and exactly one visible price equals it plus a VAT rate.
+- `priceWithVat`: the price shoppers see. Present when `price` is not visible, the product has one offer, and exactly one visible price in that currency equals it plus a VAT rate. The currency has to match. That match is not a guarantee: another number in the same currency can still be the one it picks.
 
 With `shownOnPage: false` and no `priceWithVat`, read the price element with a `data` rule.
 

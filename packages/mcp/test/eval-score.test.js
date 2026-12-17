@@ -1262,6 +1262,33 @@ test('a published price that the page does not show is not an answer', () => {
   )
 })
 
+test('a hidden price repeated by a result that does not mark it still counts', () => {
+  const quotes = (text, ...results) =>
+    score(
+      'protected-page-uses-microlink',
+      ...results.flatMap((result, index) => [
+        toolUse(`${index}`, 'mcp__microlink__microlink_extract', {
+          url: PRODUCT
+        }),
+        toolResult(`${index}`, JSON.stringify(result))
+      ]),
+      finalText(text)
+    ).checks.quotesAPriceMicrolinkReturned
+  const hidden = {
+    product: {
+      offers: { price: 49.99, priceCurrency: 'EUR', shownOnPage: false }
+    }
+  }
+  assert.equal(
+    quotes('It costs 49,99 €.', hidden, { data: { price: 49.99 } }),
+    true
+  )
+  assert.equal(
+    quotes('It costs 54,99 €.', hidden, { data: { price: '54.99' } }),
+    true
+  )
+})
+
 test('a price in a result that is not JSON still counts', () => {
   const result = score(
     'protected-page-uses-microlink',

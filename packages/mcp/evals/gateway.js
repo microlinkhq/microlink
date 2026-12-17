@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -121,8 +121,10 @@ export const main = async ({
       },
       null,
       2
-    )}\n`
+    )}\n`,
+    { mode: 0o600 }
   )
+  chmodSync(file, 0o600)
   log(
     `\n${formatSummary(summary, options.threshold)}\ncost: $${cost.toFixed(
       2
