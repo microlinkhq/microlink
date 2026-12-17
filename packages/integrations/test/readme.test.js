@@ -53,19 +53,14 @@ test('every row of each README table has as many cells as its header', () => {
   }
 })
 
+const PROVIDER_NAMES = {
+  [MODELS.anthropic]: 'Anthropic',
+  [MODELS.openai]: 'OpenAI',
+  [MODELS.google]: 'Google'
+}
+
 const modelsCell = models =>
-  models === ALL_MODELS
-    ? 'all'
-    : models
-      .map(
-        model =>
-          ({
-            [MODELS.anthropic]: 'Anthropic',
-            [MODELS.openai]: 'OpenAI',
-            [MODELS.google]: 'Google'
-          }[model])
-      )
-      .join(', ')
+  models === ALL_MODELS ? 'all' : PROVIDER_NAMES[models[0]]
 
 const actionCell = ({ link, command }) => {
   if (command) return `runs \`${command.split(' ').slice(0, 3).join(' ')}\``
