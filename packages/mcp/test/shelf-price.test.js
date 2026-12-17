@@ -40,6 +40,7 @@ test('a visible price is recognised in every common format', () => {
     [1299, '1.299 €'],
     [1299.5, '1.299,50 €'],
     [1299, '1\u202f299,00 €'],
+    [1299, '1\u00a0299,00 €'],
     [1299, '1 299 kr'],
     [1299, '1 299,00 zł'],
     [20, '20 PLN'],
@@ -54,6 +55,28 @@ test('a visible price is recognised in every common format', () => {
     [12, 'Was $15 now $12 only']
   ]) {
     assert.equal(offerOn(text, euros(price)).shownOnPage, true, text)
+  }
+})
+
+test('a currency code marks the price the same way its symbol does', () => {
+  for (const code of ['USD', 'GBP', 'SEK', 'NOK', 'DKK', 'CZK', 'HUF', 'RON']) {
+    assert.equal(offerOn(`10 ${code}`, euros(10)).shownOnPage, true, code)
+  }
+})
+
+test('each VAT rate matches the one visible price it explains', () => {
+  const rates = [
+    4, 5, 5.5, 6, 7, 8, 8.1, 9, 9.5, 10, 12, 13, 13.5, 14, 15, 17, 18, 19, 20,
+    21, 22, 23, 24, 25, 25.5, 27
+  ]
+  for (const rate of rates) {
+    const cents = Math.round(10000 * (1 + rate / 100))
+    const text = `${Math.floor(cents / 100)},${String(cents % 100).padStart(
+      2,
+      '0'
+    )} €`
+    const offer = offerOn(text, euros(100))
+    assert.equal(offer.priceWithVat, cents / 100, String(rate))
   }
 })
 

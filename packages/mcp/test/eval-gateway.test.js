@@ -20,7 +20,7 @@ import {
   STACK_URL
 } from '../evals/gateway-cases.js'
 import { connectServer, fetchPage, runTrial } from '../evals/gateway-trial.js'
-import { ALL_MODELS, SMALL_MODELS } from '../evals/models.js'
+import { ALL_MODELS } from '../evals/models.js'
 import { scoreRun } from '../evals/score.js'
 
 const API_KEY = 'ml_test_secret_key'
@@ -423,6 +423,24 @@ test('the gateway eval runs only the small models unless asked for all', async t
     })
     return JSON.parse(text).options.models
   }
-  assert.deepEqual(await modelsFor({ EVAL_MODELS: '' }), SMALL_MODELS)
-  assert.deepEqual(await modelsFor({ EVAL_MODELS: 'all' }), ALL_MODELS)
+  assert.deepEqual(await modelsFor({ EVAL_MODELS: '' }), [
+    'anthropic/claude-haiku-5.5',
+    'openai/gpt-6-luna',
+    'google/gemini-3.5-flash-lite',
+    'mistral/mistral-5-nano',
+    'meta/muse-ember-1.1'
+  ])
+  assert.deepEqual(await modelsFor({ EVAL_MODELS: 'all' }), [
+    'anthropic/claude-haiku-5.5',
+    'openai/gpt-6-luna',
+    'google/gemini-3.5-flash-lite',
+    'mistral/mistral-5-nano',
+    'meta/muse-ember-1.1',
+    'anthropic/claude-opus-5.5',
+    'openai/gpt-6.3-astra',
+    'google/gemini-4-neon',
+    'mistral/mistral-large-4',
+    'meta/muse-spark-1.3',
+    'spacexai/grok-4.7'
+  ])
 })
