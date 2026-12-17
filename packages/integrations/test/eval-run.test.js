@@ -13,7 +13,12 @@ import { test } from 'node:test'
 import { MockLanguageModelV4 } from 'ai/test'
 
 import { CASES } from '../evals/cases.js'
-import { ALL_MODELS, MODELS } from '../evals/models.js'
+import {
+  ALL_MODELS,
+  APP_MODELS,
+  KNOWN_MODELS,
+  MODELS
+} from '../evals/models.js'
 import { DEFAULTS, planTrials, readOptions } from '../evals/options.js'
 import { PERSONAS } from '../evals/personas.js'
 import { main as rescoreMain, rescore } from '../evals/rescore.js'
@@ -269,7 +274,7 @@ test('every client page and the hub have a case, and every case names a known pe
   for (const testCase of CASES) {
     assert.ok(PERSONAS[testCase.persona], testCase.id)
     for (const model of testCase.models) {
-      assert.ok(ALL_MODELS.includes(model), `${testCase.id} ${model}`)
+      assert.ok(KNOWN_MODELS.includes(model), `${testCase.id} ${model}`)
     }
   }
 })
@@ -326,10 +331,10 @@ test('every client page case expects a link or command its page hands over', () 
   }
 })
 
-test('Gemini runs on its own provider, Mistral on every model', () => {
+test('Gemini and Mistral each run on their own provider', () => {
   const modelsOf = id => CASES.find(testCase => testCase.id === id).models
   assert.deepEqual(modelsOf('gemini'), [MODELS.google])
-  assert.deepEqual(modelsOf('mistral'), ALL_MODELS)
+  assert.deepEqual(modelsOf('mistral'), [APP_MODELS.mistral])
 })
 
 test('both Grok apps read the one Grok page and are measured the same way', () => {

@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
 
 import { CASES } from '../evals/cases.js'
-import { ALL_MODELS, MODELS } from '../evals/models.js'
+import { ALL_MODELS, APP_MODELS, MODELS } from '../evals/models.js'
 import { DEFAULTS, planTrials } from '../evals/options.js'
 import { PERSONAS } from '../evals/personas.js'
 import { CLAUDE_CONNECTOR_URL } from '../src/setup.js'
@@ -56,7 +56,8 @@ test('every row of each README table has as many cells as its header', () => {
 const PROVIDER_NAMES = {
   [MODELS.anthropic]: 'Anthropic',
   [MODELS.openai]: 'OpenAI',
-  [MODELS.google]: 'Google'
+  [MODELS.google]: 'Google',
+  [APP_MODELS.mistral]: 'Mistral'
 }
 
 const modelsCell = models =>
