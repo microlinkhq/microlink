@@ -35,21 +35,27 @@ const hasPrice = offer => offer.price != null || offer.lowPrice != null
 
 const nestedOffers = offer => {
   const nested = offer.offers
-  if (Array.isArray(nested)) return nested
+  if (Array.isArray(nested)) {
+    return nested.filter(item => item && typeof item === 'object')
+  }
   if (nested && typeof nested === 'object') return [nested]
   return null
 }
 
-const describeOffer = (offer, shown, isOnlyOffer) => {
+const describeOffer = (offer, shown, isOnlyOffer, parentCurrency) => {
+  if (!offer || typeof offer !== 'object') return offer
   const nested = nestedOffers(offer)
+  const currency = offer.priceCurrency ?? parentCurrency
   const childIsOnlyOffer =
     isOnlyOffer && nested?.length === 1 && !hasPrice(offer)
   const withNested = nested
     ? {
         ...offer,
         offers: Array.isArray(offer.offers)
-          ? nested.map(item => describeOffer(item, shown, childIsOnlyOffer))
-          : describeOffer(nested[0], shown, childIsOnlyOffer)
+          ? nested.map(item =>
+            describeOffer(item, shown, childIsOnlyOffer, currency)
+          )
+          : describeOffer(nested[0], shown, childIsOnlyOffer, currency)
       }
     : offer
   const price = offer.price ?? offer.lowPrice
@@ -60,7 +66,7 @@ const describeOffer = (offer, shown, isOnlyOffer) => {
     !shownOnPage &&
     isOnlyOffer &&
     !(nested && nested.length > 1) &&
-    !CURRENCIES_WITHOUT_VAT.includes(offer.priceCurrency)
+    !CURRENCIES_WITHOUT_VAT.includes(currency)
   return {
     ...withNested,
     shownOnPage,

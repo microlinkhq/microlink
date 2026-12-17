@@ -169,6 +169,44 @@ test('one nested offer keeps the VAT price on the aggregate that publishes it', 
   assert.equal('priceWithVat' in offer.offers, false)
 })
 
+test('a nested offer uses the currency its parent declares', () => {
+  const hidden = withShelfPrices({
+    offers: { priceCurrency: 'USD', offers: { price: 100 } },
+    numbers: ['$110']
+  })
+  assert.equal(hidden.offers.offers.shownOnPage, false)
+  assert.equal('priceWithVat' in hidden.offers.offers, false)
+
+  const shown = withShelfPrices({
+    offers: { priceCurrency: 'EUR', offers: { price: 100 } },
+    numbers: ['110,00 €']
+  })
+  assert.equal(shown.offers.offers.priceWithVat, 110)
+
+  const own = withShelfPrices({
+    offers: {
+      priceCurrency: 'USD',
+      offers: { price: 100, priceCurrency: 'EUR' }
+    },
+    numbers: ['110,00 €']
+  })
+  assert.equal(own.offers.offers.priceWithVat, 110)
+})
+
+test('a null entry in a nested offer list is left out', () => {
+  const product = withShelfPrices({
+    offers: {
+      price: 10,
+      priceCurrency: 'EUR',
+      offers: [null, { price: 12, priceCurrency: 'EUR' }]
+    },
+    numbers: ['10 €']
+  })
+  assert.equal(product.offers.shownOnPage, true)
+  assert.equal(product.offers.offers.length, 1)
+  assert.equal(product.offers.offers[0].price, 12)
+})
+
 test('the only nested offer gets the VAT price when the aggregate publishes none', () => {
   const offer = offerOn('54,99 €', {
     offers: { price: 49.99, priceCurrency: 'EUR' }

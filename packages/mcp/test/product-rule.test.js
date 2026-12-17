@@ -233,6 +233,36 @@ test('the product rule never matches an offer URL that is not a string', () => {
   assert.equal(product, null)
 })
 
+test('the product rule names the variant when the offer URL has another parameter', () => {
+  const product = runRule('https://shop.test/p?variant=2', [
+    {
+      hasVariant: [
+        variant('one', 'https://shop.test/p?variant=1&utm_source=x'),
+        variant('two', 'https://shop.test/p?variant=2&utm_source=x')
+      ]
+    }
+  ])
+  assert.equal(product.name, 'two')
+})
+
+test('the product rule lists every variant when the page only repeats a shared parameter', () => {
+  const product = runRule('https://shop.test/p?currency=EUR', [
+    {
+      name: 'Shirt',
+      offers: {
+        lowPrice: 1,
+        priceCurrency: 'EUR',
+        offers: [
+          { url: 'https://shop.test/p?variant=1&currency=EUR', price: 1 },
+          { url: 'https://shop.test/p?variant=2&currency=EUR', price: 2 }
+        ]
+      }
+    }
+  ])
+  assert.equal(product.offers.lowPrice, 1)
+  assert.equal(product.offers.offers.length, 2)
+})
+
 test('the product rule ignores tracking params next to the variant param', () => {
   const product = runRule('https://shop.test/p?utm_source=x&variant=2', [
     {
@@ -502,6 +532,16 @@ test('the product rule keeps what surrounds each number on the page', () => {
   assert.equal(product.numbers.length, 1)
   assert.match(product.numbers[0], /89,99 €/)
 })
+test('the product rule still reads the product when the page has no number', () => {
+  const product = runRule(
+    'https://shop.test/p/1',
+    [{ name: 'solo', offers: { price: 5 } }],
+    'sold out'
+  )
+  assert.equal(product.name, 'solo')
+  assert.deepEqual(product.numbers, [])
+})
+
 test('the product rule still reads the product when the page has no body', () => {
   const product = runRule(
     'https://shop.test/p/1',

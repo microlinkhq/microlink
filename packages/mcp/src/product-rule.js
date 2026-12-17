@@ -51,9 +51,13 @@ const SOURCE = `(() => {
   const page = parse(location.href)
   const isHere = link => link.path === page.path
   const here = products.filter(({ links }) => links.some(isHere))
-  const params = [...new Set(here.flatMap(({ links }) => links.filter(isHere).flatMap(link => [...link.searchParams.keys()])))]
-  const choice = ({ searchParams }) => JSON.stringify(params.map(param => searchParams.get(param)))
-  const isChosen = link => isHere(link) && choice(link) === choice(page)
+  const samePath = here.flatMap(({ links }) => links.filter(isHere))
+  const params = [...new Set(samePath.flatMap(link => [...link.searchParams.keys()]))].filter(key => {
+    const values = new Set(samePath.map(link => link.searchParams.get(key)))
+    if (page.searchParams.has(key)) values.add(page.searchParams.get(key))
+    return values.size > 1
+  })
+  const isChosen = link => isHere(link) && (params.length ? params.some(param => page.searchParams.has(param)) && params.every(param => !page.searchParams.has(param) || link.searchParams.get(param) === page.searchParams.get(param)) : !link.searchParams.size && !page.searchParams.size)
   const pageChooses = params.some(param => page.searchParams.has(param))
   const groupKey = ({ group }) => group && (group['@id'] ?? group.productGroupID ?? group.name ?? JSON.stringify(group))
   const unlinkedSiblings = matches => products.filter(product =>
