@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.28.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmql%400.27.0...%40microlink%2Fmql%400.28.0) (2026-12-17)
+
+### Features
+
+* add the brand product to mql, the SDK, the CLI and the MCP server ([#122](https://github.com/microlinkhq/microlink/issues/122)) ([8c6d2d7](https://github.com/microlinkhq/microlink/commit/8c6d2d75e61140aed010e127741ad17815763e93))
+
 ## [0.27.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmql%400.26.0...%40microlink%2Fmql%400.27.0) (2026-12-07)
 
 ### Features
