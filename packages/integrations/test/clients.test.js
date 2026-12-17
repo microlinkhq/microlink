@@ -23,14 +23,28 @@ describe('client setup steps', () => {
   })
 
   test('chat apps cannot add a connector to themselves, so their agent hands over the URL', () => {
-    for (const id of ['claude', 'chatgpt', 'perplexity', 'manus']) {
+    for (const id of [
+      'claude',
+      'chatgpt',
+      'gemini',
+      'perplexity',
+      'mistral',
+      'manus'
+    ]) {
       assert.match(
         agentText(id),
         /you cannot add a connector to yourself\./i,
         id
       )
     }
-    for (const id of ['chatgpt', 'grok', 'perplexity', 'manus']) {
+    for (const id of [
+      'chatgpt',
+      'gemini',
+      'grok',
+      'perplexity',
+      'mistral',
+      'manus'
+    ]) {
       assert.ok(
         clientById(id).agent.some(block => block.code === MCP_SERVER_URL),
         id
@@ -62,6 +76,28 @@ describe('client setup steps', () => {
     assert.match(apps, /Grok Bot apps belong to your account/)
     assert.doesNotMatch(apps, /one page|every device/i)
     assert.match(business, /^For grok\.com on Grok Business, an admin/)
+  })
+
+  test('the Gemini steps work for a first custom app and a later one, and the note names every limit', () => {
+    assert.ok(
+      agentText('gemini').includes(
+        'Tell the person to open gemini.google.com/apps on a computer, which is Connected Apps in the Gemini Settings. Under Custom apps, if they already have a custom app, they choose Add a custom app; if not, they use the Add a custom app link to get started field. They paste this URL there, click Next and sign in to Microlink:'
+      )
+    )
+    assert.deepEqual(clientById('gemini').notes, [
+      'Custom apps need a personal Google Account with History turned on, and a person 18 or over in the US. They are added in the Gemini web app, in English, then work in the Gemini mobile app too.'
+    ])
+  })
+
+  test('the Mistral steps name each field of the custom connector, and the note says who can add it', () => {
+    assert.ok(
+      agentText('mistral').includes(
+        'Tell the person to open Connectors in Mistral Vibe on the web, click + Add Connector and switch to the Custom MCP Connector tab. They set Connector name to microlink, paste this URL as Server URL, click Connect and sign in to Microlink:'
+      )
+    )
+    assert.deepEqual(clientById('mistral').notes, [
+      'Vibe is the new name of Le Chat. Only an administrator can add a connector; on the Free and Pro plans, the account owner is the administrator.'
+    ])
   })
 
   test('the Claude page serves the chat apps only: no shell command before the link', () => {
@@ -106,6 +142,23 @@ describe('client setup steps', () => {
         client.id
       )
     }
+  })
+
+  test('every client shows the name of its app', () => {
+    assert.deepEqual(
+      Object.fromEntries(CLIENTS.map(({ id, label }) => [id, label])),
+      {
+        claude: 'Claude',
+        chatgpt: 'ChatGPT',
+        gemini: 'Gemini',
+        grok: 'Grok',
+        perplexity: 'Perplexity',
+        mistral: 'Mistral',
+        manus: 'Manus',
+        hermes: 'Hermes',
+        openclaw: 'OpenClaw'
+      }
+    )
   })
 
   test('client ids are unique and URL-safe', () => {

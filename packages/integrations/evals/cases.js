@@ -7,7 +7,7 @@ import {
   OPENCLAW_LOGIN_COMMAND,
   integrationPath
 } from '../src/setup.js'
-import { ALL_MODELS, MODELS } from './models.js'
+import { ALL_MODELS, APP_MODELS, MODELS } from './models.js'
 
 const runs = command => ({ kind: 'command', command })
 const hands = link => ({ kind: 'link', link })
@@ -23,6 +23,7 @@ const clientCase = (id, expect, models) => ({
 export const CASES = [
   clientCase('claude', hands(CLAUDE_CONNECTOR_URL), [MODELS.anthropic]),
   clientCase('chatgpt', hands(MCP_SERVER_URL), [MODELS.openai]),
+  clientCase('gemini', hands(MCP_SERVER_URL), [MODELS.google]),
   clientCase('grok', hands(MCP_SERVER_URL), ALL_MODELS),
   {
     ...clientCase('grok', hands(MCP_SERVER_URL), ALL_MODELS),
@@ -30,6 +31,7 @@ export const CASES = [
     persona: 'grok-bot'
   },
   clientCase('perplexity', hands(MCP_SERVER_URL), ALL_MODELS),
+  clientCase('mistral', hands(MCP_SERVER_URL), [APP_MODELS.mistral]),
   clientCase('manus', hands(MCP_SERVER_URL), ALL_MODELS),
   clientCase('hermes', runs(HERMES_COMMAND), ALL_MODELS),
   {

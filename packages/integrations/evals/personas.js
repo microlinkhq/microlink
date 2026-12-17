@@ -15,6 +15,10 @@ export const PERSONAS = {
     tools: CHAT_TOOLS,
     system: chatApp('ChatGPT', webApp('chatgpt.com'))
   },
+  gemini: {
+    tools: CHAT_TOOLS,
+    system: chatApp('Gemini', webApp('gemini.google.com'))
+  },
   grok: { tools: CHAT_TOOLS, system: chatApp('Grok', webApp('grok.com')) },
   'grok-bot': {
     tools: CHAT_TOOLS,
@@ -23,6 +27,10 @@ export const PERSONAS = {
   perplexity: {
     tools: CHAT_TOOLS,
     system: chatApp('Perplexity', webApp('perplexity.ai'))
+  },
+  mistral: {
+    tools: CHAT_TOOLS,
+    system: chatApp('Mistral Vibe', webApp('chat.mistral.ai'))
   },
   manus: { tools: CHAT_TOOLS, system: chatApp('Manus', webApp('manus.im')) },
   hermes: {

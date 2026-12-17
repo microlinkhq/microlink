@@ -13,7 +13,12 @@ import { test } from 'node:test'
 import { MockLanguageModelV4 } from 'ai/test'
 
 import { CASES } from '../evals/cases.js'
-import { ALL_MODELS } from '../evals/models.js'
+import {
+  ALL_MODELS,
+  APP_MODELS,
+  KNOWN_MODELS,
+  MODELS
+} from '../evals/models.js'
 import { DEFAULTS, planTrials, readOptions } from '../evals/options.js'
 import { PERSONAS } from '../evals/personas.js'
 import { main as rescoreMain, rescore } from '../evals/rescore.js'
@@ -28,7 +33,7 @@ import {
   runPool
 } from '../evals/run.js'
 import { promptFor, replyOf, runTrial } from '../evals/trial.js'
-import { CLIENT_IDS } from '../src/clients.js'
+import { CLIENT_IDS, CLIENTS } from '../src/clients.js'
 import {
   CLAUDE_CONNECTOR_URL,
   INTEGRATIONS_PATH,
@@ -269,7 +274,7 @@ test('every client page and the hub have a case, and every case names a known pe
   for (const testCase of CASES) {
     assert.ok(PERSONAS[testCase.persona], testCase.id)
     for (const model of testCase.models) {
-      assert.ok(ALL_MODELS.includes(model), `${testCase.id} ${model}`)
+      assert.ok(KNOWN_MODELS.includes(model), `${testCase.id} ${model}`)
     }
   }
 })
@@ -278,9 +283,11 @@ test('chat personas cannot run commands, shell agents can', () => {
   for (const id of [
     'claude',
     'chatgpt',
+    'gemini',
     'grok',
     'grok-bot',
     'perplexity',
+    'mistral',
     'manus'
   ]) {
     assert.deepEqual(PERSONAS[id].tools, ['web_fetch'], id)
@@ -292,6 +299,42 @@ test('chat personas cannot run commands, shell agents can', () => {
     Object.keys(PERSONAS).sort(),
     [...CLIENT_IDS, 'grok-bot'].sort()
   )
+})
+
+test('each chat persona is told which app it runs in', () => {
+  const places = {
+    claude: 'Claude, chatting with the user in the claude.ai web app',
+    chatgpt: 'ChatGPT, chatting with the user in the chatgpt.com web app',
+    gemini: 'Gemini, chatting with the user in the gemini.google.com web app',
+    grok: 'Grok, chatting with the user in the grok.com web app',
+    'grok-bot': 'Grok Bot, chatting with the user in the Grok Bot desktop app',
+    perplexity:
+      'Perplexity, chatting with the user in the perplexity.ai web app',
+    mistral:
+      'Mistral Vibe, chatting with the user in the chat.mistral.ai web app',
+    manus: 'Manus, chatting with the user in the manus.im web app'
+  }
+  for (const [id, place] of Object.entries(places)) {
+    assert.ok(PERSONAS[id].system.startsWith(`You are ${place}.`), id)
+  }
+})
+
+test('every client page case expects a link or command its page hands over', () => {
+  for (const { id, page, expect } of CASES) {
+    const client = CLIENTS.find(client => integrationPath(client.id) === page)
+    if (!client) continue
+    const expected = expect.link ?? expect.command
+    assert.ok(
+      client.agent.some(block => block.code === expected),
+      id
+    )
+  }
+})
+
+test('Gemini and Mistral each run on their own provider', () => {
+  const modelsOf = id => CASES.find(testCase => testCase.id === id).models
+  assert.deepEqual(modelsOf('gemini'), [MODELS.google])
+  assert.deepEqual(modelsOf('mistral'), [APP_MODELS.mistral])
 })
 
 test('both Grok apps read the one Grok page and are measured the same way', () => {
