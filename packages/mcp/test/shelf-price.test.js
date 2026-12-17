@@ -200,6 +200,13 @@ test('every currency mark matches the VAT price written that way', () => {
   }
 })
 
+test('the same VAT price printed twice is still that price', () => {
+  for (const text of ['120 € 120 €', '120 € 120 EUR']) {
+    const offer = offerOn(text, euros(100))
+    assert.equal(offer.priceWithVat, 120, text)
+  }
+})
+
 test('a currency with no VAT mark adds no VAT price', () => {
   const offer = offerOn('$120', { price: 100, priceCurrency: 'AUD' })
   assert.equal(offer.shownOnPage, false)

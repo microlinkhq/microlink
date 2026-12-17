@@ -40,14 +40,15 @@ const VAT_MARK = {
 const withVat = (cents, texts, currency) => {
   const mark = VAT_MARK[currency]
   if (!mark) return {}
-  const matches = texts.filter(text => {
+  const matched = texts.filter(text => {
     if (!mark.test(text)) return false
     const price = toCents(text)
     return VAT_RATES.some(
       rate => Math.round(cents * (1 + rate / 100)) === price
     )
   })
-  return matches.length === 1 ? { priceWithVat: toCents(matches[0]) / 100 } : {}
+  const prices = [...new Set(matched.map(toCents))]
+  return prices.length === 1 ? { priceWithVat: prices[0] / 100 } : {}
 }
 
 const hasPrice = offer => offer.price != null || offer.lowPrice != null
