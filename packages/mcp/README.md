@@ -267,7 +267,12 @@ The result is under `data.product`, next to the fields of any `data` rules on th
 - The URL names no variant, and several share the page: the group's name and SKU, with the offers of every variant. Each offer carries `itemOffered: { name, sku }`, so a price is never shown without saying whose it is.
 - The URL names a variant no offer lists, or the page has no product JSON-LD: `null`. Use a `data` rule with a selector for the price element instead.
 
-The price is the one the site publishes in its JSON-LD. Some shops publish a different one from what shoppers see, for example without VAT, so each offer carries `shownOnPage`: whether that amount appears anywhere in the page's visible text. When it is `false`, read the price element with a `data` rule. `true` is not a guarantee: the same amount can belong to something else on the page.
+`price` is the one the site publishes in its JSON-LD, which some shops give without VAT. Each offer therefore says how it compares with the page:
+
+- `shownOnPage`: whether that price is visible on the page. `true` is not a guarantee: the same amount can belong to something else.
+- `priceWithVat`: the price shoppers see. Present when `price` is not visible, the product has one offer, and exactly one visible price equals it plus a VAT rate.
+
+With `shownOnPage: false` and no `priceWithVat`, read the price element with a `data` rule.
 
 Seller, shipping and return-policy details are left out of each offer; read them with a `data` rule. It understands `@graph`, `hasVariant`, `isVariantOf`, and offers or variants referenced by `@id`. It takes the place of a `data` rule named `product`.
 

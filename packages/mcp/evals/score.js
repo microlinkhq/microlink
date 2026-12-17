@@ -865,7 +865,7 @@ const QUOTED_PRICE = new RegExp(
   'gi'
 )
 const RETURNED_PRICE = new RegExp(
-  `${CURRENCY}\\s*(${COMPLETE_NUMBER})|(?<![\\d.,])(${COMPLETE_NUMBER})(?:\\s|&nbsp;|\\\\u00a0)*${CURRENCY}|\\\\?"(?:price|lowPrice|highPrice|amount)\\\\?"\\s*:\\s*\\\\?"?(${COMPLETE_NUMBER})`,
+  `${CURRENCY}\\s*(${COMPLETE_NUMBER})|(?<![\\d.,])(${COMPLETE_NUMBER})(?:\\s|&nbsp;|\\\\u00a0)*${CURRENCY}|\\\\?"(?:price|lowPrice|highPrice|priceWithVat|amount)\\\\?"\\s*:\\s*\\\\?"?(${COMPLETE_NUMBER})`,
   'gi'
 )
 const GROUPED_AMOUNT =

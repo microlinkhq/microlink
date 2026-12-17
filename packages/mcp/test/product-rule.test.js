@@ -123,13 +123,11 @@ test('the product rule lists every variant when the page URL names none', () => 
       {
         url: 'https://shop.test/p?variant=1',
         price: 10,
-        shownOnPage: false,
         itemOffered: { name: 'one', sku: 'C1' }
       },
       {
         url: 'https://shop.test/p?variant=2',
         price: 10,
-        shownOnPage: false,
         itemOffered: { name: 'two', sku: 'C2' }
       }
     ])
@@ -208,7 +206,7 @@ test('the product rule returns the first matching product', () => {
   assert.equal(product.name, 'first')
 })
 
-test('the product rule returns name, sku and offers only', () => {
+test('the product rule returns name, sku, offers and the numbers on the page only', () => {
   const product = runRule('https://shop.test/p/1', [
     {
       name: 'solo',
@@ -217,7 +215,7 @@ test('the product rule returns name, sku and offers only', () => {
       offers: { price: 5 }
     }
   ])
-  assert.deepEqual(Object.keys(product), ['name', 'sku', 'offers'])
+  assert.deepEqual(Object.keys(product), ['name', 'sku', 'offers', 'numbers'])
 })
 
 test('the product rule resolves a relative offer URL against the page', () => {
@@ -412,8 +410,7 @@ test('the product rule leaves out the seller, shipping and return policy', () =>
   ])
   assert.deepEqual(product.offers, {
     price: 5,
-    availability: 'InStock',
-    shownOnPage: false
+    availability: 'InStock'
   })
 })
 
@@ -496,60 +493,15 @@ test('the product rule names a nameless variant after its group', () => {
   assert.equal(product.name, 'Shirt')
 })
 
-const shownFor = (price, innerText) =>
-  runRule(
+test('the product rule keeps what surrounds each number on the page', () => {
+  const product = runRule(
     'https://shop.test/p/1',
-    [{ name: 'solo', offers: { price } }],
-    innerText
-  ).offers.shownOnPage
-
-test('the product rule says whether the published price is visible on the page', () => {
-  assert.equal(shownFor(49.99, 'Evowhey 2kg 54,99 €'), false)
-  assert.equal(shownFor(49.99, 'Evowhey 2kg 49,99 €'), true)
+    [{ name: 'solo', offers: { price: 49.99 } }],
+    'was 89,99 €, and no other price here'
+  )
+  assert.equal(product.numbers.length, 1)
+  assert.match(product.numbers[0], /89,99 €/)
 })
-
-test('the product rule recognises a visible price in every common format', () => {
-  for (const [price, text] of [
-    [20, 'now $20'],
-    ['20.00', '20 €'],
-    [1299, '$1,299.00'],
-    [1299, '1.299 €'],
-    [1299.5, '1.299,50 €'],
-    [1299, '1\u202f299,00 €'],
-    [1299, '1 299 kr'],
-    [1234567.5, '1.234.567,50 €'],
-    [1299, "CHF 1'299"],
-    [0.82, '0,82 €'],
-    [19.9, 'from 19.90']
-  ]) {
-    assert.equal(shownFor(price, text), true, `${price} in ${text}`)
-  }
-})
-
-test('the product rule does not take part of a longer number for the price', () => {
-  for (const [price, text] of [
-    [99, '1,099.00'],
-    [49.99, '149,99 €'],
-    [5, 'SKU 50251']
-  ]) {
-    assert.equal(shownFor(price, text), false, `${price} in ${text}`)
-  }
-})
-
-test('the product rule reads the low price of an aggregate offer and leaves an offer without a price alone', () => {
-  const offersOf = offers =>
-    runRule('https://shop.test/p/1', [{ name: 'solo', offers }], 'from 10 €')
-      .offers
-  assert.equal(offersOf({ lowPrice: 10, highPrice: 20 }).shownOnPage, true)
-  assert.equal('shownOnPage' in offersOf({ availability: 'InStock' }), false)
-})
-
-test('the product rule reads a comma decimal the page shows', () => {
-  assert.equal(shownFor('49,99', '49,99 €'), true)
-  assert.equal(shownFor('49,99', '54,99 €'), false)
-  assert.equal(shownFor('1,299', '1,299 €'), false)
-})
-
 test('the product rule still reads the product when the page has no body', () => {
   const product = runRule(
     'https://shop.test/p/1',
@@ -559,7 +511,7 @@ test('the product rule still reads the product when the page has no body', () =>
   )
   assert.equal(product.name, 'solo')
   assert.equal(product.offers.price, 5)
-  assert.equal(product.offers.shownOnPage, false)
+  assert.deepEqual(product.numbers, [])
 })
 
 test('the product rule keeps the nested offer the page URL names', () => {

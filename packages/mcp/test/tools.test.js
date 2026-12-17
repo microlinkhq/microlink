@@ -131,7 +131,12 @@ test('microlink_brand maps each group to brand.<group>', async t => {
 const PRODUCT_PARAM = 'data.product.evaluate'
 
 test('microlink_extract with `product` runs the product rule next to the caller rules', async t => {
-  const product = { name: 'Coffee', sku: 'C1', offers: { price: 5 } }
+  const product = {
+    name: 'Coffee',
+    sku: 'C1',
+    offers: { price: 50, priceCurrency: 'EUR' },
+    numbers: ['only 55 €']
+  }
   const handlers = captureTool(extract)
   await withStubbedRequest(
     t,
@@ -148,7 +153,16 @@ test('microlink_extract with `product` runs the product rule next to the caller 
       assert.equal(params.get(PRODUCT_PARAM), PRODUCT_RULE)
       assert.equal(params.get('data.title.selector'), 'h1')
       assert.equal(params.has('product'), false)
-      assert.deepEqual(res.structuredContent.data.product, product)
+      assert.deepEqual(res.structuredContent.data.product, {
+        name: 'Coffee',
+        sku: 'C1',
+        offers: {
+          price: 50,
+          priceCurrency: 'EUR',
+          shownOnPage: false,
+          priceWithVat: 55
+        }
+      })
     },
     { data: { product, title: 'Coffee' } }
   )

@@ -64,11 +64,20 @@ The harness shares the model list, the pool, the gateway model check and the sum
 | `site-stack-is-named` | what a site is built with | the reply names at least two technologies Microlink detected |
 | `site-colors-are-named` | which colors and fonts a site uses | the reply names a color Microlink returned |
 
-The two price cases accept any price a Microlink result holds for that page, not one fixed amount. HSN publishes the price without VAT in its JSON-LD and shows it with VAT, so both figures pass: read the replies before quoting these cases as proof that the price is the one a shopper pays.
+The two price cases accept any price a Microlink result holds for that page, not one fixed amount, except one the server marked `shownOnPage: false`. HSN publishes its price without VAT and shows it with VAT: only the second passes.
 
-The last five accept any Microlink tool that gets the result. Models live in `models.js`: the top model and a small one of Anthropic, OpenAI, Google, Mistral and Meta, plus the top Grok (the gateway serves no small one).
+The last five accept any Microlink tool that gets the result. Models live in `models.js`: the top model and a small one of Anthropic, OpenAI, Google, Mistral and Meta, plus the top Grok (the gateway serves no small one). Only the small ones run by default.
 
-Exit codes and variables are the ones above, with two differences: `EVAL_MODELS` (comma-separated gateway model ids) replaces the model list, and `EVAL_CONCURRENCY` defaults to `6`. A run whose model call fails is reported as `ERROR` and left out of the rate; exit code `2` means a case and model pair had only errors, or the eval crashed. The report also holds each reply, its token use and the cost the gateway charged. A full pass is 88 case and model pairs times `EVAL_RUNS`: 880 runs by default, each with one or more Microlink requests on your key.
+Exit codes and variables are the ones above, with these differences:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `EVAL_MODELS` | the small models | comma-separated gateway model ids, or `all` |
+| `EVAL_RUNS` | `3` | runs per case and model |
+| `EVAL_MAX_COST` | `1` | dollars after which no new run starts; runs already going finish, so it can end slightly above. The report is still written, and the exit code is `2` |
+| `EVAL_CONCURRENCY` | `6` | parallel runs |
+
+Check the cost first: 396 runs over all 11 models cost $14.29 on 2026-12-17, 60% of it on the top Anthropic and Google models. A run whose model call fails is reported as `ERROR` and left out of the rate; exit code `2` means a case and model pair had only errors, or the eval crashed. The report also holds each reply, its token use and the cost the gateway charged. Each run also makes one or more Microlink requests on your key.
 
 When a pair fails, read its `steps` first: a Microlink error such as a timeout is the site or the API, while a wrong tool or an unused result is the product. Fix the description or the instructions, not the check, and rerun only that pair with `EVAL_CASE` and `EVAL_MODELS`.
 

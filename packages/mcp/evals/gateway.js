@@ -14,7 +14,7 @@ import {
 import { summarize } from '../../integrations/evals/score.js'
 import { GATEWAY_CASES } from './gateway-cases.js'
 import { runTrial } from './gateway-trial.js'
-import { GATEWAY_MODELS } from './models.js'
+import { ALL_MODELS, SMALL_MODELS } from './models.js'
 import {
   listFrom,
   positiveInteger,
@@ -25,10 +25,14 @@ import {
 const EXIT_FAILED = 1
 const EXIT_COULD_NOT_RUN = 2
 
+const modelsFrom = value =>
+  value === 'all' ? ALL_MODELS : listFrom(value) ?? SMALL_MODELS
+
 const readOptions = () => ({
   cases: selectCases(GATEWAY_CASES, process.env.EVAL_CASE),
-  models: listFrom(process.env.EVAL_MODELS) ?? GATEWAY_MODELS,
-  runs: positiveInteger('EVAL_RUNS', 10),
+  models: modelsFrom(process.env.EVAL_MODELS),
+  runs: positiveInteger('EVAL_RUNS', 3),
+  maxCost: positiveNumber('EVAL_MAX_COST', 1),
   threshold: positiveNumber('EVAL_THRESHOLD', 0.9, { max: 1 }),
   concurrency: positiveInteger('EVAL_CONCURRENCY', 6),
   out: process.env.EVAL_OUT || path.join(tmpdir(), 'microlink-mcp-eval')
@@ -75,14 +79,18 @@ export const main = async ({
     throw new Error(`AI Gateway has no model ${missing.join(', ')}`)
   }
   const plan = planTrials({ ...options, cases })
-  log(`running ${plan.length} trials`)
+  log(`running ${plan.length} trials, up to $${options.maxCost}`)
 
   let crashed
-  const results = await runPool(
+  let cost = 0
+  const overBudget = () => cost >= options.maxCost
+  const answered = await runPool(
     plan,
     options.concurrency,
     async ({ testCase, model }) => {
+      if (overBudget()) return null
       const result = await trial({ testCase, model, apiKey })
+      cost += result.cost ?? 0
       log(trialLine(result))
       return result
     }
@@ -92,8 +100,9 @@ export const main = async ({
     return error.finished ?? []
   })
 
+  const results = answered.filter(Boolean)
   const summary = summarize(results, options.threshold)
-  const cost = results.reduce((total, result) => total + (result.cost ?? 0), 0)
+  const skipped = answered.length - results.length
   mkdirSync(out, { recursive: true })
   const file = path.join(
     out,
@@ -106,6 +115,7 @@ export const main = async ({
         options: { ...options, cases: cases.map(({ id }) => id) },
         summary,
         cost,
+        skipped,
         crashed,
         results
       },
@@ -118,7 +128,10 @@ export const main = async ({
       2
     )}\nreport: ${file}`
   )
-  if (crashed || summary.couldNotRun) return EXIT_COULD_NOT_RUN
+  if (skipped) {
+    log(`stopped at $${options.maxCost}: ${skipped} trials did not run`)
+  }
+  if (crashed || skipped || summary.couldNotRun) return EXIT_COULD_NOT_RUN
   return summary.pass ? 0 : EXIT_FAILED
 }
 

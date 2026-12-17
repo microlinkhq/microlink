@@ -1,4 +1,5 @@
 const SOURCE = `(() => {
+  const product = (() => {
   const list = value => [].concat(value ?? []).filter(item => item && typeof item === 'object')
   const parse = url => {
     if (typeof url !== 'string' || !url) return null
@@ -8,14 +9,6 @@ const SOURCE = `(() => {
     } catch {
       return null
     }
-  }
-  const withShown = offer => {
-    const price = offer.price ?? offer.lowPrice
-    if (price == null) return offer
-    const [units, cents] = Number(String(price).replace(/,(\\d\\d?)$/, '.$1')).toFixed(2).split('.')
-    const grouped = units.replace(/\\B(?=(\\d{3})+$)/g, '\\\\D?')
-    const shown = '(?<![\\\\d.,])' + grouped + (+cents ? '[.,]' + cents : '([.,]00)?') + '(?![.,]?\\\\d)'
-    return { ...offer, shownOnPage: RegExp(shown).test(document.body?.innerText) }
   }
   const nodes = [...document.querySelectorAll('script[type="application/ld+json"]')]
     .flatMap(script => {
@@ -35,7 +28,7 @@ const SOURCE = `(() => {
   const resolveOffers = (offers, nested) => {
     const resolved = list(offers).map(item => {
       const { shippingDetails, hasMerchantReturnPolicy, seller, ...offer } = resolve(item)
-      return offer.offers && !nested ? { ...offer, offers: resolveOffers(offer.offers, true) } : withShown(offer)
+      return offer.offers && !nested ? { ...offer, offers: resolveOffers(offer.offers, true) } : offer
     })
     return Array.isArray(offers) ? resolved : resolved[0]
   }
@@ -100,6 +93,8 @@ const SOURCE = `(() => {
     return groupPage ? isHere(groupPage) : group && !links.length
   })
   return new Set(ofThisPage.map(groupKey)).size === 1 ? pick(ofThisPage) : null
+  })()
+  return product && { ...product, numbers: [...new Set(document.body?.innerText.match(/\\D{0,4}\\d[\\d.,'\\s]*\\D{0,4}/g))] }
 })()`
 
 const withoutSpareWhitespace = source =>

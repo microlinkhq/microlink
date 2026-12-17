@@ -20,6 +20,7 @@ import {
   STACK_URL
 } from '../evals/gateway-cases.js'
 import { connectServer, fetchPage, runTrial } from '../evals/gateway-trial.js'
+import { ALL_MODELS, SMALL_MODELS } from '../evals/models.js'
 import { scoreRun } from '../evals/score.js'
 
 const API_KEY = 'ml_test_secret_key'
@@ -312,7 +313,8 @@ const withEnv = async (t, env) => {
   return out
 }
 
-const fetchModels = async () => Response.json({ data: [{ id: MODEL }] })
+const fetchModels = async () =>
+  Response.json({ data: [MODEL, ...ALL_MODELS].map(id => ({ id })) })
 
 const trialThat =
   fields =>
@@ -394,4 +396,33 @@ test('the gateway eval refuses a model the gateway does not serve, before any tr
     /no model vendor\/gone/
   )
   assert.deepEqual(existsSync(out) && readdirSync(out), [])
+})
+
+test('the gateway eval starts no run over the budget, and still reports the ones that finished', async t => {
+  let runs = 0
+  const { code, log, text } = await runMain(
+    t,
+    options => {
+      runs++
+      return trialThat({ pass: true })(options)
+    },
+    { EVAL_RUNS: '10', EVAL_CONCURRENCY: '1', EVAL_MAX_COST: '0.5' }
+  )
+  assert.equal(runs, 2)
+  assert.equal(code, 2)
+  assert.match(log, /8 trials did not run/)
+  assert.equal(JSON.parse(text).results.length, 2)
+})
+
+test('the gateway eval runs only the small models unless asked for all', async t => {
+  const modelsFor = async env => {
+    const { text } = await runMain(t, trialThat({ pass: true }), {
+      EVAL_RUNS: '1',
+      EVAL_MAX_COST: '100',
+      ...env
+    })
+    return JSON.parse(text).options.models
+  }
+  assert.deepEqual(await modelsFor({ EVAL_MODELS: '' }), SMALL_MODELS)
+  assert.deepEqual(await modelsFor({ EVAL_MODELS: 'all' }), ALL_MODELS)
 })
