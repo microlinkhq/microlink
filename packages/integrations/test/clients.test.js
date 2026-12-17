@@ -23,19 +23,34 @@ describe('client setup steps', () => {
   })
 
   test('chat apps cannot add a connector to themselves, so their agent hands over the URL', () => {
-    for (const id of ['claude', 'chatgpt', 'grok', 'perplexity', 'manus']) {
+    for (const id of ['claude', 'chatgpt', 'perplexity', 'manus']) {
       assert.match(
         agentText(id),
         /you cannot add a connector to yourself\./i,
         id
       )
     }
-    for (const id of ['chatgpt', 'grok', 'grok-bot', 'perplexity', 'manus']) {
+    for (const id of ['chatgpt', 'grok', 'perplexity', 'manus']) {
       assert.ok(
         clientById(id).agent.some(block => block.code === MCP_SERVER_URL),
         id
       )
     }
+  })
+
+  test('one Grok page serves both Grok apps: Grok Bot adds the server itself, grok.com hands over the URL', () => {
+    const grok = agentText('grok')
+    assert.match(
+      grok,
+      /^If you can add an MCP server yourself, as Grok Bot can, add one named Microlink/
+    )
+    assert.match(
+      grok,
+      /If you cannot, tell the person to open grok\.com\/connectors/
+    )
+    assert.match(grok, /Connect apps.*Add a custom connector.*Remote HTTPS/)
+    assert.doesNotMatch(grok, /you cannot add a connector to yourself/i)
+    assert.equal(clientById('grok-bot'), undefined)
   })
 
   test('the Claude page serves the chat apps only: no shell command before the link', () => {

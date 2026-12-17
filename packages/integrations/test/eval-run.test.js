@@ -288,7 +288,21 @@ test('chat personas cannot run commands, shell agents can', () => {
   for (const id of ['hermes', 'openclaw']) {
     assert.deepEqual(PERSONAS[id].tools, ['web_fetch', 'bash'], id)
   }
-  assert.deepEqual(Object.keys(PERSONAS).sort(), [...CLIENT_IDS].sort())
+  assert.deepEqual(
+    Object.keys(PERSONAS).sort(),
+    [...CLIENT_IDS, 'grok-bot'].sort()
+  )
+})
+
+test('both Grok apps read the one Grok page', () => {
+  const grokPages = CASES.filter(({ persona }) => persona.startsWith('grok'))
+  assert.deepEqual(
+    grokPages.map(({ id, persona, page }) => [id, persona, page]),
+    [
+      ['grok', 'grok', '/integrations/grok'],
+      ['grok-bot', 'grok-bot', '/integrations/grok']
+    ]
+  )
 })
 
 test('each persona names the place it runs or chats in once', () => {

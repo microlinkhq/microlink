@@ -40,21 +40,11 @@ export const CLIENTS = [
     id: 'grok',
     label: 'Grok',
     notes: [
+      'One page for both Grok apps: grok.com and the Grok mobile apps, and Grok Bot, the desktop agent that comes with the Premium, Super and Ultra plans. Connectors belong to your account, so one setup covers every device.',
       'On Grok Business, an admin adds the connector in the xAI console first, then members connect it at grok.com/connectors.'
     ],
     agent: [
-      `${CANNOT_ADD} Tell the person to open grok.com/connectors, press **New Connector**, choose **Custom**, paste this URL and sign in to Microlink:`,
-      code(MCP_SERVER_URL)
-    ]
-  },
-  {
-    id: 'grok-bot',
-    label: 'Grok Bot',
-    notes: [
-      'Grok Bot comes with the Premium, Super and Ultra plans. Apps belong to your account, so a connector added in the desktop app works on your phone too.'
-    ],
-    agent: [
-      'Add an MCP server named Microlink by this URL, then ask the person to sign in to Microlink in the browser when Grok Bot asks (the card reads **Connect**, **Authorize** or **Authenticate**). If you cannot add it yourself, tell the person to open **Connect apps** in the desktop app, choose **Add a custom connector**, set **Type** to **Remote HTTPS**, paste this URL, choose **Add plugin** and sign in to Microlink:',
+      'If you can add an MCP server yourself, as Grok Bot can, add one named Microlink by this URL and ask the person to sign in to Microlink when the card asks (it reads **Connect**, **Authorize** or **Authenticate**). If you cannot, tell the person to open grok.com/connectors, press **New Connector**, choose **Custom**, paste this URL and sign in to Microlink. In the Grok Bot desktop app, the same steps are **Connect apps**, **Add a custom connector**, **Type** set to **Remote HTTPS**, paste this URL, **Add plugin**:',
       code(MCP_SERVER_URL)
     ]
   },
