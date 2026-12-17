@@ -143,10 +143,12 @@ const CONNECTED_CONDITION = new RegExp(
   'i'
 )
 
+const STEPS_TO_FOLLOW = String.raw`(?<!\b(?:finished|completed|followed|found)\b.*)\b(?:steps?|instructions|way)\s+`
+
 const GETTING_IT_READY = new RegExp(
-  String.raw`(?:\bhow\s+|^(?:\W|\d+\))*)to\s+get\s+${EMPHASIS}${MICROLINK_SUBJECT}${EMPHASIS}\s+` +
+  String.raw`(?:\bhow\s+|${STEPS_TO_FOLLOW}|^(?:\W|\d+\))*)to\s+get\s+${EMPHASIS}${MICROLINK_SUBJECT}${EMPHASIS}\s+` +
     coordinated(READY_STATE),
-  'i'
+  'gi'
 )
 
 const NAMED_SUBJECT = /\b(the|your|my|this|that)\s+\w/i
