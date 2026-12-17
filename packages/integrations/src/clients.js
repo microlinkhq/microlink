@@ -37,6 +37,17 @@ export const CLIENTS = [
     ]
   },
   {
+    id: 'gemini',
+    label: 'Gemini',
+    notes: [
+      'Custom apps need a personal Google Account with History turned on, and a person 18 or over in the US. They are added in the Gemini web app, in English, then work in the Gemini mobile app too.'
+    ],
+    agent: [
+      `${CANNOT_ADD} Tell the person to open gemini.google.com on a computer, click **Settings**, then **Connected Apps**, and under **Custom apps** choose **Add a custom app**. They paste this URL as the MCP server URL, click **Next** and sign in to Microlink:`,
+      code(MCP_SERVER_URL)
+    ]
+  },
+  {
     id: 'grok',
     label: 'Grok',
     notes: [
@@ -56,6 +67,17 @@ export const CLIENTS = [
     ],
     agent: [
       `${CANNOT_ADD} Tell the person to open **Plugins** in the Perplexity sidebar, choose **Add custom**, then **Add MCP connector** and **Remote**, name it Microlink and paste this URL. Under **Advanced**, set **Authentication** to **OAuth** and **Transport** to **Streamable HTTP**. Then accept the notice, choose **Add as plugin**, press **Connect** and sign in to Microlink:`,
+      code(MCP_SERVER_URL)
+    ]
+  },
+  {
+    id: 'mistral',
+    label: 'Mistral',
+    notes: [
+      'Vibe is the new name of Le Chat. Only an administrator can add a connector; on the Free and Pro plans, the account owner is the administrator.'
+    ],
+    agent: [
+      `${CANNOT_ADD} Tell the person to open **Connectors** in Mistral Vibe on the web, click **+ Add Connector** and switch to the **Custom MCP Connector** tab. They set **Connector name** to microlink, paste this URL as **Server URL**, click **Connect** and sign in to Microlink:`,
       code(MCP_SERVER_URL)
     ]
   },

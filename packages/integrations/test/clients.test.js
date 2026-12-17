@@ -23,14 +23,28 @@ describe('client setup steps', () => {
   })
 
   test('chat apps cannot add a connector to themselves, so their agent hands over the URL', () => {
-    for (const id of ['claude', 'chatgpt', 'perplexity', 'manus']) {
+    for (const id of [
+      'claude',
+      'chatgpt',
+      'gemini',
+      'perplexity',
+      'mistral',
+      'manus'
+    ]) {
       assert.match(
         agentText(id),
         /you cannot add a connector to yourself\./i,
         id
       )
     }
-    for (const id of ['chatgpt', 'grok', 'perplexity', 'manus']) {
+    for (const id of [
+      'chatgpt',
+      'gemini',
+      'grok',
+      'perplexity',
+      'mistral',
+      'manus'
+    ]) {
       assert.ok(
         clientById(id).agent.some(block => block.code === MCP_SERVER_URL),
         id
@@ -62,6 +76,27 @@ describe('client setup steps', () => {
     assert.match(apps, /Grok Bot apps belong to your account/)
     assert.doesNotMatch(apps, /one page|every device/i)
     assert.match(business, /^For grok\.com on Grok Business, an admin/)
+  })
+
+  test('Gemini and Mistral hand over the exact path and the limits of each app', () => {
+    const gemini = agentText('gemini')
+    assert.match(
+      gemini,
+      /gemini\.google\.com.*Settings.*Connected Apps.*Custom apps.*Add a custom app.*Next/
+    )
+    assert.match(
+      clientById('gemini').notes.join(' '),
+      /personal Google Account.*History.*18 or over in the US/
+    )
+    const mistral = agentText('mistral')
+    assert.match(
+      mistral,
+      /Connectors.*\+ Add Connector.*Custom MCP Connector.*Connector name.*microlink.*Server URL.*Connect/
+    )
+    assert.match(
+      clientById('mistral').notes.join(' '),
+      /Le Chat.*administrator/
+    )
   })
 
   test('the Claude page serves the chat apps only: no shell command before the link', () => {

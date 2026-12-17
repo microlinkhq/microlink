@@ -13,7 +13,7 @@ import { test } from 'node:test'
 import { MockLanguageModelV4 } from 'ai/test'
 
 import { CASES } from '../evals/cases.js'
-import { ALL_MODELS } from '../evals/models.js'
+import { ALL_MODELS, MODELS } from '../evals/models.js'
 import { DEFAULTS, planTrials, readOptions } from '../evals/options.js'
 import { PERSONAS } from '../evals/personas.js'
 import { main as rescoreMain, rescore } from '../evals/rescore.js'
@@ -278,9 +278,11 @@ test('chat personas cannot run commands, shell agents can', () => {
   for (const id of [
     'claude',
     'chatgpt',
+    'gemini',
     'grok',
     'grok-bot',
     'perplexity',
+    'mistral',
     'manus'
   ]) {
     assert.deepEqual(PERSONAS[id].tools, ['web_fetch'], id)
@@ -292,6 +294,12 @@ test('chat personas cannot run commands, shell agents can', () => {
     Object.keys(PERSONAS).sort(),
     [...CLIENT_IDS, 'grok-bot'].sort()
   )
+})
+
+test('Gemini runs on its own provider, Mistral on every model', () => {
+  const modelsOf = id => CASES.find(testCase => testCase.id === id).models
+  assert.deepEqual(modelsOf('gemini'), [MODELS.google])
+  assert.deepEqual(modelsOf('mistral'), ALL_MODELS)
 })
 
 test('both Grok apps read the one Grok page and are measured the same way', () => {
