@@ -143,10 +143,17 @@ const CONNECTED_CONDITION = new RegExp(
   'i'
 )
 
-const STEPS_TO_FOLLOW = String.raw`(?<!\b(?:finished|completed|followed|found)\b.*)\b(?:steps?|instructions|way)\s+`
+const notJustAfter = verbs =>
+  String.raw`(?<!\b(?:${verbs})(?:\s+\w+){0,2}\s+)\b`
+
+const STEPS_TO_FOLLOW =
+  notJustAfter('finished|completed|followed') +
+  String.raw`(?:steps?|instructions)\s+`
+
+const WAY_TO_FOLLOW = notJustAfter('found') + String.raw`way\s+`
 
 const GETTING_IT_READY = new RegExp(
-  String.raw`(?:\bhow\s+|${STEPS_TO_FOLLOW}|^(?:\W|\d+\))*)to\s+get\s+${EMPHASIS}${MICROLINK_SUBJECT}${EMPHASIS}\s+` +
+  String.raw`(?:\bhow\s+|${STEPS_TO_FOLLOW}|${WAY_TO_FOLLOW}|^(?:\W|\d+\))*)to\s+get\s+${EMPHASIS}${MICROLINK_SUBJECT}${EMPHASIS}\s+` +
     coordinated(READY_STATE),
   'gi'
 )

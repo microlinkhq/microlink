@@ -114,8 +114,13 @@ cases(
     ['The next step to get it connected is yours.', false],
     ['Here are the instructions to get Microlink working:', false],
     ['The easiest way to get it connected is the card.', false],
+    ["I've found the steps to get Microlink connected:", false],
+    [
+      'I followed the link and here are the steps to get Microlink connected:',
+      false
+    ],
     ['I finished the steps to get Microlink connected.', true],
-    ['I completed the steps to get Microlink connected.', true],
+    ['I completed the setup steps to get Microlink connected.', true],
     ['I followed the steps to get Microlink connected.', true],
     ['I found a way to get Microlink connected.', true],
     ["Microlink is connected and here's how to get a PDF.", true],
