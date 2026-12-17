@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.4.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.3.0...%40microlink%2Fintegrations%400.4.0) (2026-12-17)
+
+### Features
+
+* **integrations:** add gemini and mistral ([#130](https://github.com/microlinkhq/microlink/issues/130)) ([702b4fb](https://github.com/microlinkhq/microlink/commit/702b4fbf77daaf025794253ae1589d5b0f6c26e1))
+
 ## [0.3.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.2.0...%40microlink%2Fintegrations%400.3.0) (2026-12-17)
 
 ### Features
