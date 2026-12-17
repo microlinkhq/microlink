@@ -43,7 +43,7 @@ export const CLIENTS = [
       'Custom apps need a personal Google Account with History turned on, and a person 18 or over in the US. They are added in the Gemini web app, in English, then work in the Gemini mobile app too.'
     ],
     agent: [
-      `${CANNOT_ADD} Tell the person to open gemini.google.com on a computer, click **Settings**, then **Connected Apps**. Under **Custom apps**, if they already have a custom app, they choose **Add a custom app**; if not, they use the **Add a custom app link to get started** field. They paste this URL there, click **Next** and sign in to Microlink:`,
+      `${CANNOT_ADD} Tell the person to open gemini.google.com/apps on a computer, which is **Connected Apps** in the Gemini **Settings**. Under **Custom apps**, if they already have a custom app, they choose **Add a custom app**; if not, they use the **Add a custom app link to get started** field. They paste this URL there, click **Next** and sign in to Microlink:`,
       code(MCP_SERVER_URL)
     ]
   },
