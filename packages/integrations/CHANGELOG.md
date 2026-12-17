@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.6.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.5.0...%40microlink%2Fintegrations%400.6.0) (2026-12-17)
+
+### Features
+
+* **integrations:** confine the eval shell on linux and own its events ([#133](https://github.com/microlinkhq/microlink/issues/133)) ([d2a2b19](https://github.com/microlinkhq/microlink/commit/d2a2b19e6c89be9aa165ad01552756ba9a95452a)), closes [#128](https://github.com/microlinkhq/microlink/issues/128)
+
 ## [0.5.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.4.1...%40microlink%2Fintegrations%400.5.0) (2026-12-17)
 
 ### Features
