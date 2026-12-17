@@ -287,6 +287,68 @@ test('a gateway that already pins this release or a newer one is not rewritten',
   assert.equal(status, 0)
   assert.match(stdout, /The gateway already pins ~3\.0\.0/)
   assert.equal(commands.filter(command => command.startsWith('pnpm')).length, 0)
+  assert.equal(
+    commands.filter(command => command.includes('pr create')).length,
+    0
+  )
+})
+
+test('a gateway that already pins this exact version is not rewritten', async t => {
+  const { status, stdout, commands } = await runBump(t, { range: '~2.0.0' })
+
+  assert.equal(status, 0)
+  assert.match(stdout, /The gateway already pins ~2\.0\.0/)
+  assert.equal(commands.filter(command => command.startsWith('pnpm')).length, 0)
+})
+
+test('a branch with no pull request does not open one when the pin moved ahead', async t => {
+  const { status, stdout, commands } = await runBump(t, {
+    lsRemote: ref(VERSION),
+    viewStatus: '1',
+    range: '~3.0.0'
+  })
+
+  assert.equal(status, 0)
+  assert.match(stdout, /The gateway already pins ~3\.0\.0/)
+  assert.equal(
+    commands.filter(command => command.includes('pr create')).length,
+    0
+  )
+  assert.equal(commands.filter(command => command.startsWith('pnpm')).length, 0)
+})
+
+test('an open pull request is closed when the gateway pin moved ahead', async t => {
+  const { status, stdout, commands } = await runBump(t, {
+    lsRemote: ref(VERSION),
+    viewState: 'OPEN',
+    range: '~3.0.0'
+  })
+
+  assert.equal(status, 0)
+  assert.match(stdout, /The gateway already pins ~3\.0\.0/)
+  assert.match(
+    commands.find(command => command.includes('pr close')),
+    /pr close chore\/microlink-mcp-2\.0\.0 --comment The gateway already pins ~3\.0\.0\./
+  )
+  assert.equal(
+    commands.filter(command => command.includes('pr create')).length,
+    0
+  )
+  assert.equal(commands.filter(command => command.startsWith('pnpm')).length, 0)
+})
+
+test('opens nothing when this version pull request cannot be read', async t => {
+  const { status, commands } = await runBump(t, {
+    lsRemote: ref(VERSION),
+    viewStatus: '2'
+  })
+
+  assert.notEqual(status, 0)
+  assert.equal(
+    commands.filter(command => command.includes('pr create')).length,
+    0
+  )
+  assert.equal(commands.filter(command => command.startsWith('pnpm')).length, 0)
 })
 
 test('a gateway pin of 2.0.10 is not replaced by 2.0.9', async t => {
