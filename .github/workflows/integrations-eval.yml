@@ -56,7 +56,11 @@ jobs:
           EVAL_CASE: ${{ inputs.cases }}
           EVAL_LIVE: ${{ matrix.pages == 'published' && '1' || '' }}
           EVAL_OUT: ${{ runner.temp }}/eval-report
-        run: pnpm --filter @microlink/integrations eval
+        run: |
+          token=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+          echo "::stop-commands::$token"
+          pnpm --filter @microlink/integrations eval
+          echo "::$token::"
       - name: Pack the report
         id: pack
         if: always() && env.HAS_GATEWAY_KEY == 'true'
@@ -78,7 +82,13 @@ jobs:
         pages: [source, published]
     env:
       REPORT: ${{ needs.eval.outputs[matrix.pages] }}
+      HAS_GATEWAY_KEY: ${{ secrets.AI_GATEWAY_API_KEY != '' }}
     steps:
+      - name: Fail when a keyed run lost its report
+        if: env.HAS_GATEWAY_KEY == 'true' && env.REPORT == ''
+        run: |
+          echo "The eval ran but its packed report did not reach this job."
+          exit 1
       - uses: actions/checkout@v7
         if: env.REPORT != ''
         with:
