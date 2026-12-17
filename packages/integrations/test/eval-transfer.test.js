@@ -60,13 +60,20 @@ test('data that is not a report, or that unpacks into too much, is refused', () 
     {},
     { options: {}, results: {} },
     { options: {}, results: [null] },
-    { options: {}, results: [{ case: 'hermes' }] }
+    { options: {}, results: [{ case: 'hermes' }] },
+    { options: {}, results: [{ model: 'm' }] },
+    { results: [] }
   ]) {
     assert.throws(() => unpack(packed(value)), /not an eval report/)
   }
   assert.throws(() => unpack(''))
   assert.throws(() => unpack('not packed'))
   assert.throws(() => unpack('x'.repeat(PACKED_LIMIT + 1)), /over \d+ bytes/)
+  try {
+    unpack('A'.repeat(PACKED_LIMIT))
+  } catch (error) {
+    assert.doesNotMatch(error.message, /over \d+ bytes/)
+  }
   const bomb = packed('x'.repeat(REPORT_LIMIT + 1))
   assert.ok(bomb.length < PACKED_LIMIT)
   assert.throws(() => unpack(bomb), { code: 'ERR_BUFFER_TOO_LARGE' })
@@ -81,6 +88,9 @@ test('the commands the workflow runs carry the report of one folder to another f
     })
   try {
     assert.equal(run(['pack', dir]).status, 1)
+    const missing = run(['pack'])
+    assert.equal(missing.status, 1)
+    assert.match(missing.stderr, /Usage: transfer.js pack/)
     const report = reportWith({ text: noise(PACKED_LIMIT / 3) })
     writeFileSync(path.join(dir, 'run.json'), JSON.stringify(report))
     const { stdout, status } = run(['pack', dir])
@@ -91,6 +101,11 @@ test('the commands the workflow runs carry the report of one folder to another f
     assert.equal(run(['unpack', path.join(dir, 'no', 'x')]).status, 1)
     assert.deepEqual(readdirSync(dir).sort(), ['moved', 'run.json'])
     assert.equal(run(['toString', dir]).status, 1)
+    writeFileSync(
+      path.join(dir, 'other.json'),
+      JSON.stringify(reportWith({ text: 'two' }))
+    )
+    assert.equal(run(['pack', dir]).status, 1)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

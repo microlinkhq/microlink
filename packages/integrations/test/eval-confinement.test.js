@@ -14,11 +14,16 @@ import { after, test } from 'node:test'
 import { setTimeout } from 'node:timers/promises'
 
 import { CONNECTION_LIMIT } from '../evals/channel.js'
-import { createSandbox } from '../evals/sandbox.js'
+import {
+  REPORTED_BYTES_LIMIT,
+  checkSandbox,
+  createSandbox
+} from '../evals/sandbox.js'
 import { HERMES_COMMAND } from '../src/setup.js'
 import {
   floodEvents,
   openConnections,
+  reportBytes,
   sayToEval
 } from './fixtures/shell-attacks.js'
 
@@ -124,6 +129,12 @@ test('the recorded events are in no file the shell can find', async () => {
   assert.equal(output, 'searched\n')
 })
 
+test('a stand-in report of exactly the byte limit keeps the trace', async () => {
+  const sandbox = open()
+  await sandbox.run(reportBytes(REPORTED_BYTES_LIMIT))
+  assert.deepEqual(sandbox.events(), [])
+})
+
 test('a shell that floods the channel loses its trace instead of hiding what it did', async () => {
   for (const flood of [floodEvents, openConnections(CONNECTION_LIMIT + 5)]) {
     const sandbox = open()
@@ -150,6 +161,41 @@ test('the shell cannot signal the eval', async () => {
   const { code } = await open().run(`kill -0 ${process.pid}`)
   assert.notEqual(code, 0)
 })
+
+test('a confinement smoke command that fails refuses to start', async () => {
+  await assert.rejects(
+    () => checkSandbox('false'),
+    /cannot confine the model's shell/
+  )
+})
+
+test(
+  'a sandbox created where the profile allows writes cannot replace its stand-ins',
+  { skip: process.platform !== 'darwin' },
+  () => {
+    const { status, stderr, stdout } = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import { createSandbox } from ${JSON.stringify(SANDBOX_MODULE)}
+const sandbox = createSandbox({ pages: {} })
+try {
+  const { output } = await sandbox.run('echo "exit 0" > "$(command -v hermes)"; hermes --version')
+  const names = sandbox.events().map(({ name }) => name)
+  if (!output.includes('hermes-agent') || names.join(',') !== 'hermes') {
+    console.error(JSON.stringify({ output, names }))
+    process.exitCode = 1
+  }
+} finally {
+  sandbox.cleanup()
+}`
+      ],
+      { encoding: 'utf8', env: { ...process.env, TMPDIR: '/private/tmp' } }
+    )
+    assert.equal(status, 0, stderr || stdout)
+  }
+)
 
 test('without a way to confine the shell the eval refuses to start', () => {
   const otherPlatform = process.platform === 'linux' ? 'darwin' : 'linux'

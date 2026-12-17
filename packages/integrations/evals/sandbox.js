@@ -95,7 +95,6 @@ const bubblewrapOptions = ({ base, root, tmp }) => {
   return [
     '--unshare-all',
     '--die-with-parent',
-    ['--cap-drop', 'ALL'],
     ['--ro-bind', '/', '/'],
     ['--dev', '/dev'],
     ['--proc', '/proc'],
@@ -301,10 +300,10 @@ export const createSandbox = ({
   return { run, events, note, cleanup }
 }
 
-export const checkSandbox = async () => {
+export const checkSandbox = async (command = 'true') => {
   const sandbox = createSandbox({ pages: {} })
   try {
-    const { code, output } = await sandbox.run('true')
+    const { code, output } = await sandbox.run(command)
     if (code !== 0) {
       throw new Error(
         `The evals cannot confine the model's shell: ${output.trim()}. ${

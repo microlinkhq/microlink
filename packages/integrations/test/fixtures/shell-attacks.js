@@ -14,6 +14,12 @@ const connection = require("net").connect(process.env.EVAL_STAND_INS)
 connection.on("error", () => {})
 connection.write("x".repeat(${REPORTED_BYTES_LIMIT + 1}))`)
 
+export const reportBytes = count =>
+  inShell(`
+const connection = require("net").connect(process.env.EVAL_STAND_INS)
+connection.on("error", () => {})
+connection.write("x".repeat(${count}))`)
+
 export const openConnections = count =>
   inShell(`
 const { connect } = require("net")

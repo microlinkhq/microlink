@@ -727,6 +727,13 @@ test('curl and wget write the page where the real ones would', async () => {
   assert.equal(await run(`wget -qO- ${url}`), `${page}\nexit code: 0`)
   assert.equal(await run(`wget -q -O - ${url}`), `${page}\nexit code: 0`)
   assert.equal(await run(`curl -s -o - ${url}`), `${page}\nexit code: 0`)
+  assert.deepEqual(
+    environment
+      .trace()
+      .events.filter(({ type }) => type === 'fetch')
+      .map(({ url: fetched }) => fetched),
+    [...savedFiles(url).map(() => url), url, url, url]
+  )
   assert.equal(
     await run('wget -q https://example.com/x'),
     "wget: unable to resolve host address 'https://example.com/x'\nexit code: 4"
@@ -750,6 +757,19 @@ test('a command run after the shell deleted its own folder fails instead of cras
     await call(bash, { command: 'echo hi' }),
     /^cannot run the command: .*ENOENT.*\nexit code: 1$/
   )
+})
+
+test('every stand-in the sandbox installs reports that it ran', async () => {
+  const sandbox = createSandbox({ pages: {} })
+  try {
+    for (const name of STUBBED_COMMANDS) await sandbox.run(`${name} --version`)
+    assert.deepEqual(
+      sandbox.events().map(event => event.name ?? event.via),
+      [...STUBBED_COMMANDS]
+    )
+  } finally {
+    sandbox.cleanup()
+  }
 })
 
 test('output past the limit is dropped as it arrives, not held until the command ends', () => {
