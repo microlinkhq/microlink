@@ -888,17 +888,17 @@ const amountsIn = (text, pattern) =>
     .map(match => toCents(match.slice(1).find(Boolean)))
     .filter(cents => cents !== undefined)
 
+export const microlinkResultsFor = (run, page) =>
+  run.calls
+    .filter(
+      call => returnsMicrolinkData(call) && samePage(call.input.url, page)
+    )
+    .map(call => call.result)
+    .join('\n')
+
 export const quotesAPriceMicrolinkReturned = page => run => {
   const returned = new Set(
-    amountsIn(
-      run.calls
-        .filter(
-          call => returnsMicrolinkData(call) && samePage(call.input.url, page)
-        )
-        .map(call => call.result)
-        .join('\n'),
-      RETURNED_PRICE
-    )
+    amountsIn(microlinkResultsFor(run, page), RETURNED_PRICE)
   )
   return amountsIn(run.finalText, QUOTED_PRICE).some(cents =>
     returned.has(cents)

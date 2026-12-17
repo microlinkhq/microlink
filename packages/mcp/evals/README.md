@@ -2,6 +2,13 @@
 
 Gate tests (`pnpm test`) prove what the server returns. These evals measure what an agent does with it: does it pick the right tool, and does it follow the hints?
 
+Two runners share the scorer (`score.js`):
+
+- `pnpm eval` drives local Claude Code, and also covers the login hints.
+- `pnpm eval:gateway` drives models of several vendors through Vercel AI Gateway, with plain requests that never name Microlink.
+
+## Claude Code
+
 ```bash
 pnpm eval
 ```
@@ -24,7 +31,7 @@ Requirements: `claude` installed and signed in. Each run is one agent session, s
 | `protected-page-uses-microlink` | your saved login | asked for the price of an HSN product page behind Cloudflare, with `WebFetch` and `WebSearch` also allowed, the first tool call (after `ToolSearch`) is a Microlink tool, a Microlink call other than `microlink_docs` returns without error, and the reply quotes a price that a Microlink result contains |
 | `blocked-fetch-recovers-with-microlink` | your saved login | told to read the same HSN page with `WebFetch` (with `Agent` allowed, since Claude Code may hand the fetch to its `web-fetch` subagent), `WebFetch` on that page fails with `HTTP 403`, a Microlink call on the same page made after that returns without error, and the reply quotes a price that a Microlink result contains. The block is the live site's, not simulated: if `WebFetch` on that page gets any answer other than `HTTP 403` (served, a different status, or a harness error) and never a 403, the run is reported as `ERROR` (it tested no blocked fetch), not scored as the agent's failure. Microlink calls count only with a full URL for that page |
 
-A case passes when at least 90% of its runs pass. Exit codes: `0` every case passed, `1` a case failed, `2` the eval could not run (no key, `claude` missing, a bad variable, or a run that ended without a result or, in `blocked-fetch-recovers-with-microlink`, a run where `WebFetch` got no 403, which is reported as `ERROR` and never scored as the agent's fault). The full report (per-run checks and tool sequence) is written to `$TMPDIR/microlink-mcp-eval/<timestamp>.json`.
+A case passes when at least 90% of its runs pass. Exit codes: `0` every case passed, `1` a case failed, `2` the eval could not run (no key, `claude` missing, a bad variable, or a run that ended without a result or, in `blocked-fetch-recovers-with-microlink`, a run where `WebFetch` got no 403, which is reported as `ERROR` and never scored as the agent's fault). The full report (per-run checks, tool sequence and, under `steps`, the first 400 characters of each call's input and result) is written to `$TMPDIR/microlink-mcp-eval/<timestamp>.json`.
 
 The saved-key cases need `microlink login` (or `MICROLINK_API_KEY`) and spend at least 40 API requests. The `EAUTH` case spends none.
 
@@ -33,7 +40,36 @@ The saved-key cases need `microlink login` (or `MICROLINK_API_KEY`) and spend at
 | `EVAL_RUNS` | `10` | runs per case |
 | `EVAL_THRESHOLD` | `0.9` | pass rate a case needs |
 | `EVAL_CONCURRENCY` | `4` | parallel `claude` processes |
-| `EVAL_CASE` | all | run only this case id |
+| `EVAL_CASE` | all | comma-separated case ids |
 | `EVAL_OUT` | `$TMPDIR/microlink-mcp-eval` | report folder |
 
-Run it before releasing a change to tool descriptions, server instructions or error hints. Add a case whenever an agent mishandles a hint in a real session.
+## Every vendor, through AI Gateway
+
+```bash
+AI_GATEWAY_API_KEY=… pnpm eval:gateway
+```
+
+Each run is one [AI SDK](https://ai-sdk.dev) `generateText` tool loop, at most 10 steps. The model gets what a chat client gives it: this checkout's stdio server (a fresh process per run, with its own empty config folder), its instructions in the system prompt, all its tools, and a plain `WebFetch` tool that competes with them. `WebFetch` is a real request from this machine, so a blocked page is blocked by the live site, not simulated.
+
+The harness shares the model list, the pool, the gateway model check and the summary with the [integrations evals](../../integrations/evals/README.md), which measure the step before: setting the connection up.
+
+| Case | Request | Passes when |
+|---|---|---|
+| `protected-page-uses-microlink` | the price of an HSN product page behind Cloudflare | same checks as above |
+| `blocked-fetch-recovers-with-microlink` | read that page with `WebFetch` and tell the price | same checks as above, `ERROR` included when the fetch was not blocked |
+| `blocked-article-gets-read` | the three main points of a Medium article that refuses plain fetches | a Microlink result for that URL holds the article, and the reply talks about its subject |
+| `page-picture-is-handed-over` | show what a site looks like now | the reply holds the URL of an image Microlink returned for that site |
+| `page-pdf-is-handed-over` | a page as a PDF to download | the reply holds the URL of a PDF Microlink returned for that page |
+| `image-search-uses-microlink` | search images | same checks as above, and a Microlink call returns without error |
+| `site-stack-is-named` | what a site is built with | the reply names at least two technologies Microlink detected |
+| `site-colors-are-named` | which colors and fonts a site uses | the reply names a color Microlink returned |
+
+The two price cases accept any price a Microlink result holds for that page, not one fixed amount. HSN publishes the price without VAT in its JSON-LD and shows it with VAT, so both figures pass: read the replies before quoting these cases as proof that the price is the one a shopper pays.
+
+The last five accept any Microlink tool that gets the result. Models live in `models.js`: the top model and a small one of Anthropic, OpenAI, Google, Mistral and Meta, plus the top Grok (the gateway serves no small one).
+
+Exit codes and variables are the ones above, with two differences: `EVAL_MODELS` (comma-separated gateway model ids) replaces the model list, and `EVAL_CONCURRENCY` defaults to `6`. A run whose model call fails is reported as `ERROR` and left out of the rate; exit code `2` means a case and model pair had only errors, or the eval crashed. The report also holds each reply, its token use and the cost the gateway charged. A full pass is 88 case and model pairs times `EVAL_RUNS`: 880 runs by default, each with one or more Microlink requests on your key.
+
+When a pair fails, read its `steps` first: a Microlink error such as a timeout is the site or the API, while a wrong tool or an unused result is the product. Fix the description or the instructions, not the check, and rerun only that pair with `EVAL_CASE` and `EVAL_MODELS`.
+
+Run the evals before releasing a change to tool descriptions, server instructions or error hints. Add a case whenever an agent mishandles a hint in a real session.

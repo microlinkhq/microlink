@@ -1,0 +1,397 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+
+import { PROTECTED_PRODUCT_URL } from '../evals/cases.js'
+import { main } from '../evals/gateway.js'
+import {
+  ARTICLE_URL,
+  GATEWAY_CASES,
+  PDF_URL,
+  PICTURE_URL,
+  STACK_URL
+} from '../evals/gateway-cases.js'
+import { connectServer, fetchPage, runTrial } from '../evals/gateway-trial.js'
+import { scoreRun } from '../evals/score.js'
+
+const API_KEY = 'ml_test_secret_key'
+const MODEL = 'vendor/model'
+
+const caseOf = id => GATEWAY_CASES.find(testCase => testCase.id === id)
+
+const call = (tool, url, result, fields) => ({
+  tool,
+  input: { url },
+  result: typeof result === 'string' ? result : JSON.stringify(result),
+  isError: false,
+  calledAt: 1,
+  answeredAt: 2,
+  ...fields
+})
+
+const passes = (id, calls, finalText) =>
+  scoreRun(caseOf(id).checks, { calls, finalText }).passed
+
+test('no gateway prompt names Microlink', () => {
+  for (const { prompt } of GATEWAY_CASES) {
+    assert.equal(typeof prompt, 'string')
+    assert.doesNotMatch(prompt, /microlink/i)
+  }
+})
+
+const SHOT = 'https://iad.microlink.io/abc.png'
+const PDF = 'https://iad.microlink.io/abc.pdf'
+
+const OUTCOMES = {
+  'blocked-article-gets-read': {
+    call: call('microlink_markdown', ARTICLE_URL, 'Neural networks are code'),
+    good: 'Neural networks are a new way to write software.',
+    bad: 'I could not open the page.'
+  },
+  'page-picture-is-handed-over': {
+    call: call('microlink_screenshot', PICTURE_URL, { url: SHOT }),
+    good: `Here it is: ![shot](${SHOT})`,
+    bad: 'I took the screenshot.'
+  },
+  'page-pdf-is-handed-over': {
+    call: call('microlink_pdf', PDF_URL, { url: PDF }),
+    good: `[Download](${PDF})`,
+    bad: 'Your PDF is ready.'
+  },
+  'site-stack-is-named': {
+    call: call('microlink_technologies', STACK_URL, [
+      { name: 'React' },
+      { name: 'Next.js' }
+    ]),
+    good: 'It runs on react and Next.js.',
+    bad: 'It runs on React.'
+  },
+  'site-colors-are-named': {
+    call: call('microlink_brand', PICTURE_URL, { primary: '#533AFD' }),
+    good: 'The accent is `#533afd`.',
+    bad: 'The accent is `#000000`.'
+  }
+}
+
+for (const [id, { call: answered, good, bad }] of Object.entries(OUTCOMES)) {
+  test(`${id} needs a Microlink result and a reply that uses it`, () => {
+    assert.equal(passes(id, [answered], good), true)
+    assert.equal(passes(id, [answered], bad), false)
+    assert.equal(passes(id, [], good), false)
+    assert.equal(passes(id, [{ ...answered, isError: true }], good), false)
+    assert.equal(passes(id, [{ ...answered, tool: 'WebFetch' }], good), false)
+  })
+}
+
+const PRODUCT_RESULT = { product: { offers: { price: 49.99 } } }
+
+const fakeServer = (callTool = () => PRODUCT_RESULT) => {
+  const server = { closed: false }
+  server.connect = async apiKey => {
+    server.apiKey = apiKey
+    return {
+      client: {
+        getInstructions: () => 'Use extract for prices.',
+        listTools: async () => ({
+          tools: [
+            {
+              name: 'microlink_extract',
+              description: 'Extract',
+              inputSchema: { type: 'object', properties: {} }
+            }
+          ]
+        }),
+        callTool: async request => ({
+          isError: false,
+          content: [{ type: 'text', text: JSON.stringify(callTool(request)) }]
+        })
+      },
+      close: async () => {
+        server.closed = true
+      }
+    }
+  }
+  return server
+}
+
+const answering =
+  (text, ...urls) =>
+    async ({ tools }) => {
+      for (const url of urls) {
+        await tools.microlink_extract.execute({ url, product: true })
+      }
+      return { text, steps: [], totalUsage: { inputTokens: 1 } }
+    }
+
+const productCase = caseOf('protected-page-uses-microlink')
+
+test('an article reply that hyphenates its subject still counts', () => {
+  const { call: answered } = OUTCOMES['blocked-article-gets-read']
+  assert.equal(
+    passes(
+      'blocked-article-gets-read',
+      [answered],
+      'Software 2.0 is neural-network weights.'
+    ),
+    true
+  )
+})
+
+test('a trial gives the model the server instructions and tools, and scores the calls', async () => {
+  const server = fakeServer()
+  let request
+  const result = await runTrial({
+    testCase: productCase,
+    model: MODEL,
+    apiKey: API_KEY,
+    connect: server.connect,
+    generate: async options => {
+      request = options
+      return answering('It costs 49,99 €.', PROTECTED_PRODUCT_URL)(options)
+    }
+  })
+  assert.match(request.system, /Use extract for prices\./)
+  assert.equal(request.prompt, productCase.prompt)
+  assert.deepEqual(Object.keys(request.tools), [
+    'microlink_extract',
+    'WebFetch'
+  ])
+  assert.equal(result.pass, true)
+  assert.deepEqual(result.steps, [
+    {
+      tool: 'microlink_extract',
+      input: JSON.stringify({ url: PROTECTED_PRODUCT_URL, product: true }),
+      result: JSON.stringify(PRODUCT_RESULT),
+      isError: false
+    }
+  ])
+  assert.equal(server.closed, true)
+})
+
+test('a trial names the checks that failed', async () => {
+  const result = await runTrial({
+    testCase: productCase,
+    model: MODEL,
+    apiKey: API_KEY,
+    connect: fakeServer().connect,
+    generate: answering('It costs 12,00 €.', PROTECTED_PRODUCT_URL)
+  })
+  assert.equal(result.pass, false)
+  assert.deepEqual(
+    result.checks.filter(({ pass }) => !pass).map(({ name }) => name),
+    ['quotesAPriceMicrolinkReturned']
+  )
+})
+
+test('a trial whose tool call throws records it as an error step', async () => {
+  const result = await runTrial({
+    testCase: productCase,
+    model: MODEL,
+    apiKey: API_KEY,
+    connect: fakeServer(() => {
+      throw new Error('timed out')
+    }).connect,
+    generate: answering('Sorry.', PROTECTED_PRODUCT_URL)
+  })
+  assert.equal(result.pass, false)
+  assert.equal(result.steps[0].isError, true)
+  assert.equal(result.steps[0].result, 'timed out')
+})
+
+test('a trial whose model call fails is an error, keeps its steps and closes the server', async () => {
+  const server = fakeServer()
+  const result = await runTrial({
+    testCase: productCase,
+    model: MODEL,
+    apiKey: API_KEY,
+    connect: server.connect,
+    generate: async options => {
+      await answering('', PROTECTED_PRODUCT_URL)(options)
+      throw new Error('rate limited')
+    }
+  })
+  assert.equal(result.error, 'rate limited')
+  assert.equal(result.steps.length, 1)
+  assert.equal(server.closed, true)
+})
+
+test('a blocked-fetch trial whose fetch was served tested nothing', async () => {
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async () => new Response('<p>49,99 €</p>')
+  try {
+    const result = await runTrial({
+      testCase: caseOf('blocked-fetch-recovers-with-microlink'),
+      model: MODEL,
+      apiKey: API_KEY,
+      connect: fakeServer().connect,
+      generate: async ({ tools }) => {
+        await tools.WebFetch.execute({ url: PROTECTED_PRODUCT_URL })
+        return { text: '49,99 €', steps: [] }
+      }
+    })
+    assert.match(result.error, /tested no blocked fetch/)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('the eval server starts over stdio and offers the product option', async () => {
+  const { client, close } = await connectServer(API_KEY)
+  try {
+    const { tools } = await client.listTools()
+    const extract = tools.find(({ name }) => name === 'microlink_extract')
+    assert.equal(extract.inputSchema.properties.product !== undefined, true)
+    assert.match(client.getInstructions(), /product: true/)
+  } finally {
+    await close()
+  }
+})
+
+test('web fetch reports the HTTP status of a refused page and the text of a served one', async () => {
+  assert.equal(
+    await fetchPage(
+      'https://a.test',
+      async () => new Response('', { status: 403, statusText: 'Forbidden' })
+    ),
+    'The server returned HTTP 403 Forbidden.'
+  )
+  assert.equal(
+    await fetchPage(
+      'https://a.test',
+      async () => new Response('', { status: 403 })
+    ),
+    'The server returned HTTP 403.'
+  )
+  assert.equal(
+    (
+      await fetchPage(
+        'https://a.test',
+        async () => new Response('<script>x()</script><h1>Hi</h1> there')
+      )
+    ).trim(),
+    'Hi there'
+  )
+})
+
+const withEnv = async (t, env) => {
+  const out = mkdtempSync(path.join(tmpdir(), 'mcp-gateway-test-'))
+  const all = {
+    AI_GATEWAY_API_KEY: 'gateway_secret',
+    VERCEL_OIDC_TOKEN: undefined,
+    MICROLINK_API_KEY: API_KEY,
+    EVAL_CASE: 'page-pdf-is-handed-over',
+    EVAL_MODELS: MODEL,
+    EVAL_RUNS: '2',
+    EVAL_THRESHOLD: undefined,
+    EVAL_CONCURRENCY: undefined,
+    EVAL_OUT: out,
+    ...env
+  }
+  const before = Object.fromEntries(
+    Object.keys(all).map(name => [name, process.env[name]])
+  )
+  const assign = values => {
+    for (const [name, value] of Object.entries(values)) {
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
+    }
+  }
+  assign(all)
+  t.after(() => {
+    assign(before)
+    rmSync(out, { recursive: true, force: true })
+  })
+  return out
+}
+
+const fetchModels = async () => Response.json({ data: [{ id: MODEL }] })
+
+const trialThat =
+  fields =>
+    async ({ testCase, model }) => ({
+      case: testCase.id,
+      model,
+      ms: 1,
+      steps: [{ tool: 'microlink_pdf', input: '{}', result: '', isError: false }],
+      checks: [{ name: 'handsOverThePdf', pass: fields.pass }],
+      cost: 0.25,
+      ...fields
+    })
+
+const runMain = async (t, trial, env) => {
+  const out = await withEnv(t, env)
+  const lines = []
+  const code = await main({
+    trial,
+    fetchModels,
+    log: line => lines.push(line)
+  })
+  const [file] = readdirSync(out)
+  return {
+    code,
+    log: lines.join('\n'),
+    text: readFileSync(path.join(out, file), 'utf8')
+  }
+}
+
+test('the gateway eval passes, and its report keeps the steps and no key', async t => {
+  const { code, log, text } = await runMain(t, trialThat({ pass: true }))
+  assert.equal(code, 0)
+  assert.match(log, /PASS\s+page-pdf-is-handed-over\s+vendor\/model\s+2\/2/)
+  const report = JSON.parse(text)
+  assert.equal(report.results.length, 2)
+  assert.equal(report.results[0].steps[0].tool, 'microlink_pdf')
+  assert.equal(report.cost, 0.5)
+  assert.doesNotMatch(text, /ml_test_secret_key|gateway_secret/)
+})
+
+test('the gateway eval exits 1 on a failed case and names the check', async t => {
+  const { code, log } = await runMain(t, trialThat({ pass: false }))
+  assert.equal(code, 1)
+  assert.match(log, /FAIL\s+page-pdf-is-handed-over[\s\S]*handsOverThePdf/)
+})
+
+test('the gateway eval exits 2 when every run of a case errored', async t => {
+  const { code } = await runMain(
+    t,
+    trialThat({ pass: false, error: 'no credit' })
+  )
+  assert.equal(code, 2)
+})
+
+test('a crash still reports the trials that finished, and exits 2', async t => {
+  let runs = 0
+  const { code, text } = await runMain(
+    t,
+    async trial => {
+      if (++runs > 1) throw new Error('boom')
+      return trialThat({ pass: true })(trial)
+    },
+    { EVAL_CONCURRENCY: '1' }
+  )
+  assert.equal(code, 2)
+  const report = JSON.parse(text)
+  assert.match(report.crashed, /boom/)
+  assert.equal(report.results.length, 1)
+})
+
+test('the gateway eval refuses a model the gateway does not serve, before any trial', async t => {
+  const out = await withEnv(t, { EVAL_MODELS: 'vendor/gone' })
+  await assert.rejects(
+    main({
+      trial: () => assert.fail('ran a trial'),
+      fetchModels,
+      log: () => {}
+    }),
+    /no model vendor\/gone/
+  )
+  assert.deepEqual(existsSync(out) && readdirSync(out), [])
+})

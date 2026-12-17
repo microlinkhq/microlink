@@ -299,7 +299,7 @@ test('the product rule survives an aggregate offer that references itself', () =
       '@graph': [
         { name: 'solo', offers: { '@id': '#o1' } },
         {
-          '@type': 'AggregateOffer',
+          '@type': ['Thing', 'AggregateOffer'],
           '@id': '#o1',
           lowPrice: 7,
           offers: { '@id': '#o1' }
@@ -456,4 +456,35 @@ test('the product rule leaves room for a long page URL under the API limit', () 
   const LONG_PAGE_URL = 2048
   const encoded = new URLSearchParams({ 'data.product.evaluate': PRODUCT_RULE })
   assert.ok(encoded.toString().length + LONG_PAGE_URL < API_URL_LIMIT)
+})
+
+test('the product rule trusts the variant whose offer URL is exactly the page', () => {
+  const product = runRule('https://shop.test/p', [
+    {
+      hasVariant: [
+        variant('default', 'https://shop.test/p'),
+        { name: 'unlinked', offers: { price: 99 } }
+      ]
+    }
+  ])
+  assert.equal(product.name, 'default')
+})
+
+test('the product rule lists variants sharing the page URL with their parent', () => {
+  const url = 'https://shop.test/p'
+  const product = runRule(url, [
+    {
+      name: 'Shirt',
+      offers: { url, lowPrice: 1 },
+      hasVariant: [variant('S', url), variant('M', url)]
+    }
+  ])
+  assert.deepEqual(offeredNames(product), ['S', 'M'])
+})
+
+test('the product rule names a nameless variant after its group', () => {
+  const product = runRule('https://shop.test/p/1', [
+    { name: 'Shirt', hasVariant: variant(undefined, 'https://shop.test/p/1') }
+  ])
+  assert.equal(product.name, 'Shirt')
 })

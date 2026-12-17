@@ -17,6 +17,7 @@ import { CASES } from './cases.js'
 import { positiveInteger, positiveNumber, selectCases } from './options.js'
 import { parseRun, scoreCase, scoreRun } from './score.js'
 import { shellQuote } from './shell.js'
+import { traceStep } from './trace.js'
 
 const SERVER = fileURLToPath(new URL('../src/index.js', import.meta.url))
 const DENY_OTHER_TOOLS = fileURLToPath(
@@ -182,6 +183,7 @@ async function runOnce (testCase, savedApiKey) {
     return {
       ...scoreRun(testCase.checks, run),
       calls: run.calls.map(call => call.tool),
+      steps: run.calls.map(traceStep),
       reply: run.finalText.slice(0, REPLY_LENGTH)
     }
   } finally {

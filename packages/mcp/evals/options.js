@@ -22,15 +22,24 @@ export function positiveInteger (name, fallback) {
   return value
 }
 
+export function listFrom (value) {
+  const items = (value ?? '')
+    .split(',')
+    .map(item => item.trim())
+    .filter(Boolean)
+  return items.length > 0 ? items : undefined
+}
+
 export function selectCases (cases, only) {
-  if (!only) return cases
-  const selected = cases.filter(testCase => testCase.id === only)
-  if (selected.length === 0) {
+  const ids = listFrom(only)
+  if (!ids) return cases
+  const unknown = ids.filter(id => !cases.some(testCase => testCase.id === id))
+  if (unknown.length > 0) {
     throw new Error(
-      `EVAL_CASE "${only}" matches no case. Cases: ${cases
+      `EVAL_CASE "${unknown.join(', ')}" matches no case. Cases: ${cases
         .map(testCase => testCase.id)
         .join(', ')}`
     )
   }
-  return selected
+  return cases.filter(testCase => ids.includes(testCase.id))
 }
