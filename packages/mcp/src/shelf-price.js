@@ -59,7 +59,7 @@ const describeOffer = (offer, shown, isOnlyOffer) => {
   const looksForVat =
     !shownOnPage &&
     isOnlyOffer &&
-    !nested?.length &&
+    !(nested && nested.length > 1) &&
     !CURRENCIES_WITHOUT_VAT.includes(offer.priceCurrency)
   return {
     ...withNested,

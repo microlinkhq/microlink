@@ -134,6 +134,18 @@ test('an aggregate price is marked, and so is each nested offer', () => {
   assert.equal('priceWithVat' in offer.offers[0], false)
 })
 
+test('one nested offer keeps the VAT price on the aggregate that publishes it', () => {
+  const offer = offerOn('54,99 €', {
+    lowPrice: 49.99,
+    priceCurrency: 'EUR',
+    offers: { price: 49.99, priceCurrency: 'EUR' }
+  })
+  assert.equal(offer.shownOnPage, false)
+  assert.equal(offer.priceWithVat, 54.99)
+  assert.equal(offer.offers.shownOnPage, false)
+  assert.equal('priceWithVat' in offer.offers, false)
+})
+
 test('the only nested offer gets the VAT price when the aggregate publishes none', () => {
   const offer = offerOn('54,99 €', {
     offers: { price: 49.99, priceCurrency: 'EUR' }
