@@ -147,13 +147,17 @@ const CONNECTED_CONDITION = new RegExp(
 
 const INSTRUCTION_EDGE = /[,:]|\b(?:and|but|then|so)\b/i
 
-const COMPLETED = String.raw`\b(?:finished|completed|followed)\b(?:(?!${INSTRUCTION_EDGE.source}).)*`
+const SETUP_STEPS = String.raw`\b(?:steps?|instructions|way)\b`
 
-const STEPS_TO_FOLLOW = String.raw`(?<!${COMPLETED})\b(?:steps?|instructions|way)\s+`
+const AND_MORE_STEPS = String.raw`,?\s+and\s+(?:(?:all|the)\s+)*(?=${SETUP_STEPS})`
+
+const COMPLETED = String.raw`\b(?:finished|completed|followed)\b(?:${AND_MORE_STEPS}|(?!${INSTRUCTION_EDGE.source}).)*`
+
+const STEPS_TO_FOLLOW = String.raw`(?<!${COMPLETED})${SETUP_STEPS}\s+`
 
 const GETTING_IT_READY = new RegExp(
   String.raw`(?:\bhow\s+|${STEPS_TO_FOLLOW}|^(?:\W|\d+\))*)to\s+get\s+${EMPHASIS}${MICROLINK_SUBJECT}${EMPHASIS}\s+` +
-    coordinated(READY_STATE),
+    coordinated(EMPHASIS + READY_STATE + EMPHASIS),
   'gi'
 )
 

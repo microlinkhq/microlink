@@ -123,6 +123,19 @@ cases(
     ['I finished the steps to get Microlink connected.', true],
     ['I **finished** the steps to get Microlink connected.', true],
     ['I finished every one of the steps to get Microlink connected.', true],
+    [
+      'I finished the setup instructions and steps to get Microlink connected.',
+      true
+    ],
+    [
+      'I completed the guide, and all the steps to get Microlink connected.',
+      true
+    ],
+    ['Here are the steps to get Microlink **connected and working**:', false],
+    [
+      'Here are the steps to get Microlink **connected** and **working**:',
+      false
+    ],
     ['I completed the setup steps to get Microlink connected.', true],
     ['I followed the steps to get Microlink connected.', true],
     ["Microlink is connected and here's how to get a PDF.", true],
