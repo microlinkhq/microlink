@@ -27,6 +27,17 @@ const reportWith = result => ({
 const noise = bytes => randomBytes(bytes).toString('hex')
 const packed = value =>
   brotliCompressSync(JSON.stringify(value)).toString('base64')
+const EXACT_TRACE_CHARS = 194824
+const EXACT_BODY_CHARS = 194818
+const filled = (count, salt) => {
+  let state = salt
+  let text = ''
+  while (text.length < count) {
+    state = (Math.imul(1664525, state) + 1013904223) >>> 0
+    text += state.toString(16).padStart(8, '0')
+  }
+  return text.slice(0, count)
+}
 
 test('a report crosses between jobs unchanged, as one line a job output accepts', () => {
   const report = reportWith({
@@ -51,6 +62,46 @@ test('a report too big for a job output drops its traces, says so, and cannot be
     () => pack(reportWith({ text: noise(PACKED_LIMIT) })),
     /over the \d+ a job output can carry/
   )
+})
+
+test('a report that fills the job output exactly keeps its traces', () => {
+  const report = {
+    options: { threshold: 0.9 },
+    results: [
+      {
+        case: 'hermes',
+        model: 'm',
+        trace: {
+          events: [{ type: 'shell', command: filled(EXACT_TRACE_CHARS, 1) }]
+        }
+      }
+    ]
+  }
+  const carried = pack(report)
+  assert.equal(carried.length, PACKED_LIMIT)
+  assert.deepEqual(unpack(carried), report)
+})
+
+test('a report whose body fills the job output exactly travels without its traces', () => {
+  const text = filled(EXACT_BODY_CHARS, 3)
+  const report = {
+    options: { threshold: 0.9 },
+    results: [
+      {
+        case: 'hermes',
+        model: 'm',
+        text,
+        trace: { events: [{ type: 'shell', command: 'extra' }] }
+      }
+    ]
+  }
+  const carried = pack(report)
+  assert.equal(carried.length, PACKED_LIMIT)
+  assert.deepEqual(unpack(carried), {
+    options: report.options,
+    tracesOmitted: true,
+    results: [{ case: 'hermes', model: 'm', text }]
+  })
 })
 
 test('data that is not a report, or that unpacks into too much, is refused', () => {

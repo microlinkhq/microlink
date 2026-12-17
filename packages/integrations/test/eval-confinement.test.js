@@ -162,6 +162,10 @@ test('the shell cannot signal the eval', async () => {
   assert.notEqual(code, 0)
 })
 
+test('the confinement smoke command succeeds', async () => {
+  await checkSandbox()
+})
+
 test('a confinement smoke command that fails refuses to start', async () => {
   await assert.rejects(
     () => checkSandbox('false'),
