@@ -74,7 +74,7 @@ const shellQuote = value => `'${String(value).replace(/'/g, "'\\''")}'`
 
 const subpath = dir => `(subpath ${JSON.stringify(realpathSync(dir))})`
 
-const seatbeltProfile = ({ base, root, socketPath }) => `(version 1)
+export const seatbeltProfile = ({ base, root, socketPath }) => `(version 1)
 (allow default)
 (deny signal)
 (allow signal (target same-sandbox))

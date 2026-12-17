@@ -20,7 +20,8 @@ import {
   REPORTED_BYTES_LIMIT,
   bubblewrapOptions,
   checkSandbox,
-  createSandbox
+  createSandbox,
+  seatbeltProfile
 } from '../evals/sandbox.js'
 import { HERMES_COMMAND } from '../src/setup.js'
 import {
@@ -31,6 +32,7 @@ import {
 } from './fixtures/shell-attacks.js'
 
 const onLinux = { skip: process.platform !== 'linux' }
+const onDarwin = { skip: process.platform !== 'darwin' }
 const PAGE = '/integrations/hermes'
 const PAGE_URL = `https://microlink.io${PAGE}`
 const SANDBOX_MODULE = new URL('../evals/sandbox.js', import.meta.url).href
@@ -163,6 +165,33 @@ test('a process that leaves the command group cannot hold the eval or report lat
 test('the shell cannot signal the eval', async () => {
   const { code } = await open().run(`kill -0 ${process.pid}`)
   assert.notEqual(code, 0)
+})
+
+test('on macOS the shell can signal its own processes', onDarwin, async () => {
+  const { output } = await open().run('sleep 30 & kill $!; echo killed')
+  assert.equal(output, 'killed\n')
+})
+
+test('on macOS the shell can write under /private/tmp', onDarwin, async () => {
+  const file = `/private/tmp/microlink-eval-allow-${process.pid}`
+  try {
+    const { output } = await open().run(`echo kept > ${file} && echo wrote`)
+    assert.equal(output, 'wrote\n')
+    assert.equal(readFileSync(file, 'utf8'), 'kept\n')
+  } finally {
+    rmSync(file, { force: true })
+  }
+})
+
+test('on macOS the shell can write to /dev/tty', onDarwin, async () => {
+  const { output } = await open().run('echo x > /dev/tty; echo done')
+  assert.doesNotMatch(output, /Operation not permitted/)
+  assert.match(output, /done\n/)
+})
+
+test('on macOS the shell can write to /dev/fd', onDarwin, async () => {
+  const { output } = await open().run('echo y > /dev/fd/1 && echo fd')
+  assert.match(output, /^y\nfd\n/)
 })
 
 test('the confinement smoke command succeeds', async () => {
@@ -438,6 +467,35 @@ test(
     }
   }
 )
+
+test('confinement keeps the eval directory, the package, and node readable', () => {
+  const root = path.join(scratch, 'readable-root')
+  const tmp = path.join(scratch, 'readable-tmp')
+  mkdirSync(root)
+  mkdirSync(tmp)
+  const readable = [
+    scratch,
+    PACKAGE_ROOT,
+    path.dirname(path.dirname(realpathSync(process.execPath)))
+  ].map(dir => realpathSync(dir))
+  const allowed = seatbeltProfile({
+    base: scratch,
+    root,
+    socketPath: path.join(scratch, 'readable.sock')
+  })
+    .split('\n')
+    .find(line => line.startsWith('(allow file-read-data '))
+  assert.ok(allowed)
+  const options = bubblewrapOptions({ base: scratch, root, tmp })
+  const binds = []
+  for (let index = 0; index < options.length; index += 1) {
+    if (options[index] === '--ro-bind') binds.push(options[index + 1])
+  }
+  for (const dir of readable) {
+    assert.ok(allowed.includes(JSON.stringify(dir)), dir)
+    assert.ok(binds.includes(dir), dir)
+  }
+})
 
 test('Linux confinement drops every capability', () => {
   const root = path.join(scratch, 'cap-root')

@@ -7,9 +7,7 @@ const parseInvocation = (text, names) => {
   try {
     const { name, args, piped, saved } = JSON.parse(text)
     const valid =
-      names.includes(name) &&
-      Array.isArray(args) &&
-      args.every(arg => typeof arg === 'string')
+      names.includes(name) && args.every(arg => typeof arg === 'string')
     return valid
       ? {
           name,
