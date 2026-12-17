@@ -3,14 +3,14 @@ import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import { PRODUCT_RULE } from '../src/product-rule.js'
 
-const runRule = (href, scripts, innerText = '') =>
+const runRule = (href, scripts, innerText = '', body) =>
   JSON.parse(
     JSON.stringify(
       vm.runInNewContext(PRODUCT_RULE, {
         URL,
         location: { href },
         document: {
-          body: { innerText },
+          body: body === undefined ? { innerText } : body,
           querySelectorAll: () =>
             scripts.map(script => ({
               textContent:
@@ -542,4 +542,60 @@ test('the product rule reads the low price of an aggregate offer and leaves an o
       .offers
   assert.equal(offersOf({ lowPrice: 10, highPrice: 20 }).shownOnPage, true)
   assert.equal('shownOnPage' in offersOf({ availability: 'InStock' }), false)
+})
+
+test('the product rule reads a comma decimal the page shows', () => {
+  assert.equal(shownFor('49,99', '49,99 €'), true)
+  assert.equal(shownFor('49,99', '54,99 €'), false)
+  assert.equal(shownFor('1,299', '1,299 €'), false)
+})
+
+test('the product rule still reads the product when the page has no body', () => {
+  const product = runRule(
+    'https://shop.test/p/1',
+    [{ name: 'solo', offers: { price: 5 } }],
+    '',
+    null
+  )
+  assert.equal(product.name, 'solo')
+  assert.equal(product.offers.price, 5)
+  assert.equal(product.offers.shownOnPage, false)
+})
+
+test('the product rule keeps the nested offer the page URL names', () => {
+  const group = {
+    name: 'Shirt',
+    offers: {
+      '@type': 'AggregateOffer',
+      lowPrice: 1,
+      highPrice: 2,
+      offers: [
+        { url: 'https://shop.test/p?variant=1', price: 1 },
+        { url: 'https://shop.test/p?variant=2', price: 2 }
+      ]
+    }
+  }
+  const named = runRule('https://shop.test/p?variant=2', [group])
+  assert.equal(named.offers.price, 2)
+  assert.equal(named.offers.lowPrice, undefined)
+  const both = runRule('https://shop.test/p?variant=2', [
+    {
+      name: 'Shirt',
+      offers: {
+        lowPrice: 2,
+        offers: [
+          { url: 'https://shop.test/p?variant=2', price: 2 },
+          { url: 'https://shop.test/p?variant=2', price: 3 },
+          { url: 'https://shop.test/p?variant=1', price: 1 }
+        ]
+      }
+    }
+  ])
+  assert.deepEqual(
+    both.offers.map(({ price }) => price),
+    [2, 3]
+  )
+  const unnamed = runRule('https://shop.test/p', [group])
+  assert.equal(unnamed.offers.lowPrice, 1)
+  assert.equal(unnamed.offers.offers.length, 2)
 })

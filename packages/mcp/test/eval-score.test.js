@@ -1245,6 +1245,21 @@ test('a published price that the page does not show is not an answer', () => {
     quotes('It costs 54,99 €.', published(false), { price: '54,99 €' }),
     true
   )
+  assert.equal(
+    quotes('It costs 49,99 €.', published(false), published(true)),
+    true
+  )
+  assert.equal(
+    quotes('It costs 49,99 €.', {
+      product: {
+        offers: [
+          { price: 49.99, shownOnPage: false },
+          { price: 49.99, shownOnPage: true }
+        ]
+      }
+    }),
+    true
+  )
 })
 
 test('a price counts whether Microlink wrote it with a comma or a dot', () => {

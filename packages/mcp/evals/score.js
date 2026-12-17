@@ -903,18 +903,29 @@ const parseResult = text => {
   }
 }
 
-const pricesNotShown = value => {
-  if (value === null || typeof value !== 'object') return []
-  const own = value.shownOnPage === false ? [value.price ?? value.lowPrice] : []
-  return [...own, ...Object.values(value).flatMap(pricesNotShown)]
+const withoutHiddenPrice = value => {
+  if (value === null || typeof value !== 'object') return value
+  const copy = Array.isArray(value)
+    ? value.map(withoutHiddenPrice)
+    : Object.fromEntries(
+      Object.entries(value).map(([key, child]) => [
+        key,
+        withoutHiddenPrice(child)
+      ])
+    )
+  if (copy.shownOnPage === false) {
+    if (copy.price != null) delete copy.price
+    else delete copy.lowPrice
+  }
+  return copy
 }
 
 export const quotesAPriceMicrolinkReturned = page => run => {
-  const results = microlinkResultsFor(run, page)
-  const returned = new Set(amountsIn(results.join('\n'), RETURNED_PRICE))
-  for (const price of results.map(parseResult).flatMap(pricesNotShown)) {
-    returned.delete(Math.round(price * 100))
-  }
+  const visible = microlinkResultsFor(run, page).map(text => {
+    const parsed = parseResult(text)
+    return parsed === null ? text : JSON.stringify(withoutHiddenPrice(parsed))
+  })
+  const returned = new Set(amountsIn(visible.join('\n'), RETURNED_PRICE))
   return amountsIn(run.finalText, QUOTED_PRICE).some(cents =>
     returned.has(cents)
   )

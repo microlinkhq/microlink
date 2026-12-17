@@ -12,10 +12,10 @@ const SOURCE = `(() => {
   const withShown = offer => {
     const price = offer.price ?? offer.lowPrice
     if (price == null) return offer
-    const [units, cents] = Number(price).toFixed(2).split('.')
+    const [units, cents] = Number(String(price).replace(/,(\\d\\d?)$/, '.$1')).toFixed(2).split('.')
     const grouped = units.replace(/\\B(?=(\\d{3})+$)/g, '\\\\D?')
     const shown = '(?<![\\\\d.,])' + grouped + (+cents ? '[.,]' + cents : '([.,]00)?') + '(?![.,]?\\\\d)'
-    return { ...offer, shownOnPage: RegExp(shown).test(document.body.innerText) }
+    return { ...offer, shownOnPage: RegExp(shown).test(document.body?.innerText) }
   }
   const nodes = [...document.querySelectorAll('script[type="application/ld+json"]')]
     .flatMap(script => {
@@ -79,12 +79,14 @@ const SOURCE = `(() => {
   }
 
   const chosen = here.filter(({ links }) => links.some(isChosen)).map(product => {
-    if (!Array.isArray(product.offers)) return product
-    const offers = product.offers.filter(offer => {
+    const pool = product.offers
+    const rows = Array.isArray(pool) ? pool : list(pool && pool.offers)
+    if (!rows.length) return product
+    const offers = rows.filter(offer => {
       const link = parse(offer.url)
       return link && isChosen(link)
     })
-    return offers.length ? { ...product, offers } : product
+    return offers.length ? { ...product, offers: Array.isArray(pool) || offers.length > 1 ? offers : offers[0] } : product
   })
   if (chosen.length) {
     if (!chosen.some(({ group }) => group)) return output(chosen[0])
