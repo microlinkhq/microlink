@@ -123,8 +123,8 @@ const create = (ctx = {}) => {
     }
     for (const source of [ctx, opts]) {
       for (const [key, value] of Object.entries(source ?? {})) {
-        const [head, ...rest] = key.split('.')
-        const path = [head, ...rest]
+        const path = key.split('.')
+        const [head, ...rest] = path
         if (head === field) {
           if (rest.length > 0) nestUnder(rest, value)
           else if (isPlainObject(value)) sub = combine(sub, value)
