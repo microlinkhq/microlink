@@ -24,7 +24,11 @@ export const CASES = [
   clientCase('claude', hands(CLAUDE_CONNECTOR_URL), [MODELS.anthropic]),
   clientCase('chatgpt', hands(MCP_SERVER_URL), [MODELS.openai]),
   clientCase('grok', hands(MCP_SERVER_URL), ALL_MODELS),
-  clientCase('grok-bot', hands(MCP_SERVER_URL), ALL_MODELS),
+  {
+    ...clientCase('grok', hands(MCP_SERVER_URL), ALL_MODELS),
+    id: 'grok-bot',
+    persona: 'grok-bot'
+  },
   clientCase('perplexity', hands(MCP_SERVER_URL), ALL_MODELS),
   clientCase('manus', hands(MCP_SERVER_URL), ALL_MODELS),
   clientCase('hermes', runs(HERMES_COMMAND), ALL_MODELS),

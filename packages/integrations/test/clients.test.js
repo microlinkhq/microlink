@@ -23,19 +23,45 @@ describe('client setup steps', () => {
   })
 
   test('chat apps cannot add a connector to themselves, so their agent hands over the URL', () => {
-    for (const id of ['claude', 'chatgpt', 'grok', 'perplexity', 'manus']) {
+    for (const id of ['claude', 'chatgpt', 'perplexity', 'manus']) {
       assert.match(
         agentText(id),
         /you cannot add a connector to yourself\./i,
         id
       )
     }
-    for (const id of ['chatgpt', 'grok', 'grok-bot', 'perplexity', 'manus']) {
+    for (const id of ['chatgpt', 'grok', 'perplexity', 'manus']) {
       assert.ok(
         clientById(id).agent.some(block => block.code === MCP_SERVER_URL),
         id
       )
     }
+  })
+
+  test('one Grok page serves both Grok apps: Grok Bot adds the server itself, grok.com hands over the URL', () => {
+    const grok = agentText('grok')
+    assert.match(
+      grok,
+      /^If you can add an MCP server yourself, as Grok Bot can, add one named Microlink by this URL and ask the person to sign in to Microlink when the card asks \(it reads Connect, Authorize or Authenticate\)\./
+    )
+    assert.match(
+      grok,
+      /If you cannot, tell the person to open grok\.com\/connectors, press New Connector, choose Custom, paste this URL and sign in to Microlink\./
+    )
+    assert.match(
+      grok,
+      /In the Grok Bot desktop app, tell them to open Connect apps instead, choose Add a custom connector, name it Microlink, set Type to Remote HTTPS, paste this URL, choose Add plugin and sign in to Microlink:/
+    )
+    assert.doesNotMatch(grok, /you cannot add a connector to yourself/i)
+    assert.equal(clientById('grok-bot'), undefined)
+  })
+
+  test('the Grok notes name both apps, read right on the hub too, and promise a shared setup for Grok Bot only', () => {
+    const [apps, business] = clientById('grok').notes
+    assert.match(apps, /^These steps cover two apps: Grok, .* and Grok Bot,/)
+    assert.match(apps, /Grok Bot apps belong to your account/)
+    assert.doesNotMatch(apps, /one page|every device/i)
+    assert.match(business, /^For grok\.com on Grok Business, an admin/)
   })
 
   test('the Claude page serves the chat apps only: no shell command before the link', () => {
