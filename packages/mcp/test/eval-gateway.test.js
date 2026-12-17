@@ -418,6 +418,10 @@ test('a fetch refuses a non-public address before requesting it', async () => {
     'http://[fe80::1]/',
     'http://[::ffff:127.0.0.1]/',
     'http://[::ffff:10.1.2.3]/',
+    'http://[::]/',
+    'http://100.64.0.1/',
+    'http://[64:ff9b::a00:1]/',
+    'http://224.0.0.1/',
     'ftp://1.2.3.4/file',
     'file:///etc/passwd'
   ]
@@ -489,6 +493,60 @@ test('a fetch refuses a name that resolves to a private address, and a redirect 
     'Hi'
   )
   assert.deepEqual(moved.urls, ['https://shop.test/a', 'https://cdn.test/b'])
+})
+
+const lookupOf = dispatcher => {
+  const options = Object.getOwnPropertySymbols(dispatcher).find(
+    symbol => String(symbol) === 'Symbol(options)'
+  )
+  return dispatcher[options].connect.lookup
+}
+
+const lookupRecords = (lookup, hostname) =>
+  new Promise((resolve, reject) => {
+    lookup(hostname, { all: true }, (error, records) =>
+      error ? reject(error) : resolve(records)
+    )
+  })
+
+test('a rebinding answer is refused when the connection is made', async () => {
+  let calls = 0
+  const resolve = async () => {
+    calls += 1
+    return [
+      { address: '1.2.3.4', family: 4 },
+      { address: '127.0.0.1', family: 4 }
+    ]
+  }
+  const { urls, fetchUrl } = fetchedUrls(async () => new Response('secret'))
+  await assert.rejects(
+    fetchPage('https://shop.test/', fetchUrl, undefined, resolve),
+    /non-public/
+  )
+  assert.equal(calls, 1)
+  assert.deepEqual(urls, [])
+})
+
+test('a later answer cannot replace the address the connection checked', async () => {
+  const answers = ['1.2.3.4', '127.0.0.1']
+  let calls = 0
+  const resolve = async () => [{ address: answers[calls++], family: 4 }]
+  let seen
+  const fetchUrl = async (_url, options) => {
+    seen = await lookupRecords(lookupOf(options.dispatcher), 'shop.test')
+    return new Response('<p>Hi</p>')
+  }
+  assert.equal(
+    (
+      await fetchPage('https://shop.test/', fetchUrl, undefined, resolve)
+    ).trim(),
+    'Hi'
+  )
+  assert.equal(calls, 1)
+  assert.deepEqual(
+    seen.map(({ address }) => address),
+    ['1.2.3.4']
+  )
 })
 
 const withEnv = async (t, env) => {

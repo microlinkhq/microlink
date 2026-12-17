@@ -3,10 +3,12 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { dynamicTool, generateText, isStepCount, jsonSchema, tool } from 'ai'
 import { lookup } from 'node:dns/promises'
 import { mkdtempSync, rmSync } from 'node:fs'
-import { BlockList, isIP } from 'node:net'
+import { isIP } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import ipaddr from 'ipaddr.js'
+import { Agent } from 'undici'
 import { z } from 'zod'
 
 import { scoreRun } from './score.js'
@@ -19,20 +21,8 @@ const TRIAL_TIMEOUT_MS = 4 * 60 * 1000
 const FETCH_TIMEOUT_MS = 15 * 1000
 const FETCH_REDIRECTS = 5
 const FETCH_USER_AGENT = 'Mozilla/5.0 (compatible; assistant-web-fetch/1.0)'
-const BLOCKED_ADDRESS = new BlockList()
-for (const [address, prefix] of [
-  ['0.0.0.0', 8],
-  ['10.0.0.0', 8],
-  ['127.0.0.0', 8],
-  ['169.254.0.0', 16],
-  ['172.16.0.0', 12],
-  ['192.168.0.0', 16]
-]) {
-  BLOCKED_ADDRESS.addSubnet(address, prefix, 'ipv4')
-}
-BLOCKED_ADDRESS.addAddress('::1', 'ipv6')
-BLOCKED_ADDRESS.addSubnet('fc00::', 7, 'ipv6')
-BLOCKED_ADDRESS.addSubnet('fe80::', 10, 'ipv6')
+const REFUSE_HTTP = 'Refusing to fetch a non-http address.'
+const REFUSE_ADDRESS = 'Refusing to fetch a non-public address.'
 
 const resolveHost = hostname => lookup(hostname, { all: true, verbatim: true })
 
@@ -41,26 +31,69 @@ const hostAddress = hostname =>
     ? hostname.slice(1, -1)
     : hostname
 
-const isBlockedAddress = address => {
-  const version = isIP(address)
-  if (version === 0) return true
-  return BLOCKED_ADDRESS.check(address, version === 6 ? 'ipv6' : 'ipv4')
+const routableAddress = address => {
+  const parsed = ipaddr.process(address)
+  if (parsed.kind() === 'ipv6' && parsed.range() === 'rfc6052') {
+    const [high, low] = parsed.parts.slice(-2)
+    return ipaddr.fromByteArray([high >> 8, high & 0xff, low >> 8, low & 0xff])
+  }
+  return parsed
 }
 
-const assertPublicHttp = async (target, resolve) => {
-  const parsed = new URL(target)
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error('Refusing to fetch a non-http address.')
-  }
-  const host = hostAddress(parsed.hostname)
-  const records = isIP(host) ? [{ address: host }] : await resolve(host)
-  if (
-    records.length === 0 ||
-    records.some(record => isBlockedAddress(record.address))
-  ) {
-    throw new Error('Refusing to fetch a non-public address.')
+const isPublicUnicast = address => {
+  try {
+    return routableAddress(address).range() === 'unicast'
+  } catch {
+    return false
   }
 }
+
+const addressFamily = address =>
+  ipaddr.parse(address).kind() === 'ipv6' ? 6 : 4
+
+const recordsOf = value => {
+  const list = Array.isArray(value) ? value : value ? [value] : []
+  return list.map(record => {
+    const address = typeof record === 'string' ? record : record.address
+    return { address, family: addressFamily(address) }
+  })
+}
+
+const createLookup = resolve => {
+  const pins = new Map()
+  return (hostname, options, callback) => {
+    let pending = pins.get(hostname)
+    if (!pending) {
+      pending = Promise.resolve()
+        .then(() => resolve(hostname))
+        .then(value => {
+          const records = recordsOf(value)
+          if (
+            records.length === 0 ||
+            records.some(record => !isPublicUnicast(record.address))
+          ) {
+            throw new Error(REFUSE_ADDRESS)
+          }
+          return records
+        })
+      pins.set(hostname, pending)
+    }
+    pending.then(
+      records => {
+        if (options?.all) callback(null, records)
+        else callback(null, records[0].address, records[0].family)
+      },
+      error => callback(error)
+    )
+  }
+}
+
+const acceptHost = (lookup, host) =>
+  new Promise((resolve, reject) => {
+    lookup(host, { all: true }, (error, records) =>
+      error ? reject(error) : resolve(records)
+    )
+  })
 const FETCH_TEXT_LIMIT = 20_000
 const REPLY_LENGTH = 1500
 
@@ -89,34 +122,50 @@ export const fetchPage = async (
   signal,
   resolve = resolveHost
 ) => {
-  let current = url
-  for (let hop = 0; hop <= FETCH_REDIRECTS; hop++) {
-    await assertPublicHttp(current, resolve)
-    const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS)
-    const response = await fetchUrl(current, {
-      headers: { 'user-agent': FETCH_USER_AGENT },
-      redirect: 'manual',
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout
-    })
-    const next =
-      [301, 302, 303, 307, 308].includes(response.status) &&
-      hop < FETCH_REDIRECTS
-        ? redirectTo(current, response)
-        : null
-    if (next) {
-      current = next
-      continue
+  const lookup = createLookup(resolve)
+  const dispatcher = new Agent({ connect: { lookup } })
+  try {
+    let current = url
+    for (let hop = 0; hop <= FETCH_REDIRECTS; hop++) {
+      const parsed = new URL(current)
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        throw new Error(REFUSE_HTTP)
+      }
+      const host = hostAddress(parsed.hostname)
+      if (isIP(host)) {
+        if (!isPublicUnicast(host)) throw new Error(REFUSE_ADDRESS)
+      } else {
+        await acceptHost(lookup, host)
+      }
+      const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS)
+      const response = await fetchUrl(current, {
+        dispatcher,
+        headers: { 'user-agent': FETCH_USER_AGENT },
+        redirect: 'manual',
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout
+      })
+      const next =
+        [301, 302, 303, 307, 308].includes(response.status) &&
+        hop < FETCH_REDIRECTS
+          ? redirectTo(current, response)
+          : null
+      if (next) {
+        current = next
+        continue
+      }
+      if (!response.ok) {
+        const status = [response.status, response.statusText]
+        return `The server returned HTTP ${status.filter(Boolean).join(' ')}.`
+      }
+      const html = await response.text()
+      return html
+        .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .slice(0, FETCH_TEXT_LIMIT)
     }
-    if (!response.ok) {
-      const status = [response.status, response.statusText]
-      return `The server returned HTTP ${status.filter(Boolean).join(' ')}.`
-    }
-    const html = await response.text()
-    return html
-      .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ')
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/\s+/g, ' ')
-      .slice(0, FETCH_TEXT_LIMIT)
+  } finally {
+    await dispatcher.close()
   }
 }
 
