@@ -1,0 +1,16 @@
+name: Setup bubblewrap
+description: Install bubblewrap and load Ubuntu's own AppArmor profile that lets it, and no other program, create user namespaces
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq bubblewrap apparmor-profiles
+        profile=/usr/share/apparmor/extra-profiles/bwrap-userns-restrict
+        if [ -e "$profile" ]; then
+          sudo ln -sf "$profile" /etc/apparmor.d/bwrap-userns-restrict
+          sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
+        fi
+        bwrap --unshare-all --ro-bind / / true

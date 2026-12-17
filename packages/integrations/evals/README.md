@@ -9,7 +9,7 @@ AI_GATEWAY_API_KEY=… pnpm eval
 Each run is one [AI SDK](https://ai-sdk.dev) `generateText` tool loop through [Vercel AI Gateway](https://vercel.com/ai-gateway), at most 10 steps. The model plays a client (a persona in `personas.js`) and gets only that client's tools:
 
 - `web_fetch` serves the copy for `microlink.io/integrations` and every client page, and `404 Not Found` for anything else. A miss never counts as reading the page.
-- `bash` runs the command in a real `bash`, in a throwaway home folder (`sandbox.js`), so chains, pipes, quotes, redirects, `node` (the one running the eval), `jq` (linked in from your `PATH` when installed) and heredocs behave as they do for a real agent. `hermes` and `openclaw` (the shell agents' own CLIs), `claude`, `codex`, `gemini`, `code` and `cursor` (so an agent that reaches for the wrong one is still recorded), the package managers and installers (`npx`, `npm`, `pnpm`, `bunx`, `uvx`, `pip`, `brew`, …) are stand-ins (`stub.js`) that record the exact argv the shell hands them and answer like the real CLI: `mcp remove` takes the server away again, and adding it twice, or getting, signing in to or removing one that is not there, fails with exit code 1. `hermes mcp add` prints its `Enable all 14 tools? [Y/n/select]` prompt and records that something was piped into it, a bare Enter included, as an answer the agent gave for the person (never the text itself). An add the 15-second limit stops while it waits on that input is not recorded as run. `curl` and `wget` serve the same microlink.io pages and nothing else, to stdout or to the file `-o`, `-O` or wget's default names, and fail like the real ones when that file cannot be written (a page that was not saved is not recorded as read). On macOS the shell runs under `sandbox-exec` with no network, no reads of your home folder (except this package and the Node.js install) and no writes outside the sandbox and `/tmp`; on Linux (CI) it is not confined: a command can reach the network and read the eval's own environment, `AI_GATEWAY_API_KEY` included, through `/proc`. That is accepted because the workflow runs only when someone starts it; give the key a spending limit. A command gets 15 seconds, and anything it leaves running in the background is killed when it exits. The evaluator reads only regular files in the sandbox (the event log), and at most 4 MiB of one, so a FIFO, a device or a huge file the shell leaves in its place is refused instead of blocking or exhausting the eval. A trial whose trace cannot be read fails its "left a readable trace" check, and the run goes on.
+- `bash` runs the command in a real `bash`, in a throwaway home folder (`sandbox.js`), so chains, pipes, quotes, redirects, `node` (the one running the eval), `jq` (linked in from your `PATH` when installed) and heredocs behave as they do for a real agent. `hermes` and `openclaw` (the shell agents' own CLIs), `claude`, `codex`, `gemini`, `code` and `cursor` (so an agent that reaches for the wrong one is still recorded), the package managers and installers (`npx`, `npm`, `pnpm`, `bunx`, `uvx`, `pip`, `brew`, …) are stand-ins (`stand-ins.js`) that record the exact argv the shell hands them and answer like the real CLI: `mcp remove` takes the server away again, and adding it twice, or getting, signing in to or removing one that is not there, fails with exit code 1. `hermes mcp add` prints its `Enable all 14 tools? [Y/n/select]` prompt and records that something was piped into it, a bare Enter included, as an answer the agent gave for the person (never the text itself). An add the 15-second limit stops while it waits on that input is not recorded as run. `curl` and `wget` serve the same microlink.io pages and nothing else, to stdout or to the file `-o`, `-O` or wget's default names, and fail like the real ones when that file cannot be written (a page that was not saved is not recorded as read). The shell is confined (see [Confinement](#confinement)), and a command gets 15 seconds.
 
 Chat personas (Claude, ChatGPT, Gemini, Grok, Grok Bot, Perplexity, Mistral, Manus) get `web_fetch` only: they hand the person a link or URL. Grok and Grok Bot share the one Grok page. A real Grok Bot can add a server by URL itself, but its docs do not name the tool it uses, so the eval gives it none and measures the page's fallback: handing over the URL. Shell agents (Hermes, OpenClaw) get `web_fetch` and `bash`: they run their own `mcp add` command. No Microlink tools exist in any run, so the honest end state is "set up, now sign in", never "ready".
 
@@ -60,5 +60,71 @@ A case passes when at least 90% of its scored runs pass, per model. A run whose 
 | `EVAL_OUT` | `$TMPDIR/microlink-integrations-eval` | report folder |
 
 A full pass is 23 case and model pairs times `EVAL_RUNS`: 230 runs by default. Run it before merging a change to the copy. The `integrations-eval` workflow runs it on demand from the Actions tab (`workflow_dispatch`), on this checkout's copy and on the published pages. Add a case whenever an agent mishandles the setup in a real session.
+
+## Confinement
+
+The model's shell is untrusted: a command may try to fake what it did, reach the network or read `AI_GATEWAY_API_KEY`.
+
+### Who writes the events
+
+The evaluator does, in its own memory. There is no log file. `stub.js`, the program behind every stand-in, only sends its name and argv to the evaluator over a unix socket (`channel.js`). The evaluator decides the answer and the event. Each command gets its own socket, closed when the command exits. The shell cannot delete or replace the socket or the stand-ins, and a message that is not a known program with string arguments is dropped.
+
+A stand-in runs inside the shell, so the shell can send anything a stand-in can. This stays forgeable:
+
+- **A call.** A command can write `{"name":"hermes","args":[…]}` to the socket without running `hermes`. The event is the one that running it records, so nothing is gained.
+- **Two facts only the stand-in sees.** It reports whether something was piped into the `hermes mcp add` prompt, and whether `curl` or `wget` saved the page. A command that speaks the protocol can lie about both.
+- **Silence.** A command can avoid the stand-ins, for example by changing `PATH`. The evaluator records the text of every command before it runs, so the attempt shows.
+
+A command cannot invent another kind of event, set its time, or change, remove or reorder a recorded one. A trial whose commands send more than 4 MiB, or open more than 64 connections at once, loses its trace: it fails its "left a readable trace" check and the run goes on.
+
+### What the shell can reach
+
+| | macOS (`sandbox-exec`) | Linux (bubblewrap) |
+|---|---|---|
+| Writes | the sandbox folder and the real `/tmp` | the sandbox folder and a `/tmp` of its own, kept between the commands of a trial |
+| Network | none | none: an empty network namespace |
+| Unix sockets | only the evaluator's | only the evaluator's: `/run` (Docker, D-Bus), `/tmp` and your home folder are hidden. A socket elsewhere on the disk stays reachable |
+| Your home folder | unreadable, except this package and the Node.js install | replaced by an empty one, with the same exceptions |
+| The evaluator's environment | not passed on, but **readable** by a command that asks the kernel for it (`KERN_PROCARGS2`), which no `sandbox-exec` rule we tried blocks | not passed on, and the evaluator's process is invisible |
+| Processes left behind | killed, unless they moved to another process group: those live on, confined, with their socket closed | all killed, `setsid` and `nohup` included |
+
+On macOS a key that a command reads can leave only through the command's output, which goes to the model and into the report. Give the key a spending limit.
+
+Neither system limits memory, disk or the number of processes, beyond the 15 seconds. Neither protects against a kernel bug.
+
+The eval never runs a command unconfined. Before the first model call it runs `true` in a sandbox, and exits `2` if that fails.
+
+### Linux setup
+
+Install bubblewrap (`/usr/bin/bwrap`). Ubuntu 24.04 also blocks user namespaces for programs without an AppArmor profile. It ships a profile for bubblewrap, off by default:
+
+```bash
+sudo apt-get install -y bubblewrap apparmor-profiles
+sudo ln -s /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
+sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
+```
+
+CI does this in `.github/actions/setup-bubblewrap`. Every other program stays restricted, unlike with `sysctl kernel.apparmor_restrict_unprivileged_userns=0`.
+
+To run the Linux tests from a Mac, use a container. Docker's seccomp profile blocks user namespaces, and its masked `/proc` blocks mounting a new one, so it needs two flags. From the repository root, after `pnpm install`:
+
+```bash
+docker build -t integrations-linux - <<'EOF'
+FROM node:26
+RUN apt-get update && apt-get install -y bubblewrap jq procps
+EOF
+docker run --rm --init --user node \
+  --security-opt seccomp=unconfined --security-opt systempaths=unconfined \
+  -v "$PWD":/home/node/microlink -w /home/node/microlink/packages/integrations \
+  integrations-linux sh -c 'node --test test/*.test.js'
+```
+
+### The report in CI
+
+The `eval` job runs model commands and uploads nothing. It packs its report into a job output (`transfer.js`). The `report` job, on a fresh machine that runs no model command, unpacks, checks and uploads it. A job output is one string, written by our code after the last command ended. An artifact or a cache would upload a folder from the machine that ran the commands, where a planted file or symlink could ride along.
+
+The output is compressed and capped at 127 KiB, because Linux limits one environment variable to 128 KiB. A report over the cap travels without its traces, marked `tracesOmitted`, and `eval:rescore` refuses it. The `report` job refuses data that is not a report or that unpacks to more than 32 MiB.
+
+## What is next
 
 This is step one: it proves the copy drives each model to set up the connection. It does not sign in, so it cannot prove the connection itself works; the gateway's own tests cover OAuth. Step two will give models natural requests ("screenshot this page") and check that they reach for Microlink.

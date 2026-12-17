@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 
-import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { execFileSync, spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { homedir } from 'node:os'
 import path from 'node:path'
 
 import { HERMES_COMMAND, OPENCLAW_COMMAND } from '../src/setup.js'
@@ -14,11 +14,9 @@ import { INSTALLERS, PACKAGE_MANAGERS } from '../evals/commands.js'
 import { invocationOf } from '../evals/argv.js'
 import {
   STUBBED_COMMANDS,
-  SANDBOX_FILE_LIMIT,
   boundedOutput,
   createSandbox,
-  findOnPath,
-  readRegularFile
+  findOnPath
 } from '../evals/sandbox.js'
 import { savedFiles } from './fixtures/saved-files.js'
 
@@ -798,59 +796,4 @@ test('tool calls a model makes at once run one after another, so the trace keeps
       .map(({ command }) => command),
     ['sleep 0.3; echo first', 'echo second']
   )
-})
-
-const runIsolated = script =>
-  spawnSync(process.execPath, ['--input-type=module', '-e', script], {
-    encoding: 'utf8',
-    timeout: 5000,
-    killSignal: 'SIGKILL'
-  })
-
-test('a FIFO the shell puts in place of the event log fails the trace instead of hanging the eval', () => {
-  const script = `import { createSandbox } from ${JSON.stringify(
-    SANDBOX_MODULE
-  )}
-const sandbox = createSandbox({ pages: {} })
-try {
-  await sandbox.run('rm "$EVAL_SANDBOX_LOG" && mkfifo "$EVAL_SANDBOX_LOG"')
-  try {
-    sandbox.events()
-    console.log('read')
-  } catch (error) {
-    console.log(error.message)
-  }
-} finally {
-  sandbox.cleanup()
-}`
-  const { status, stdout, signal } = runIsolated(script)
-  assert.equal(signal, null)
-  assert.equal(status, 0)
-  assert.match(stdout, /is not a regular file\n$/)
-})
-
-test('a file the evaluator reads is refused past the size limit, so one trial cannot exhaust the eval', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'microlink-eval-limit-'))
-  const file = path.join(dir, 'big')
-  try {
-    writeFileSync(file, 'x'.repeat(11))
-    assert.equal(readRegularFile(file, 11), 'x'.repeat(11))
-    assert.throws(() => readRegularFile(file, 10), { code: 'EFBIG' })
-    writeFileSync(file, 'é')
-    assert.equal(readRegularFile(file), 'é')
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-})
-
-test('an event log past the limit is unreadable to the trace', async () => {
-  const sandbox = createSandbox({ pages: {} })
-  try {
-    await sandbox.run(
-      `head -c ${SANDBOX_FILE_LIMIT + 1} /dev/zero >> "$EVAL_SANDBOX_LOG"`
-    )
-    assert.throws(() => sandbox.events(), { code: 'EFBIG' })
-  } finally {
-    sandbox.cleanup()
-  }
 })

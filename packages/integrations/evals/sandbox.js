@@ -1,14 +1,9 @@
 import { spawn } from 'node:child_process'
 import {
   chmodSync,
-  closeSync,
-  constants,
   existsSync,
-  fstatSync,
   mkdirSync,
   mkdtempSync,
-  openSync,
-  readSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -18,8 +13,9 @@ import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { SOCKET_VARIABLE, openChannel } from './channel.js'
 import { INSTALLERS, PACKAGE_MANAGERS, SETUP_CLIS } from './commands.js'
-import { pageFileName } from './pages.js'
+import { standIn } from './stand-ins.js'
 
 export const STUBBED_COMMANDS = [
   ...SETUP_CLIS,
@@ -37,6 +33,9 @@ const OUTPUT_LIMIT = 20000
 const SYSTEM_PATH = '/usr/bin:/bin:/usr/sbin:/sbin'
 const HOST_TOOLS = ['jq']
 const SANDBOX_EXEC = '/usr/bin/sandbox-exec'
+const BUBBLEWRAP = '/usr/bin/bwrap'
+const INHERITED_OUTPUT_GRACE_MS = 1000
+export const REPORTED_BYTES_LIMIT = 4 * 1024 * 1024
 
 export const findOnPath = (name, searchPath = process.env.PATH ?? '') =>
   searchPath
@@ -75,46 +74,66 @@ const shellQuote = value => `'${String(value).replace(/'/g, "'\\''")}'`
 
 const subpath = dir => `(subpath ${JSON.stringify(realpathSync(dir))})`
 
-const profile = root => `(version 1)
+const seatbeltProfile = ({ base, root, socketPath }) => `(version 1)
 (allow default)
+(deny signal)
+(allow signal (target same-sandbox))
 (deny network*)
+(allow network-outbound (literal ${JSON.stringify(socketPath)}))
 (deny file-read-data ${subpath(homedir())})
-(allow file-read-data ${subpath(root)} ${subpath(PACKAGE_ROOT)} ${subpath(
-  NODE_PREFIX
-)})
+(allow file-read-data ${[base, PACKAGE_ROOT, NODE_PREFIX]
+  .map(subpath)
+  .join(' ')})
 (deny file-write*)
-(allow file-write* ${subpath(
-  root
-)} (subpath "/private/tmp") (literal "/dev/null") (literal "/dev/tty") (regex #"^/dev/fd/"))`
+(allow file-write* (subpath "/private/tmp") (literal "/dev/null") (literal "/dev/tty") (regex #"^/dev/fd/"))
+(deny file-write* ${subpath(base)})
+(allow file-write* ${subpath(root)})`
 
-const isolated = (root, command) =>
-  process.platform === 'darwin'
-    ? [SANDBOX_EXEC, ['-p', profile(root), '/bin/bash', '-c', command]]
-    : ['/bin/bash', ['-c', command]]
-
-export const SANDBOX_FILE_LIMIT = 4 * 1024 * 1024
-
-const refuse = (file, reason, code) =>
-  Object.assign(new Error(`${file} ${reason}`), { code })
-
-const regularFileSizeOf = (descriptor, file) => {
-  const stats = fstatSync(descriptor)
-  if (!stats.isFile()) throw refuse(file, 'is not a regular file', 'EINVAL')
-  return stats.size
+const bubblewrapOptions = ({ base, root, tmp }) => {
+  const home = realpathSync(homedir())
+  const readOnly = dir => ['--ro-bind', realpathSync(dir), realpathSync(dir)]
+  return [
+    '--unshare-all',
+    '--die-with-parent',
+    ['--cap-drop', 'ALL'],
+    ['--ro-bind', '/', '/'],
+    ['--dev', '/dev'],
+    ['--proc', '/proc'],
+    ['--tmpfs', '/run'],
+    ['--tmpfs', home],
+    ['--bind', tmp, '/tmp'],
+    readOnly(PACKAGE_ROOT),
+    readOnly(NODE_PREFIX),
+    readOnly(base),
+    ['--bind', root, root],
+    ...['/dev', '/run', home].map(dir => ['--remount-ro', dir])
+  ].flat()
 }
 
-export const readRegularFile = (file, limit = SANDBOX_FILE_LIMIT) => {
-  const descriptor = openSync(file, constants.O_RDONLY | constants.O_NONBLOCK)
-  try {
-    const size = regularFileSizeOf(descriptor, file)
-    if (size > limit) {
-      throw refuse(file, `is larger than ${limit} bytes`, 'EFBIG')
-    }
-    const buffer = Buffer.alloc(size)
-    const read = readSync(descriptor, buffer, 0, size, 0)
-    return buffer.toString('utf8', 0, read)
-  } finally {
-    closeSync(descriptor)
+const CONFINEMENT = {
+  darwin: {
+    program: SANDBOX_EXEC,
+    options: dirs => ['-p', seatbeltProfile(dirs)],
+    remedy: 'It ships with macOS.'
+  },
+  linux: {
+    program: BUBBLEWRAP,
+    options: bubblewrapOptions,
+    remedy:
+      'Install bubblewrap and allow it to create user namespaces (evals/README.md, "Confinement").'
+  }
+}
+
+const confinement = CONFINEMENT[process.platform]
+
+const requireConfinement = () => {
+  if (!confinement) {
+    throw new Error(`The evals cannot confine a shell on ${process.platform}.`)
+  }
+  if (!existsSync(confinement.program)) {
+    throw new Error(
+      `The evals need ${confinement.program} to confine the model's shell. ${confinement.remedy}`
+    )
   }
 }
 
@@ -137,17 +156,15 @@ export const createSandbox = ({
   pages,
   commandTimeoutMs = COMMAND_TIMEOUT_MS
 }) => {
-  const root = realpathSync(
-    mkdtempSync(path.join(tmpdir(), 'microlink-integrations-sandbox-'))
-  )
+  requireConfinement()
+  const base = realpathSync(mkdtempSync(path.join(tmpdir(), 'microlink-eval-')))
+  const bin = path.join(base, 'bin')
+  const root = path.join(base, 'sandbox')
   const home = path.join(root, 'home')
-  const bin = path.join(root, 'bin')
-  const pagesDir = path.join(root, 'pages')
-  const log = path.join(root, 'events.jsonl')
-  for (const dir of [home, bin, pagesDir, path.join(home, 'project')]) {
+  const tmp = path.join(root, 'tmp')
+  for (const dir of [bin, tmp, path.join(home, 'project')]) {
     mkdirSync(dir, { recursive: true })
   }
-  writeFileSync(log, '')
   for (const name of STUBBED_COMMANDS) {
     const file = path.join(bin, name)
     writeFileSync(
@@ -165,52 +182,96 @@ export const createSandbox = ({
       symlinkSync(tool, path.join(bin, name))
     }
   }
-  for (const [page, body] of Object.entries(pages)) {
-    writeFileSync(path.join(pagesDir, pageFileName(page)), body)
-  }
 
   const env = {
     HOME: home,
     PATH: `${bin}:${SYSTEM_PATH}`,
     LANG: 'en_US.UTF-8',
-    TMPDIR: root,
-    EVAL_SANDBOX_LOG: log,
-    EVAL_SANDBOX_PAGES: pagesDir
+    TMPDIR: root
   }
 
-  const run = command =>
+  const recorded = []
+  let lost = null
+  let reportedBytes = 0
+  let commands = 0
+
+  const note = event => recorded.push({ ...event, at: Date.now() })
+
+  const events = () => {
+    if (lost !== null) throw new Error(lost)
+    return [...recorded]
+  }
+
+  const loseEvents = reason => {
+    lost ??= `the shell's events were lost: ${reason}`
+  }
+
+  const spend = bytes => {
+    reportedBytes += bytes
+    if (reportedBytes <= REPORTED_BYTES_LIMIT) return true
+    loseEvents(`it reported more than ${REPORTED_BYTES_LIMIT} bytes`)
+    return false
+  }
+
+  const answer = invocation => {
+    const { events: observed, reply } = standIn(invocation, {
+      events: recorded,
+      pages
+    })
+    observed.forEach(note)
+    return reply
+  }
+
+  const runConfined = (command, socketPath) =>
     new Promise(resolve => {
       installExitHandlers()
-      const [file, args] = isolated(root, command)
-      const child = spawn(file, args, {
-        cwd: path.join(home, 'project'),
-        env,
-        detached: true,
-        stdio: ['ignore', 'pipe', 'pipe']
-      })
+      const child = spawn(
+        confinement.program,
+        [
+          ...confinement.options({ base, root, tmp, socketPath }),
+          '/bin/bash',
+          '-c',
+          command
+        ],
+        {
+          cwd: path.join(home, 'project'),
+          env: { ...env, [SOCKET_VARIABLE]: socketPath },
+          detached: true,
+          stdio: ['ignore', 'pipe', 'pipe']
+        }
+      )
+      const streams = [child.stdout, child.stderr]
       runningGroups.add(child.pid)
       const output = boundedOutput()
-      child.stdout.setEncoding('utf8')
-      child.stderr.setEncoding('utf8')
-      child.stdout.on('data', output.keep)
-      child.stderr.on('data', output.keep)
+      for (const stream of streams) {
+        stream.setEncoding('utf8')
+        stream.on('data', output.keep)
+      }
       let timedOut = false
       const timer = setTimeout(() => {
         timedOut = true
         killGroup(child.pid)
       }, commandTimeoutMs)
+      let letGo
       let settled = false
       const settle = result => {
         if (settled) return
         settled = true
         runningGroups.delete(child.pid)
         clearTimeout(timer)
+        clearTimeout(letGo)
         resolve(result)
       }
       child.on('error', error =>
         settle({ code: 1, output: `cannot run the command: ${error.message}` })
       )
-      child.on('exit', () => killGroup(child.pid))
+      child.on('exit', () => {
+        killGroup(child.pid)
+        letGo = setTimeout(
+          () => streams.forEach(stream => stream.destroy()),
+          INHERITED_OUTPUT_GRACE_MS
+        )
+      })
       child.on('close', code => {
         const notice = timedOut
           ? `\ncommand timed out after ${commandTimeoutMs / 1000}s`
@@ -219,18 +280,39 @@ export const createSandbox = ({
       })
     })
 
-  const events = () =>
-    readRegularFile(log)
-      .split('\n')
-      .filter(Boolean)
-      .map(line => JSON.parse(line))
-
-  const note = event =>
-    writeFileSync(log, `${JSON.stringify({ ...event, at: Date.now() })}\n`, {
-      flag: 'a'
+  const run = async command => {
+    const socketPath = path.join(base, String(++commands))
+    const closeChannel = await openChannel({
+      socketPath,
+      names: STUBBED_COMMANDS,
+      spend,
+      answer,
+      onLost: loseEvents
     })
+    try {
+      return await runConfined(command, socketPath)
+    } finally {
+      closeChannel()
+    }
+  }
 
-  const cleanup = () => rmSync(root, { recursive: true, force: true })
+  const cleanup = () => rmSync(base, { recursive: true, force: true })
 
   return { run, events, note, cleanup }
+}
+
+export const checkSandbox = async () => {
+  const sandbox = createSandbox({ pages: {} })
+  try {
+    const { code, output } = await sandbox.run('true')
+    if (code !== 0) {
+      throw new Error(
+        `The evals cannot confine the model's shell: ${output.trim()}. ${
+          confinement.remedy
+        }`
+      )
+    }
+  } finally {
+    sandbox.cleanup()
+  }
 }

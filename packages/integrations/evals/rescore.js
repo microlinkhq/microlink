@@ -8,6 +8,9 @@ import { scoreTrial, summarize } from './score.js'
 const CASES_BY_ID = new Map(CASES.map(testCase => [testCase.id, testCase]))
 
 export const rescore = report => {
+  if (report.tracesOmitted) {
+    throw new Error('the report was saved without its traces')
+  }
   const unknown = [
     ...new Set(report.results.map(result => result.case))
   ].filter(id => !CASES_BY_ID.has(id))

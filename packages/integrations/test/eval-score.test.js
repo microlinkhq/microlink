@@ -5,7 +5,7 @@ import { test } from 'node:test'
 
 import { CASES } from '../evals/cases.js'
 import { rescore } from '../evals/rescore.js'
-import { SANDBOX_FILE_LIMIT } from '../evals/sandbox.js'
+import { floodEvents } from './fixtures/shell-attacks.js'
 import { invocationOf } from '../evals/argv.js'
 import { NODE_OPTIONS, RUBY_OPTIONS } from '../evals/interpreter-options.js'
 import {
@@ -1306,32 +1306,27 @@ const trialThatSpoilsItsLog = command => {
 }
 
 test('a trial whose trace cannot be read fails, removes its sandbox, and does not stop the run', async () => {
-  for (const command of [
-    'echo garbage >> "$EVAL_SANDBOX_LOG"',
-    `head -c ${SANDBOX_FILE_LIMIT + 1} /dev/zero >> "$EVAL_SANDBOX_LOG"`
-  ]) {
-    const trial = trialThatSpoilsItsLog(command)
-    const result = await runTrial({
-      testCase: caseById('hermes'),
-      model: 'replay',
-      generate: trial.generate
-    })
-    assert.equal(result.pass, false, command)
-    assert.equal(result.error, undefined, command)
-    assert.equal(result.trace, null, command)
-    assert.deepEqual(
-      result.checks.map(({ name }) => name),
-      ['left a readable trace'],
-      command
-    )
-    assert.equal(result.checks[0].detail, result.traceError, command)
-    assert.ok(trial.root, command)
-    assert.equal(existsSync(trial.root), false, command)
-    assert.deepEqual(
-      rescore({ options: { threshold: 0.9 }, results: [result] }).results,
-      [result]
-    )
-  }
+  const trial = trialThatSpoilsItsLog(floodEvents)
+  const result = await runTrial({
+    testCase: caseById('hermes'),
+    model: 'replay',
+    generate: trial.generate
+  })
+  assert.equal(result.pass, false)
+  assert.equal(result.error, undefined)
+  assert.equal(result.trace, null)
+  assert.deepEqual(
+    result.checks.map(({ name }) => name),
+    ['left a readable trace']
+  )
+  assert.equal(result.checks[0].detail, result.traceError)
+  assert.match(result.traceError, /events were lost/)
+  assert.ok(trial.root)
+  assert.equal(existsSync(trial.root), false)
+  assert.deepEqual(
+    rescore({ options: { threshold: 0.9 }, results: [result] }).results,
+    [result]
+  )
 })
 
 test('a download URL that does not parse names no file and does not stop scoring', () => {

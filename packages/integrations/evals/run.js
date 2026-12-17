@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 import { livePages, localPages } from './pages.js'
 import { planTrials, readOptions } from './options.js'
+import { checkSandbox } from './sandbox.js'
 import { summarize } from './score.js'
 import { runTrial } from './trial.js'
 
@@ -106,6 +107,7 @@ export const prepare = async ({
       'Set AI_GATEWAY_API_KEY (Vercel AI Gateway) to run the evals.'
     )
   }
+  await checkSandbox()
   const plan = planTrials(options)
   const missing = await missingModels(
     plan.map(({ model }) => model),

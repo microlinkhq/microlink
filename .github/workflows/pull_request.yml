@@ -64,6 +64,9 @@ jobs:
           version: latest
       - name: Install
         run: pnpm install --dangerously-allow-all-builds
+      - name: Setup bubblewrap
+        if: matrix.package.name == '@microlink/integrations'
+        uses: ./.github/actions/setup-bubblewrap
       - name: Test
         run: pnpm --filter "${{ matrix.package.filter }}" exec c8 pnpm test
       - name: Coverage
