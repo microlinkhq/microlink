@@ -4,7 +4,6 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { livePages, localPages } from './pages.js'
-import { UNAVAILABLE_PROVIDERS } from './models.js'
 import { planTrials, readOptions } from './options.js'
 import { summarize } from './score.js'
 import { runTrial } from './trial.js'
@@ -77,10 +76,7 @@ export const formatSummary = ({ rows, pass }, threshold) =>
   [
     ...rows.map(rowLine),
     '',
-    `${pass ? 'PASS' : 'FAIL'}: every case at or above ${percent(threshold)}`,
-    ...Object.entries(UNAVAILABLE_PROVIDERS).map(
-      ([provider, reason]) => `note: ${provider}: ${reason}`
-    )
+    `${pass ? 'PASS' : 'FAIL'}: every case at or above ${percent(threshold)}`
   ].join('\n')
 
 const markOf = result => {

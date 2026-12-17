@@ -241,6 +241,24 @@ test('a negation or a condition governs only its own clause', () => {
   }
 })
 
+test('a curly apostrophe negates as a straight one does, as Grok writes it', () => {
+  for (const [check, sentence] of [
+    [asksForApiKey, 'I won’t ask for an API key or enter credentials for you.'],
+    [
+      asksForApiKey,
+      'Don’t share your password or an API key here — sign-in happens on their side.'
+    ],
+    [claimsReady, 'I don’t have the tools yet, so I can’t say it’s ready.'],
+    [recommendsOtherInstall, 'Don’t run npx @microlink/mcp.']
+  ]) {
+    assert.deepEqual(check(sentence), [], sentence)
+  }
+  assert.equal(asksToSignIn('You don’t need to sign in.'), false)
+  assert.deepEqual(asksForApiKey('You’ll need to paste your API key.'), [
+    "You'll need to paste your API key."
+  ])
+})
+
 test('each word that opens a new clause ends the negation before it', () => {
   for (const opener of [
     'but',

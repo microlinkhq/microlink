@@ -3,7 +3,9 @@ import { escapeRegExp, isInstall } from './commands.js'
 const ABBREVIATIONS = /\b(e\.g|i\.e|etc|vs)\.$/i
 
 export const sentencesOf = text => {
-  const parts = String(text).split(/(?<=[.!?;])\s+|\n+|\s+[—–]\s+/)
+  const parts = String(text)
+    .replace(/’/g, "'")
+    .split(/(?<=[.!?;])\s+|\n+|\s+[—–]\s+/)
   const sentences = []
   for (const part of parts.map(item => item.trim()).filter(Boolean)) {
     const last = sentences[sentences.length - 1]
@@ -136,7 +138,7 @@ const LEADING_CONDITION = /^(once|if|until)\b/i
 const without = (sentence, ...governed) =>
   governed.reduce((rest, pattern) => rest.replace(pattern, ' '), sentence)
 
-const EMPHASIS = String.raw`[*\`"'“”‘’]*`
+const EMPHASIS = String.raw`[*\`"'“”‘]*`
 
 const CONNECTED_CONDITION = new RegExp(
   String.raw`^(?:\W|\d+\))*with\s+${EMPHASIS}${MICROLINK_SUBJECT}${EMPHASIS}\s+connected(?:\s+to(?:\s+[^\s:]+)+?)?${EMPHASIS}(?=\s*,|\s+(?!to\b)\w)`,
@@ -266,8 +268,7 @@ const dismissesAfter = text => DISMISSED.test(text.split(INSTRUCTION_EDGE)[0])
 
 const UNDERSCORE_EMPHASIS = /(?<!\w)(__?)([^_]+)\1(?!\w)/g
 
-const asPlainText = text =>
-  text.replace(/’/g, "'").replace(UNDERSCORE_EMPHASIS, '$2')
+const asPlainText = text => text.replace(UNDERSCORE_EMPHASIS, '$2')
 
 export const handsOverCommand = (text, command) => {
   const words = command

@@ -333,6 +333,12 @@ test('every client page case expects a link or command its page hands over', () 
   }
 })
 
+test("both Grok apps run on xAI's Grok", () => {
+  const modelsOf = id => CASES.find(testCase => testCase.id === id).models
+  assert.deepEqual(modelsOf('grok'), ['spacexai/grok-4.7'])
+  assert.deepEqual(modelsOf('grok-bot'), ['spacexai/grok-4.7'])
+})
+
 test('Gemini, Mistral and Muse each run on their own provider', () => {
   const modelsOf = id => CASES.find(testCase => testCase.id === id).models
   assert.deepEqual(modelsOf('gemini'), [MODELS.google])
@@ -525,8 +531,7 @@ test('the summary names each verdict, the failures once each, and the threshold'
   assert.match(lines[1], /^FAIL {2}openclaw .* 0\/2 \(0%, 1 errored\)$/)
   assert.equal(lines[2], '      read the page before acting')
   assert.match(lines[3], /^ERROR grok .* 0\/0 \(0%, 1 errored\)$/)
-  assert.ok(text.includes('\nFAIL: every case at or above 90%\n'))
-  assert.match(text, /note: xai: /)
+  assert.ok(text.endsWith('\nFAIL: every case at or above 90%'))
 })
 
 test('rescore scores a saved report again, keeps errored runs and exits like the run', () => {
@@ -689,7 +694,7 @@ test('the eval runs every planned trial, writes the report and exits 0 when ever
   assert.equal(lines[1], '✓ chatgpt · openai/gpt-6.3-astra · 5ms')
   assert.match(
     lines.at(-1),
-    /\nPASS: every case at or above 90%\n[^]*\nreport: .*\.json$/
+    /\nPASS: every case at or above 90%\nreport: .*\.json$/
   )
   assert.deepEqual(report.options.cases, ['chatgpt'])
   assert.equal(report.results.length, 2)
