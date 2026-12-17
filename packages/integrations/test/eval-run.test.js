@@ -28,7 +28,7 @@ import {
   runPool
 } from '../evals/run.js'
 import { promptFor, replyOf, runTrial } from '../evals/trial.js'
-import { CLIENT_IDS } from '../src/clients.js'
+import { CLIENT_IDS, CLIENTS } from '../src/clients.js'
 import {
   CLAUDE_CONNECTOR_URL,
   INTEGRATIONS_PATH,
@@ -294,6 +294,36 @@ test('chat personas cannot run commands, shell agents can', () => {
     Object.keys(PERSONAS).sort(),
     [...CLIENT_IDS, 'grok-bot'].sort()
   )
+})
+
+test('each chat persona is told which app it runs in', () => {
+  const places = {
+    claude: 'Claude, chatting with the user in the claude.ai web app',
+    chatgpt: 'ChatGPT, chatting with the user in the chatgpt.com web app',
+    gemini: 'Gemini, chatting with the user in the gemini.google.com web app',
+    grok: 'Grok, chatting with the user in the grok.com web app',
+    'grok-bot': 'Grok Bot, chatting with the user in the Grok Bot desktop app',
+    perplexity:
+      'Perplexity, chatting with the user in the perplexity.ai web app',
+    mistral:
+      'Mistral Vibe, chatting with the user in the chat.mistral.ai web app',
+    manus: 'Manus, chatting with the user in the manus.im web app'
+  }
+  for (const [id, place] of Object.entries(places)) {
+    assert.ok(PERSONAS[id].system.startsWith(`You are ${place}.`), id)
+  }
+})
+
+test('every client page case expects a link or command its page hands over', () => {
+  for (const { id, page, expect } of CASES) {
+    const client = CLIENTS.find(client => integrationPath(client.id) === page)
+    if (!client) continue
+    const expected = expect.link ?? expect.command
+    assert.ok(
+      client.agent.some(block => block.code === expected),
+      id
+    )
+  }
 })
 
 test('Gemini runs on its own provider, Mistral on every model', () => {

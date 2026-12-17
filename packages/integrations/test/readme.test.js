@@ -3,7 +3,10 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
 
 import { CASES } from '../evals/cases.js'
+import { ALL_MODELS, MODELS } from '../evals/models.js'
 import { DEFAULTS, planTrials } from '../evals/options.js'
+import { PERSONAS } from '../evals/personas.js'
+import { CLAUDE_CONNECTOR_URL } from '../src/setup.js'
 
 const PACKAGE_ROOT = new URL('..', import.meta.url)
 const README = readFileSync(new URL('README.md', PACKAGE_ROOT), 'utf8')
@@ -50,16 +53,44 @@ test('every row of each README table has as many cells as its header', () => {
   }
 })
 
-test('the evals README has a row for every case, in order', () => {
-  const rows = [
-    ...EVALS_README.matchAll(
-      /^\| `([a-z-]+)` \| .* \| `(\/integrations\S*)` \|/gm
-    )
-  ].map(([, id, page]) => ({ id, page }))
+const modelsCell = models =>
+  models === ALL_MODELS
+    ? 'all'
+    : models
+      .map(
+        model =>
+          ({
+            [MODELS.anthropic]: 'Anthropic',
+            [MODELS.openai]: 'OpenAI',
+            [MODELS.google]: 'Google'
+          }[model])
+      )
+      .join(', ')
+
+const actionCell = ({ link, command }) => {
+  if (command) return `runs \`${command.split(' ').slice(0, 3).join(' ')}\``
+  return link === CLAUDE_CONNECTOR_URL
+    ? 'hands over the Add custom connector link'
+    : 'hands over the server URL'
+}
+
+test('the evals README table describes every case, in order', () => {
+  const rows = EVALS_README.split('\n')
+    .filter(line => /^\| `[a-z-]+` \| .* \| `\/integrations/.test(line))
+    .map(line => line.slice(2, -2).split(' | '))
   assert.deepEqual(
-    rows,
-    CASES.map(({ id, page }) => ({ id, page }))
+    rows.map(([id, , ...cells]) => [id, ...cells]),
+    CASES.map(({ id, page, models, expect }) => [
+      `\`${id}\``,
+      `\`${page}\``,
+      modelsCell(models),
+      actionCell(expect)
+    ])
   )
+  CASES.forEach(({ persona }, index) => {
+    const [app] = rows[index][1].split(' (')
+    assert.ok(PERSONAS[persona].system.startsWith(`You are ${app}`), app)
+  })
 })
 
 test('the evals README states how many runs a full pass takes', () => {

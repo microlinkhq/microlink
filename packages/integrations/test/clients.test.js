@@ -144,6 +144,23 @@ describe('client setup steps', () => {
     }
   })
 
+  test('every client shows the name of its app', () => {
+    assert.deepEqual(
+      Object.fromEntries(CLIENTS.map(({ id, label }) => [id, label])),
+      {
+        claude: 'Claude',
+        chatgpt: 'ChatGPT',
+        gemini: 'Gemini',
+        grok: 'Grok',
+        perplexity: 'Perplexity',
+        mistral: 'Mistral',
+        manus: 'Manus',
+        hermes: 'Hermes',
+        openclaw: 'OpenClaw'
+      }
+    )
+  })
+
   test('client ids are unique and URL-safe', () => {
     const ids = CLIENTS.map(client => client.id)
     assert.equal(new Set(ids).size, ids.length)
