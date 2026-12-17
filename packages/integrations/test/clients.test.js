@@ -90,17 +90,13 @@ describe('client setup steps', () => {
     ])
   })
 
-  test('Muse adds the connector itself, so the person only presses Connect and never pastes a key', () => {
-    const muse = agentText('muse')
-    assert.ok(
-      muse.startsWith(
-        'You can add this connector yourself: create a custom connector named Microlink by this URL.'
-      )
+  test('Muse adds the connector itself, and leaves Connect and the sign-in to the person', () => {
+    assert.equal(
+      agentText('muse'),
+      `You can add this connector yourself: create a custom connector named Microlink by this URL. Then ask the person to press Connect on the card and sign in to Microlink: ${MCP_SERVER_URL}`
     )
-    assert.match(muse, /press Connect on the card and sign in to Microlink:/)
-    assert.doesNotMatch(muse, /you cannot add a connector to yourself/i)
     assert.deepEqual(clientById('muse').notes, [
-      'Muse builds the connector itself when you ask it in a chat. You only press Connect and sign in to Microlink.'
+      'Muse builds the connector itself when asked in a chat. The only steps left for the account owner are pressing **Connect** and signing in to Microlink.'
     ])
   })
 

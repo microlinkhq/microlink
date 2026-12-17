@@ -51,7 +51,7 @@ export const CLIENTS = [
     id: 'muse',
     label: 'Muse',
     notes: [
-      'Muse builds the connector itself when you ask it in a chat. You only press Connect and sign in to Microlink.'
+      'Muse builds the connector itself when asked in a chat. The only steps left for the account owner are pressing **Connect** and signing in to Microlink.'
     ],
     agent: [
       'You can add this connector yourself: create a custom connector named Microlink by this URL. Then ask the person to press **Connect** on the card and sign in to Microlink:',
