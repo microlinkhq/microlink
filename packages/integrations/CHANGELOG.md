@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.3.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.2.0...%40microlink%2Fintegrations%400.3.0) (2026-12-17)
+
+### Features
+
+* **integrations:** one grok page for grok.com and grok bot ([#129](https://github.com/microlinkhq/microlink/issues/129)) ([c7d960c](https://github.com/microlinkhq/microlink/commit/c7d960cfb602e5e9e1c92091bf3fa8ae98bcf3b0))
+
 ## [0.2.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.1.0...%40microlink%2Fintegrations%400.2.0) (2026-12-17)
 
 ### Features
