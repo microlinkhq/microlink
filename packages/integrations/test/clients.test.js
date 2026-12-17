@@ -46,11 +46,21 @@ describe('client setup steps', () => {
     )
     assert.match(
       grok,
-      /If you cannot, tell the person to open grok\.com\/connectors/
+      /If you cannot, tell the person to open grok\.com\/connectors, press New Connector, choose Custom, paste this URL and sign in to Microlink\./
     )
-    assert.match(grok, /Connect apps.*Add a custom connector.*Remote HTTPS/)
+    assert.match(
+      grok,
+      /In the Grok Bot desktop app, tell them to open Connect apps instead, choose Add a custom connector, name it Microlink, set Type to Remote HTTPS, paste this URL, choose Add plugin and sign in to Microlink:/
+    )
     assert.doesNotMatch(grok, /you cannot add a connector to yourself/i)
     assert.equal(clientById('grok-bot'), undefined)
+  })
+
+  test('the Grok notes name both apps, read right on the hub too, and promise a shared setup for Grok Bot only', () => {
+    const [apps] = clientById('grok').notes
+    assert.match(apps, /^These steps cover two apps: Grok, .* and Grok Bot,/)
+    assert.match(apps, /Grok Bot apps belong to your account/)
+    assert.doesNotMatch(apps, /one page|every device/i)
   })
 
   test('the Claude page serves the chat apps only: no shell command before the link', () => {
