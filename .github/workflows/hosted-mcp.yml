@@ -109,6 +109,18 @@ jobs:
             fi
           }
 
+          open_pull_request() {
+            gh pr create \
+              --base master \
+              --head "$branch" \
+              --title "chore(deps): bump @microlink/mcp to $VERSION" \
+              --body "mcp.microlink.io serves \`createMicrolinkServer\` from \`@microlink/mcp\`. This moves it to $VERSION, the release that just went out ([changelog](https://github.com/microlinkhq/microlink/blob/master/packages/mcp/CHANGELOG.md)).
+
+          A release that adds or removes a tool fails \`dashboard/src/app/mcp-endpoint/route.test.ts\`, which lists every tool the hosted server exposes. Update that list after checking the new tool belongs on the hosted server, or add it to \`REMOTE_EXCLUDED_TOOLS\`.
+
+          Opened by the hosted-mcp workflow in microlinkhq/microlink."
+          }
+
           refs=$(git "${git_auth[@]}" ls-remote --heads origin 'refs/heads/chore/microlink-mcp-*')
           parsed=
           while IFS= read -r line; do
@@ -138,10 +150,25 @@ jobs:
 
           while IFS= read -r ver; do
             if [ "$ver" = "$VERSION" ]; then
+              status=0
+              state=$(gh pr view "$branch" --json state --jq .state) || status=$?
+              if [ "$status" -eq 1 ]; then
+                open_pull_request
+                exit 0
+              fi
+              if [ "$status" -ne 0 ]; then
+                exit "$status"
+              fi
               echo "$branch already exists."
               exit 0
             fi
           done <<< "$parsed"
+
+          pinned=$(node --input-type=module -e 'import { readFileSync } from "node:fs"; const manifest = JSON.parse(readFileSync("dashboard/package.json", "utf8")); const range = manifest.dependencies && manifest.dependencies["@microlink/mcp"]; const match = /^~(\d+)\.(\d+)\.(\d+)$/.exec(range ?? ""); if (!match) { console.error("gateway range is " + range + ", expected ~X.Y.Z"); process.exit(1) } console.log(match.slice(1).join("."))')
+          if covers "$pinned" "$VERSION"; then
+            echo "The gateway already pins ~$pinned."
+            exit 0
+          fi
 
           git config user.email "$GIT_EMAIL"
           git config user.name "$GIT_USERNAME"
@@ -150,12 +177,4 @@ jobs:
           git add dashboard/package.json pnpm-lock.yaml
           git commit -m "chore(deps): bump @microlink/mcp to $VERSION"
           git "${git_auth[@]}" push -u origin "$branch"
-          gh pr create \
-            --base master \
-            --head "$branch" \
-            --title "chore(deps): bump @microlink/mcp to $VERSION" \
-            --body "mcp.microlink.io serves \`createMicrolinkServer\` from \`@microlink/mcp\`. This moves it to $VERSION, the release that just went out ([changelog](https://github.com/microlinkhq/microlink/blob/master/packages/mcp/CHANGELOG.md)).
-
-          A release that adds or removes a tool fails \`dashboard/src/app/mcp-endpoint/route.test.ts\`, which lists every tool the hosted server exposes. Update that list after checking the new tool belongs on the hosted server, or add it to \`REMOTE_EXCLUDED_TOOLS\`.
-
-          Opened by the hosted-mcp workflow in microlinkhq/microlink."
+          open_pull_request

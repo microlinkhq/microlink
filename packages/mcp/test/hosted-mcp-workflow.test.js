@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 
@@ -42,9 +42,17 @@ exit 0
 
 const ref = version => `abc\trefs/heads/chore/microlink-mcp-${version}\n`
 
-const runBump = async (t, { env = {}, lsRemote = '', ...status } = {}) => {
+const runBump = async (
+  t,
+  { env = {}, lsRemote = '', range = '~1.0.0', ...status } = {}
+) => {
   const cwd = await mkdtemp(join(tmpdir(), 'hosted-mcp-workflow-'))
   t.after(() => rm(cwd, { recursive: true }))
+  await mkdir(join(cwd, 'dashboard'))
+  await writeFile(
+    join(cwd, 'dashboard/package.json'),
+    JSON.stringify({ dependencies: { '@microlink/mcp': range } })
+  )
   await writeFile(join(cwd, 'commands.log'), '')
   for (const command of ['git', 'gh', 'pnpm']) {
     await writeFile(join(cwd, command), STUB, { mode: 0o755 })
@@ -228,14 +236,75 @@ test('a release with no open bump opens one pull request', async t => {
   assert.match(commands[8], /route\.test\.ts/)
 })
 
-test('an existing branch for this version does nothing', async t => {
+test('an existing open pull request for this version does nothing', async t => {
   const { status, stdout, commands } = await runBump(t, {
-    lsRemote: ref(VERSION)
+    lsRemote: ref(VERSION),
+    viewState: 'OPEN'
   })
 
   assert.equal(status, 0)
   assert.match(stdout, /chore\/microlink-mcp-2\.0\.0 already exists/)
-  assert.deepEqual(commandNames(commands), ['git'])
+  assert.deepEqual(commandNames(commands), ['git', 'gh'])
+  assert.equal(
+    commands.filter(command => command.includes('pr create')).length,
+    0
+  )
+})
+
+test('an existing branch with no pull request opens one', async t => {
+  const { status, commands } = await runBump(t, {
+    lsRemote: ref(VERSION),
+    viewStatus: '1'
+  })
+
+  assert.equal(status, 0)
+  assert.deepEqual(commandNames(commands), ['git', 'gh', 'gh'])
+  assert.match(commands[1], /pr view chore\/microlink-mcp-2\.0\.0/)
+  assert.match(
+    commands[2],
+    /pr create --base master --head chore\/microlink-mcp-2\.0\.0/
+  )
+  assert.equal(commands.filter(command => command.startsWith('pnpm')).length, 0)
+  assert.equal(commands.filter(command => command.includes(' push ')).length, 0)
+})
+
+test('a closed pull request for this version stays closed', async t => {
+  const { status, commands } = await runBump(t, {
+    lsRemote: ref(VERSION),
+    viewState: 'CLOSED'
+  })
+
+  assert.equal(status, 0)
+  assert.equal(
+    commands.filter(command => command.includes('pr create')).length,
+    0
+  )
+})
+
+test('a gateway that already pins this release or a newer one is not rewritten', async t => {
+  const { status, stdout, commands } = await runBump(t, { range: '~3.0.0' })
+
+  assert.equal(status, 0)
+  assert.match(stdout, /The gateway already pins ~3\.0\.0/)
+  assert.equal(commands.filter(command => command.startsWith('pnpm')).length, 0)
+})
+
+test('a gateway pin of 2.0.10 is not replaced by 2.0.9', async t => {
+  const { status, commands } = await runBump(t, {
+    env: { VERSION: '2.0.9' },
+    range: '~2.0.10'
+  })
+
+  assert.equal(status, 0)
+  assert.equal(commands.filter(command => command.startsWith('pnpm')).length, 0)
+})
+
+test('a gateway range that is not a tilde fails before any commit', async t => {
+  const { status, stderr, commands } = await runBump(t, { range: '^1.0.0' })
+
+  assert.notEqual(status, 0)
+  assert.match(stderr, /gateway range is \^1\.0\.0, expected ~X\.Y\.Z/)
+  assert.equal(commands.filter(command => command.startsWith('pnpm')).length, 0)
 })
 
 test('a newer bump branch does nothing', async t => {
