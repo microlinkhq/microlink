@@ -22,8 +22,6 @@ export const pagePathOf = url => {
     : null
 }
 
-export const pageFileName = page => `${page.replace(/\//g, '_')}.md`
-
 export const localPages = () => ({
   [INTEGRATIONS_PATH]: hubCopy(),
   ...Object.fromEntries(

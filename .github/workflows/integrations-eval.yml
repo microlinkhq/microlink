@@ -7,6 +7,9 @@ on:
         description: Comma-separated case ids (empty runs every case)
         required: false
 
+permissions:
+  contents: read
+
 env:
   SKIP_INSTALL_SIMPLE_GIT_HOOKS: true
 
@@ -21,12 +24,17 @@ jobs:
         pages: [source, published]
     env:
       HAS_GATEWAY_KEY: ${{ secrets.AI_GATEWAY_API_KEY != '' }}
+    outputs:
+      source: ${{ steps.pack.outputs.source }}
+      published: ${{ steps.pack.outputs.published }}
     steps:
       - name: Skip without a gateway key
         if: env.HAS_GATEWAY_KEY != 'true'
         run: echo "::notice::AI_GATEWAY_API_KEY is not set, skipping the integrations eval"
       - uses: actions/checkout@v7
         if: env.HAS_GATEWAY_KEY == 'true'
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         if: env.HAS_GATEWAY_KEY == 'true'
         with:
@@ -38,17 +46,63 @@ jobs:
       - name: Install
         if: env.HAS_GATEWAY_KEY == 'true'
         run: pnpm install --dangerously-allow-all-builds
+      - name: Setup bubblewrap
+        if: env.HAS_GATEWAY_KEY == 'true'
+        uses: ./.github/actions/setup-bubblewrap
       - name: Eval
         if: env.HAS_GATEWAY_KEY == 'true'
         env:
           AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
           EVAL_CASE: ${{ inputs.cases }}
           EVAL_LIVE: ${{ matrix.pages == 'published' && '1' || '' }}
-          EVAL_OUT: ${{ github.workspace }}/eval-report
-        run: pnpm --filter @microlink/integrations eval
-      - name: Upload report
+          EVAL_OUT: ${{ runner.temp }}/eval-report
+        run: |
+          token=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+          echo "::stop-commands::$token"
+          pnpm --filter @microlink/integrations eval
+          echo "::$token::"
+      - name: Pack the report
+        id: pack
         if: always() && env.HAS_GATEWAY_KEY == 'true'
+        env:
+          EVAL_OUT: ${{ runner.temp }}/eval-report
+          PAGES: ${{ matrix.pages }}
+        run: |
+          packed=$(node packages/integrations/evals/transfer.js pack "$EVAL_OUT")
+          echo "$PAGES=$packed" >> "$GITHUB_OUTPUT"
+
+  report:
+    name: Report (${{ matrix.pages }} pages)
+    needs: eval
+    if: always()
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pages: [source, published]
+    env:
+      REPORT: ${{ needs.eval.outputs[matrix.pages] }}
+      HAS_GATEWAY_KEY: ${{ secrets.AI_GATEWAY_API_KEY != '' }}
+    steps:
+      - name: Fail when a keyed run lost its report
+        if: env.HAS_GATEWAY_KEY == 'true' && env.REPORT == ''
+        run: |
+          echo "The eval ran but its packed report did not reach this job."
+          exit 1
+      - uses: actions/checkout@v7
+        if: env.REPORT != ''
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        if: env.REPORT != ''
+        with:
+          node-version: lts/*
+      - name: Unpack the report
+        if: env.REPORT != ''
+        run: node packages/integrations/evals/transfer.js unpack eval-report/report.json
+      - name: Upload report
+        if: env.REPORT != ''
         uses: actions/upload-artifact@v7
         with:
           name: integrations-eval-report-${{ matrix.pages }}
-          path: eval-report
+          path: eval-report/report.json
