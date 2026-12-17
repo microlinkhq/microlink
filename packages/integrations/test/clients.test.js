@@ -81,7 +81,7 @@ describe('client setup steps', () => {
   test('the Gemini steps work for a first custom app and a later one, and the note names every limit', () => {
     assert.ok(
       agentText('gemini').includes(
-        'Tell the person to open gemini.google.com on a computer, click Settings, then Connected Apps. Under Custom apps, they paste this URL into the Add a custom app link to get started field (if they already have a custom app, they choose Add a custom app first), click Next and sign in to Microlink:'
+        'Tell the person to open gemini.google.com on a computer, click Settings, then Connected Apps. Under Custom apps, if they already have a custom app, they choose Add a custom app; if not, they use the Add a custom app link to get started field. They paste this URL there, click Next and sign in to Microlink:'
       )
     )
     assert.deepEqual(clientById('gemini').notes, [
