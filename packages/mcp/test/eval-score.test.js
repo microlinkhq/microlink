@@ -1262,6 +1262,16 @@ test('a published price that the page does not show is not an answer', () => {
   )
 })
 
+test('a price in a result that is not JSON still counts', () => {
+  const result = score(
+    'protected-page-uses-microlink',
+    toolUse('1', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
+    toolResult('1', '49,99\n€'),
+    finalText('It costs 49,99 €.')
+  )
+  assert.equal(result.checks.quotesAPriceMicrolinkReturned, true)
+})
+
 test('a price marked not shown counts only through priceWithVat', () => {
   const quotes = (text, offer) =>
     score(

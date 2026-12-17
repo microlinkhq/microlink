@@ -201,6 +201,38 @@ test('microlink_extract `product` replaces a caller rule of that name', async t 
   })
 })
 
+test('microlink_extract with `product` leaves a null result alone', async t => {
+  const handlers = captureTool(extract)
+  await withStubbedRequest(
+    t,
+    async () => {
+      const res = await handlers.microlink_extract(
+        { url: 'https://example.com', product: true },
+        {}
+      )
+      assert.equal(res.isError, false)
+      assert.equal(res.structuredContent.data, null)
+    },
+    { data: null }
+  )
+})
+
+test('microlink_extract without data sends no rules', async t => {
+  const handlers = captureTool(extract)
+  await withStubbedRequest(t, async getUrl => {
+    const res = await handlers.microlink_extract(
+      { url: 'https://example.com' },
+      {}
+    )
+    assert.equal(res.isError, false)
+    const params = getUrl().searchParams
+    assert.equal(
+      [...params.keys()].some(key => key.startsWith('data.')),
+      false
+    )
+  })
+})
+
 test('microlink_extract without `product` sends only the caller rules', async t => {
   const handlers = captureTool(extract)
   await withStubbedRequest(t, async getUrl => {

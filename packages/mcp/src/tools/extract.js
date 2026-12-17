@@ -4,7 +4,7 @@ import { withShelfPrices } from '../shelf-price.js'
 import { register } from './register.js'
 
 const rulesFor = (data, product) =>
-  product ? { ...data, product: { evaluate: PRODUCT_RULE } } : data ?? {}
+  product ? { ...data, product: { evaluate: PRODUCT_RULE } } : data
 
 export function extract (server, settings) {
   return register(
