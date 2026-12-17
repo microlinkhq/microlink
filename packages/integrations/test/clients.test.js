@@ -42,7 +42,7 @@ describe('client setup steps', () => {
     const grok = agentText('grok')
     assert.match(
       grok,
-      /^If you can add an MCP server yourself, as Grok Bot can, add one named Microlink/
+      /^If you can add an MCP server yourself, as Grok Bot can, add one named Microlink by this URL and ask the person to sign in to Microlink when the card asks \(it reads Connect, Authorize or Authenticate\)\./
     )
     assert.match(
       grok,
