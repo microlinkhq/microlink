@@ -238,6 +238,26 @@ mql('https://example.com', {
 mql('https://example.com', { screenshot: { type: 'webp', quality: 80, omitBackground: true } })
 expectError(mql('https://example.com', { screenshot: { type: 'avif' } }))
 
+/** brand */
+
+;(async () => {
+  const { data } = await mql('https://stripe.com', { brand: true, meta: false })
+  expectType<mql.Brand | null | undefined>(data.brand)
+  expectType<'light' | 'dark' | undefined>(data.brand?.colorScheme)
+  if (data.brand != null) {
+    expectType<'light' | 'dark' | undefined>(data.brand.colorScheme)
+  }
+  expectType<string | null | undefined>(data.brand?.colors?.primary)
+  expectType<number | undefined>(data.brand?.colors?.palette[0].usage)
+  expectType<string | undefined>(data.brand?.logo?.wordmark?.url)
+  expectType<number | undefined>(data.brand?.typography?.scale.h1?.size)
+})()
+mql('https://stripe.com', { brand: false })
+mql('https://stripe.com', { brand: { logo: true, components: false } })
+expectError(mql('https://stripe.com', { brand: 'all' }))
+expectError(mql('https://stripe.com', { brand: { logo: 'no' } }))
+expectError(mql('https://stripe.com', { brand: { wordmark: false } }))
+
 /** others */
 
 mql('https://example.com', { click: ['div'] })

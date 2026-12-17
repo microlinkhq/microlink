@@ -456,6 +456,24 @@ export const logoInputSchema = baseSchema
   })
   .strict()
 
+const brandGroupSchema = description =>
+  booleanSchema.optional().describe(`false skips ${description}.`)
+
+export const brandInputSchema = baseSchema
+  .extend(visualSchema)
+  .extend({
+    logo: brandGroupSchema('the icon, wordmark and dark logo'),
+    colors: brandGroupSchema('the color roles, palette and CSS variables'),
+    typography: brandGroupSchema('the fonts and the type scale'),
+    layout: brandGroupSchema(
+      'spacing, radius, shadows, breakpoints and motion'
+    ),
+    components: brandGroupSchema(
+      'buttons, links, inputs, cards and nav with hover and focus'
+    )
+  })
+  .strict()
+
 export const metadataInputSchema = baseSchema
   .extend(visualSchema)
   .extend({

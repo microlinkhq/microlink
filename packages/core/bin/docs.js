@@ -16,6 +16,7 @@ const products = [
   'extract',
   'screenshot',
   'pdf',
+  'brand',
   'embed',
   'technologies',
   'lighthouse',

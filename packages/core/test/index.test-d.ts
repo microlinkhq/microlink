@@ -10,6 +10,10 @@ type Asset = NonNullable<
   Awaited<ReturnType<ReturnType<typeof create>['screenshot']>>
 >
 
+type Brand = NonNullable<
+  Awaited<ReturnType<ReturnType<typeof create>['brand']>>
+>
+
 const client = create({ apiKey: 'MyApiToken' })
 
 client.metadata('https://example.com', {
@@ -204,6 +208,36 @@ async function assertions (): Promise<void> {
     preferCSSPageSize: true
   })
   expectType<string>(pdf.url)
+
+  const brand = await client.brand('https://stripe.com', {
+    logo: false,
+    components: false,
+    colorScheme: 'dark'
+  })
+  expectType<Brand | null>(brand)
+  if (brand !== null) {
+    expectType<'light' | 'dark' | undefined>(brand.colorScheme)
+    expectType<string | null | undefined>(brand.colors?.primary)
+    expectType<number | undefined>(brand.colors?.palette[0].usage)
+    expectType<string | undefined>(brand.logo?.wordmark?.url)
+    expectType<number | undefined>(brand.typography?.scale.h1?.size)
+    expectType<number | null | undefined>(brand.layout?.maxWidth)
+    expectType<string | null | undefined>(
+      brand.components?.button?.primary.hover?.background
+    )
+  }
+  expectError(client.brand('https://stripe.com', { logo: 'no' }))
+  expectError(client.brand('https://stripe.com', { colors: 'no' }))
+  expectError(client.brand('https://stripe.com', { typography: 'no' }))
+  expectError(client.brand('https://stripe.com', { layout: 'no' }))
+  expectError(client.brand('https://stripe.com', { components: 'no' }))
+  await client.brand('https://stripe.com', { brand: false, logo: true })
+
+  const withBrand = await client.metadata('https://stripe.com', {
+    brand: { components: false }
+  })
+  expectType<string | null | undefined>(withBrand.brand?.colors?.text)
+  expectError(client.metadata('https://stripe.com', { brand: 'all' }))
 
   const logo = await client.logo('https://example.com', { square: true })
   expectType<Asset | null>(logo)

@@ -7,6 +7,10 @@ type GoogleClient = ReturnType<typeof createGoogleClient>
 
 type WebhookDetach = { webhook: string }
 
+type BrandGroups = mql.BrandGroups
+
+type Brand = mql.Brand
+
 /**
  * Transport & top-level API query params. Unknown keys fall through
  * to the API query string, so an index signature is provided.
@@ -20,6 +24,7 @@ interface Options {
   adblock?: boolean
   animations?: boolean
   audio?: boolean
+  brand?: boolean | BrandGroups
   cacheKey?: string
   click?: string | string[]
   colorScheme?: 'light' | 'dark' | 'no-preference'
@@ -188,6 +193,8 @@ interface LogoOptions extends Options {
   square?: boolean
 }
 
+interface BrandOptions extends Options, BrandGroups {}
+
 interface LighthouseOptions extends Options {
   onlyCategories?: string[]
   onlyAudits?: string[]
@@ -216,6 +223,7 @@ interface Metadata {
   date?: string | null
   image?: Asset | null
   logo?: Asset | null
+  brand?: Brand | null
   [key: string]: unknown
 }
 
@@ -328,6 +336,7 @@ interface MicrolinkClient<C extends Options | undefined = {}> {
   ): Answer<C, O, Record<string, unknown>>
   screenshot<O extends ScreenshotOptions = {}> (url: string, options?: O): Answer<C, O, Asset>
   pdf<O extends PdfOptions = {}> (url: string, options?: O): Answer<C, O, Asset>
+  brand<O extends BrandOptions = {}> (url: string, options?: O): Answer<C, O, Brand | null>
   embed<O extends EmbedOptions = {}> (url: string, options?: O): Answer<C, O, Embed>
   technologies<O extends Options = {}> (url: string, options?: O): Answer<C, O, unknown[]>
   lighthouse<O extends LighthouseOptions = {}> (

@@ -38,6 +38,7 @@ const MAX_TEXT_RESULT_LENGTH = 150_000
 const API_TOOL_ARGUMENTS = {
   audio: { url: 'https://example.com' },
   audios: { url: 'https://example.com' },
+  brand: { url: 'https://example.com' },
   emails: { url: 'https://example.com' },
   embed: { url: 'https://example.com' },
   extract: {
@@ -241,7 +242,7 @@ test('exclude leaves those tools unregistered and keeps the rest', async t => {
     ({ name }) => name
   )
 
-  assert.equal(all.length, 25)
+  assert.equal(all.length, 26)
   for (const name of REMOTE_EXCLUDED_TOOLS) {
     assert.ok(all.includes(name), `${name} is registered by default`)
     assert.ok(!remote.includes(name), `${name} is excluded`)
@@ -266,7 +267,7 @@ test('apiKeyArgument: false removes apiKey from every input schema', async t => 
   const withKey = byDefault.filter(
     ({ inputSchema }) => 'apiKey' in (inputSchema.properties ?? {})
   )
-  assert.equal(withKey.length, 20)
+  assert.equal(withKey.length, 21)
   for (const { name, inputSchema } of keyless) {
     assert.ok(
       !('apiKey' in (inputSchema.properties ?? {})),
@@ -701,7 +702,7 @@ test('hints refuses an unknown mode', () => {
 test('every tool declares a title and every hint as an explicit boolean', async t => {
   const tools = await listTools(t)
 
-  assert.equal(tools.length, 25)
+  assert.equal(tools.length, 26)
   for (const { name, title, annotations } of tools) {
     assert.ok(typeof title === 'string' && title.length > 0, `${name} title`)
     for (const hint of ['readOnlyHint', 'destructiveHint', 'openWorldHint']) {

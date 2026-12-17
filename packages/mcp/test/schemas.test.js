@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import {
   audioInputSchema,
+  brandInputSchema,
   extractInputSchema,
   functionInputSchema,
   markdownInputSchema,
@@ -378,6 +379,47 @@ test('logo schema rejects unknown top-level keys', () => {
     url: 'https://microlink.io',
     square: true,
     unknownParam: 'nope'
+  })
+
+  assert.equal(result.success, false)
+  assert.match(
+    result.error.issues[0].message,
+    /Unrecognized key|unrecognized key/i
+  )
+})
+
+test('brand schema accepts every group as a boolean next to the reused options', () => {
+  const result = brandInputSchema.safeParse({
+    url: 'https://stripe.com',
+    logo: true,
+    colors: 'false',
+    typography: false,
+    layout: 'true',
+    components: false,
+    colorScheme: 'dark',
+    device: 'iPhone 12',
+    filter: 'colors'
+  })
+
+  assert.equal(result.success, true)
+  assert.equal(result.data.colors, false)
+  assert.equal(result.data.layout, true)
+})
+
+test('brand schema rejects a non-boolean group', () => {
+  const result = brandInputSchema.safeParse({
+    url: 'https://stripe.com',
+    logo: 'icon'
+  })
+
+  assert.equal(result.success, false)
+  assert.deepEqual(result.error.issues[0].path, ['logo'])
+})
+
+test('brand schema rejects a group the API does not have', () => {
+  const result = brandInputSchema.safeParse({
+    url: 'https://stripe.com',
+    fonts: false
   })
 
   assert.equal(result.success, false)

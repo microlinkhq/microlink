@@ -32,6 +32,20 @@ const metadataSchema = z
   })
   .catchall(z.unknown())
 
+// `Brand` (packages/core/src/index.d.ts): a group turned off is absent, and
+// `brand()` answers null when the URL is not HTML.
+const brandSchema = z
+  .object({
+    colorScheme: z.enum(['light', 'dark']).optional(),
+    logo: z.record(z.string(), z.unknown()).optional(),
+    colors: z.record(z.string(), z.unknown()).optional(),
+    typography: z.record(z.string(), z.unknown()).optional(),
+    layout: z.record(z.string(), z.unknown()).optional(),
+    components: z.record(z.string(), z.unknown()).optional()
+  })
+  .catchall(z.unknown())
+  .nullable()
+
 // `Embed` (packages/core/src/index.d.ts). `embed()` returns `data.iframe`
 // verbatim; a successful response omits it when oEmbed discovery fails,
 // and asToolResult stores that as null.
@@ -151,6 +165,7 @@ export const outputSchemas = {
   docs: z.string(),
   metadata: metadataSchema,
   logo: nullableAssetSchema,
+  brand: brandSchema,
   markdown: markdownSchema,
   html: stringSchema,
   text: stringSchema,

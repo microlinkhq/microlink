@@ -28,6 +28,43 @@ test("don't pass undefined", t => {
   t.snapshot(mql.getApiUrl('https://kikobeats.com', { colorScheme: null }))
 })
 
+test('brand sends brand=true', t => {
+  const [apiUrl] = mql.getApiUrl('https://stripe.com', { brand: true })
+  t.is(new URL(apiUrl).searchParams.get('brand'), 'true')
+})
+
+test('an empty brand selection requests every group', t => {
+  const [apiUrl] = mql.getApiUrl('https://stripe.com', { brand: {} })
+  t.is(new URL(apiUrl).searchParams.get('brand'), 'true')
+})
+
+test('a brand object with no set groups requests every group', t => {
+  const [apiUrl] = mql.getApiUrl('https://stripe.com', {
+    brand: { logo: undefined }
+  })
+  t.is(new URL(apiUrl).searchParams.get('brand'), 'true')
+})
+
+test('a brand array is not a group selection', t => {
+  const [apiUrl] = mql.getApiUrl('https://stripe.com', { brand: [] })
+  t.is(new URL(apiUrl).searchParams.get('brand'), null)
+})
+
+test('brand false stays off', t => {
+  const [apiUrl] = mql.getApiUrl('https://stripe.com', { brand: false })
+  t.is(new URL(apiUrl).searchParams.get('brand'), 'false')
+})
+
+test('brand groups nest under brand', t => {
+  const [apiUrl] = mql.getApiUrl('https://stripe.com', {
+    brand: { logo: false, components: false }
+  })
+  const { searchParams } = new URL(apiUrl)
+  t.is(searchParams.get('brand.logo'), 'false')
+  t.is(searchParams.get('brand.components'), 'false')
+  t.is(searchParams.get('brand'), null)
+})
+
 test('timeout', t => {
   t.snapshot(mql.getApiUrl('https://kikobeats.com', { timeout: 15000 }))
   t.snapshot(mql.getApiUrl('https://kikobeats.com', { timeout: 28000 }))
