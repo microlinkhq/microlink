@@ -28,6 +28,16 @@ test("don't pass undefined", t => {
   t.snapshot(mql.getApiUrl('https://kikobeats.com', { colorScheme: null }))
 })
 
+test('brand groups nest under brand', t => {
+  const [apiUrl] = mql.getApiUrl('https://stripe.com', {
+    brand: { logo: false, components: false }
+  })
+  const { searchParams } = new URL(apiUrl)
+  t.is(searchParams.get('brand.logo'), 'false')
+  t.is(searchParams.get('brand.components'), 'false')
+  t.is(searchParams.get('brand'), null)
+})
+
 test('timeout', t => {
   t.snapshot(mql.getApiUrl('https://kikobeats.com', { timeout: 15000 }))
   t.snapshot(mql.getApiUrl('https://kikobeats.com', { timeout: 28000 }))
