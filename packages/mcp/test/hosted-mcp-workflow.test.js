@@ -109,6 +109,11 @@ test('only opens a pull request when the check asks for a bump', () => {
   const [, bump] = workflow.match(/( {2}bump:\n(?: {4}.*\n)+)/)
 
   assert.doesNotMatch(check, /GIT_EMAIL|GIT_USERNAME|persist-credentials/)
+  assert.match(workflow, /^ {8}id: check$/m)
+  assert.equal(
+    [...workflow.matchAll(/^ {8}working-directory: packages\/mcp$/gm)].length,
+    1
+  )
   assert.match(check, /^ {6}bump: \$\{\{ steps\.check\.outputs\.bump \}\}$/m)
   assert.match(
     check,
@@ -142,16 +147,13 @@ test('the gateway token is not stored for the setup actions', () => {
 })
 
 test('the hosted workflow pins its actions and uses the gateway toolchain', () => {
-  const actions = [...workflow.matchAll(/uses: ([^@\n]+)@([0-9a-f]{40})/g)]
-
-  assert.equal(workflow.match(/uses:/g).length, actions.length)
   assert.deepEqual(
-    actions.map(([, name]) => name),
+    [...workflow.matchAll(/uses: (.+)/g)].map(([, use]) => use),
     [
-      'actions/checkout',
-      'actions/checkout',
-      'actions/setup-node',
-      'pnpm/action-setup'
+      'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
+      'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
+      'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce',
+      'pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115'
     ]
   )
   assert.match(workflow, /node-version: lts\/\*/)
@@ -212,7 +214,12 @@ test('a release with no open bump opens one pull request', async t => {
     commands[6],
     'git commit -m chore(deps): bump @microlink/mcp to 2.0.0'
   )
-  assert.match(commands[7], /push -u origin chore\/microlink-mcp-2\.0\.0/)
+  assert.match(
+    commands[7],
+    new RegExp(
+      `http.extraheader=AUTHORIZATION: bearer ${TOKEN} push -u origin chore/microlink-mcp-2\\.0\\.0`
+    )
+  )
   assert.match(
     commands[8],
     /pr create --base master --head chore\/microlink-mcp-2\.0\.0/
