@@ -231,6 +231,7 @@ async function assertions (): Promise<void> {
   expectError(client.brand('https://stripe.com', { typography: 'no' }))
   expectError(client.brand('https://stripe.com', { layout: 'no' }))
   expectError(client.brand('https://stripe.com', { components: 'no' }))
+  await client.brand('https://stripe.com', { brand: false, logo: true })
 
   const withBrand = await client.metadata('https://stripe.com', {
     brand: { components: false }

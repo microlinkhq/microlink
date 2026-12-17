@@ -306,8 +306,9 @@ test('brand prints data.brand and turns group flags into brand.<group>', async t
 test('brand help lists a flag per group', async t => {
   const { stdout } = await $('node', [bin, 'brand', '--help'])
   t.true(stdout.includes('brand <url>'))
+  const options = stdout.slice(0, stdout.indexOf('Examples'))
   for (const group of ['logo', 'colors', 'typography', 'layout', 'components']) {
-    t.true(stdout.includes(`--no-${group}`), group)
+    t.true(options.includes(`--no-${group}`), group)
   }
   const { stdout: metadata } = await $('node', [bin, 'metadata', '--help'])
   t.true(metadata.includes('--brand'))
