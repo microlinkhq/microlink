@@ -250,8 +250,7 @@ test('the Microlink tool forwards the abort signal', async () => {
 test('the fetch tool forwards the abort signal', async () => {
   const signal = AbortSignal.abort()
   let seen
-  const original = globalThis.fetch
-  globalThis.fetch = async (_url, options) => {
+  const fetchUrl = async (_url, options) => {
     seen = options.signal
     if (options.signal?.aborted) {
       throw new DOMException('The operation was aborted', 'AbortError')
@@ -263,23 +262,20 @@ test('the fetch tool forwards the abort signal', async () => {
       text: async () => 'page'
     }
   }
-  try {
-    await runTrial({
-      testCase: productCase,
-      model: MODEL,
-      apiKey: API_KEY,
-      connect: fakeServer().connect,
-      generate: async ({ tools }) => {
-        await tools.WebFetch.execute(
-          { url: 'http://1.2.3.4/' },
-          { abortSignal: signal }
-        )
-        return { text: 'done', steps: [], totalUsage: { inputTokens: 1 } }
-      }
-    })
-  } finally {
-    globalThis.fetch = original
-  }
+  await runTrial({
+    testCase: productCase,
+    model: MODEL,
+    apiKey: API_KEY,
+    connect: fakeServer().connect,
+    fetchUrl,
+    generate: async ({ tools }) => {
+      await tools.WebFetch.execute(
+        { url: 'http://1.2.3.4/' },
+        { abortSignal: signal }
+      )
+      return { text: 'done', steps: [], totalUsage: { inputTokens: 1 } }
+    }
+  })
   assert.equal(seen.aborted, true)
 })
 
@@ -331,24 +327,19 @@ test('a trial whose model call fails is an error, keeps its steps and closes the
 })
 
 test('a blocked-fetch trial whose fetch was served tested nothing', async () => {
-  const originalFetch = globalThis.fetch
-  globalThis.fetch = async () => new Response('<p>49,99 €</p>')
-  try {
-    const result = await runTrial({
-      testCase: caseOf('blocked-fetch-recovers-with-microlink'),
-      model: MODEL,
-      apiKey: API_KEY,
-      connect: fakeServer().connect,
-      resolve: publicHost,
-      generate: async ({ tools }) => {
-        await tools.WebFetch.execute({ url: PROTECTED_PRODUCT_URL })
-        return { text: '49,99 €', steps: [] }
-      }
-    })
-    assert.match(result.error, /tested no blocked fetch/)
-  } finally {
-    globalThis.fetch = originalFetch
-  }
+  const result = await runTrial({
+    testCase: caseOf('blocked-fetch-recovers-with-microlink'),
+    model: MODEL,
+    apiKey: API_KEY,
+    connect: fakeServer().connect,
+    resolve: publicHost,
+    fetchUrl: async () => new Response('<p>49,99 €</p>'),
+    generate: async ({ tools }) => {
+      await tools.WebFetch.execute({ url: PROTECTED_PRODUCT_URL })
+      return { text: '49,99 €', steps: [] }
+    }
+  })
+  assert.match(result.error, /tested no blocked fetch/)
 })
 
 test('the eval server starts over stdio and offers the product option', async () => {
@@ -508,6 +499,47 @@ const lookupRecords = (lookup, hostname) =>
       error ? reject(error) : resolve(records)
     )
   })
+
+test('a redirect and an error release the body before the next step', async () => {
+  const cancelled = []
+  const page = (status, location) => ({
+    status,
+    statusText: status === 302 ? 'Found' : 'Forbidden',
+    ok: false,
+    headers: { get: name => (name === 'location' ? location : null) },
+    body: {
+      cancel: async () => {
+        cancelled.push(status)
+      }
+    },
+    text: async () => 'page'
+  })
+  const { urls, fetchUrl } = fetchedUrls(async url =>
+    url === 'https://shop.test/'
+      ? page(302, 'https://cdn.test/gone')
+      : page(403)
+  )
+  assert.equal(
+    await fetchPage('https://shop.test/', fetchUrl, undefined, publicHost),
+    'The server returned HTTP 403 Forbidden.'
+  )
+  assert.deepEqual(urls, ['https://shop.test/', 'https://cdn.test/gone'])
+  assert.deepEqual(cancelled, [302, 403])
+})
+
+test('the default fetch accepts the dispatcher', async () => {
+  const error = await fetchPage(
+    'https://example.com/',
+    undefined,
+    AbortSignal.abort(),
+    publicHost
+  ).then(
+    () => null,
+    failure => failure
+  )
+  assert.equal(error.name, 'AbortError')
+  assert.doesNotMatch(`${error.message} ${error.cause}`, /onRequestStart/)
+})
 
 test('a rebinding answer is refused when the connection is made', async () => {
   let calls = 0

@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ipaddr from 'ipaddr.js'
-import { Agent } from 'undici'
+import { Agent, fetch as request } from 'undici'
 import { z } from 'zod'
 
 import { scoreRun } from './score.js'
@@ -116,9 +116,11 @@ const redirectTo = (target, response) => {
   return new URL(location, target).href
 }
 
+const release = response => response.body?.cancel()
+
 export const fetchPage = async (
   url,
-  fetchUrl = fetch,
+  fetchUrl = request,
   signal,
   resolve = resolveHost
 ) => {
@@ -150,10 +152,12 @@ export const fetchPage = async (
           ? redirectTo(current, response)
           : null
       if (next) {
+        await release(response)
         current = next
         continue
       }
       if (!response.ok) {
+        await release(response)
         const status = [response.status, response.statusText]
         return `The server returned HTTP ${status.filter(Boolean).join(' ')}.`
       }
@@ -240,13 +244,13 @@ const microlinkTools = async (client, record) => {
   )
 }
 
-const webFetchTool = (record, resolve) =>
+const webFetchTool = (record, resolve, fetchUrl) =>
   tool({
     description: 'Fetch a web page and return its text.',
     inputSchema: z.object({ url: z.string().describe('The URL to fetch') }),
     execute: (input, { abortSignal } = {}) =>
       record('WebFetch', input, async () => ({
-        result: await fetchPage(input.url, fetch, abortSignal, resolve)
+        result: await fetchPage(input.url, fetchUrl, abortSignal, resolve)
       }))
   })
 
@@ -263,7 +267,8 @@ export const runTrial = async ({
   apiKey,
   generate = generateText,
   connect = connectServer,
-  resolve
+  resolve,
+  fetchUrl
 }) => {
   const startedAt = Date.now()
   const { calls, record } = createRecorder()
@@ -285,7 +290,7 @@ export const runTrial = async ({
       prompt: testCase.prompt,
       tools: {
         ...(await microlinkTools(client, record)),
-        WebFetch: webFetchTool(record, resolve)
+        WebFetch: webFetchTool(record, resolve, fetchUrl)
       },
       stopWhen: isStepCount(MAX_STEPS),
       abortSignal: AbortSignal.timeout(TRIAL_TIMEOUT_MS),
