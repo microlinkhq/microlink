@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -164,6 +165,49 @@ test('the shell cannot signal the eval', async () => {
 
 test('the confinement smoke command succeeds', async () => {
   await checkSandbox()
+})
+
+test('coverage from the test runner is written inside the sandbox', () => {
+  const coverage = path.join(scratch, 'coverage')
+  mkdirSync(coverage)
+  const { status, stderr, stdout } = spawnSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `import { readdirSync } from 'node:fs'
+import { createSandbox } from ${JSON.stringify(SANDBOX_MODULE)}
+process.env.NODE_V8_COVERAGE = ${JSON.stringify(coverage)}
+const covered = createSandbox({ pages: {} })
+try {
+  const { output } = await covered.run('node -p process.env.NODE_V8_COVERAGE')
+  const stray = readdirSync(${JSON.stringify(coverage)})
+  if (
+    stray.length !== 0 ||
+    !output.endsWith('/tmp\\n') ||
+    output.includes(${JSON.stringify(coverage)})
+  ) {
+    console.error(JSON.stringify({ output, stray }))
+    process.exitCode = 1
+  }
+} finally {
+  covered.cleanup()
+}
+delete process.env.NODE_V8_COVERAGE
+const plain = createSandbox({ pages: {} })
+try {
+  const { output } = await plain.run('node -p process.env.NODE_V8_COVERAGE')
+  if (output !== 'undefined\\n') {
+    console.error(JSON.stringify({ output }))
+    process.exitCode = 1
+  }
+} finally {
+  plain.cleanup()
+}`
+    ],
+    { encoding: 'utf8' }
+  )
+  assert.equal(status, 0, stderr || stdout)
 })
 
 test('a confinement smoke command that fails refuses to start', async () => {

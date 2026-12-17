@@ -186,7 +186,8 @@ export const createSandbox = ({
     HOME: home,
     PATH: `${bin}:${SYSTEM_PATH}`,
     LANG: 'en_US.UTF-8',
-    TMPDIR: root
+    TMPDIR: root,
+    ...(process.env.NODE_V8_COVERAGE ? { NODE_V8_COVERAGE: tmp } : {})
   }
 
   const recorded = []
