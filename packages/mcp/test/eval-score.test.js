@@ -1262,6 +1262,43 @@ test('a published price that the page does not show is not an answer', () => {
   )
 })
 
+test('a price marked not shown counts only through priceWithVat', () => {
+  const quotes = (text, offer) =>
+    score(
+      'protected-page-uses-microlink',
+      toolUse('1', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
+      toolResult('1', JSON.stringify({ product: { offers: offer } })),
+      finalText(text)
+    ).checks.quotesAPriceMicrolinkReturned
+  const hidden = extra => ({
+    shownOnPage: false,
+    priceCurrency: 'EUR',
+    ...extra
+  })
+
+  assert.equal(
+    quotes('It costs 49,99 €.', hidden({ price: 49.99, lowPrice: 39.99 })),
+    false
+  )
+  assert.equal(
+    quotes('It costs 39,99 €.', hidden({ price: 49.99, lowPrice: 39.99 })),
+    false
+  )
+  assert.equal(quotes('It costs 39,99 €.', hidden({ lowPrice: 39.99 })), false)
+  assert.equal(
+    quotes('It costs 80 €.', hidden({ lowPrice: 10, highPrice: 80 })),
+    false
+  )
+  assert.equal(
+    quotes('It costs 12 €.', hidden({ price: 49.99, amount: 12 })),
+    false
+  )
+  assert.equal(
+    quotes('It costs 54,99 €.', hidden({ price: 49.99, priceWithVat: 54.99 })),
+    true
+  )
+})
+
 test('a price counts whether Microlink wrote it with a comma or a dot', () => {
   const result = score(
     'protected-page-uses-microlink',

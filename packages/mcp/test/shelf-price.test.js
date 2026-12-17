@@ -73,6 +73,7 @@ test('no VAT price is given when it would be a guess', () => {
     ['two visible prices fit', '110 € 121 €', euros(100)],
     ['no rate fits', '106,70 €', euros(100)],
     ['the currency has no VAT', '$110', { price: 100, priceCurrency: 'USD' }],
+    ['CAD has no VAT', '$110', { price: 100, priceCurrency: 'CAD' }],
     ['several offers share the page', '110 €', [euros(100), euros(200)]]
   ]
   for (const [reason, text, offers] of unsure) {
@@ -91,7 +92,55 @@ test('an offer without a price, and a missing product, are left alone', () => {
   assert.deepEqual(offerOn('10 €', { availability: 'InStock' }), {
     availability: 'InStock'
   })
+  assert.deepEqual(offerOn('10 €', { price: null, availability: 'InStock' }), {
+    price: null,
+    availability: 'InStock'
+  })
+  assert.deepEqual(
+    offerOn('10 €', { price: null, lowPrice: null, availability: 'InStock' }),
+    { price: null, lowPrice: null, availability: 'InStock' }
+  )
   assert.equal(withShelfPrices(null), null)
+})
+
+test('the only offer in a list gets the VAT price', () => {
+  const product = withShelfPrices({
+    offers: [{ price: 49.99, priceCurrency: 'EUR' }],
+    numbers: ['54,99 €']
+  })
+  assert.equal(product.offers[0].shownOnPage, false)
+  assert.equal(product.offers[0].priceWithVat, 54.99)
+})
+
+test('an aggregate price is marked, and so is each nested offer', () => {
+  const offer = offerOn('54,99 €', {
+    lowPrice: 49.99,
+    highPrice: 80,
+    priceCurrency: 'EUR',
+    offers: [
+      { price: 49.99, priceCurrency: 'EUR' },
+      { price: 80, priceCurrency: 'EUR' }
+    ]
+  })
+  assert.equal(offer.shownOnPage, false)
+  assert.equal('priceWithVat' in offer, false)
+  assert.deepEqual(
+    offer.offers.map(({ price, shownOnPage }) => ({ price, shownOnPage })),
+    [
+      { price: 49.99, shownOnPage: false },
+      { price: 80, shownOnPage: false }
+    ]
+  )
+  assert.equal('priceWithVat' in offer.offers[0], false)
+})
+
+test('the only nested offer gets the VAT price when the aggregate publishes none', () => {
+  const offer = offerOn('54,99 €', {
+    offers: { price: 49.99, priceCurrency: 'EUR' }
+  })
+  assert.equal('shownOnPage' in offer, false)
+  assert.equal(offer.offers.shownOnPage, false)
+  assert.equal(offer.offers.priceWithVat, 54.99)
 })
 
 test('the list of numbers stays out of the answer', () => {

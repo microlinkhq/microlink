@@ -914,8 +914,10 @@ const withoutHiddenPrice = value => {
       ])
     )
   if (copy.shownOnPage === false) {
-    if (copy.price != null) delete copy.price
-    else delete copy.lowPrice
+    delete copy.price
+    delete copy.lowPrice
+    delete copy.highPrice
+    delete copy.amount
   }
   return copy
 }

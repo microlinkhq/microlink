@@ -31,23 +31,38 @@ const withVat = (cents, shown) => {
   return matches.length === 1 ? { priceWithVat: matches[0] / 100 } : {}
 }
 
+const hasPrice = offer => offer.price != null || offer.lowPrice != null
+
+const nestedOffers = offer => {
+  const nested = offer.offers
+  if (Array.isArray(nested)) return nested
+  if (nested && typeof nested === 'object') return [nested]
+  return null
+}
+
 const describeOffer = (offer, shown, isOnlyOffer) => {
-  if (Array.isArray(offer.offers)) {
-    return {
-      ...offer,
-      offers: offer.offers.map(item => describeOffer(item, shown, false))
-    }
-  }
+  const nested = nestedOffers(offer)
+  const childIsOnlyOffer =
+    isOnlyOffer && nested?.length === 1 && !hasPrice(offer)
+  const withNested = nested
+    ? {
+        ...offer,
+        offers: Array.isArray(offer.offers)
+          ? nested.map(item => describeOffer(item, shown, childIsOnlyOffer))
+          : describeOffer(nested[0], shown, childIsOnlyOffer)
+      }
+    : offer
   const price = offer.price ?? offer.lowPrice
-  if (price === undefined || price === null) return offer
+  if (price === undefined || price === null) return withNested
   const cents = priceInCents(price)
   const shownOnPage = shown.has(cents)
   const looksForVat =
     !shownOnPage &&
     isOnlyOffer &&
+    !nested?.length &&
     !CURRENCIES_WITHOUT_VAT.includes(offer.priceCurrency)
   return {
-    ...offer,
+    ...withNested,
     shownOnPage,
     ...(looksForVat && withVat(cents, shown))
   }
