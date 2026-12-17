@@ -185,7 +185,7 @@ const getApiUrl = (
   const brandSelection =
     isObject(opts.brand) &&
     !Array.isArray(opts.brand) &&
-    !Object.keys(flat).some(key => key === 'brand' || key.startsWith('brand.'))
+    !Object.keys(flat).some(key => key.startsWith('brand.'))
   const query = brandSelection ? { ...flat, brand: true } : flat
 
   const apiUrl = `${apiEndpoint}?${new URLSearchParams({
