@@ -56,7 +56,7 @@ A case passes when at least 90% of its scored runs pass, per model. A run whose 
 | `EVAL_CONCURRENCY` | `4` | parallel runs |
 | `EVAL_CASE` | all | comma-separated case ids |
 | `EVAL_MODELS` | per case | comma-separated gateway model ids, replacing each case's own |
-| `EVAL_LIVE` | `0` | `1` serves the published `https://microlink.io/integrations/<id>.md` pages instead of this checkout's copy |
+| `EVAL_LIVE` | `0` | `1` serves the published `https://microlink.io/integrations/<id>.md` pages instead of this checkout's copy. A selected case whose page is not published stops the run |
 | `EVAL_OUT` | `$TMPDIR/microlink-integrations-eval` | report folder |
 
 A full pass is 23 case and model pairs times `EVAL_RUNS`: 230 runs by default. Run it before merging a change to the copy. The `integrations-eval` workflow runs it on demand from the Actions tab (`workflow_dispatch`), on this checkout's copy and on the published pages. Add a case whenever an agent mishandles the setup in a real session.

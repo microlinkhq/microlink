@@ -482,6 +482,17 @@ test('the run will not start without a key, with a model the gateway lacks, or o
     fetchPage: async () => ({ ok: true, text: async () => 'published' })
   })
   assert.equal(live.pages['/integrations/chatgpt'], 'published')
+  const withoutPage = id => ({
+    env: { ...env, EVAL_LIVE: '1' },
+    fetchModels: serving,
+    fetchPage: async url =>
+      url.endsWith(`/${id}.md`)
+        ? { ok: false, status: 404 }
+        : { ok: true, text: async () => 'published' }
+  })
+  const unrelated = await prepare(withoutPage('muse'))
+  assert.equal(unrelated.pages['/integrations/muse'], undefined)
+  await assert.rejects(prepare(withoutPage('chatgpt')), /chatgpt\.md: HTTP 404/)
 })
 
 test('the summary names each verdict, the failures once each, and the threshold', () => {

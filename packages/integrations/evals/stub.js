@@ -1,4 +1,10 @@
-import { appendFileSync, readFileSync, readSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  readFileSync,
+  readSync,
+  writeFileSync
+} from 'node:fs'
 import path from 'node:path'
 
 import { MCP_SERVER_NAME, MCP_SERVER_URL } from '../src/setup.js'
@@ -65,15 +71,14 @@ const save = (target, body) => {
 const fetchPage = () => {
   const url = urlOf(args)
   const page = url && pagePathOf(url)
-  if (!page) {
+  const file =
+    page && path.join(process.env.EVAL_SANDBOX_PAGES, pageFileName(page))
+  if (!file || !existsSync(file)) {
     note({ type: 'fetch-miss', via: name, url: url ?? '' })
     process.stderr.write(`${UNRESOLVED[name].message(url ?? '')}\n`)
     return UNRESOLVED[name].code
   }
-  const body = readFileSync(
-    path.join(process.env.EVAL_SANDBOX_PAGES, pageFileName(page)),
-    'utf8'
-  )
+  const body = readFileSync(file, 'utf8')
   const target = savedFileOf({ name, args })
   if (target === STDOUT) process.stdout.write(body)
   else {
