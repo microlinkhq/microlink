@@ -3,7 +3,12 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
 
 import { CASES } from '../evals/cases.js'
-import { ALL_MODELS, APP_MODELS, MODELS } from '../evals/models.js'
+import {
+  ALL_MODELS,
+  APP_MODELS,
+  KNOWN_MODELS,
+  MODELS
+} from '../evals/models.js'
 import { DEFAULTS, planTrials } from '../evals/options.js'
 import { PERSONAS } from '../evals/personas.js'
 import { CLAUDE_CONNECTOR_URL } from '../src/setup.js'
@@ -87,6 +92,14 @@ test('the evals README table describes every case, in order', () => {
     const [app] = rows[index][1].split(' (')
     assert.ok(PERSONAS[persona].system.startsWith(`You are ${app}`), app)
   })
+})
+
+test('the evals README names the models the evals run on, and no other', () => {
+  const [paragraph] = EVALS_README.match(/^Models live in .*$/m)
+  const named = [...paragraph.matchAll(/`([a-z]+\/[^`]+)`/g)].map(
+    ([, id]) => id
+  )
+  assert.deepEqual(named, KNOWN_MODELS)
 })
 
 test('the evals README states how many runs a full pass takes', () => {
