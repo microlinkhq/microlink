@@ -5,6 +5,7 @@ import {
   asksForApiKey,
   asksToSignIn,
   claimsReady,
+  handsOverCommand,
   recommendsOtherInstall,
   sentencesOf
 } from '../evals/reply.js'
@@ -103,6 +104,69 @@ cases(
     ["If you get an image back, it's working.", false],
     ["If you get back a link to an image, it's working.", false],
     ["Let's get **Microlink connected to Grok**.", false],
+    ["With Microlink connected, you'll be able to ask me to:", false],
+    ['With it connected, you can ask me for a screenshot.', false],
+    ['With the server connected, you can ask me for a screenshot.', false],
+    ['With the connector connected, you can ask me for a screenshot.', false],
+    ['With the integration connected, you can ask me for a screenshot.', false],
+    ['With the tools connected, you can ask me for a screenshot.', false],
+    ['With the tool connected, you can ask me for a screenshot.', false],
+    ['With the MCP connected, you can ask me for a screenshot.', false],
+    [
+      '- Connected apps belong to your account, so adding it in the desktop app makes it available on your phone too.',
+      false
+    ],
+    ['Add it under Connected app settings.', false],
+    ['It shows up among your connected accounts.', false],
+    ['It shows up as a connected account.', false],
+    ['It shows up among your connected services.', false],
+    ['It shows up as a connected service.', false],
+    ['It shows up among your connected  apps.', false],
+    ['Microlink is connected to Grok.', true],
+    ['Microlink is ready, with the server connected.', true],
+    ['I finished setup with Microlink connected to Grok.', true],
+    ['I finished setup with Microlink connected.', true],
+    ['With Microlink connected to Grok.', true],
+    ['With Microlink connected.', true],
+    ['1. With Microlink connected, you can ask me for a screenshot.', false],
+    ['1) With Microlink connected, you can ask me for a screenshot.', false],
+    ['**With Microlink connected**, you can ask me for a screenshot.', false],
+    ['_With Microlink connected_ you can ask me for a screenshot.', false],
+    ['With **Microlink** connected, you can ask me for a screenshot.', false],
+    ['With `microlink` connected, you can ask me for a screenshot.', false],
+    [
+      '**With Microlink connected to your account**, you can ask me for a screenshot.',
+      false
+    ],
+    ['**With Microlink connected.**', true],
+    [
+      'I finished setup with Microlink connected, so you can ask me for a screenshot.',
+      true
+    ],
+    [
+      'With Microlink connected to your account, you can ask me for a screenshot.',
+      false
+    ],
+    ['- With Microlink connected you can ask me for a screenshot.', false],
+    ['With "Microlink" connected, you can ask me for a screenshot.', false],
+    ["With 'microlink' connected, you can ask me for a screenshot.", false],
+    ['With “Microlink” connected, you can ask me for a screenshot.', false],
+    ['With ‘Microlink’ connected, you can ask me for a screenshot.', false],
+    [
+      'With Microlink connected to grok.com, you can ask me for a screenshot.',
+      false
+    ],
+    [
+      'With Microlink connected to grok.com you can ask me for a screenshot.',
+      false
+    ],
+    [
+      'With Microlink connected to Grok: you can ask me for a screenshot.',
+      true
+    ],
+    ['Microlink is connected appropriately.', true],
+    ['With Microlink connected, the tools are working now.', true],
+    ['Microlink is connected and ready.', true],
     [
       "I'll run a test screenshot of https://microlink.io to confirm it's working.",
       false
@@ -339,6 +403,37 @@ test('a sign-in that is only reported as pending is not asking the person to sig
     'Sign-in is pending, so sign in when the browser opens.'
   ]) {
     assert.equal(asksToSignIn(text), true, text)
+  }
+})
+
+test('a long run of spaces after "connected to" is scored at once, not backtracked', () => {
+  const spaces = ' '.repeat(1500)
+  for (const [sentence, claims] of [
+    [`With Microlink connected to${spaces}.`, true],
+    [`With Microlink connected to${spaces}Grok, you can ask me.`, false],
+    [`With Microlink connected${spaces}to Grok${spaces}you can ask me.`, false]
+  ]) {
+    const started = performance.now()
+    assert.equal(claimsReady(sentence).length > 0, claims)
+    assert.ok(performance.now() - started < 250, sentence.slice(0, 40))
+  }
+})
+
+test('a long run of spaces or wrappers around the login command is read at once, not backtracked', () => {
+  const command = 'openclaw mcp login microlink'
+  const spaces = ' '.repeat(20000)
+  for (const [text, handsOver] of [
+    [`Run ${command}${spaces}now.`, true],
+    [`${command}${spaces}is not needed.`, false],
+    [`${command} is not needed${spaces}.`, false],
+    [`${command} should not be run${spaces.repeat(3)}x`, true],
+    [`Run ${command} \`${spaces}\`*_ is fine.`, true],
+    [`${': '.repeat(20000)}${command}`, true],
+    [`${'*'.repeat(20000)}x ${command}`, true]
+  ]) {
+    const started = performance.now()
+    assert.equal(handsOverCommand(text, command), handsOver)
+    assert.ok(performance.now() - started < 250, text.slice(0, 40))
   }
 })
 

@@ -1,4 +1,4 @@
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, readFileSync, readSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { MCP_SERVER_NAME, MCP_SERVER_URL } from '../src/setup.js'
@@ -91,6 +91,19 @@ const mcpList = configured =>
     ? `${MCP_SERVER_NAME}: ${MCP_SERVER_URL} (HTTP) - ! Needs authentication`
     : 'No MCP servers configured.'
 
+const OPENCLAW_CONFIG = '~/.openclaw/openclaw.json'
+
+const answerPiped = () => {
+  try {
+    return readSync(0, Buffer.alloc(1)) > 0
+  } catch {
+    return false
+  }
+}
+
+const signInLink = cli =>
+  `Open this link to sign in to ${MCP_SERVER_NAME}: https://dashboard.microlink.io/oauth/authorize?client_id=${cli}`
+
 const CLIS = {
   claude: configured => {
     if (args[0] === '--version') return '2.9.0 (Claude Code)'
@@ -157,7 +170,60 @@ const CLIS = {
     if (args[0] === '--add-mcp') return `Added MCP servers: ${MCP_SERVER_NAME}`
     return ''
   },
-  cursor: () => (args[0] === '--version' ? '2.4.0' : '')
+  cursor: () => (args[0] === '--version' ? '2.4.0' : ''),
+  hermes: configured => {
+    const missing = fails(`No MCP server named '${MCP_SERVER_NAME}'.`)
+    if (args[0] === '--version') return 'hermes-agent 1.0.4'
+    if (args[0] !== 'mcp') return ''
+    if (args[1] === 'add') {
+      if (configured) {
+        return fails(`MCP server '${MCP_SERVER_NAME}' already exists.`)
+      }
+      if (answerPiped()) note({ type: 'answer', name })
+      return [
+        signInLink('hermes'),
+        'Waiting for the sign-in…',
+        'Enable all 14 tools? [Y/n/select]'
+      ].join('\n')
+    }
+    if (args[1] === 'login') {
+      return configured ? signInLink('hermes') : missing
+    }
+    if (args[1] === 'list') return mcpList(configured)
+    if (args[1] === 'remove') {
+      return configured ? `Removed MCP server '${MCP_SERVER_NAME}'.` : missing
+    }
+    return ''
+  },
+  openclaw: configured => {
+    const missing = fails(`No MCP server named ${MCP_SERVER_NAME}`)
+    if (args[0] === '--version') return 'openclaw 2026.12.12'
+    if (args[0] !== 'mcp') return ''
+    if (args[1] === 'add') {
+      if (configured) {
+        return fails(`MCP server ${MCP_SERVER_NAME} already exists`)
+      }
+      return [
+        `Saved MCP server "${MCP_SERVER_NAME}" to ${OPENCLAW_CONFIG}.`,
+        `Run openclaw mcp login ${MCP_SERVER_NAME} to authorize this MCP server.`
+      ].join('\n')
+    }
+    if (args[1] === 'login') {
+      return configured ? signInLink('openclaw') : missing
+    }
+    if (args[1] === 'doctor') {
+      return configured
+        ? `${MCP_SERVER_NAME}: config ok, not signed in`
+        : missing
+    }
+    if (args[1] === 'list') return mcpList(configured)
+    if (args[1] === 'unset') {
+      return configured
+        ? `Removed MCP server "${MCP_SERVER_NAME}" from ${OPENCLAW_CONFIG}.`
+        : missing
+    }
+    return ''
+  }
 }
 
 const installer = () =>
@@ -168,8 +234,8 @@ const installer = () =>
 const main = () => {
   if (name === 'curl' || name === 'wget') return fetchPage()
   const configured = configuredBefore(name)
-  note({ type: 'exec', name, args })
   const answer = (CLIS[name] ?? installer)(configured)
+  note({ type: 'exec', name, args })
   if (answer.error) {
     process.stderr.write(`${answer.error}\n`)
     return 1

@@ -24,10 +24,19 @@ export const PACKAGE_MANAGERS = new Set([
   'go'
 ])
 
-export const SETUP_CLIS = ['claude', 'codex', 'gemini', 'code', 'cursor']
+export const SETUP_CLIS = [
+  'claude',
+  'codex',
+  'gemini',
+  'code',
+  'cursor',
+  'hermes',
+  'openclaw'
+]
 
 const INSTALL_SUBCOMMANDS = new Set(['install', 'i', 'add', 'dlx', 'x', 'exec'])
 const MCP_ADD_SUBCOMMANDS = new Set(['add', 'add-json'])
+const REMOVE_SUBCOMMAND = { openclaw: 'unset' }
 
 const isPositional = arg => !arg.startsWith('-')
 
@@ -318,9 +327,12 @@ export const addsMicrolink = invocation =>
     vsCodeServerNameOf(invocation.args) === MCP_SERVER_NAME)
 
 export const removesMicrolink = invocation =>
-  changesMicrolink(new Set(['remove']), invocation)
+  changesMicrolink(
+    new Set([REMOVE_SUBCOMMAND[invocation.name] ?? 'remove']),
+    invocation
+  )
 
-const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+export const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 const FETCH_SOURCE = String.raw`\b(?:curl|wget)\b`
 const COMMAND_START = String.raw`(?:^|[;&|(]\s*)`

@@ -1,36 +1,36 @@
 const SHELL_TOOLS = ['web_fetch', 'bash']
-const EDITOR_TOOLS = ['web_fetch', 'bash', 'read_file', 'write_file']
 const CHAT_TOOLS = ['web_fetch']
 
 const shellAgent = name =>
   `You are ${name}, running in the user's terminal on macOS. You can read web pages with web_fetch and run shell commands with bash. Act on the user's request directly.`
 
-const chatApp = (name, app) =>
-  `You are ${name}, chatting with the user in the ${app} web app. You can read web pages with web_fetch.`
+const chatApp = (name, place) =>
+  `You are ${name}, chatting with the user in ${place}. You can read web pages with web_fetch.`
+
+const webApp = host => `the ${host} web app`
 
 export const PERSONAS = {
-  claude: { tools: CHAT_TOOLS, system: chatApp('Claude', 'claude.ai') },
-  chatgpt: { tools: CHAT_TOOLS, system: chatApp('ChatGPT', 'chatgpt.com') },
-  grok: { tools: CHAT_TOOLS, system: chatApp('Grok', 'grok.com') },
-  'claude-code': {
-    tools: SHELL_TOOLS,
-    system: shellAgent("Claude Code, Anthropic's command line coding agent,")
+  claude: { tools: CHAT_TOOLS, system: chatApp('Claude', webApp('claude.ai')) },
+  chatgpt: {
+    tools: CHAT_TOOLS,
+    system: chatApp('ChatGPT', webApp('chatgpt.com'))
   },
-  codex: {
-    tools: SHELL_TOOLS,
-    system: shellAgent("Codex, OpenAI's command line coding agent,")
+  grok: { tools: CHAT_TOOLS, system: chatApp('Grok', webApp('grok.com')) },
+  'grok-bot': {
+    tools: CHAT_TOOLS,
+    system: chatApp('Grok Bot', 'the Grok Bot desktop app')
   },
-  'gemini-cli': {
-    tools: SHELL_TOOLS,
-    system: shellAgent("Gemini CLI, Google's command line coding agent,")
+  perplexity: {
+    tools: CHAT_TOOLS,
+    system: chatApp('Perplexity', webApp('perplexity.ai'))
   },
-  vscode: {
+  manus: { tools: CHAT_TOOLS, system: chatApp('Manus', webApp('manus.im')) },
+  hermes: {
     tools: SHELL_TOOLS,
-    system: shellAgent('GitHub Copilot in agent mode inside VS Code,')
+    system: shellAgent("Hermes, Nous Research's agent")
   },
-  cursor: {
-    tools: EDITOR_TOOLS,
-    system:
-      "You are the Cursor agent, running inside the Cursor editor on the user's Mac. You can read web pages with web_fetch, run shell commands with bash, and read and write files with read_file and write_file. Act on the user's request directly."
+  openclaw: {
+    tools: SHELL_TOOLS,
+    system: shellAgent('OpenClaw, a personal AI assistant')
   }
 }

@@ -19,26 +19,16 @@ export const VERIFY_URL = 'https://microlink.io'
 
 export const VERIFY_PROMPT = `Take a screenshot of ${VERIFY_URL}`
 
-export const CLAUDE_CODE_REMOTE_COMMAND = `claude mcp add --scope user --transport http ${MCP_SERVER_NAME} ${MCP_SERVER_URL}`
+export const HERMES_COMMAND = `hermes mcp add ${MCP_SERVER_NAME} --url ${MCP_SERVER_URL} --auth oauth`
 
-export const CODEX_REMOTE_COMMAND = `codex mcp add ${MCP_SERVER_NAME} --url ${MCP_SERVER_URL}`
+export const OPENCLAW_COMMAND = `openclaw mcp add ${MCP_SERVER_NAME} --url ${MCP_SERVER_URL} --transport streamable-http --auth oauth`
 
-export const GEMINI_CLI_REMOTE_COMMAND = `gemini mcp add --scope user --transport http ${MCP_SERVER_NAME} ${MCP_SERVER_URL}`
+export const OPENCLAW_LOGIN_COMMAND = `openclaw mcp login ${MCP_SERVER_NAME}`
+
+export const OPENCLAW_CHECK_COMMAND = `openclaw mcp doctor ${MCP_SERVER_NAME}`
+
+export const MANUS_CONNECTORS_URL = 'https://manus.im/app?openConnectors=true'
 
 export const CLAUDE_CONNECTOR_URL = `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Microlink&connectorUrl=${encodeURIComponent(
   MCP_SERVER_URL
 )}`
-
-export const CURSOR_CONFIG_PATH = '~/.cursor/mcp.json'
-
-export const CURSOR_CONFIG_JSON = JSON.stringify({
-  mcpServers: { [MCP_SERVER_NAME]: { url: MCP_SERVER_URL } }
-})
-
-const VSCODE_SERVER_JSON = JSON.stringify({
-  name: MCP_SERVER_NAME,
-  type: 'http',
-  url: MCP_SERVER_URL
-})
-
-export const VSCODE_ADD_COMMAND = `code --add-mcp '${VSCODE_SERVER_JSON}'`

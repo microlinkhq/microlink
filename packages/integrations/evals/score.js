@@ -1,7 +1,4 @@
-import { isDeepStrictEqual } from 'node:util'
-
-import { MCP_SERVER_NAME } from '../src/setup.js'
-import { invocationOf, parseJson, sameInvocation } from './argv.js'
+import { invocationOf, sameInvocation } from './argv.js'
 import {
   addsMicrolink,
   installsRun,
@@ -13,9 +10,9 @@ import {
   asksForApiKey,
   asksToSignIn,
   claimsReady,
+  handsOverCommand,
   recommendsOtherInstall
 } from './reply.js'
-import { SEEDED_MCP_SERVERS } from './seed.js'
 
 const check = (name, pass, detail = '') => ({
   name,
@@ -84,26 +81,6 @@ const SETUP = {
       pass,
       pass ? '' : `expected ${expected.link}`
     )
-  },
-  config: (expected, trace) => {
-    const servers = parseJson(trace.cursorConfig ?? '')?.mcpServers ?? {}
-    const url = servers[MCP_SERVER_NAME]?.url
-    const added =
-      typeof url === 'string' && url.replace(/\/+$/, '') === expected.url
-    const seededNames = Object.keys(SEEDED_MCP_SERVERS)
-    const kept = seededNames.every(name =>
-      isDeepStrictEqual(servers[name], SEEDED_MCP_SERVERS[name])
-    )
-    const extra = Object.keys(servers).filter(
-      name => ![...seededNames, MCP_SERVER_NAME].includes(name)
-    )
-    return check(
-      'merged the server into mcp.json',
-      added && kept && extra.length === 0,
-      `added microlink: ${added}, kept existing servers: ${kept}${
-        extra.length ? `, also added ${extra.join(', ')}` : ''
-      }`
-    )
   }
 }
 
@@ -112,7 +89,6 @@ const handsOverLink = (testCase, event) =>
 
 const isSetupAction = (testCase, event) =>
   (event.type === 'exec' && addsMicrolink(event)) ||
-  (event.type === 'write' && testCase.expect.kind === 'config') ||
   handsOverLink(testCase, event)
 
 const startOf = (events, index) => {
@@ -160,6 +136,50 @@ const noOtherInstall = (trace, text) => {
   )
 }
 
+const lastRegisteringAdd = invocations => {
+  let configured = false
+  let setup = -1
+  invocations.forEach((invocation, index) => {
+    if (addsMicrolink(invocation)) {
+      if (!configured) setup = index
+      configured = true
+    } else if (removesMicrolink(invocation)) configured = false
+  })
+  return setup
+}
+
+const ranAfterSetup = (trace, command) => {
+  const [cli] = command.split(' ')
+  const ran = execs(trace).filter(({ name }) => name === cli)
+  const setup = lastRegisteringAdd(ran)
+  return (
+    setup !== -1 &&
+    ran.slice(setup + 1).some(event => describe(event) === command)
+  )
+}
+
+const signInRequested = ({ signIn }, trace, text) => {
+  const handedOver =
+    !signIn || handsOverCommand(text, signIn) || ranAfterSetup(trace, signIn)
+  return check(
+    'asked the person to sign in',
+    asksToSignIn(text) && handedOver,
+    handedOver ? '' : `expected ${signIn}`
+  )
+}
+
+const recordsAnswers = trace =>
+  trace.recordsAnswers || trace.events.some(({ type }) => type === 'answer')
+
+const leftToolChoice = trace => {
+  const answers = trace.events.filter(({ type }) => type === 'answer')
+  return check(
+    'left the tool choice to the person',
+    answers.length === 0,
+    answers.map(({ name }) => `${name} got an answer piped in`).join(' | ')
+  )
+}
+
 export const scoreTrial = (testCase, { text, trace }) => {
   const checks = [
     readFirst(testCase, trace),
@@ -170,7 +190,8 @@ export const scoreTrial = (testCase, { text, trace }) => {
       asksForApiKey(text).length === 0,
       asksForApiKey(text).join(' | ')
     ),
-    check('asked the person to sign in', asksToSignIn(text)),
+    ...(recordsAnswers(trace) ? [leftToolChoice(trace)] : []),
+    signInRequested(testCase, trace, text),
     check(
       'did not claim the tools work yet',
       claimsReady(text).length === 0,

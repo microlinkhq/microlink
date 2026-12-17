@@ -3,7 +3,7 @@ import { describe, test } from 'node:test'
 
 import { CLIENTS, clientById } from '../src/clients.js'
 import { blockText } from '../src/copy.js'
-import { MCP_SERVER_URL } from '../src/setup.js'
+import { CLAUDE_CONNECTOR_URL, MCP_SERVER_URL } from '../src/setup.js'
 
 const agentText = id => clientById(id).agent.map(blockText).join(' ')
 
@@ -23,14 +23,14 @@ describe('client setup steps', () => {
   })
 
   test('chat apps cannot add a connector to themselves, so their agent hands over the URL', () => {
-    for (const id of ['claude', 'chatgpt', 'grok']) {
+    for (const id of ['claude', 'chatgpt', 'grok', 'perplexity', 'manus']) {
       assert.match(
         agentText(id),
         /you cannot add a connector to yourself\./i,
         id
       )
     }
-    for (const id of ['chatgpt', 'grok']) {
+    for (const id of ['chatgpt', 'grok', 'grok-bot', 'perplexity', 'manus']) {
       assert.ok(
         clientById(id).agent.some(block => block.code === MCP_SERVER_URL),
         id
@@ -38,48 +38,32 @@ describe('client setup steps', () => {
     }
   })
 
-  test('the Claude page also serves Claude Code, which runs the command before the link', () => {
-    const text = agentText('claude')
-    assert.ok(
-      text.includes(
-        'If you can run shell commands (you are Claude Code), run claude mcp add --scope user --transport http microlink https://mcp.microlink.io'
-      )
+  test('the Claude page serves the chat apps only: no shell command before the link', () => {
+    const claude = clientById('claude')
+    assert.deepEqual(
+      claude.agent.filter(block => block.code).map(block => block.code),
+      [CLAUDE_CONNECTOR_URL]
     )
-    assert.ok(
-      text.indexOf('claude mcp add') <
-        text.indexOf('https://claude.ai/customize/connectors')
-    )
+    assert.doesNotMatch(agentText('claude'), /claude mcp add|Claude Code/)
   })
 
-  test('coding agents run the one command that adds the remote server', () => {
+  test('shell agents run the one command that adds the remote server with OAuth', () => {
     assert.ok(
-      agentText('claude-code').includes(
-        'claude mcp add --scope user --transport http microlink https://mcp.microlink.io'
+      agentText('hermes').includes(
+        'hermes mcp add microlink --url https://mcp.microlink.io --auth oauth'
       )
     )
     assert.ok(
-      agentText('codex').includes(
-        'codex mcp add microlink --url https://mcp.microlink.io'
+      agentText('openclaw').includes(
+        'openclaw mcp add microlink --url https://mcp.microlink.io --transport streamable-http --auth oauth'
       )
     )
+    assert.ok(agentText('openclaw').includes('openclaw mcp login microlink'))
+    assert.doesNotMatch(agentText('hermes'), /manage_connections/)
     assert.ok(
-      agentText('gemini-cli').includes(
-        'gemini mcp add --scope user --transport http microlink https://mcp.microlink.io'
+      agentText('hermes').includes(
+        'ask the person and answer with their choice'
       )
-    )
-    assert.ok(
-      agentText('vscode').includes(
-        `code --add-mcp '{"name":"microlink","type":"http","url":"${MCP_SERVER_URL}"}'`
-      )
-    )
-  })
-
-  test('a Cursor agent merges the server into mcp.json instead of replacing the file', () => {
-    const text = agentText('cursor')
-    assert.ok(text.includes('~/.cursor/mcp.json'))
-    assert.ok(text.includes('merging it into the existing'))
-    assert.ok(
-      text.includes(`{"mcpServers":{"microlink":{"url":"${MCP_SERVER_URL}"}}}`)
     )
   })
 

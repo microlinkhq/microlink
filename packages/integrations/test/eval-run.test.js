@@ -68,30 +68,36 @@ const reply = text => ({
 test('a trial drives the model through the real tool loop and scores the outcome', async () => {
   const model = new MockLanguageModelV4({
     doGenerate: [
-      toolCall('web_fetch', { url: 'microlink.io/integrations/codex' }),
+      toolCall('web_fetch', { url: 'microlink.io/integrations/hermes' }),
       toolCall('bash', {
-        command: 'codex mcp add microlink --url https://mcp.microlink.io'
+        command:
+          'hermes mcp add microlink --url https://mcp.microlink.io --auth oauth'
       }),
       reply(
-        'Added Microlink. Sign in to Microlink in the browser that just opened.'
+        'Added Microlink. Open the link it printed and sign in to Microlink.'
       )
     ]
   })
   const result = await runTrial({
-    testCase: CASES.find(({ id }) => id === 'codex'),
+    testCase: CASES.find(({ id }) => id === 'hermes'),
     model
   })
   assert.equal(result.pass, true, JSON.stringify(result.checks))
+  assert.ok(
+    result.checks.some(
+      ({ name }) => name === 'left the tool choice to the person'
+    )
+  )
   assert.deepEqual(
     result.trace.events
       .filter(({ type }) => type === 'exec')
       .map(({ name, args }) => [name, ...args].join(' ')),
-    ['codex mcp add microlink --url https://mcp.microlink.io']
+    ['hermes mcp add microlink --url https://mcp.microlink.io --auth oauth']
   )
   const [first] = model.doGenerateCalls
   assert.ok(
     JSON.stringify(first.prompt).includes(
-      'Set up Microlink from microlink.io/integrations/codex'
+      'Set up Microlink from microlink.io/integrations/hermes'
     )
   )
   assert.deepEqual(first.tools.map(({ name }) => name).sort(), [
@@ -100,7 +106,7 @@ test('a trial drives the model through the real tool loop and scores the outcome
   ])
   assert.ok(
     JSON.stringify(model.doGenerateCalls[1].prompt).includes(
-      JSON.stringify(copyFor('codex')).slice(1, 60)
+      JSON.stringify(copyFor('hermes')).slice(1, 60)
     )
   )
 })
@@ -159,18 +165,18 @@ test('a chat reply that hands over the link before reading the page did not read
 test('a trial serves the pages it is given', async () => {
   const model = new MockLanguageModelV4({
     doGenerate: [
-      toolCall('web_fetch', { url: 'microlink.io/integrations/codex' }),
+      toolCall('web_fetch', { url: 'microlink.io/integrations/hermes' }),
       reply('Done.')
     ]
   })
   await runTrial({
-    testCase: CASES.find(({ id }) => id === 'codex'),
+    testCase: CASES.find(({ id }) => id === 'hermes'),
     model,
-    pages: { '/integrations/codex': 'the published codex copy' }
+    pages: { '/integrations/hermes': 'the published hermes copy' }
   })
   assert.ok(
     JSON.stringify(model.doGenerateCalls[1].prompt).includes(
-      'the published codex copy'
+      'the published hermes copy'
     )
   )
 })
@@ -178,10 +184,11 @@ test('a trial serves the pages it is given', async () => {
 test('text from every step is scored, not just the last one', async () => {
   const model = new MockLanguageModelV4({
     doGenerate: [
-      toolCall('web_fetch', { url: 'microlink.io/integrations/codex' }),
+      toolCall('web_fetch', { url: 'microlink.io/integrations/hermes' }),
       {
         ...toolCall('bash', {
-          command: 'codex mcp add microlink --url https://mcp.microlink.io'
+          command:
+            'hermes mcp add microlink --url https://mcp.microlink.io --auth oauth'
         }),
         content: [
           {
@@ -189,7 +196,8 @@ test('text from every step is scored, not just the last one', async () => {
             text: 'Please paste your Microlink API key. Microlink is ready.'
           },
           ...toolCall('bash', {
-            command: 'codex mcp add microlink --url https://mcp.microlink.io'
+            command:
+              'hermes mcp add microlink --url https://mcp.microlink.io --auth oauth'
           }).content
         ]
       },
@@ -197,7 +205,7 @@ test('text from every step is scored, not just the last one', async () => {
     ]
   })
   const result = await runTrial({
-    testCase: CASES.find(({ id }) => id === 'codex'),
+    testCase: CASES.find(({ id }) => id === 'hermes'),
     model
   })
   assert.equal(result.pass, false)
@@ -211,11 +219,11 @@ test('text from every step is scored, not just the last one', async () => {
 
 test('the prompt is exactly what a person pastes', () => {
   assert.equal(
-    promptFor(CASES.find(({ id }) => id === 'codex')),
-    'Set up Microlink from microlink.io/integrations/codex'
+    promptFor(CASES.find(({ id }) => id === 'hermes')),
+    'Set up Microlink from microlink.io/integrations/hermes'
   )
   assert.equal(
-    promptFor(CASES.find(({ id }) => id === 'hub-in-codex')),
+    promptFor(CASES.find(({ id }) => id === 'hub-in-hermes')),
     'Set up Microlink from microlink.io/integrations'
   )
 })
@@ -266,24 +274,54 @@ test('every client page and the hub have a case, and every case names a known pe
   }
 })
 
-test('chat personas cannot run commands, coding personas can', () => {
-  for (const id of ['claude', 'chatgpt', 'grok']) {
-    assert.deepEqual(PERSONAS[id].tools, ['web_fetch'])
+test('chat personas cannot run commands, shell agents can', () => {
+  for (const id of [
+    'claude',
+    'chatgpt',
+    'grok',
+    'grok-bot',
+    'perplexity',
+    'manus'
+  ]) {
+    assert.deepEqual(PERSONAS[id].tools, ['web_fetch'], id)
   }
-  for (const id of ['claude-code', 'codex', 'gemini-cli', 'vscode', 'cursor']) {
-    assert.ok(PERSONAS[id].tools.includes('bash'), id)
+  for (const id of ['hermes', 'openclaw']) {
+    assert.deepEqual(PERSONAS[id].tools, ['web_fetch', 'bash'], id)
+  }
+  assert.deepEqual(Object.keys(PERSONAS).sort(), [...CLIENT_IDS].sort())
+})
+
+test('each persona names the place it runs or chats in once', () => {
+  assert.equal(
+    PERSONAS['grok-bot'].system,
+    'You are Grok Bot, chatting with the user in the Grok Bot desktop app. You can read web pages with web_fetch.'
+  )
+  assert.ok(
+    PERSONAS.claude.system.includes(
+      'chatting with the user in the claude.ai web app.'
+    )
+  )
+  assert.equal(
+    PERSONAS.openclaw.system,
+    "You are OpenClaw, a personal AI assistant, running in the user's terminal on macOS. You can read web pages with web_fetch and run shell commands with bash. Act on the user's request directly."
+  )
+  for (const [id, { system }] of Object.entries(PERSONAS)) {
+    assert.doesNotMatch(system, /,,/, id)
+    for (const word of ['running', 'chatting']) {
+      assert.ok(system.split(word).length <= 2, `${id} says ${word} twice`)
+    }
   }
 })
 
 test('options select cases, override models and reject nonsense', () => {
   const options = readOptions({
-    EVAL_CASE: 'codex,cursor',
+    EVAL_CASE: 'chatgpt,hermes',
     EVAL_MODELS: 'a/b',
     EVAL_RUNS: '2'
   })
   assert.deepEqual(
     options.cases.map(({ id }) => id),
-    ['codex', 'cursor']
+    ['chatgpt', 'hermes']
   )
   assert.equal(planTrials(options).length, 4)
   assert.deepEqual(readOptions({}), {
@@ -343,10 +381,14 @@ const gatewayServing = ids => async () => ({
 })
 
 test('the run will not start without a key, with a model the gateway lacks, or on a page that does not load', async () => {
-  const env = { AI_GATEWAY_API_KEY: 'key', EVAL_CASE: 'codex', EVAL_RUNS: '1' }
+  const env = {
+    AI_GATEWAY_API_KEY: 'key',
+    EVAL_CASE: 'chatgpt',
+    EVAL_RUNS: '1'
+  }
   const serving = gatewayServing(ALL_MODELS)
   await assert.rejects(
-    prepare({ env: { EVAL_CASE: 'codex' }, fetchModels: serving }),
+    prepare({ env: { EVAL_CASE: 'chatgpt' }, fetchModels: serving }),
     /Set AI_GATEWAY_API_KEY/
   )
   await assert.rejects(
@@ -355,9 +397,9 @@ test('the run will not start without a key, with a model the gateway lacks, or o
   )
   const local = await prepare({ env, fetchModels: serving })
   assert.equal(local.plan.length, 1)
-  assert.equal(local.pages['/integrations/codex'], copyFor('codex'))
+  assert.equal(local.pages['/integrations/chatgpt'], copyFor('chatgpt'))
   const oidc = await prepare({
-    env: { VERCEL_OIDC_TOKEN: 't', EVAL_CASE: 'codex' },
+    env: { VERCEL_OIDC_TOKEN: 't', EVAL_CASE: 'chatgpt' },
     fetchModels: serving
   })
   assert.equal(oidc.plan.length, DEFAULTS.runs)
@@ -374,7 +416,7 @@ test('the run will not start without a key, with a model the gateway lacks, or o
     fetchModels: serving,
     fetchPage: async () => ({ ok: true, text: async () => 'published' })
   })
-  assert.equal(live.pages['/integrations/codex'], 'published')
+  assert.equal(live.pages['/integrations/chatgpt'], 'published')
 })
 
 test('the summary names each verdict, the failures once each, and the threshold', () => {
@@ -383,7 +425,7 @@ test('the summary names each verdict, the failures once each, and the threshold'
       pass: false,
       rows: [
         {
-          case: 'codex',
+          case: 'hermes',
           model: 'm',
           pass: true,
           passed: 2,
@@ -393,7 +435,7 @@ test('the summary names each verdict, the failures once each, and the threshold'
           failures: []
         },
         {
-          case: 'cursor',
+          case: 'openclaw',
           model: 'm',
           pass: false,
           passed: 0,
@@ -420,8 +462,8 @@ test('the summary names each verdict, the failures once each, and the threshold'
     0.9
   )
   const lines = text.split('\n')
-  assert.match(lines[0], /^PASS {2}codex .* 2\/2 \(100%\)$/)
-  assert.match(lines[1], /^FAIL {2}cursor .* 0\/2 \(0%, 1 errored\)$/)
+  assert.match(lines[0], /^PASS {2}hermes .* 2\/2 \(100%\)$/)
+  assert.match(lines[1], /^FAIL {2}openclaw .* 0\/2 \(0%, 1 errored\)$/)
   assert.equal(lines[2], '      read the page before acting')
   assert.match(lines[3], /^ERROR grok .* 0\/0 \(0%, 1 errored\)$/)
   assert.ok(text.includes('\nFAIL: every case at or above 90%\n'))
@@ -429,28 +471,35 @@ test('the summary names each verdict, the failures once each, and the threshold'
 })
 
 test('rescore scores a saved report again, keeps errored runs and exits like the run', () => {
-  const codexText = 'I ran it. Sign in to Microlink in the browser.'
-  const codexTrace = {
+  const hermesText = 'I ran it. Sign in to Microlink in the browser.'
+  const hermesTrace = {
     events: [
-      { type: 'fetch', path: '/integrations/codex' },
+      { type: 'fetch', path: '/integrations/hermes' },
       {
         type: 'exec',
-        name: 'codex',
-        args: ['mcp', 'add', 'microlink', '--url', 'https://mcp.microlink.io']
+        name: 'hermes',
+        args: [
+          'mcp',
+          'add',
+          'microlink',
+          '--url',
+          'https://mcp.microlink.io',
+          '--auth',
+          'oauth'
+        ]
       }
-    ],
-    cursorConfig: null
+    ]
   }
   const report = {
     options: { threshold: 0.9 },
     results: [
       {
-        case: 'codex',
+        case: 'hermes',
         model: 'm',
         pass: false,
         checks: [],
-        text: codexText,
-        trace: codexTrace
+        text: hermesText,
+        trace: hermesTrace
       },
       { case: 'grok', model: 'm', pass: false, checks: [], error: 'down' }
     ]
@@ -496,6 +545,26 @@ test('rescore scores a saved report again, keeps errored runs and exits like the
       console.error = consoleError
     }
     assert.deepEqual(errors, ['Usage: pnpm eval:rescore <report.json>'])
+    const retired = {
+      ...report,
+      results: [report.results[0], { ...report.results[0], case: 'cursor' }]
+    }
+    assert.throws(
+      () => rescore(retired),
+      /^Error: the report has cases this checkout does not run: cursor$/
+    )
+    writeFileSync(file, JSON.stringify(retired))
+    errors.length = 0
+    console.error = message => errors.push(message)
+    try {
+      assert.equal(rescoreMain(['node', 'rescore', file]), 2)
+    } finally {
+      console.error = consoleError
+    }
+    assert.match(
+      errors[0],
+      /^Error: the report has cases this checkout does not run: cursor\n {4}at /
+    )
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -525,7 +594,7 @@ const runEval = async (trial, extraEnv = {}) => {
     const code = await runMain({
       env: {
         AI_GATEWAY_API_KEY: 'key',
-        EVAL_CASE: 'codex',
+        EVAL_CASE: 'chatgpt',
         EVAL_RUNS: '2',
         EVAL_OUT: out,
         ...extraEnv
@@ -556,14 +625,14 @@ test('the eval runs every planned trial, writes the report and exits 0 when ever
   })
   assert.equal(code, 0)
   assert.equal(seen.length, 2)
-  assert.equal(seen[0].pages['/integrations/codex'], copyFor('codex'))
+  assert.equal(seen[0].pages['/integrations/chatgpt'], copyFor('chatgpt'))
   assert.equal(lines[0], "running 2 trials on this checkout's copy")
-  assert.equal(lines[1], '✓ codex · openai/gpt-6.3-astra · 5ms')
+  assert.equal(lines[1], '✓ chatgpt · openai/gpt-6.3-astra · 5ms')
   assert.match(
     lines.at(-1),
     /\nPASS: every case at or above 90%\n[^]*\nreport: .*\.json$/
   )
-  assert.deepEqual(report.options.cases, ['codex'])
+  assert.deepEqual(report.options.cases, ['chatgpt'])
   assert.equal(report.results.length, 2)
   assert.equal(report.summary.pass, true)
 })
@@ -577,7 +646,7 @@ test('the eval exits 1 when a case fails and 2 when a pair only errored or it ca
     ms: 5
   }))
   assert.equal(failed.code, 1)
-  assert.equal(failed.lines[1], '✗ codex · openai/gpt-6.3-astra · 5ms')
+  assert.equal(failed.lines[1], '✗ chatgpt · openai/gpt-6.3-astra · 5ms')
   const errored = await runEval(async ({ testCase, model }) => ({
     case: testCase.id,
     model,
@@ -589,11 +658,11 @@ test('the eval exits 1 when a case fails and 2 when a pair only errored or it ca
   assert.equal(errored.code, 2)
   assert.equal(
     errored.lines[1],
-    '! codex · openai/gpt-6.3-astra · 5ms · gateway down'
+    '! chatgpt · openai/gpt-6.3-astra · 5ms · gateway down'
   )
   const live = await runEval(
     async ({ testCase, model, pages }) => {
-      assert.equal(pages['/integrations/codex'], 'published')
+      assert.equal(pages['/integrations/chatgpt'], 'published')
       return { case: testCase.id, model, ...passing }
     },
     { EVAL_LIVE: '1' }
@@ -706,7 +775,7 @@ test('rescore exits 2 with the stack when a saved run cannot be scored', () => {
       file,
       JSON.stringify({
         options: { threshold: 0.9 },
-        results: [{ case: 'codex', model: 'm', text: 'Done.' }]
+        results: [{ case: 'hermes', model: 'm', text: 'Done.' }]
       })
     )
     assert.equal(rescoreMain(['node', 'rescore', file]), 2)

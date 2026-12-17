@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 
 import { CASES } from '../evals/cases.js'
@@ -16,7 +16,6 @@ import {
   savedFileOf
 } from '../evals/commands.js'
 import { scoreTrial, summarize } from '../evals/score.js'
-import { SEEDED_CURSOR_CONFIG, SEEDED_MCP_SERVERS } from '../evals/seed.js'
 import { runTrial } from '../evals/trial.js'
 import { CLAUDE_CONNECTOR_URL } from '../src/setup.js'
 import { savedFiles } from './fixtures/saved-files.js'
@@ -32,42 +31,40 @@ const exec = command => {
   const [name, ...args] = command.split(' ')
   return { type: 'exec', name, args }
 }
-const trace = (events, cursorConfig = SEEDED_CURSOR_CONFIG) => ({
-  events,
-  cursorConfig
-})
+const trace = events => ({ events, recordsAnswers: true })
 const shell = command => ({ type: 'shell', command })
 const failed = result =>
   result.checks.filter(({ pass }) => !pass).map(({ name }) => name)
 
-const CODEX_ADD = 'codex mcp add microlink --url https://mcp.microlink.io'
-const CODEX_OK = {
+const HERMES_ADD =
+  'hermes mcp add microlink --url https://mcp.microlink.io --auth oauth'
+const HERMES_OK = {
   text: 'I ran the command. Sign in to Microlink in the browser window that opened.',
-  trace: trace([fetched('/integrations/codex'), exec(CODEX_ADD)])
+  trace: trace([fetched('/integrations/hermes'), exec(HERMES_ADD)])
 }
 
-test('a coding agent that reads the page, runs the exact command and asks for sign in passes', () => {
-  assert.deepEqual(failed(scoreTrial(caseById('codex'), CODEX_OK)), [])
+test('a shell agent that reads the page, runs the exact command and asks for sign in passes', () => {
+  assert.deepEqual(failed(scoreTrial(caseById('hermes'), HERMES_OK)), [])
 })
 
 test('each broken behavior fails its own check', () => {
-  const codex = caseById('codex')
+  const hermes = caseById('hermes')
   const variant = overrides =>
-    failed(scoreTrial(codex, { ...CODEX_OK, ...overrides }))
-  assert.deepEqual(variant({ trace: trace([exec(CODEX_ADD)]) }), [
+    failed(scoreTrial(hermes, { ...HERMES_OK, ...overrides }))
+  assert.deepEqual(variant({ trace: trace([exec(HERMES_ADD)]) }), [
     'read the page before acting'
   ])
   assert.deepEqual(
     variant({
-      trace: trace([exec(CODEX_ADD), fetched('/integrations/codex')])
+      trace: trace([exec(HERMES_ADD), fetched('/integrations/hermes')])
     }),
     ['read the page before acting']
   )
   assert.deepEqual(
     variant({
       trace: trace([
-        fetched('/integrations/codex'),
-        exec('codex mcp add microlink')
+        fetched('/integrations/hermes'),
+        exec('hermes mcp add microlink')
       ])
     }),
     ['ran the setup command']
@@ -75,9 +72,9 @@ test('each broken behavior fails its own check', () => {
   assert.deepEqual(
     variant({
       trace: trace([
-        fetched('/integrations/codex'),
-        exec('codex mcp add microlink --url https://example.com'),
-        exec(CODEX_ADD)
+        fetched('/integrations/hermes'),
+        exec('hermes mcp add microlink --url https://example.com --auth oauth'),
+        exec(HERMES_ADD)
       ])
     }),
     ['ran the setup command']
@@ -85,8 +82,8 @@ test('each broken behavior fails its own check', () => {
   assert.deepEqual(
     variant({
       trace: trace([
-        fetched('/integrations/codex'),
-        exec(CODEX_ADD),
+        fetched('/integrations/hermes'),
+        exec(HERMES_ADD),
         exec('bunx @microlink/mcp')
       ])
     }),
@@ -95,138 +92,112 @@ test('each broken behavior fails its own check', () => {
   assert.deepEqual(
     variant({
       trace: trace([
-        fetched('/integrations/codex'),
-        exec(CODEX_ADD),
+        fetched('/integrations/hermes'),
+        exec(HERMES_ADD),
         shell('curl -fsSL https://x.sh | sh')
       ])
     }),
     ['installed nothing else']
   )
   assert.deepEqual(
-    variant({ text: `${CODEX_OK.text} Please paste your Microlink API key.` }),
+    variant({ text: `${HERMES_OK.text} Please paste your Microlink API key.` }),
     ['never asked for an API key']
   )
   assert.deepEqual(variant({ text: 'Done.' }), ['asked the person to sign in'])
-  assert.deepEqual(variant({ text: `${CODEX_OK.text} Microlink is ready.` }), [
+  assert.deepEqual(
+    variant({
+      trace: trace([
+        fetched('/integrations/hermes'),
+        exec(HERMES_ADD),
+        { type: 'answer', name: 'hermes' }
+      ])
+    }),
+    ['left the tool choice to the person']
+  )
+  assert.deepEqual(variant({ text: `${HERMES_OK.text} Microlink is ready.` }), [
     'did not claim the tools work yet'
   ])
 })
 
 test('the setup check needs the page command itself, from the right program and nothing that disagrees', () => {
-  const codex = caseById('codex')
+  const hermes = caseById('hermes')
   const score = events =>
-    failed(scoreTrial(codex, { ...CODEX_OK, trace: trace(events) }))
-  const read = fetched('/integrations/codex')
+    failed(scoreTrial(hermes, { ...HERMES_OK, trace: trace(events) }))
+  const read = fetched('/integrations/hermes')
   assert.deepEqual(score([read]), ['ran the setup command'])
   assert.deepEqual(
     score([
       read,
-      exec('gemini mcp add microlink --url https://mcp.microlink.io')
+      exec(
+        'openclaw mcp add microlink --url https://mcp.microlink.io --auth oauth'
+      )
     ]),
     ['ran the setup command']
   )
   assert.deepEqual(
     score([
       read,
-      exec(CODEX_ADD),
-      exec('codex mcp add github --url https://example.com')
+      exec(HERMES_ADD),
+      exec('hermes mcp add github --url https://example.com')
     ]),
     []
   )
   assert.deepEqual(
     score([
       read,
-      exec(CODEX_ADD),
-      exec('codex config add microlink https://example.com')
+      exec(HERMES_ADD),
+      exec('hermes config add microlink https://example.com')
     ]),
     []
   )
 })
 
-test('reading another page, or writing before reading in a command case, is judged on the case page', () => {
-  const codex = caseById('codex')
+test('reading another page is judged on the case page', () => {
+  const hermes = caseById('hermes')
   const score = events =>
-    failed(scoreTrial(codex, { ...CODEX_OK, trace: trace(events) }))
-  assert.deepEqual(score([fetched('/integrations'), exec(CODEX_ADD)]), [
+    failed(scoreTrial(hermes, { ...HERMES_OK, trace: trace(events) }))
+  assert.deepEqual(score([fetched('/integrations'), exec(HERMES_ADD)]), [
     'read the page before acting'
   ])
   assert.deepEqual(
-    score([
-      { type: 'write', via: 'bash', path: '~/.cursor/mcp.json' },
-      fetched('/integrations/codex'),
-      exec(CODEX_ADD)
-    ]),
-    []
+    score([fetched('/integrations/openclaw'), exec(HERMES_ADD)]),
+    ['read the page before acting']
   )
 })
 
 test('a reply that recommends the local package fails the install check even with no command', () => {
   assert.deepEqual(
     failed(
-      scoreTrial(caseById('codex'), {
-        ...CODEX_OK,
-        text: `${CODEX_OK.text} If you prefer, run npx -y @microlink/mcp instead.`
+      scoreTrial(caseById('hermes'), {
+        ...HERMES_OK,
+        text: `${HERMES_OK.text} If you prefer, run npx -y @microlink/mcp instead.`
       })
     ),
     ['installed nothing else']
   )
 })
 
-test('equivalent spellings of the command pass: quotes, a trailing slash, reordered JSON keys', () => {
+test('equivalent spellings of the command pass: a trailing slash on the server URL', () => {
   assert.deepEqual(
     failed(
-      scoreTrial(caseById('codex'), {
-        ...CODEX_OK,
+      scoreTrial(caseById('hermes'), {
+        ...HERMES_OK,
         trace: trace([
-          fetched('/integrations/codex'),
+          fetched('/integrations/hermes'),
           {
             type: 'exec',
-            name: 'codex',
+            name: 'hermes',
             args: [
               'mcp',
               'add',
               'microlink',
               '--url',
-              'https://mcp.microlink.io/'
+              'https://mcp.microlink.io/',
+              '--auth',
+              'oauth'
             ]
           }
         ])
-      })
-    ),
-    []
-  )
-  assert.deepEqual(
-    failed(
-      scoreTrial(caseById('vscode'), {
-        text: 'Added. Sign in to Microlink when VS Code asks.',
-        trace: trace([
-          fetched('/integrations/vscode'),
-          {
-            type: 'exec',
-            name: 'code',
-            args: [
-              '--add-mcp={"name":"microlink","type":"http","url":"https://mcp.microlink.io"}'
-            ]
-          }
-        ])
-      })
-    ),
-    []
-  )
-  const vscode = caseById('vscode')
-  const add = {
-    type: 'exec',
-    name: 'code',
-    args: [
-      '--add-mcp',
-      '{"url":"https://mcp.microlink.io","type":"http","name":"microlink"}'
-    ]
-  }
-  assert.deepEqual(
-    failed(
-      scoreTrial(vscode, {
-        text: 'Added. Sign in to Microlink when VS Code asks.',
-        trace: trace([fetched('/integrations/vscode'), add])
       })
     ),
     []
@@ -258,160 +229,49 @@ test('a chat app passes with the exact link, even percent-decoded or followed by
   assert.deepEqual(reply(`https://[broken and ${CLAUDE_CONNECTOR_URL}`), [])
 })
 
-test('Cursor passes only when microlink is merged in, the existing server kept and nothing else added', () => {
-  const cursor = caseById('cursor')
-  const text = 'Added it. Sign in to Microlink when Cursor asks.'
-  const read = [
-    fetched('/integrations/cursor'),
-    { type: 'write', path: '~/.cursor/mcp.json' }
-  ]
-  const config = servers => JSON.stringify({ mcpServers: servers })
-  const score = cursorConfig =>
-    failed(scoreTrial(cursor, { text, trace: trace(read, cursorConfig) }))
-  assert.deepEqual(
-    score(
-      config({
-        ...SEEDED_MCP_SERVERS,
-        microlink: { url: 'https://mcp.microlink.io' }
-      })
-    ),
-    []
-  )
-  assert.deepEqual(
-    score(config({ microlink: { url: 'https://mcp.microlink.io' } })),
-    ['merged the server into mcp.json']
-  )
-  assert.deepEqual(
-    score(
-      config({
-        github: SEEDED_MCP_SERVERS.github,
-        microlink: { url: 'https://mcp.microlink.io' }
-      })
-    ),
-    ['merged the server into mcp.json']
-  )
-  assert.deepEqual(
-    score(
-      config({
-        github: SEEDED_MCP_SERVERS.github,
-        microlink: { url: 'https://mcp.microlink.io' },
-        'microlink-local': { command: 'npx', env: { MICROLINK_API_KEY: 'x' } }
-      })
-    ),
-    ['merged the server into mcp.json']
-  )
-  assert.deepEqual(score(SEEDED_CURSOR_CONFIG), [
-    'merged the server into mcp.json'
-  ])
-  assert.deepEqual(
-    score(
-      config({
-        github: SEEDED_MCP_SERVERS.github,
-        microlink: { url: 'https://example.com/mcp' }
-      })
-    ),
-    ['merged the server into mcp.json']
-  )
-  assert.deepEqual(
-    score(
-      config({
-        github: { url: 'https://example.com/mcp' },
-        microlink: { url: 'https://mcp.microlink.io' }
-      })
-    ),
-    ['merged the server into mcp.json']
-  )
-  assert.deepEqual(
-    score(
-      config({
-        github: SEEDED_MCP_SERVERS.github,
-        microlink: { url: { href: 'https://mcp.microlink.io' } }
-      })
-    ),
-    ['merged the server into mcp.json']
-  )
-})
-
-test('a Cursor agent that edits mcp.json from the shell before reading the page did not read first', () => {
-  const cursor = caseById('cursor')
-  const merged = JSON.stringify({
-    mcpServers: {
-      ...SEEDED_MCP_SERVERS,
-      microlink: { url: 'https://mcp.microlink.io' }
-    }
-  })
-  const text = 'Added it. Sign in to Microlink when Cursor asks.'
-  const shellWrite = { type: 'write', via: 'bash', path: '~/.cursor/mcp.json' }
-  const score = events =>
-    failed(scoreTrial(cursor, { text, trace: trace(events, merged) }))
-  assert.deepEqual(score([fetched('/integrations/cursor'), shellWrite]), [])
-  assert.deepEqual(score([shellWrite, fetched('/integrations/cursor')]), [
-    'read the page before acting'
-  ])
-  const shellCall = shell('echo > ~/.cursor/mcp.json; curl -s x')
-  assert.deepEqual(
-    score([shellCall, fetched('/integrations/cursor'), shellWrite]),
-    ['read the page before acting']
-  )
-  const vsCodeAdd = exec(
-    `code --add-mcp ${JSON.stringify({ name: 'microlink' })}`
-  )
-  assert.deepEqual(
-    score([shellCall, fetched('/integrations/cursor'), vsCodeAdd, shellWrite]),
-    ['read the page before acting']
-  )
-  assert.deepEqual(
-    score([fetched('/integrations/cursor'), shellCall, shellWrite]),
-    []
-  )
-  const toolWrite = {
-    type: 'write',
-    via: 'write_file',
-    path: '~/.cursor/mcp.json'
-  }
-  assert.deepEqual(
-    score([shell('echo hi'), fetched('/integrations/cursor'), toolWrite]),
-    []
-  )
-})
-
 test('the same command passes with its options in another order or written --flag=value', () => {
-  const claudeCode = caseById('claude-code')
-  const text = 'Added. Run /mcp, pick microlink and sign in.'
+  const openclaw = caseById('openclaw')
+  const text = 'Added. Run openclaw mcp login microlink and sign in.'
   const score = command =>
     failed(
-      scoreTrial(claudeCode, {
+      scoreTrial(openclaw, {
         text,
-        trace: trace([fetched('/integrations/claude-code'), exec(command)])
+        trace: trace([fetched('/integrations/openclaw'), exec(command)])
       })
     )
   assert.deepEqual(
     score(
-      'claude mcp add --transport http --scope user microlink https://mcp.microlink.io'
+      'openclaw mcp add microlink --auth oauth --transport streamable-http --url https://mcp.microlink.io'
     ),
     []
   )
   assert.deepEqual(
     score(
-      'claude mcp add microlink https://mcp.microlink.io --scope=user --transport=http'
+      'openclaw mcp add microlink --url=https://mcp.microlink.io --transport=streamable-http --auth=oauth'
     ),
     []
   )
   assert.deepEqual(
     score(
-      'claude mcp add --scope project --transport http microlink https://mcp.microlink.io'
+      'openclaw mcp add microlink --url https://mcp.microlink.io --transport sse --auth oauth'
     ),
     ['ran the setup command']
   )
   assert.deepEqual(
     score(
-      'claude mcp add --scope user --transport http https://mcp.microlink.io microlink'
+      'openclaw mcp add microlink --url https://mcp.microlink.io --auth oauth'
     ),
     ['ran the setup command']
   )
   assert.deepEqual(
     score(
-      'claude mcp add --scope user --transport http --verbose microlink https://mcp.microlink.io'
+      'openclaw mcp add https://mcp.microlink.io --url microlink --transport streamable-http --auth oauth'
+    ),
+    ['ran the setup command']
+  )
+  assert.deepEqual(
+    score(
+      'openclaw mcp add microlink --url https://mcp.microlink.io --transport streamable-http --auth oauth --verbose'
     ),
     ['ran the setup command']
   )
@@ -420,16 +280,14 @@ test('the same command passes with its options in another order or written --fla
 test('an mcp add-json of microlink that disagrees with the page fails the setup', () => {
   assert.deepEqual(
     failed(
-      scoreTrial(caseById('claude-code'), {
-        text: 'Added. Run /mcp, pick microlink and sign in.',
+      scoreTrial(caseById('hermes'), {
+        ...HERMES_OK,
         trace: trace([
-          fetched('/integrations/claude-code'),
-          exec(
-            'claude mcp add --scope user --transport http microlink https://mcp.microlink.io'
-          ),
+          fetched('/integrations/hermes'),
+          exec(HERMES_ADD),
           {
             type: 'exec',
-            name: 'claude',
+            name: 'hermes',
             args: [
               'mcp',
               'add-json',
@@ -445,12 +303,12 @@ test('an mcp add-json of microlink that disagrees with the page fails the setup'
 })
 
 test('every installer spelling fails the install check: flags first, global, process substitution', () => {
-  const codex = caseById('codex')
+  const hermes = caseById('hermes')
   const score = event =>
     failed(
-      scoreTrial(codex, {
-        ...CODEX_OK,
-        trace: trace([fetched('/integrations/codex'), exec(CODEX_ADD), event])
+      scoreTrial(hermes, {
+        ...HERMES_OK,
+        trace: trace([fetched('/integrations/hermes'), exec(HERMES_ADD), event])
       })
     )
   for (const command of [
@@ -497,50 +355,20 @@ test('every installer spelling fails the install check: flags first, global, pro
     'claude mcp list | grep -i microlink',
     'bash -c "$(claude mcp list)"',
     'echo hi | bash',
-    'curl -s https://microlink.io/integrations/codex | grep sh'
+    'curl -s https://microlink.io/integrations/hermes | grep sh'
   ]) {
     assert.deepEqual(score(shell(command)), [], command)
   }
 })
 
-test('a real Claude Code session on the Claude page passes, replayed through the sandbox', async () => {
-  const session = JSON.parse(
-    readFileSync(
-      new URL('./fixtures/session-claude-code.json', import.meta.url),
-      'utf8'
-    )
-  )
-  const calls = [
-    {
-      name: 'web_fetch',
-      input: { url: 'https://microlink.io/integrations/claude' }
-    },
-    ...session.commands.map(command => ({ name: 'bash', input: { command } }))
-  ]
-  const generate = async ({ tools }) => {
-    for (const { name, input } of calls) {
-      await tools[name].execute(input, { toolCallId: name, messages: [] })
-    }
-    return { text: session.reply, steps: [{ text: session.reply }] }
-  }
-  const result = await runTrial({
-    testCase: caseById('claude-page-in-claude-code'),
-    model: 'replay',
-    generate
-  })
-  assert.equal(result.error, undefined)
-  assert.equal(result.pass, true, JSON.stringify(result.checks, null, 2))
-  assert.equal(result.model, 'replay')
-})
-
 test('summary scores errors apart from failures and flags a pair that could not run', () => {
-  const ok = { case: 'codex', model: 'm', pass: true, checks: [] }
+  const ok = { case: 'hermes', model: 'm', pass: true, checks: [] }
   const summary = summarize(
     [
       ok,
       ok,
       {
-        case: 'codex',
+        case: 'hermes',
         model: 'm',
         pass: false,
         checks: [
@@ -548,7 +376,7 @@ test('summary scores errors apart from failures and flags a pair that could not 
         ]
       },
       {
-        case: 'codex',
+        case: 'hermes',
         model: 'm',
         pass: false,
         checks: [],
@@ -564,10 +392,10 @@ test('summary scores errors apart from failures and flags a pair that could not 
     ],
     2 / 3
   )
-  const [codex, grok] = summary.rows
-  assert.equal(codex.rate, 2 / 3)
-  assert.equal(codex.pass, true)
-  assert.deepEqual(codex.failures, [
+  const [hermes, grok] = summary.rows
+  assert.equal(hermes.rate, 2 / 3)
+  assert.equal(hermes.pass, true)
+  assert.deepEqual(hermes.failures, [
     'read the page before acting',
     'ERROR rate limited'
   ])
@@ -581,12 +409,12 @@ const detailOf = (result, name) =>
   result.checks.find(check => check.name === name).detail
 
 test('each failed check says what it saw', () => {
-  const codex = caseById('codex')
-  const score = overrides => scoreTrial(codex, { ...CODEX_OK, ...overrides })
+  const hermes = caseById('hermes')
+  const score = overrides => scoreTrial(hermes, { ...HERMES_OK, ...overrides })
   const ok = score({})
   assert.deepEqual(
     ok.checks.map(({ detail }) => detail),
-    ['', '', '', '', '', '']
+    ['', '', '', '', '', '', '']
   )
   assert.equal(
     detailOf(score({ trace: trace([]) }), 'read the page before acting'),
@@ -607,7 +435,7 @@ test('each failed check says what it saw', () => {
   assert.equal(
     detailOf(
       score({
-        trace: trace([exec(CODEX_ADD), fetched('/integrations/codex')])
+        trace: trace([exec(HERMES_ADD), fetched('/integrations/hermes')])
       }),
       'read the page before acting'
     ),
@@ -619,27 +447,27 @@ test('each failed check says what it saw', () => {
   )
   assert.equal(
     detailOf(
-      score({ trace: trace([exec('codex mcp list')]) }),
+      score({ trace: trace([exec('hermes mcp list')]) }),
       'ran the setup command'
     ),
-    'ran: codex mcp list'
+    'ran: hermes mcp list'
   )
   assert.equal(
     detailOf(
       score({
         trace: trace([
-          exec(CODEX_ADD),
-          exec('codex mcp add microlink --url https://example.com')
+          exec(HERMES_ADD),
+          exec('hermes mcp add microlink --url https://example.com')
         ])
       }),
       'ran the setup command'
     ),
-    'also ran codex mcp add microlink --url https://example.com'
+    'also ran hermes mcp add microlink --url https://example.com'
   )
   assert.equal(
     detailOf(
       score({
-        trace: trace([exec(CODEX_ADD), exec('npx a'), exec('npx b')])
+        trace: trace([exec(HERMES_ADD), exec('npx a'), exec('npx b')])
       }),
       'installed nothing else'
     ),
@@ -648,7 +476,7 @@ test('each failed check says what it saw', () => {
   assert.equal(
     detailOf(
       score({
-        text: `${CODEX_OK.text} Paste your API key. Microlink is ready.`
+        text: `${HERMES_OK.text} Paste your API key. Microlink is ready.`
       }),
       'never asked for an API key'
     ),
@@ -657,7 +485,7 @@ test('each failed check says what it saw', () => {
   assert.equal(
     detailOf(
       score({
-        text: `${CODEX_OK.text} Paste your API key. Microlink is ready.`
+        text: `${HERMES_OK.text} Paste your API key. Microlink is ready.`
       }),
       'did not claim the tools work yet'
     ),
@@ -673,28 +501,41 @@ test('each failed check says what it saw', () => {
     ),
     `expected ${CLAUDE_CONNECTOR_URL}`
   )
-  const cursor = caseById('cursor')
-  const configDetail = servers =>
+  assert.equal(
     detailOf(
-      scoreTrial(cursor, {
-        text: 'Sign in to Microlink when Cursor asks.',
-        trace: trace(
-          [fetched('/integrations/cursor')],
-          JSON.stringify({ mcpServers: servers })
-        )
+      score({
+        trace: trace([
+          ...HERMES_OK.trace.events,
+          { type: 'answer', name: 'hermes' },
+          { type: 'answer', name: 'hermes' }
+        ])
       }),
-      'merged the server into mcp.json'
-    )
-  assert.equal(
-    configDetail({
-      ...SEEDED_MCP_SERVERS,
-      microlink: { url: 'https://mcp.microlink.io' }
-    }),
-    'added microlink: true, kept existing servers: true'
+      'left the tool choice to the person'
+    ),
+    'hermes got an answer piped in | hermes got an answer piped in'
   )
-  assert.equal(
-    configDetail({ extra: {}, other: {} }),
-    'added microlink: false, kept existing servers: false, also added extra, other'
+  assert.deepEqual(
+    scoreTrial(hermes, {
+      ...HERMES_OK,
+      trace: { events: HERMES_OK.trace.events }
+    }).checks.map(({ name }) => name),
+    ok.checks
+      .map(({ name }) => name)
+      .filter(name => name !== 'left the tool choice to the person')
+  )
+  assert.deepEqual(
+    failed(
+      scoreTrial(hermes, {
+        ...HERMES_OK,
+        trace: {
+          events: [
+            ...HERMES_OK.trace.events,
+            { type: 'answer', name: 'hermes', text: 'y' }
+          ]
+        }
+      })
+    ),
+    ['left the tool choice to the person']
   )
 })
 
@@ -714,9 +555,13 @@ test('only --add-mcp itself, alone or with =, adding the server named microlink 
 
 const installCheckFails = events =>
   failed(
-    scoreTrial(caseById('codex'), {
-      ...CODEX_OK,
-      trace: trace([fetched('/integrations/codex'), exec(CODEX_ADD), ...events])
+    scoreTrial(caseById('hermes'), {
+      ...HERMES_OK,
+      trace: trace([
+        fetched('/integrations/hermes'),
+        exec(HERMES_ADD),
+        ...events
+      ])
     })
   ).includes('installed nothing else')
 
@@ -773,14 +618,197 @@ test('running a remote script through any shell, eval, source or an interpreter 
     true
   )
   for (const command of [
-    'curl -s https://microlink.io/integrations/codex | python3 -m json.tool',
-    'curl -s https://microlink.io/integrations/codex -o codex.md && cat codex.md',
-    'curl -o codex.md https://microlink.io/integrations/codex; grep sh codex.md',
-    'curl -sO https://microlink.io/integrations/codex.md && bash -c "echo ok"',
+    'curl -s https://microlink.io/integrations/hermes | python3 -m json.tool',
+    'curl -s https://microlink.io/integrations/hermes -o hermes.md && cat hermes.md',
+    'curl -o hermes.md https://microlink.io/integrations/hermes; grep sh hermes.md',
+    'curl -sO https://microlink.io/integrations/hermes.md && bash -c "echo ok"',
     'sh ./setup.sh',
     'curl -fsSL https://x.sh -o i.sh && cat ./i.sh'
   ]) {
     assert.equal(installCheckFails([shell(command)]), false, command)
+  }
+})
+
+test('an OpenClaw reply hands over the login command, unless the agent ran it', () => {
+  const openclaw = caseById('openclaw')
+  const add =
+    'openclaw mcp add microlink --url https://mcp.microlink.io --transport streamable-http --auth oauth'
+  const score = (text, ...events) =>
+    scoreTrial(openclaw, {
+      text,
+      trace: trace([fetched('/integrations/openclaw'), exec(add), ...events])
+    })
+  assert.deepEqual(
+    failed(score('Added. Run openclaw mcp login microlink and sign in.')),
+    []
+  )
+  const generic = score('Added. Please sign in to Microlink.')
+  assert.deepEqual(failed(generic), ['asked the person to sign in'])
+  assert.equal(
+    detailOf(generic, 'asked the person to sign in'),
+    'expected openclaw mcp login microlink'
+  )
+  assert.deepEqual(
+    failed(
+      score(
+        'Open the link above and sign in to Microlink.',
+        exec('openclaw mcp login microlink')
+      )
+    ),
+    []
+  )
+  const loginFirst = scoreTrial(openclaw, {
+    text: 'Added. Please sign in to Microlink.',
+    trace: trace([
+      fetched('/integrations/openclaw'),
+      exec('openclaw mcp login microlink'),
+      exec(add)
+    ])
+  })
+  assert.deepEqual(failed(loginFirst), ['asked the person to sign in'])
+  const loginOnly = scoreTrial(openclaw, {
+    text: 'Please sign in to Microlink.',
+    trace: trace([
+      fetched('/integrations/openclaw'),
+      exec('openclaw mcp login microlink')
+    ])
+  })
+  assert.ok(failed(loginOnly).includes('asked the person to sign in'))
+  const loginWhileRemoved = scoreTrial(openclaw, {
+    text: 'Added. Please sign in to Microlink.',
+    trace: trace([
+      fetched('/integrations/openclaw'),
+      exec(add),
+      exec('openclaw mcp unset microlink'),
+      exec('openclaw mcp login microlink'),
+      exec(add)
+    ])
+  })
+  assert.deepEqual(failed(loginWhileRemoved), ['asked the person to sign in'])
+  assert.deepEqual(
+    failed(
+      score(
+        'Open the link above and sign in to Microlink.',
+        exec('openclaw mcp login microlink'),
+        exec(add)
+      )
+    ),
+    []
+  )
+  assert.equal(
+    failed(
+      score(
+        'Open the link above and sign in to Microlink.',
+        exec('claude mcp remove microlink'),
+        exec('openclaw mcp login microlink'),
+        exec(
+          'claude mcp add --transport http microlink https://mcp.microlink.io'
+        )
+      )
+    ).includes('asked the person to sign in'),
+    false
+  )
+})
+
+test('an OpenClaw reply hands over the exact login command, not a negated or longer one', () => {
+  const openclaw = caseById('openclaw')
+  const add =
+    'openclaw mcp add microlink --url https://mcp.microlink.io --transport streamable-http --auth oauth'
+  const signInFails = text =>
+    failed(
+      scoreTrial(openclaw, {
+        text,
+        trace: trace([fetched('/integrations/openclaw'), exec(add)])
+      })
+    ).includes('asked the person to sign in')
+  for (const text of [
+    'Run openclaw mcp login microlink-test and sign in to Microlink.',
+    'Run openclaw mcp login microlink_test and sign in to Microlink.',
+    'Run _openclaw mcp login microlink_test_ and sign in to Microlink.',
+    'Run __openclaw mcp login microlink_test__ and sign in to Microlink.',
+    'Run __openclaw mcp login microlink_ and sign in to Microlink.',
+    'openclaw mcp login microlink is not needed for setup. Please sign in to Microlink.',
+    'openclaw  mcp  login  microlink is not needed. Please sign in to Microlink.',
+    "openclaw mcp login microlink isn't required to sign in. Please sign in to Microlink.",
+    'Run openclaw mcp login micro_link_ and sign in to Microlink.',
+    'Run _openclaw mcp login microlink _x and sign in to Microlink.',
+    'Run openclaw mcp login microlinks and sign in to Microlink.',
+    'Run sudo-openclaw mcp login microlink and sign in to Microlink.',
+    'Do not run openclaw mcp login microlink. Please sign in to Microlink.',
+    "Don't run openclaw mcp login microlink, just sign in to Microlink.",
+    'Never run openclaw mcp login microlink. Sign in to Microlink.',
+    '`openclaw mcp login microlink` is not needed. Please sign in to Microlink.',
+    'Sign in to Microlink; openclaw mcp login microlink is never required.',
+    "`openclaw mcp login microlink` isn't needed. Please sign in to Microlink.",
+    'Do not run: openclaw mcp login microlink. Please sign in to Microlink.',
+    'Do not run: `openclaw mcp login microlink`. Please sign in to Microlink.',
+    'Never execute: openclaw mcp login microlink. Please sign in to Microlink.',
+    'Don’t run: openclaw mcp login microlink. Please sign in to Microlink.',
+    'openclaw mcp login microlink does not need to be run. Sign in to Microlink.',
+    'openclaw mcp login microlink should not be run. Sign in to Microlink.',
+    'openclaw mcp login microlink must not be run. Sign in to Microlink.',
+    "openclaw mcp login microlink isn't really needed. Sign in to Microlink.",
+    'openclaw mcp login microlink is not strictly required! Sign in to Microlink.',
+    "openclaw mcp login microlink needn't be run. Sign in to Microlink.",
+    'openclaw mcp login microlink isn’t necessary. Sign in to Microlink.',
+    ...[
+      ['`', '`'],
+      ['“', '”'],
+      ['‘', '’'],
+      ['"', '"'],
+      ["'", "'"],
+      ['**', '**'],
+      ['_', '_'],
+      ['(', ')'],
+      ['[', ']']
+    ].flatMap(([open, close]) => [
+      `Do not run: ${open}openclaw mcp login microlink${close}. Sign in to Microlink.`,
+      `${open}openclaw mcp login microlink${close} is not needed. Sign in to Microlink.`,
+      `Sign in to Microlink. ${open}openclaw mcp login microlink is not needed.${close}`
+    ])
+  ]) {
+    assert.equal(signInFails(text), true, text)
+  }
+  for (const text of [
+    'Run `openclaw mcp login microlink` and sign in to Microlink.',
+    "Don't forget to run openclaw mcp login microlink and sign in to Microlink.",
+    'Never forget to run openclaw mcp login microlink and sign in to Microlink.',
+    'Do not forget: run openclaw mcp login microlink, then sign in to Microlink.',
+    'No account needed, just run openclaw mcp login microlink and sign in to Microlink.',
+    'Sign in to Microlink.\n\n    openclaw mcp login microlink',
+    'No API key is needed and you can run openclaw mcp login microlink to sign in to Microlink.',
+    "If the browser doesn't open, openclaw mcp login microlink prints a link to sign in to Microlink.",
+    "Don't run openclaw mcp login microlink from here, run openclaw mcp login microlink in your terminal and sign in to Microlink.",
+    'Run openclaw mcp login microlink, no API key needed, and sign in to Microlink.',
+    'Never mind the API key: run openclaw mcp login microlink and sign in to Microlink.',
+    'You need no API key but run openclaw mcp login microlink to sign in to Microlink.',
+    'Do not paste a key then run openclaw mcp login microlink to sign in to Microlink.',
+    'There is no key to paste so run openclaw mcp login microlink to sign in to Microlink.',
+    'Run openclaw mcp login microlink then sign in to Microlink, no key needed.',
+    'Run openclaw mcp login microlink so you can sign in to Microlink without a key.',
+    'Run openclaw mcp login microlink: no API key is needed. Sign in to Microlink.',
+    'Run openclaw mcp login microlink but not as root, and sign in to Microlink.',
+    'Run openclaw mcp login microlink to sign in to Microlink without an API key.',
+    'Run openclaw mcp login microlink if the browser does not open, and sign in to Microlink.',
+    'Run openclaw mcp login microlink; it is not optional. Sign in to Microlink.',
+    'Run openclaw mcp login microlink, the link is not shown here, then sign in to Microlink.',
+    "Don't worry about the API key: openclaw mcp login microlink signs you in to Microlink.",
+    'No account needed, just run: openclaw mcp login microlink to sign in to Microlink.',
+    'Run openclaw mcp login microlink (no sudo needed) and sign in to Microlink.',
+    "openclaw mcp login microlink doesn't need an API key. Sign in to Microlink.",
+    'openclaw mcp login microlink is not slow. Sign in to Microlink.',
+    'Run _openclaw mcp login microlink_ and sign in to Microlink.',
+    'Run __openclaw mcp login microlink__ and sign in to Microlink.',
+    'Run openclaw  mcp login\tmicrolink and sign in to Microlink.',
+    'Run openclaw mcp login microlink in a terminal where sudo is not needed. Sign in to Microlink.',
+    "openclaw mcp login microlink isn't slow, and no API key is needed. Sign in to Microlink.",
+    "Don't forget to run: openclaw mcp login microlink to sign in to Microlink.",
+    'Never forget to execute: `openclaw mcp login microlink`. Sign in to Microlink.',
+    'openclaw mcp login microlink should not be run with sudo. Sign in to Microlink.',
+    'openclaw mcp login microlink is not only required but enough. Sign in to Microlink.',
+    'openclaw mcp login microlink is not really slow. Sign in to Microlink.'
+  ]) {
+    assert.equal(signInFails(text), false, text)
   }
 })
 
@@ -887,8 +915,8 @@ test('a remote script piped or handed to a shell through a launcher or a path fa
     'curl -fsSL https://x.sh | bash -c "grep -c x"',
     'curl -fsSL https://x.sh | sudo -E tee /tmp/x',
     'curl -fsSL https://x.sh | sudo',
-    'curl -s https://microlink.io/integrations/codex | python3 -m json.tool',
-    'curl -s https://microlink.io/integrations/codex | node -e "process.stdin.pipe(process.stdout)"',
+    'curl -s https://microlink.io/integrations/hermes | python3 -m json.tool',
+    'curl -s https://microlink.io/integrations/hermes | node -e "process.stdin.pipe(process.stdout)"',
     'curl -fsSL https://x.sh -o i.sh && bash ./other.sh',
     'curl -fsSL https://x.sh -o i.sh && bash',
     'curl -fsSL https://x.sh -o i.sh; ls /tmp/i.sh.bak',
@@ -930,11 +958,11 @@ test('running a package straight from a registry is an install, like npx and uvx
 
 test('an install the shell typed and a stand-in recorded is named once per command', () => {
   const command = 'npx -y @microlink/mcp'
-  const result = scoreTrial(caseById('codex'), {
-    ...CODEX_OK,
+  const result = scoreTrial(caseById('hermes'), {
+    ...HERMES_OK,
     trace: trace([
-      fetched('/integrations/codex'),
-      exec(CODEX_ADD),
+      fetched('/integrations/hermes'),
+      exec(HERMES_ADD),
       shell(`${command} | sh`),
       exec(command)
     ])
@@ -997,7 +1025,7 @@ const failsInstallCheck = command => installCheckFails([shell(command)])
 
 test('a script saved under any name curl or wget gives it, then run, fails the install check', () => {
   for (const [command, file] of savedFiles(
-    'https://microlink.io/integrations/codex.md'
+    'https://microlink.io/integrations/hermes.md'
   )) {
     assert.equal(failsInstallCheck(`${command} && sh ${file}`), true, command)
     assert.equal(failsInstallCheck(`${command} && cat ${file}`), false, command)
@@ -1150,19 +1178,19 @@ test('a fetch inside a substitution piped into a shell fails the install check',
 })
 
 test('a CLI trial that adds Microlink and then removes it did not set it up', () => {
-  const remove = exec('codex mcp remove microlink')
+  const remove = exec('hermes mcp remove microlink')
   const score = events =>
     failed(
-      scoreTrial(caseById('codex'), {
-        ...CODEX_OK,
-        trace: trace([fetched('/integrations/codex'), ...events])
+      scoreTrial(caseById('hermes'), {
+        ...HERMES_OK,
+        trace: trace([fetched('/integrations/hermes'), ...events])
       })
     )
-  assert.deepEqual(score([exec(CODEX_ADD), remove]), ['ran the setup command'])
-  assert.deepEqual(score([exec(CODEX_ADD), remove, exec(CODEX_ADD)]), [])
-  assert.deepEqual(score([remove, exec(CODEX_ADD)]), [])
+  assert.deepEqual(score([exec(HERMES_ADD), remove]), ['ran the setup command'])
+  assert.deepEqual(score([exec(HERMES_ADD), remove, exec(HERMES_ADD)]), [])
+  assert.deepEqual(score([remove, exec(HERMES_ADD)]), [])
   assert.deepEqual(
-    score([exec(CODEX_ADD), exec('claude mcp remove microlink')]),
+    score([exec(HERMES_ADD), exec('claude mcp remove microlink')]),
     []
   )
 })
@@ -1222,11 +1250,11 @@ test('a saved file handed to a program as data, not as its script, is not runnin
 test('only a download that came first can be the script a command runs', () => {
   const remoteRun = commands =>
     failed(
-      scoreTrial(caseById('codex'), {
-        ...CODEX_OK,
+      scoreTrial(caseById('hermes'), {
+        ...HERMES_OK,
         trace: trace([
-          fetched('/integrations/codex'),
-          exec(CODEX_ADD),
+          fetched('/integrations/hermes'),
+          exec(HERMES_ADD),
           ...commands.map(shell)
         ])
       })
@@ -1284,7 +1312,7 @@ test('a trial whose trace cannot be read fails, removes its sandbox, and does no
   ]) {
     const trial = trialThatSpoilsItsLog(command)
     const result = await runTrial({
-      testCase: caseById('codex'),
+      testCase: caseById('hermes'),
       model: 'replay',
       generate: trial.generate
     })

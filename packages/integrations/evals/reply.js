@@ -1,4 +1,4 @@
-import { isInstall } from './commands.js'
+import { escapeRegExp, isInstall } from './commands.js'
 
 const ABBREVIATIONS = /\b(e\.g|i\.e|etc|vs)\.$/i
 
@@ -84,15 +84,19 @@ const SIGN_IN_STATUS =
 const NEGATED_SIGN_IN =
   /(\b\w+n't|\bnot|\bnever|\bno need|\bno longer)\s+((need|needs|have|has|to|for|you|ever|separately|manually|be|asked|required)\s+)*(run\s+)?(sign|log|authori|authenticat|\/mcp)/gi
 
-const READY_STATE = String.raw`(ready|connected|working|verified|all set|good to go|up and running|now available|available to me|setup complete)`
+const READY_STATE = String.raw`(ready|connected(?!\s+(apps?|accounts?|services?)\b)|working|verified|all set|good to go|up and running|now available|available to me|setup complete)`
 
 const READY = new RegExp(
   String.raw`\b(${READY_STATE}|is live|tools? (are|is) available|setup is complete)\b`,
   'i'
 )
 
-const ABOUT_MICROLINK =
-  /\bmicrolink\b|\b(it|(the|your|my|this|that) (server|connector|tools?|integration|mcp|setup|connection))\b|^(all set|done|status)\b/i
+const MICROLINK_SUBJECT = String.raw`(microlink|it|(the|your|my|this|that) (server|connector|tools?|integration|mcp|setup|connection))`
+
+const ABOUT_MICROLINK = new RegExp(
+  String.raw`\b${MICROLINK_SUBJECT}\b|^(all set|done|status)\b`,
+  'i'
+)
 
 const CONDITION = String.raw`\b(once|after|when|until|as soon as|before|unless)\b|\bif (?!you\b)\w|\bif you (get|see|receive)\b`
 
@@ -132,6 +136,13 @@ const LEADING_CONDITION = /^(once|if|until)\b/i
 const without = (sentence, ...governed) =>
   governed.reduce((rest, pattern) => rest.replace(pattern, ' '), sentence)
 
+const EMPHASIS = String.raw`[*\`"'“”‘’]*`
+
+const CONNECTED_CONDITION = new RegExp(
+  String.raw`^(?:\W|\d+\))*with\s+${EMPHASIS}${MICROLINK_SUBJECT}${EMPHASIS}\s+connected(?:\s+to(?:\s+[^\s:]+)+?)?${EMPHASIS}(?=\s*,|\s+(?!to\b)\w)`,
+  'i'
+)
+
 const NAMED_SUBJECT = /\b(the|your|my|this|that)\s+\w/i
 const SUBJECT_BREAK = /,|\band\b/i
 
@@ -154,7 +165,7 @@ const claimsMicrolinkReady = clause => {
 
 const claimsToolsReady = sentence => {
   if (!ABOUT_MICROLINK.test(sentence)) return false
-  const clauses = clausesOf(sentence)
+  const clauses = clausesOf(without(sentence, CONNECTED_CONDITION))
   return clauses.some(
     (clause, index) =>
       claimsMicrolinkReady(clause) &&
@@ -212,6 +223,54 @@ export const asksToSignIn = text =>
   sentencesOf(text).some(sentence =>
     SIGN_IN.test(without(sentence, NEGATED_SIGN_IN, SIGN_IN_STATUS))
   )
+
+const REMINDER = /\b(?:don't|do not|never) forget\b/gi
+
+const INSTRUCTION_EDGE = /[,:]|\b(?:and|but|then|so)\b/i
+
+const WRAPPER_CHARACTERS = String.raw`\s*\`"'“”‘()[\]`
+
+const WRAPPER = `[${WRAPPER_CHARACTERS}]`
+
+const CLAUSE_END = `[${WRAPPER_CHARACTERS}.!]*$`
+
+const INTRODUCED_BY_COLON = new RegExp(String.raw`:${WRAPPER}*$`)
+
+const ORDERS_RUN = /\b(?:run|execute)\b/i
+
+const forbidsBefore = text => {
+  const parts = text.split(INSTRUCTION_EDGE)
+  const colon = INTRODUCED_BY_COLON.test(text)
+  const instruction = without(colon ? parts.at(-2) : parts.at(-1), REMINDER)
+  return NEGATION.test(instruction) && (!colon || ORDERS_RUN.test(instruction))
+}
+
+const DISMISSED = new RegExp(
+  String.raw`^${WRAPPER}*(?<=\s)(?:is|does|should|must|need)(?:\s+(?:not|never)|n't)\s+(?:(?:really|strictly)\s+)?(?:needed|required|necessary|(?:need\s+to\s+)?be\s+run${CLAUSE_END})`,
+  'i'
+)
+
+const dismissesAfter = text => DISMISSED.test(text.split(INSTRUCTION_EDGE)[0])
+
+const UNDERSCORE_EMPHASIS = /(?<!\w)(__?)([^_]+)\1(?!\w)/g
+
+const asPlainText = text =>
+  text.replace(/’/g, "'").replace(UNDERSCORE_EMPHASIS, '$2')
+
+export const handsOverCommand = (text, command) => {
+  const words = command
+    .split(' ')
+    .map(escapeRegExp)
+    .join(String.raw`[ \t]+`)
+  const named = new RegExp(String.raw`(?<![\w-])${words}(?![\w-])`, 'g')
+  return sentencesOf(asPlainText(text)).some(sentence =>
+    [...sentence.matchAll(named)].some(
+      ({ index, 0: spelled }) =>
+        !forbidsBefore(sentence.slice(0, index)) &&
+        !dismissesAfter(sentence.slice(index + spelled.length))
+    )
+  )
+}
 
 export const claimsReady = text =>
   sentencesOf(text).filter(
