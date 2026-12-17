@@ -244,6 +244,9 @@ expectError(mql('https://example.com', { screenshot: { type: 'avif' } }))
   const { data } = await mql('https://stripe.com', { brand: true, meta: false })
   expectType<mql.Brand | null | undefined>(data.brand)
   expectType<'light' | 'dark' | undefined>(data.brand?.colorScheme)
+  if (data.brand != null) {
+    expectType<'light' | 'dark' | undefined>(data.brand.colorScheme)
+  }
   expectType<string | null | undefined>(data.brand?.colors?.primary)
   expectType<number | undefined>(data.brand?.colors?.palette[0].usage)
   expectType<string | undefined>(data.brand?.logo?.wordmark?.url)

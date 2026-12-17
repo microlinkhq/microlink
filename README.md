@@ -164,6 +164,7 @@ Every group is on; set one to `false` to skip it. `colorScheme: 'dark'` reads th
 
 ```mjs
 const { colors, typography } = await microlink.brand('https://stripe.com', {
+  colorScheme: 'dark',
   logo: false,
   components: false
 })

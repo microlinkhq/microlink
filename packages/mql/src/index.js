@@ -181,10 +181,17 @@ const getApiUrl = (
   const isPro = !!apiKey
   const apiEndpoint = endpoint || ENDPOINT[isPro ? 'PRO' : 'FREE']
 
+  const flat = flatten(opts)
+  const brandSelection =
+    isObject(opts.brand) &&
+    !Array.isArray(opts.brand) &&
+    !Object.keys(flat).some(key => key === 'brand' || key.startsWith('brand.'))
+  const query = brandSelection ? { ...flat, brand: true } : flat
+
   const apiUrl = `${apiEndpoint}?${new URLSearchParams({
     url,
     ...mapRules(data),
-    ...flatten(opts)
+    ...query
   })}`
 
   const headers = isPro ? { ...reqHeaders, 'x-api-key': apiKey } : reqHeaders

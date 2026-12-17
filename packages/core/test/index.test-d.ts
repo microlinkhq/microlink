@@ -216,7 +216,7 @@ async function assertions (): Promise<void> {
   })
   expectType<Brand | null>(brand)
   if (brand !== null) {
-    expectType<'light' | 'dark'>(brand.colorScheme)
+    expectType<'light' | 'dark' | undefined>(brand.colorScheme)
     expectType<string | null | undefined>(brand.colors?.primary)
     expectType<number | undefined>(brand.colors?.palette[0].usage)
     expectType<string | undefined>(brand.logo?.wordmark?.url)

@@ -406,7 +406,7 @@ declare namespace mql {
 
   /** The design of a page. A group turned off with `false` is absent. */
   interface Brand {
-    colorScheme: 'light' | 'dark'
+    colorScheme?: 'light' | 'dark'
     logo?: BrandLogo
     colors?: BrandColors
     typography?: BrandTypography
