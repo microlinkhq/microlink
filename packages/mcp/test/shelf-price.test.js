@@ -201,7 +201,7 @@ test('every currency mark matches the VAT price written that way', () => {
 })
 
 test('a currency with no VAT mark adds no VAT price', () => {
-  const offer = offerOn('120 AUD', { price: 100, priceCurrency: 'AUD' })
+  const offer = offerOn('$120', { price: 100, priceCurrency: 'AUD' })
   assert.equal(offer.shownOnPage, false)
   assert.equal('priceWithVat' in offer, false)
 })
