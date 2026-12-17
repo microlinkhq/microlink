@@ -245,6 +245,18 @@ test('the product rule names the variant when the offer URL has another paramete
   assert.equal(product.name, 'two')
 })
 
+test('the product rule names the variant when each offer URL adds its own parameter', () => {
+  const product = runRule('https://shop.test/p?variant=2', [
+    {
+      hasVariant: [
+        variant('one', 'https://shop.test/p?variant=1&size=s'),
+        variant('two', 'https://shop.test/p?variant=2&size=m')
+      ]
+    }
+  ])
+  assert.equal(product.name, 'two')
+})
+
 test('the product rule lists every variant when the page only repeats a shared parameter', () => {
   const product = runRule('https://shop.test/p?currency=EUR', [
     {

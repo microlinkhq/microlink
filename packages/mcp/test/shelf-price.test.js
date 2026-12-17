@@ -205,6 +205,12 @@ test('a null entry in a nested offer list is left out', () => {
   assert.equal(product.offers.shownOnPage, true)
   assert.equal(product.offers.offers.length, 1)
   assert.equal(product.offers.offers[0].price, 12)
+  const top = withShelfPrices({
+    offers: [null, { price: 10, priceCurrency: 'EUR' }],
+    numbers: ['10 €']
+  })
+  assert.equal(top.offers[0], null)
+  assert.equal(top.offers[1].shownOnPage, true)
 })
 
 test('the only nested offer gets the VAT price when the aggregate publishes none', () => {
