@@ -28,6 +28,11 @@ test("don't pass undefined", t => {
   t.snapshot(mql.getApiUrl('https://kikobeats.com', { colorScheme: null }))
 })
 
+test('brand sends brand=true', t => {
+  const [apiUrl] = mql.getApiUrl('https://stripe.com', { brand: true })
+  t.is(new URL(apiUrl).searchParams.get('brand'), 'true')
+})
+
 test('brand groups nest under brand', t => {
   const [apiUrl] = mql.getApiUrl('https://stripe.com', {
     brand: { logo: false, components: false }
