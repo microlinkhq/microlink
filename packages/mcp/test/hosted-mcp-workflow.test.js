@@ -32,6 +32,11 @@ if [ "$(basename "$0")" = gh ] && [ "$1" = pr ] && [ "$2" = view ]; then
     printf '%s\\n' "$GH_VIEW_STATE"
     exit 0
   fi
+  if [ -n "\${GH_VIEW_STDERR:-}" ]; then
+    printf '%s\\n' "$GH_VIEW_STDERR" >&2
+  else
+    printf '%s\\n' "no pull requests found for branch \\"\${3}\\"" >&2
+  fi
   exit "\${GH_VIEW_STATUS:-1}"
 fi
 if [ "$(basename "$0")" = gh ] && [ "$1" = pr ] && [ "$2" = close ]; then
@@ -74,6 +79,7 @@ const runBump = async (
       LS_REMOTE_STATUS: status.lsRemoteStatus ?? '0',
       GH_VIEW_STATE: status.viewState ?? '',
       GH_VIEW_STATUS: status.viewStatus ?? '',
+      GH_VIEW_STDERR: status.viewStderr ?? '',
       GH_CLOSE_STATUS: status.closeStatus ?? '',
       ...env
     }
@@ -201,15 +207,15 @@ test('a release with no open bump opens one pull request', async t => {
     'git',
     'gh'
   ])
-  assert.match(
-    commands[0],
-    new RegExp(`http.extraheader=AUTHORIZATION: bearer ${TOKEN}`)
+  const basic = Buffer.from(`x-access-token:${TOKEN}`).toString('base64')
+  assert.ok(
+    commands[0].includes(`http.extraheader=AUTHORIZATION: basic ${basic}`)
   )
   assert.match(
     commands[0],
     /ls-remote --heads origin refs\/heads\/chore\/microlink-mcp-\*/
   )
-  assert.doesNotMatch(commands[0], /--exit-code|x-access-token|set-url/)
+  assert.doesNotMatch(commands[0], /bearer|x-access-token:|--exit-code|set-url/)
   assert.match(commands[1], new RegExp(`user.email ${EMAIL}`))
   assert.match(commands[2], new RegExp(`user.name ${NAME}`))
   assert.match(commands[3], /switch -c chore\/microlink-mcp-2\.0\.0/)
@@ -222,10 +228,9 @@ test('a release with no open bump opens one pull request', async t => {
     commands[6],
     'git commit -m chore(deps): bump @microlink/mcp to 2.0.0'
   )
-  assert.match(
-    commands[7],
-    new RegExp(
-      `http.extraheader=AUTHORIZATION: bearer ${TOKEN} push -u origin chore/microlink-mcp-2\\.0\\.0`
+  assert.ok(
+    commands[7].includes(
+      `http.extraheader=AUTHORIZATION: basic ${basic} push -u origin chore/microlink-mcp-2.0.0`
     )
   )
   assert.match(
@@ -369,25 +374,68 @@ test('a gateway range that is not a tilde fails before any commit', async t => {
   assert.equal(commands.filter(command => command.startsWith('pnpm')).length, 0)
 })
 
-test('a newer bump branch does nothing', async t => {
+test('a newer open bump branch does nothing', async t => {
   const { status, stdout, commands } = await runBump(t, {
-    lsRemote: ref('3.0.0')
+    lsRemote: ref('3.0.0'),
+    viewState: 'OPEN'
   })
 
   assert.equal(status, 0)
   assert.match(stdout, /chore\/microlink-mcp-3\.0\.0 already covers 2\.0\.0/)
-  assert.deepEqual(commandNames(commands), ['git'])
+  assert.deepEqual(commandNames(commands), ['git', 'gh'])
+  assert.equal(
+    commands.filter(command => command.includes('pr create')).length,
+    0
+  )
+})
+
+test('a newer merged bump branch does nothing', async t => {
+  const { status, stdout, commands } = await runBump(t, {
+    lsRemote: ref('3.0.0'),
+    viewState: 'MERGED'
+  })
+
+  assert.equal(status, 0)
+  assert.match(stdout, /chore\/microlink-mcp-3\.0\.0 already covers 2\.0\.0/)
+  assert.equal(
+    commands.filter(command => command.includes('pr create')).length,
+    0
+  )
+  assert.equal(commands.filter(command => command.startsWith('pnpm')).length, 0)
+})
+
+test('a closed newer bump branch does not cover this release', async t => {
+  const { status, stdout, commands } = await runBump(t, {
+    lsRemote: ref('3.0.0'),
+    viewState: 'CLOSED'
+  })
+
+  assert.equal(status, 0)
+  assert.doesNotMatch(stdout, /already covers/)
+  assert.match(commands.at(-1), /pr create/)
+})
+
+test('a newer branch with no pull request does not cover this release', async t => {
+  const { status, stdout, commands } = await runBump(t, {
+    lsRemote: ref('3.0.0'),
+    viewStatus: '1'
+  })
+
+  assert.equal(status, 0)
+  assert.doesNotMatch(stdout, /already covers/)
+  assert.match(commands.at(-1), /pr create/)
 })
 
 test('a numerically newer patch branch covers a smaller decimal', async t => {
   const { status, stdout, commands } = await runBump(t, {
     env: { VERSION: '2.0.9' },
-    lsRemote: ref('2.0.10')
+    lsRemote: ref('2.0.10'),
+    viewState: 'OPEN'
   })
 
   assert.equal(status, 0)
   assert.match(stdout, /chore\/microlink-mcp-2\.0\.10 already covers 2\.0\.9/)
-  assert.deepEqual(commandNames(commands), ['git'])
+  assert.deepEqual(commandNames(commands), ['git', 'gh'])
 })
 
 test('an older open bump is closed and this version is opened', async t => {
@@ -466,7 +514,7 @@ test('a newer branch supersedes an older open bump without opening another', asy
     1
   )
   assert.match(
-    commands[2],
+    commands.find(command => command.includes('pr close')),
     /pr close chore\/microlink-mcp-2\.0\.0 --comment Superseded by chore\/microlink-mcp-2\.0\.2\./
   )
   assert.equal(
@@ -482,6 +530,22 @@ for (const [name, env] of [
   [
     'the older pull request cannot be read',
     { lsRemote: ref('1.0.0'), viewStatus: '2' }
+  ],
+  [
+    'the older pull request lookup is rejected',
+    {
+      lsRemote: ref('1.0.0'),
+      viewStatus: '1',
+      viewStderr: 'HTTP 401: Bad credentials (https://api.github.com/graphql)'
+    }
+  ],
+  [
+    'this version lookup is rejected',
+    {
+      lsRemote: ref(VERSION),
+      viewStatus: '1',
+      viewStderr: 'HTTP 401: Bad credentials (https://api.github.com/graphql)'
+    }
   ],
   [
     'the older pull request cannot be closed',
