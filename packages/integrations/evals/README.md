@@ -67,7 +67,7 @@ The model's shell is untrusted: a command may try to fake what it did, reach the
 
 ### Who writes the events
 
-The evaluator does, in its own memory. There is no log file. `stub.js`, the program behind every stand-in, only sends its name and argv to the evaluator over a unix socket (`channel.js`). The evaluator decides the answer and the event. Each command gets its own socket, closed when the command exits. The shell cannot delete or replace the socket or the stand-ins, and a message that is not a known program with string arguments is dropped.
+The evaluator does, in its own memory. There is no log file. `stub.js`, the program behind every stand-in, only sends its name and argv to the evaluator over a unix socket (`channel.js`). The evaluator decides the answer and the event. Each command gets its own socket, closed when the command exits. The shell cannot delete or replace the socket, the stand-ins or, on Linux, the folder behind its `/tmp`, and a message that is not a known program with string arguments is dropped.
 
 A stand-in runs inside the shell, so the shell can send anything a stand-in can. This stays forgeable:
 

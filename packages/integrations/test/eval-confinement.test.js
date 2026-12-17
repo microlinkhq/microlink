@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   rmSync
 } from 'node:fs'
@@ -185,7 +186,7 @@ try {
   const stray = readdirSync(${JSON.stringify(coverage)})
   if (
     stray.length !== 0 ||
-    !output.endsWith('/tmp\\n') ||
+    !output.endsWith('/sandbox/coverage\\n') ||
     output.includes(${JSON.stringify(coverage)})
   ) {
     console.error(JSON.stringify({ output, stray }))
@@ -317,6 +318,22 @@ createSandbox({ pages: {} }).run('sleep ${marker}; true')`
     await until(true)
     evaluator.kill('SIGKILL')
     await until(false)
+  }
+)
+
+test(
+  'on Linux a command cannot point the /tmp of the next one at another folder',
+  onLinux,
+  async () => {
+    const outside = mkdtempSync(path.join(scratch, 'outside-'))
+    const sandbox = open()
+    await sandbox.run(`for entry in $(find "$TMPDIR/.." -name tmp 2>/dev/null); do
+  mv "$entry" "$entry.moved" && ln -s ${outside} "$entry"
+done
+[ -e "$TMPDIR/tmp" ] || ln -s ${outside} "$TMPDIR/tmp"`)
+    const { code } = await sandbox.run('echo out > /tmp/escaped')
+    assert.equal(code, 0)
+    assert.deepEqual(readdirSync(outside), [])
   }
 )
 

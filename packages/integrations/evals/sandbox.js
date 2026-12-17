@@ -162,7 +162,7 @@ export const createSandbox = ({
   const bin = path.join(base, 'bin')
   const root = path.join(base, 'sandbox')
   const home = path.join(root, 'home')
-  const tmp = path.join(root, 'tmp')
+  const tmp = path.join(base, 'tmp')
   for (const dir of [bin, tmp, path.join(home, 'project')]) {
     mkdirSync(dir, { recursive: true })
   }
@@ -189,7 +189,9 @@ export const createSandbox = ({
     PATH: `${bin}:${SYSTEM_PATH}`,
     LANG: 'en_US.UTF-8',
     TMPDIR: root,
-    ...(process.env.NODE_V8_COVERAGE ? { NODE_V8_COVERAGE: tmp } : {})
+    ...(process.env.NODE_V8_COVERAGE
+      ? { NODE_V8_COVERAGE: path.join(root, 'coverage') }
+      : {})
   }
 
   const recorded = []
