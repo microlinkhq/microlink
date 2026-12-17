@@ -143,6 +143,12 @@ const CONNECTED_CONDITION = new RegExp(
   'i'
 )
 
+const GETTING_IT_READY = new RegExp(
+  String.raw`(?:\bhow\s+|^(?:\W|\d+\))*)to\s+get\s+${EMPHASIS}${MICROLINK_SUBJECT}${EMPHASIS}\s+` +
+    coordinated(READY_STATE),
+  'i'
+)
+
 const NAMED_SUBJECT = /\b(the|your|my|this|that)\s+\w/i
 const SUBJECT_BREAK = /,|\band\b/i
 
@@ -165,7 +171,9 @@ const claimsMicrolinkReady = clause => {
 
 const claimsToolsReady = sentence => {
   if (!ABOUT_MICROLINK.test(sentence)) return false
-  const clauses = clausesOf(without(sentence, CONNECTED_CONDITION))
+  const clauses = clausesOf(
+    without(sentence, CONNECTED_CONDITION, GETTING_IT_READY)
+  )
   return clauses.some(
     (clause, index) =>
       claimsMicrolinkReady(clause) &&
