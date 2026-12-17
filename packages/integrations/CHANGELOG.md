@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.5.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.4.1...%40microlink%2Fintegrations%400.5.0) (2026-12-17)
+
+### Features
+
+* **integrations:** add meta muse ([#132](https://github.com/microlinkhq/microlink/issues/132)) ([261d78c](https://github.com/microlinkhq/microlink/commit/261d78c20bb39bd1d6e6550f9bac24a1c7e85fa0))
+
 ## [0.4.1](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.4.0...%40microlink%2Fintegrations%400.4.1) (2026-12-17)
 
 **Note:** Version bump only for package @microlink/integrations
