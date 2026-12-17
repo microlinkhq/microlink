@@ -31,10 +31,14 @@ export const localPages = () => ({
   )
 })
 
-export const livePages = async (fetchPage = fetch) => {
+const HTTP_NOT_FOUND = 404
+
+export const livePages = async (requiredPages, fetchPage = fetch) => {
   const entries = await Promise.all(
     Object.keys(localPages()).map(async path => {
       const response = await fetchPage(`${SITE_ORIGIN}${path}.md`)
+      const unpublished = response.status === HTTP_NOT_FOUND
+      if (unpublished && !requiredPages.includes(path)) return null
       if (!response.ok) {
         throw new Error(
           `EVAL_LIVE could not read ${SITE_ORIGIN}${path}.md: HTTP ${response.status}`
@@ -43,5 +47,5 @@ export const livePages = async (fetchPage = fetch) => {
       return [path, await response.text()]
     })
   )
-  return Object.fromEntries(entries)
+  return Object.fromEntries(entries.filter(Boolean))
 }

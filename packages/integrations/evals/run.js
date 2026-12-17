@@ -114,7 +114,10 @@ export const prepare = async ({
   if (missing.length) {
     throw new Error(`AI Gateway has no model ${missing.join(', ')}`)
   }
-  const pages = options.live ? await livePages(fetchPage) : localPages()
+  const requiredPages = options.cases.map(({ page }) => page)
+  const pages = options.live
+    ? await livePages(requiredPages, fetchPage)
+    : localPages()
   return { options, plan, pages }
 }
 

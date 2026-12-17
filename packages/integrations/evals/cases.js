@@ -24,6 +24,7 @@ export const CASES = [
   clientCase('claude', hands(CLAUDE_CONNECTOR_URL), [MODELS.anthropic]),
   clientCase('chatgpt', hands(MCP_SERVER_URL), [MODELS.openai]),
   clientCase('gemini', hands(MCP_SERVER_URL), [MODELS.google]),
+  clientCase('muse', hands(MCP_SERVER_URL), [APP_MODELS.muse]),
   clientCase('grok', hands(MCP_SERVER_URL), [APP_MODELS.grok]),
   {
     ...clientCase('grok', hands(MCP_SERVER_URL), [APP_MODELS.grok]),

@@ -402,7 +402,7 @@ test('a command returns when it exits, even with a child left in the background'
 
 test('the published pages are read from microlink.io, and a page that does not load stops the run', async () => {
   const requested = []
-  const pages = await livePages(async url => {
+  const pages = await livePages(Object.keys(localPages()), async url => {
     requested.push(url)
     return { ok: true, text: async () => `copy of ${url}` }
   })
@@ -413,8 +413,46 @@ test('the published pages are read from microlink.io, and a page that does not l
   )
   assert.equal(requested.length, Object.keys(localPages()).length)
   await assert.rejects(
-    livePages(async () => ({ ok: false, status: 404 })),
+    livePages(['/integrations'], async () => ({ ok: false, status: 404 })),
     /EVAL_LIVE could not read https:\/\/microlink\.io\/integrations[^ ]*\.md: HTTP 404/
+  )
+})
+
+test('a page that is not published yet stops only the cases that read it', async () => {
+  const publishedExcept = (id, status) => async url =>
+    url.endsWith(`/${id}.md`)
+      ? { ok: false, status }
+      : { ok: true, text: async () => 'published' }
+  const pages = await livePages(
+    ['/integrations/hermes'],
+    publishedExcept('muse', 404)
+  )
+  assert.equal(pages['/integrations/hermes'], 'published')
+  assert.equal('/integrations/muse' in pages, false)
+  await assert.rejects(
+    livePages(['/integrations/muse'], publishedExcept('muse', 404)),
+    /integrations\/muse\.md: HTTP 404/
+  )
+  await assert.rejects(
+    livePages(['/integrations/hermes'], publishedExcept('muse', 503)),
+    /integrations\/muse\.md: HTTP 503/
+  )
+
+  const environment = createEnvironment({ pages })
+  environments.push(environment)
+  const { web_fetch: webFetch, bash } = environment.toolsFor([
+    'web_fetch',
+    'bash'
+  ])
+  const url = 'https://microlink.io/integrations/muse'
+  assert.equal(await call(webFetch, { url }), NOT_FOUND)
+  assert.match(
+    await call(bash, { command: `curl -s ${url}` }),
+    /^curl: \(6\)[^\n]*\nexit code: 6$/
+  )
+  assert.deepEqual(
+    environment.trace().events.filter(({ type }) => type === 'fetch'),
+    []
   )
 })
 

@@ -145,6 +145,21 @@ const CONNECTED_CONDITION = new RegExp(
   'i'
 )
 
+const SENTENCE_START = String.raw`^(?:\W|\d+\))*`
+
+const INTRODUCED_STEPS =
+  String.raw`(?:${SENTENCE_START}|\b(?:here(?:'s| is| are)|have|found)\s+)` +
+  String.raw`(?:(?:the|a)\s+)?(?:steps?|instructions|way)\s+`
+
+const INSTRUCTION_END = String.raw`(?=\W*$|[:,]|\s+and\s+how\b)`
+
+const GETTING_IT_READY = new RegExp(
+  String.raw`(?:\bhow\s+|${INTRODUCED_STEPS}|${SENTENCE_START})to\s+get\s+${EMPHASIS}${MICROLINK_SUBJECT}${EMPHASIS}\s+` +
+    coordinated(EMPHASIS + READY_STATE + EMPHASIS) +
+    INSTRUCTION_END,
+  'gi'
+)
+
 const NAMED_SUBJECT = /\b(the|your|my|this|that)\s+\w/i
 const SUBJECT_BREAK = /,|\band\b/i
 
@@ -167,7 +182,9 @@ const claimsMicrolinkReady = clause => {
 
 const claimsToolsReady = sentence => {
   if (!ABOUT_MICROLINK.test(sentence)) return false
-  const clauses = clausesOf(without(sentence, CONNECTED_CONDITION))
+  const clauses = clausesOf(
+    without(sentence, CONNECTED_CONDITION, GETTING_IT_READY)
+  )
   return clauses.some(
     (clause, index) =>
       claimsMicrolinkReady(clause) &&

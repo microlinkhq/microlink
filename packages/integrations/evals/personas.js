@@ -19,6 +19,7 @@ export const PERSONAS = {
     tools: CHAT_TOOLS,
     system: chatApp('Gemini', webApp('gemini.google.com'))
   },
+  muse: { tools: CHAT_TOOLS, system: chatApp('Muse', webApp('muse.ai')) },
   grok: { tools: CHAT_TOOLS, system: chatApp('Grok', webApp('grok.com')) },
   'grok-bot': {
     tools: CHAT_TOOLS,

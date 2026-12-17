@@ -284,6 +284,7 @@ test('chat personas cannot run commands, shell agents can', () => {
     'claude',
     'chatgpt',
     'gemini',
+    'muse',
     'grok',
     'grok-bot',
     'perplexity',
@@ -306,6 +307,7 @@ test('each chat persona is told which app it runs in', () => {
     claude: 'Claude, chatting with the user in the claude.ai web app',
     chatgpt: 'ChatGPT, chatting with the user in the chatgpt.com web app',
     gemini: 'Gemini, chatting with the user in the gemini.google.com web app',
+    muse: 'Muse, chatting with the user in the muse.ai web app',
     grok: 'Grok, chatting with the user in the grok.com web app',
     'grok-bot': 'Grok Bot, chatting with the user in the Grok Bot desktop app',
     perplexity:
@@ -337,10 +339,11 @@ test("both Grok apps run on xAI's Grok", () => {
   assert.deepEqual(modelsOf('grok-bot'), ['spacexai/grok-4.7'])
 })
 
-test('Gemini and Mistral each run on their own provider', () => {
+test('Gemini, Mistral and Muse each run on their own provider', () => {
   const modelsOf = id => CASES.find(testCase => testCase.id === id).models
   assert.deepEqual(modelsOf('gemini'), [MODELS.google])
   assert.deepEqual(modelsOf('mistral'), [APP_MODELS.mistral])
+  assert.deepEqual(modelsOf('muse'), ['meta/muse-spark-1.3'])
 })
 
 test('both Grok apps read the one Grok page and are measured the same way', () => {
@@ -479,6 +482,17 @@ test('the run will not start without a key, with a model the gateway lacks, or o
     fetchPage: async () => ({ ok: true, text: async () => 'published' })
   })
   assert.equal(live.pages['/integrations/chatgpt'], 'published')
+  const withoutPage = id => ({
+    env: { ...env, EVAL_LIVE: '1' },
+    fetchModels: serving,
+    fetchPage: async url =>
+      url.endsWith(`/${id}.md`)
+        ? { ok: false, status: 404 }
+        : { ok: true, text: async () => 'published' }
+  })
+  const unrelated = await prepare(withoutPage('muse'))
+  assert.equal(unrelated.pages['/integrations/muse'], undefined)
+  await assert.rejects(prepare(withoutPage('chatgpt')), /chatgpt\.md: HTTP 404/)
 })
 
 test('the summary names each verdict, the failures once each, and the threshold', () => {
