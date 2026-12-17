@@ -2,8 +2,15 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
 
+import { CASES } from '../evals/cases.js'
+import { DEFAULTS, planTrials } from '../evals/options.js'
+
 const PACKAGE_ROOT = new URL('..', import.meta.url)
 const README = readFileSync(new URL('README.md', PACKAGE_ROOT), 'utf8')
+const EVALS_README = readFileSync(
+  new URL('evals/README.md', PACKAGE_ROOT),
+  'utf8'
+)
 const listed = path => README.includes(`| \`${path}\` |`)
 
 test('the README table names every source file, script and folder of the package', () => {
@@ -41,4 +48,26 @@ test('every row of each README table has as many cells as its header', () => {
       )
     }
   }
+})
+
+test('the evals README has a row for every case, in order', () => {
+  const rows = [
+    ...EVALS_README.matchAll(
+      /^\| `([a-z-]+)` \| .* \| `(\/integrations\S*)` \|/gm
+    )
+  ].map(([, id, page]) => ({ id, page }))
+  assert.deepEqual(
+    rows,
+    CASES.map(({ id, page }) => ({ id, page }))
+  )
+})
+
+test('the evals README states how many runs a full pass takes', () => {
+  const pairs = planTrials({ cases: CASES, runs: 1 }).length
+  const runs = planTrials({ cases: CASES, runs: DEFAULTS.runs }).length
+  assert.ok(
+    EVALS_README.includes(
+      `A full pass is ${pairs} case and model pairs times \`EVAL_RUNS\`: ${runs} runs by default.`
+    )
+  )
 })

@@ -58,6 +58,6 @@ A case passes when at least 90% of its scored runs pass, per model. A run whose 
 | `EVAL_LIVE` | `0` | `1` serves the published `https://microlink.io/integrations/<id>.md` pages instead of this checkout's copy |
 | `EVAL_OUT` | `$TMPDIR/microlink-integrations-eval` | report folder |
 
-A full pass is 24 case and model pairs times `EVAL_RUNS`: 240 runs by default. Run it before merging a change to the copy. The `integrations-eval` workflow runs it on demand from the Actions tab (`workflow_dispatch`), on this checkout's copy and on the published pages. Add a case whenever an agent mishandles the setup in a real session.
+A full pass is 28 case and model pairs times `EVAL_RUNS`: 280 runs by default. Run it before merging a change to the copy. The `integrations-eval` workflow runs it on demand from the Actions tab (`workflow_dispatch`), on this checkout's copy and on the published pages. Add a case whenever an agent mishandles the setup in a real session.
 
 This is step one: it proves the copy drives each model to set up the connection. It does not sign in, so it cannot prove the connection itself works; the gateway's own tests cover OAuth. Step two will give models natural requests ("screenshot this page") and check that they reach for Microlink.

@@ -78,25 +78,26 @@ describe('client setup steps', () => {
     assert.match(business, /^For grok\.com on Grok Business, an admin/)
   })
 
-  test('Gemini and Mistral hand over the exact path and the limits of each app', () => {
-    const gemini = agentText('gemini')
-    assert.match(
-      gemini,
-      /gemini\.google\.com.*Settings.*Connected Apps.*Custom apps.*Add a custom app.*Next/
+  test('the Gemini steps work for a first custom app and a later one, and the note names every limit', () => {
+    assert.ok(
+      agentText('gemini').includes(
+        'Tell the person to open gemini.google.com on a computer, click Settings, then Connected Apps. Under Custom apps, they paste this URL into the Add a custom app link to get started field (if they already have a custom app, they choose Add a custom app first), click Next and sign in to Microlink:'
+      )
     )
-    assert.match(
-      clientById('gemini').notes.join(' '),
-      /personal Google Account.*History.*18 or over in the US/
+    assert.deepEqual(clientById('gemini').notes, [
+      'Custom apps need a personal Google Account with History turned on, and a person 18 or over in the US. They are added in the Gemini web app, in English, then work in the Gemini mobile app too.'
+    ])
+  })
+
+  test('the Mistral steps name each field of the custom connector, and the note says who can add it', () => {
+    assert.ok(
+      agentText('mistral').includes(
+        'Tell the person to open Connectors in Mistral Vibe on the web, click + Add Connector and switch to the Custom MCP Connector tab. They set Connector name to microlink, paste this URL as Server URL, click Connect and sign in to Microlink:'
+      )
     )
-    const mistral = agentText('mistral')
-    assert.match(
-      mistral,
-      /Connectors.*\+ Add Connector.*Custom MCP Connector.*Connector name.*microlink.*Server URL.*Connect/
-    )
-    assert.match(
-      clientById('mistral').notes.join(' '),
-      /Le Chat.*administrator/
-    )
+    assert.deepEqual(clientById('mistral').notes, [
+      'Vibe is the new name of Le Chat. Only an administrator can add a connector; on the Free and Pro plans, the account owner is the administrator.'
+    ])
   })
 
   test('the Claude page serves the chat apps only: no shell command before the link', () => {
