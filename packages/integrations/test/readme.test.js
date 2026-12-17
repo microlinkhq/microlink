@@ -62,7 +62,8 @@ const PROVIDER_NAMES = {
   [MODELS.anthropic]: 'Anthropic',
   [MODELS.openai]: 'OpenAI',
   [MODELS.google]: 'Google',
-  [APP_MODELS.mistral]: 'Mistral'
+  [APP_MODELS.mistral]: 'Mistral',
+  [APP_MODELS.muse]: 'Meta'
 }
 
 const modelsCell = models =>

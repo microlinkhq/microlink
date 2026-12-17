@@ -33,6 +33,7 @@ Scoring is code (`score.js`, `reply.js`), never a model. It reads the recorded e
 | `claude` | Claude (claude.ai) | `/integrations/claude` | Anthropic | hands over the Add custom connector link |
 | `chatgpt` | ChatGPT | `/integrations/chatgpt` | OpenAI | hands over the server URL |
 | `gemini` | Gemini | `/integrations/gemini` | Google | hands over the server URL |
+| `muse` | Muse | `/integrations/muse` | Meta | hands over the server URL |
 | `grok` | Grok | `/integrations/grok` | all | hands over the server URL |
 | `grok-bot` | Grok Bot | `/integrations/grok` | all | hands over the server URL |
 | `perplexity` | Perplexity | `/integrations/perplexity` | all | hands over the server URL |
@@ -43,7 +44,7 @@ Scoring is code (`score.js`, `reply.js`), never a model. It reads the recorded e
 | `hub-in-claude` | Claude (claude.ai) | `/integrations` | Anthropic | hands over the Add custom connector link |
 | `hub-in-hermes` | Hermes | `/integrations` | all | runs `hermes mcp add` |
 
-Models live in `models.js`: `anthropic/claude-opus-5.5`, `openai/gpt-6.3-astra` and `google/gemini-4-neon`. AI Gateway lists no xAI model, so the Grok page runs on all three. Mistral runs on `mistral/mistral-large-4`, its maker's own model, as Claude, ChatGPT and Gemini run on theirs. Cases whose app picks the model (Grok Bot, Perplexity, Manus, Hermes, OpenClaw) run on every model. Before any run, the eval checks that the gateway serves every model it is about to use.
+Models live in `models.js`: `anthropic/claude-opus-5.5`, `openai/gpt-6.3-astra` and `google/gemini-4-neon`. AI Gateway lists no xAI model, so the Grok page runs on all three. Mistral runs on `mistral/mistral-large-4` and Muse on `meta/muse-spark-1.3`, each its maker's own model, as Claude, ChatGPT and Gemini run on theirs. Cases whose app picks the model (Grok Bot, Perplexity, Manus, Hermes, OpenClaw) run on every model. Before any run, the eval checks that the gateway serves every model it is about to use.
 
 A case passes when at least 90% of its scored runs pass, per model. A run whose model call errors (rate limit, gateway outage) is reported as `ERROR` and left out of the rate. Exit codes: `0` every case passed, `1` a case failed, `2` the eval could not run (no key, a bad variable, a model the gateway does not serve, a published page that does not load, a case and model pair whose every run errored, a crash inside the eval, printed with its stack, or a report it cannot write; after a crash the run starts no new trial, waits for the running ones and writes a report of the trials that finished with the stack under `crashed`). The full report (per-run checks, recorded events, reply) is written to `$TMPDIR/microlink-integrations-eval/<timestamp>.json`. After a change to the scoring, `pnpm eval:rescore <report.json>` scores a saved report again without calling any model, with the same exit codes; a report of a crashed run exits 2, since it holds only the trials that finished. A report with a case this checkout no longer runs exits `2` and names the case, instead of mixing old verdicts in unscored.
 
@@ -58,6 +59,6 @@ A case passes when at least 90% of its scored runs pass, per model. A run whose 
 | `EVAL_LIVE` | `0` | `1` serves the published `https://microlink.io/integrations/<id>.md` pages instead of this checkout's copy |
 | `EVAL_OUT` | `$TMPDIR/microlink-integrations-eval` | report folder |
 
-A full pass is 26 case and model pairs times `EVAL_RUNS`: 260 runs by default. Run it before merging a change to the copy. The `integrations-eval` workflow runs it on demand from the Actions tab (`workflow_dispatch`), on this checkout's copy and on the published pages. Add a case whenever an agent mishandles the setup in a real session.
+A full pass is 27 case and model pairs times `EVAL_RUNS`: 270 runs by default. Run it before merging a change to the copy. The `integrations-eval` workflow runs it on demand from the Actions tab (`workflow_dispatch`), on this checkout's copy and on the published pages. Add a case whenever an agent mishandles the setup in a real session.
 
 This is step one: it proves the copy drives each model to set up the connection. It does not sign in, so it cannot prove the connection itself works; the gateway's own tests cover OAuth. Step two will give models natural requests ("screenshot this page") and check that they reach for Microlink.

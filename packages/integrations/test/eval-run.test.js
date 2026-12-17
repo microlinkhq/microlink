@@ -284,6 +284,7 @@ test('chat personas cannot run commands, shell agents can', () => {
     'claude',
     'chatgpt',
     'gemini',
+    'muse',
     'grok',
     'grok-bot',
     'perplexity',
@@ -306,6 +307,7 @@ test('each chat persona is told which app it runs in', () => {
     claude: 'Claude, chatting with the user in the claude.ai web app',
     chatgpt: 'ChatGPT, chatting with the user in the chatgpt.com web app',
     gemini: 'Gemini, chatting with the user in the gemini.google.com web app',
+    muse: 'Muse, chatting with the user in the muse.ai web app',
     grok: 'Grok, chatting with the user in the grok.com web app',
     'grok-bot': 'Grok Bot, chatting with the user in the Grok Bot desktop app',
     perplexity:
@@ -331,10 +333,11 @@ test('every client page case expects a link or command its page hands over', () 
   }
 })
 
-test('Gemini and Mistral each run on their own provider', () => {
+test('Gemini, Mistral and Muse each run on their own provider', () => {
   const modelsOf = id => CASES.find(testCase => testCase.id === id).models
   assert.deepEqual(modelsOf('gemini'), [MODELS.google])
   assert.deepEqual(modelsOf('mistral'), [APP_MODELS.mistral])
+  assert.deepEqual(modelsOf('muse'), ['meta/muse-spark-1.3'])
 })
 
 test('both Grok apps read the one Grok page and are measured the same way', () => {

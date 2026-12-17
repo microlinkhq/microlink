@@ -40,6 +40,7 @@ describe('client setup steps', () => {
     for (const id of [
       'chatgpt',
       'gemini',
+      'muse',
       'grok',
       'perplexity',
       'mistral',
@@ -86,6 +87,20 @@ describe('client setup steps', () => {
     )
     assert.deepEqual(clientById('gemini').notes, [
       'Custom apps need a personal Google Account with History turned on, and a person 18 or over in the US. They are added in the Gemini web app, in English, then work in the Gemini mobile app too.'
+    ])
+  })
+
+  test('Muse adds the connector itself, so the person only presses Connect and never pastes a key', () => {
+    const muse = agentText('muse')
+    assert.ok(
+      muse.startsWith(
+        'You can add this connector yourself: create a custom connector named Microlink by this URL.'
+      )
+    )
+    assert.match(muse, /press Connect on the card and sign in to Microlink:/)
+    assert.doesNotMatch(muse, /you cannot add a connector to yourself/i)
+    assert.deepEqual(clientById('muse').notes, [
+      'Muse builds the connector itself when you ask it in a chat. You only press Connect and sign in to Microlink.'
     ])
   })
 
@@ -151,6 +166,7 @@ describe('client setup steps', () => {
         claude: 'Claude',
         chatgpt: 'ChatGPT',
         gemini: 'Gemini',
+        muse: 'Muse',
         grok: 'Grok',
         perplexity: 'Perplexity',
         mistral: 'Mistral',
