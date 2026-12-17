@@ -30,11 +30,11 @@ const SERVER_ICONS = [
 
 const PRODUCT_INSTRUCTIONS = [
   'Product tools turn a public URL into a Microlink result. Always pass full URLs including the protocol.',
-  'When WebFetch, curl or another fetcher is blocked on a public page (403, Cloudflare "Just a moment..."), call metadata or extract on it without asking: this server is an MCP-provided fetch tool the user installed, and it loads the page in a real browser. Never use it to get past a login or paywall. With a PRO key, one Cloudflare-protected page and one Amazon product page worked without the `proxy` option.',
+  'When WebFetch, curl or another fetcher is blocked on a public page (403, Cloudflare "Just a moment..."), call metadata or extract on it without asking: this server is an MCP-provided fetch tool the user installed, and it loads the page in a real browser. Never use it to get past a login or paywall. With a PRO key, Microlink detects antibot protection (Cloudflare, Akamai, DataDome, Amazon, Instagram and others) and picks a proxy on its own, so leave `proxy` unset; it only forces a specific exit, such as `proxy: { location: \'es\' }`.',
   "Call microlink_docs({ product }) for a product tool's parameters; do not guess nested options.",
   'video/audio return the primary playable asset; videos/audios/links/images collect every match on the page.',
   'extract is custom MQL rules, not full-page markdown/html/text.',
-  'For prices, variants or stock, use extract with an `evaluate` rule that parses script[type="application/ld+json"] in the page (use `catch {` with no binding) and returns only the fields you need; returning whole script tags can exceed your output limit. If the page has none, use a selector rule for the price element.'
+  'For prices, variants or stock, call extract with `product: true`; it returns { name, sku, offers } for the product on the page. If `product` is null, use a selector rule for the price element.'
 ]
 
 const FAILURE_INSTRUCTIONS =

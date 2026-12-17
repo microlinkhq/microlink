@@ -44,11 +44,11 @@ test('createMicrolinkServer sets default instructions and honors overrides', () 
   )
   assert.match(
     withDefaults.server._instructions,
-    /worked without the `proxy` option/
+    /picks a proxy on its own, so leave `proxy` unset; it only forces a specific exit, such as `proxy: \{ location: 'es' \}`/
   )
   assert.match(
     withDefaults.server._instructions,
-    /`evaluate` rule that parses script\[type="application\/ld\+json"\]/
+    /call extract with `product: true`/
   )
   assert.match(
     withDefaults.server._instructions,

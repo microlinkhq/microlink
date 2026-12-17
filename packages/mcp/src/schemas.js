@@ -356,7 +356,7 @@ const browserSchema = {
   proxy: proxySchema
     .optional()
     .describe(
-      `Country ({ location }) or your own proxy (URL or { url }). ${PRO}`
+      `Forces a specific proxy exit: a country ({ location: 'es' }) or your own proxy (URL or { url }). When unset, Microlink detects antibot protection and picks a proxy on its own. ${PRO}`
     ),
   retry: z.number().int().nonnegative().optional(),
   scripts: stringOrStringArraySchema.optional(),
@@ -404,7 +404,12 @@ export const extractInputSchema = baseSchema
     video: booleanSchema.optional(),
     pdf: z.union([booleanSchema, pdfConfigSchema]).optional(),
     screenshot: z.union([booleanSchema, screenshotConfigSchema]).optional(),
-    insights: z.union([booleanSchema, insightsConfigSchema]).optional()
+    insights: z.union([booleanSchema, insightsConfigSchema]).optional(),
+    product: booleanSchema
+      .optional()
+      .describe(
+        "true returns `product: { name, sku, offers }`, read from the page's product JSON-LD: the variant the URL names, or every variant with `itemOffered` on each offer when the URL names none. null when the page has no matching product JSON-LD. Takes the place of a `data` rule named `product`."
+      )
   })
   .strict()
 
