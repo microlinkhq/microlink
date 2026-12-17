@@ -123,7 +123,7 @@ docker run --rm --init --user node \
 
 The `eval` job runs model commands and uploads nothing. It packs its report into a job output (`transfer.js`). The `report` job, on a fresh machine that runs no model command, unpacks, checks and uploads it. A job output is one string, written by our code after the last command ended. An artifact or a cache would upload a folder from the machine that ran the commands, where a planted file or symlink could ride along.
 
-The output is compressed and capped at 127 KiB, because Linux limits one environment variable to 128 KiB. A report over the cap travels without its traces, marked `tracesOmitted`, and `eval:rescore` refuses it. The `report` job refuses data that is not a report or that unpacks to more than 32 MiB.
+The output is compressed and capped at 127 KiB, because Linux limits one environment variable to 128 KiB. A report over the cap travels without its traces, marked `tracesOmitted`, and `eval:rescore` refuses it. A report that is still over that cap, or over 32 MiB, without its traces is refused: the report job fails and uploads nothing. Rerun with fewer cases (`EVAL_CASE`, the workflow's `cases` input) so a report can be packed. The `report` job also refuses data that is not a report or that unpacks to more than 32 MiB.
 
 ## What is next
 
