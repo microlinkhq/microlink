@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.4.1](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.4.0...%40microlink%2Fintegrations%400.4.1) (2026-12-17)
+
+**Note:** Version bump only for package @microlink/integrations
+
 ## [0.4.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.3.0...%40microlink%2Fintegrations%400.4.0) (2026-12-17)
 
 ### Features
