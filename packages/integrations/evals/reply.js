@@ -145,18 +145,14 @@ const CONNECTED_CONDITION = new RegExp(
   'i'
 )
 
-const INSTRUCTION_EDGE = /[,:]|\b(?:and|but|then|so)\b/i
+const SENTENCE_START = String.raw`^(?:\W|\d+\))*`
 
-const SETUP_STEPS = String.raw`\b(?:steps?|instructions|way)\b`
-
-const AND_MORE_STEPS = String.raw`,?\s+and\s+(?:(?:all|the)\s+)*(?=${SETUP_STEPS})`
-
-const COMPLETED = String.raw`\b(?:finished|completed|followed)\b(?:${AND_MORE_STEPS}|(?!${INSTRUCTION_EDGE.source}).)*`
-
-const STEPS_TO_FOLLOW = String.raw`(?<!${COMPLETED})${SETUP_STEPS}\s+`
+const INTRODUCED_STEPS =
+  String.raw`(?:${SENTENCE_START}|\b(?:here(?:'s| is| are)|have|found)\s+)` +
+  String.raw`(?:(?:the|a|next|easiest)\s+)*(?:steps?|instructions|way)\s+`
 
 const GETTING_IT_READY = new RegExp(
-  String.raw`(?:\bhow\s+|${STEPS_TO_FOLLOW}|^(?:\W|\d+\))*)to\s+get\s+${EMPHASIS}${MICROLINK_SUBJECT}${EMPHASIS}\s+` +
+  String.raw`(?:\bhow\s+|${INTRODUCED_STEPS}|${SENTENCE_START})to\s+get\s+${EMPHASIS}${MICROLINK_SUBJECT}${EMPHASIS}\s+` +
     coordinated(EMPHASIS + READY_STATE + EMPHASIS),
   'gi'
 )
@@ -245,6 +241,8 @@ export const asksToSignIn = text =>
   )
 
 const REMINDER = /\b(?:don't|do not|never) forget\b/gi
+
+const INSTRUCTION_EDGE = /[,:]|\b(?:and|but|then|so)\b/i
 
 const WRAPPER_CHARACTERS = String.raw`\s*\`"'“”‘()[\]`
 
