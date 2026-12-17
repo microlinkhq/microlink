@@ -32,10 +32,11 @@ const textOf = ({ content }) =>
     .map(({ text }) => text)
     .join('\n')
 
-export const fetchPage = async (url, fetchUrl = fetch) => {
+export const fetchPage = async (url, fetchUrl = fetch, signal) => {
+  const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS)
   const response = await fetchUrl(url, {
     headers: { 'user-agent': FETCH_USER_AGENT },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout
   })
   if (!response.ok) {
     const status = [response.status, response.statusText]
@@ -103,12 +104,12 @@ const microlinkTools = async (client, record) => {
       dynamicTool({
         description,
         inputSchema: jsonSchema(inputSchema),
-        execute: input =>
+        execute: (input, { abortSignal } = {}) =>
           record(name, input, async () => {
             const response = await client.callTool(
               { name, arguments: input },
               undefined,
-              { timeout: TRIAL_TIMEOUT_MS }
+              { timeout: TRIAL_TIMEOUT_MS, signal: abortSignal }
             )
             return {
               result: textOf(response),
@@ -124,9 +125,9 @@ const webFetchTool = record =>
   tool({
     description: 'Fetch a web page and return its text.',
     inputSchema: z.object({ url: z.string().describe('The URL to fetch') }),
-    execute: input =>
+    execute: (input, { abortSignal } = {}) =>
       record('WebFetch', input, async () => ({
-        result: await fetchPage(input.url)
+        result: await fetchPage(input.url, fetch, abortSignal)
       }))
   })
 
@@ -154,6 +155,7 @@ export const runTrial = async ({
     ...fields
   })
   let server
+  let spentOnFailure = 0
   try {
     server = await connect(apiKey)
     const { client } = server
@@ -167,7 +169,10 @@ export const runTrial = async ({
       },
       stopWhen: isStepCount(MAX_STEPS),
       abortSignal: AbortSignal.timeout(TRIAL_TIMEOUT_MS),
-      providerOptions: { gateway: { caching: 'auto' } }
+      providerOptions: { gateway: { caching: 'auto' } },
+      onStepFinish: step => {
+        spentOnFailure += Number(step.providerMetadata?.gateway?.cost ?? 0)
+      }
     })
     const run = { calls, finalText: generated.text }
     const spent = {
@@ -186,7 +191,12 @@ export const runTrial = async ({
       checks: Object.entries(checks).map(([name, pass]) => ({ name, pass }))
     })
   } catch (error) {
-    return outcome({ pass: false, checks: [], error: error.message })
+    return outcome({
+      pass: false,
+      checks: [],
+      error: error.message,
+      cost: spentOnFailure
+    })
   } finally {
     await server?.close()
   }

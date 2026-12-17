@@ -52,13 +52,13 @@ const SOURCE = `(() => {
   const isHere = link => link.path === page.path
   const here = products.filter(({ links }) => links.some(isHere))
   const samePath = here.flatMap(({ links }) => links.filter(isHere))
+  const ask = page.searchParams
   const params = [...new Set(samePath.flatMap(link => [...link.searchParams.keys()]))].filter(key => {
-    const values = new Set(samePath.map(link => link.searchParams.get(key)))
-    if (page.searchParams.has(key)) values.add(page.searchParams.get(key))
-    return values.size > 1
+    const got = new Set(samePath.flatMap(link => link.searchParams.has(key) ? [link.searchParams.get(key)] : []))
+    return got.size > 1 || ask.has(key) && !got.has(ask.get(key))
   })
-  const isChosen = link => isHere(link) && (params.length ? params.some(param => page.searchParams.has(param)) && params.every(param => !page.searchParams.has(param) || link.searchParams.get(param) === page.searchParams.get(param)) : !link.searchParams.size && !page.searchParams.size)
-  const pageChooses = params.some(param => page.searchParams.has(param))
+  const isChosen = link => isHere(link) && (params.length ? params.some(param => ask.has(param)) && params.every(param => !ask.has(param) || link.searchParams.get(param) === ask.get(param)) : !link.searchParams.size && !ask.size)
+  const pageChooses = params.some(param => ask.has(param))
   const groupKey = ({ group }) => group && (group['@id'] ?? group.productGroupID ?? group.name ?? JSON.stringify(group))
   const unlinkedSiblings = matches => products.filter(product =>
     product.group && !product.links.length && matches.some(match => groupKey(match) === groupKey(product)))
@@ -91,7 +91,7 @@ const SOURCE = `(() => {
     return pick(isExact ? chosen : [...chosen, ...unlinkedSiblings(chosen)])
   }
   if (here.length) return pageChooses ? null : pick([...here, ...unlinkedSiblings(here)])
-  if (products.length === 1) return output(products[0])
+  if (products.length === 1 && !products[0].links.length) return output(products[0])
   const ofThisPage = products.filter(({ links, group }) => {
     const groupPage = parse(group?.url)
     return groupPage ? isHere(groupPage) : group && !links.length

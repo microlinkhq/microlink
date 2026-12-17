@@ -177,6 +177,27 @@ test('a trial gives the model the server instructions and tools, and scores the 
   assert.equal(server.closed, true)
 })
 
+test('a trial keeps the cost of a model call that then fails', async () => {
+  const result = await runTrial({
+    testCase: productCase,
+    model: MODEL,
+    apiKey: API_KEY,
+    connect: fakeServer().connect,
+    generate: async ({ onStepFinish }) => {
+      await onStepFinish({ providerMetadata: { gateway: { cost: 0.4 } } })
+      throw new Error('boom')
+    }
+  })
+  assert.equal(result.error, 'boom')
+  assert.equal(result.cost, 0.4)
+})
+
+test('a fetch stops when the trial has already aborted', async () => {
+  await assert.rejects(
+    fetchPage('https://example.test', fetch, AbortSignal.abort())
+  )
+})
+
 test('a trial names the checks that failed', async () => {
   const result = await runTrial({
     testCase: productCase,
@@ -293,6 +314,7 @@ const withEnv = async (t, env) => {
     EVAL_RUNS: '2',
     EVAL_THRESHOLD: undefined,
     EVAL_CONCURRENCY: undefined,
+    EVAL_MAX_COST: undefined,
     EVAL_OUT: out,
     ...env
   }

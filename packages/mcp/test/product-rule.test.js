@@ -62,6 +62,18 @@ test('the product rule matches offer URLs by host and path', () => {
   assert.equal(product.name, 'one')
 })
 
+test('the product rule returns null when the only offer is for a different page', () => {
+  const product = runRule('https://shop.test/p/3', [
+    {
+      name: 'Group',
+      hasVariant: [
+        { name: 'one', offers: { url: 'https://shop.test/p/1', price: 10 } }
+      ]
+    }
+  ])
+  assert.equal(product, null)
+})
+
 test('the product rule returns null when no variant matches the page', () => {
   const product = runRule('https://shop.test/p/1', [
     {
@@ -255,6 +267,22 @@ test('the product rule names the variant when each offer URL adds its own parame
     }
   ])
   assert.equal(product.name, 'two')
+})
+
+test('the product rule keeps the bare offer when the page repeats a currency the others share', () => {
+  const product = runRule('https://shop.test/p?currency=EUR', [
+    {
+      name: 'Shirt',
+      hasVariant: [
+        { name: 'default', offers: { url: 'https://shop.test/p', price: 10 } },
+        {
+          name: 'blue',
+          offers: { url: 'https://shop.test/p?currency=EUR', price: 12 }
+        }
+      ]
+    }
+  ])
+  assert.deepEqual(offeredNames(product), ['default', 'blue'])
 })
 
 test('the product rule lists every variant when the page only repeats a shared parameter', () => {

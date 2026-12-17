@@ -169,6 +169,12 @@ test('one nested offer keeps the VAT price on the aggregate that publishes it', 
   assert.equal('priceWithVat' in offer.offers, false)
 })
 
+test('a VAT price has to be in the offer currency', () => {
+  const offer = offerOn('$120', { price: 100, priceCurrency: 'EUR' })
+  assert.equal(offer.shownOnPage, false)
+  assert.equal('priceWithVat' in offer, false)
+})
+
 test('a nested offer uses the currency its parent declares', () => {
   const hidden = withShelfPrices({
     offers: { priceCurrency: 'USD', offers: { price: 100 } },

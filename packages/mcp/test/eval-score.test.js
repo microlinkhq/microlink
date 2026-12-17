@@ -1307,6 +1307,13 @@ test('a price marked not shown counts only through priceWithVat', () => {
     quotes('It costs 54,99 €.', hidden({ price: 49.99, priceWithVat: 54.99 })),
     true
   )
+  assert.equal(
+    quotes(
+      'It costs 49,99 €.',
+      hidden({ price: 49.99, priceSpecification: { price: 49.99 } })
+    ),
+    false
+  )
 })
 
 test('a price counts whether Microlink wrote it with a comma or a dot', () => {

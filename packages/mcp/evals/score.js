@@ -918,6 +918,7 @@ const withoutHiddenPrice = value => {
     delete copy.lowPrice
     delete copy.highPrice
     delete copy.amount
+    delete copy.priceSpecification
   }
   return copy
 }

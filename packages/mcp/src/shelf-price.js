@@ -24,11 +24,30 @@ const priceInCents = price =>
     ? Math.round(Number(price) * 100)
     : toCents(String(price))
 
-const withVat = (cents, shown) => {
-  const matches = [...shown].filter(price =>
-    VAT_RATES.some(rate => Math.round(cents * (1 + rate / 100)) === price)
-  )
-  return matches.length === 1 ? { priceWithVat: matches[0] / 100 } : {}
+const VAT_MARK = {
+  EUR: /€|\bEUR\b|\beuros?\b/i,
+  GBP: /£|\bGBP\b/,
+  PLN: /zł|\bPLN\b/i,
+  CHF: /\bCHF\b/,
+  SEK: /\bSEK\b|\bkr\b/,
+  NOK: /\bNOK\b|\bkr\b/,
+  DKK: /\bDKK\b|\bkr\b/,
+  CZK: /\bCZK\b/,
+  HUF: /\bHUF\b/,
+  RON: /\bRON\b/
+}
+
+const withVat = (cents, texts, currency) => {
+  const mark = VAT_MARK[currency]
+  if (!mark) return {}
+  const matches = texts.filter(text => {
+    if (!mark.test(text)) return false
+    const price = toCents(text)
+    return VAT_RATES.some(
+      rate => Math.round(cents * (1 + rate / 100)) === price
+    )
+  })
+  return matches.length === 1 ? { priceWithVat: toCents(matches[0]) / 100 } : {}
 }
 
 const hasPrice = offer => offer.price != null || offer.lowPrice != null
@@ -42,7 +61,7 @@ const nestedOffers = offer => {
   return null
 }
 
-const describeOffer = (offer, shown, isOnlyOffer, parentCurrency) => {
+const describeOffer = (offer, shown, texts, isOnlyOffer, parentCurrency) => {
   if (!offer || typeof offer !== 'object') return offer
   const nested = nestedOffers(offer)
   const currency = offer.priceCurrency ?? parentCurrency
@@ -53,9 +72,9 @@ const describeOffer = (offer, shown, isOnlyOffer, parentCurrency) => {
         ...offer,
         offers: Array.isArray(offer.offers)
           ? nested.map(item =>
-            describeOffer(item, shown, childIsOnlyOffer, currency)
+            describeOffer(item, shown, texts, childIsOnlyOffer, currency)
           )
-          : describeOffer(nested[0], shown, childIsOnlyOffer, currency)
+          : describeOffer(nested[0], shown, texts, childIsOnlyOffer, currency)
       }
     : offer
   const price = offer.price ?? offer.lowPrice
@@ -70,7 +89,7 @@ const describeOffer = (offer, shown, isOnlyOffer, parentCurrency) => {
   return {
     ...withNested,
     shownOnPage,
-    ...(looksForVat && withVat(cents, shown))
+    ...(looksForVat && withVat(cents, texts, currency))
   }
 }
 
@@ -78,13 +97,13 @@ export const withShelfPrices = product => {
   if (!product) return product
   const { numbers = [], offers, ...rest } = product
   if (!offers) return rest
-  const shown = new Set(
-    numbers.flatMap(text => String(text).match(MONEY) ?? []).map(toCents)
-  )
+  const texts = numbers.flatMap(text => String(text).match(MONEY) ?? [])
+  const shown = new Set(texts.map(toCents))
+  const only = !Array.isArray(offers) || offers.length === 1
   return {
     ...rest,
     offers: Array.isArray(offers)
-      ? offers.map(offer => describeOffer(offer, shown, offers.length === 1))
-      : describeOffer(offers, shown, true)
+      ? offers.map(offer => describeOffer(offer, shown, texts, only))
+      : describeOffer(offers, shown, texts, true)
   }
 }
