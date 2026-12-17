@@ -258,15 +258,16 @@ const asPlainText = text =>
   text.replace(/’/g, "'").replace(UNDERSCORE_EMPHASIS, '$2')
 
 export const handsOverCommand = (text, command) => {
-  const named = new RegExp(
-    String.raw`(?<![\w-])${escapeRegExp(command)}(?![\w-])`,
-    'g'
-  )
+  const words = command
+    .split(' ')
+    .map(escapeRegExp)
+    .join(String.raw`[ \t]+`)
+  const named = new RegExp(String.raw`(?<![\w-])${words}(?![\w-])`, 'g')
   return sentencesOf(asPlainText(text)).some(sentence =>
     [...sentence.matchAll(named)].some(
-      ({ index }) =>
+      ({ index, 0: spelled }) =>
         !forbidsBefore(sentence.slice(0, index)) &&
-        !dismissesAfter(sentence.slice(index + command.length))
+        !dismissesAfter(sentence.slice(index + spelled.length))
     )
   )
 }
