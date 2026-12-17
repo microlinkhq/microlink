@@ -175,6 +175,37 @@ test('a VAT price has to be in the offer currency', () => {
   assert.equal('priceWithVat' in offer, false)
 })
 
+test('every currency mark matches the VAT price written that way', () => {
+  const marked = [
+    ['EUR', '120 €'],
+    ['EUR', '120 EUR'],
+    ['GBP', '£120'],
+    ['GBP', '120 GBP'],
+    ['PLN', '120 zł'],
+    ['PLN', '120 PLN'],
+    ['CHF', '120 CHF'],
+    ['SEK', '120 SEK'],
+    ['SEK', '120 kr'],
+    ['NOK', '120 NOK'],
+    ['NOK', '120 kr'],
+    ['DKK', '120 DKK'],
+    ['DKK', '120 kr'],
+    ['CZK', '120 CZK'],
+    ['HUF', '120 HUF'],
+    ['RON', '120 RON']
+  ]
+  for (const [currency, text] of marked) {
+    const offer = offerOn(text, { price: 100, priceCurrency: currency })
+    assert.equal(offer.priceWithVat, 120, text)
+  }
+})
+
+test('a currency with no VAT mark adds no VAT price', () => {
+  const offer = offerOn('120 AUD', { price: 100, priceCurrency: 'AUD' })
+  assert.equal(offer.shownOnPage, false)
+  assert.equal('priceWithVat' in offer, false)
+})
+
 test('a nested offer uses the currency its parent declares', () => {
   const hidden = withShelfPrices({
     offers: { priceCurrency: 'USD', offers: { price: 100 } },

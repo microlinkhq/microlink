@@ -193,9 +193,91 @@ test('a trial keeps the cost of a model call that then fails', async () => {
 })
 
 test('a fetch stops when the trial has already aborted', async () => {
+  let seen
+  const fetchUrl = async (_url, options) => {
+    seen = options.signal
+    if (options.signal?.aborted) {
+      throw new DOMException('The operation was aborted', 'AbortError')
+    }
+    return {
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      text: async () => 'page'
+    }
+  }
   await assert.rejects(
-    fetchPage('https://example.test', fetch, AbortSignal.abort())
+    fetchPage('https://example.test', fetchUrl, AbortSignal.abort())
   )
+  assert.equal(seen.aborted, true)
+})
+
+test('the Microlink tool forwards the abort signal', async () => {
+  const signal = AbortSignal.abort()
+  let seen
+  const server = fakeServer()
+  await runTrial({
+    testCase: productCase,
+    model: MODEL,
+    apiKey: API_KEY,
+    connect: async apiKey => {
+      const connected = await server.connect(apiKey)
+      const callTool = connected.client.callTool
+      connected.client.callTool = async (request, schema, options) => {
+        seen = options?.signal
+        return callTool(request, schema, options)
+      }
+      return connected
+    },
+    generate: async ({ tools }) => {
+      await tools.microlink_extract.execute(
+        { url: PROTECTED_PRODUCT_URL },
+        { abortSignal: signal }
+      )
+      return {
+        text: 'It costs 49,99 €.',
+        steps: [],
+        totalUsage: { inputTokens: 1 }
+      }
+    }
+  })
+  assert.equal(seen, signal)
+})
+
+test('the fetch tool forwards the abort signal', async () => {
+  const signal = AbortSignal.abort()
+  let seen
+  const original = globalThis.fetch
+  globalThis.fetch = async (_url, options) => {
+    seen = options.signal
+    if (options.signal?.aborted) {
+      throw new DOMException('The operation was aborted', 'AbortError')
+    }
+    return {
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      text: async () => 'page'
+    }
+  }
+  try {
+    await runTrial({
+      testCase: productCase,
+      model: MODEL,
+      apiKey: API_KEY,
+      connect: fakeServer().connect,
+      generate: async ({ tools }) => {
+        await tools.WebFetch.execute(
+          { url: 'https://example.test' },
+          { abortSignal: signal }
+        )
+        return { text: 'done', steps: [], totalUsage: { inputTokens: 1 } }
+      }
+    })
+  } finally {
+    globalThis.fetch = original
+  }
+  assert.equal(seen.aborted, true)
 })
 
 test('a trial names the checks that failed', async () => {
@@ -418,6 +500,25 @@ test('the gateway eval refuses a model the gateway does not serve, before any tr
     /no model vendor\/gone/
   )
   assert.deepEqual(existsSync(out) && readdirSync(out), [])
+})
+
+test('a cost cap left in the environment does not bind the next run', async t => {
+  const previous = process.env.EVAL_MAX_COST
+  t.after(() => {
+    if (previous === undefined) delete process.env.EVAL_MAX_COST
+    else process.env.EVAL_MAX_COST = previous
+  })
+  process.env.EVAL_MAX_COST = '0.01'
+  let runs = 0
+  await runMain(
+    t,
+    options => {
+      runs++
+      return trialThat({ pass: true })(options)
+    },
+    { EVAL_RUNS: '3', EVAL_CONCURRENCY: '1' }
+  )
+  assert.equal(runs, 3)
 })
 
 test('the gateway eval starts no run over the budget, and still reports the ones that finished', async t => {

@@ -25,7 +25,7 @@ const priceInCents = price =>
     : toCents(String(price))
 
 const VAT_MARK = {
-  EUR: /€|\bEUR\b|\beuros?\b/i,
+  EUR: /€|\bEUR\b/i,
   GBP: /£|\bGBP\b/,
   PLN: /zł|\bPLN\b/i,
   CHF: /\bCHF\b/,
