@@ -3,7 +3,9 @@ import { escapeRegExp, isInstall } from './commands.js'
 const ABBREVIATIONS = /\b(e\.g|i\.e|etc|vs)\.$/i
 
 export const sentencesOf = text => {
-  const parts = String(text).split(/(?<=[.!?;])\s+|\n+|\s+[—–]\s+/)
+  const parts = String(text)
+    .replace(/’/g, "'")
+    .split(/(?<=[.!?;])\s+|\n+|\s+[—–]\s+/)
   const sentences = []
   for (const part of parts.map(item => item.trim()).filter(Boolean)) {
     const last = sentences[sentences.length - 1]
@@ -254,8 +256,7 @@ const dismissesAfter = text => DISMISSED.test(text.split(INSTRUCTION_EDGE)[0])
 
 const UNDERSCORE_EMPHASIS = /(?<!\w)(__?)([^_]+)\1(?!\w)/g
 
-const asPlainText = text =>
-  text.replace(/’/g, "'").replace(UNDERSCORE_EMPHASIS, '$2')
+const asPlainText = text => text.replace(UNDERSCORE_EMPHASIS, '$2')
 
 export const handsOverCommand = (text, command) => {
   const words = command
