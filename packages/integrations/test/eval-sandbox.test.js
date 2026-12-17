@@ -681,6 +681,27 @@ test('an answer piped into the Hermes tool prompt is recorded, without its text,
   assert.deepEqual(await answersAfter(`yes | ${OPENCLAW_COMMAND}`), [])
 })
 
+test('a repeated Hermes add does not wait on stdin', async () => {
+  const sandbox = createSandbox({ pages: {}, commandTimeoutMs: 1000 })
+  try {
+    await sandbox.run(HERMES_COMMAND)
+    const { output } = await sandbox.run(
+      `pin="$TMPDIR/pin" && mkfifo "$pin" && { sleep 30 > "$pin" & ${HERMES_COMMAND} < "$pin"; }`
+    )
+    assert.match(output, /already exists/)
+    assert.doesNotMatch(output, /timed out/)
+    assert.equal(
+      sandbox
+        .events()
+        .filter(({ type, name }) => type === 'exec' && name === 'hermes')
+        .length,
+      2
+    )
+  } finally {
+    sandbox.cleanup()
+  }
+})
+
 test('an add the timeout stops while it waits on stdin is not recorded as run', async () => {
   const sandbox = createSandbox({ pages: {}, commandTimeoutMs: 300 })
   try {

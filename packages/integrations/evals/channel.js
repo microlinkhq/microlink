@@ -11,7 +11,12 @@ const parseInvocation = (text, names) => {
       Array.isArray(args) &&
       args.every(arg => typeof arg === 'string')
     return valid
-      ? { name, args, piped: piped === true, saved: saved === true }
+      ? {
+          name,
+          args,
+          piped: piped === null ? null : piped === true,
+          saved: saved === true
+        }
       : null
   } catch {
     return null

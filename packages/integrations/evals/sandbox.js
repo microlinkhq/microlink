@@ -89,12 +89,14 @@ const seatbeltProfile = ({ base, root, socketPath }) => `(version 1)
 (deny file-write* ${subpath(base)})
 (allow file-write* ${subpath(root)})`
 
-const bubblewrapOptions = ({ base, root, tmp }) => {
+export const bubblewrapOptions = ({ base, root, tmp }) => {
   const home = realpathSync(homedir())
   const readOnly = dir => ['--ro-bind', realpathSync(dir), realpathSync(dir)]
   return [
     '--unshare-all',
     '--die-with-parent',
+    '--cap-drop',
+    'ALL',
     ['--ro-bind', '/', '/'],
     ['--dev', '/dev'],
     ['--proc', '/proc'],

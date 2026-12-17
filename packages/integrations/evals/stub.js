@@ -34,9 +34,8 @@ const save = ({ target, body }) => {
 }
 
 const answer = async () => {
-  const reply = await ask({
-    piped: asksForTools({ name, args }) && answerPiped()
-  })
+  let reply = await ask(asksForTools({ name, args }) ? { piped: null } : {})
+  if (reply.stdin) reply = await ask({ piped: answerPiped() })
   if (!reply.save) return reply
   return save(reply.save) ? ask({ saved: true }) : reply.unsaved
 }

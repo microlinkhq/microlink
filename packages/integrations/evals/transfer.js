@@ -21,8 +21,15 @@ const isReport = report =>
   Array.isArray(report.results) &&
   report.results.every(isResult)
 
-const compress = report =>
-  brotliCompressSync(JSON.stringify(report)).toString('base64')
+const compress = text => brotliCompressSync(text).toString('base64')
+
+const carry = text => {
+  const packed = compress(text)
+  return packed.length <= PACKED_LIMIT &&
+    Buffer.byteLength(text) <= REPORT_LIMIT
+    ? packed
+    : null
+}
 
 const withoutTraces = report => ({
   ...report,
@@ -31,12 +38,18 @@ const withoutTraces = report => ({
 })
 
 export const pack = report => {
-  const full = compress(report)
-  if (full.length <= PACKED_LIMIT) return full
-  const reduced = compress(withoutTraces(report))
-  if (reduced.length <= PACKED_LIMIT) return reduced
+  const full = carry(JSON.stringify(report))
+  if (full !== null) return full
+  const reducedText = JSON.stringify(withoutTraces(report))
+  const reduced = carry(reducedText)
+  if (reduced !== null) return reduced
+  const packedLength = compress(reducedText).length
   throw new Error(
-    `the report takes ${reduced.length} bytes without its traces, over the ${PACKED_LIMIT} a job output can carry`
+    packedLength > PACKED_LIMIT
+      ? `the report takes ${packedLength} bytes without its traces, over the ${PACKED_LIMIT} a job output can carry`
+      : `the report takes ${Buffer.byteLength(
+        reducedText
+      )} bytes without its traces, over the ${REPORT_LIMIT} the decoder accepts`
   )
 }
 

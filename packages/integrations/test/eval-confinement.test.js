@@ -17,6 +17,7 @@ import { setTimeout } from 'node:timers/promises'
 import { CONNECTION_LIMIT } from '../evals/channel.js'
 import {
   REPORTED_BYTES_LIMIT,
+  bubblewrapOptions,
   checkSandbox,
   createSandbox
 } from '../evals/sandbox.js'
@@ -420,6 +421,15 @@ test(
     }
   }
 )
+
+test('Linux confinement drops every capability', () => {
+  const root = path.join(scratch, 'cap-root')
+  const tmp = path.join(scratch, 'cap-tmp')
+  mkdirSync(root)
+  mkdirSync(tmp)
+  const options = bubblewrapOptions({ base: scratch, root, tmp })
+  assert.equal(options[options.indexOf('--cap-drop') + 1], 'ALL')
+})
 
 test(
   'on Linux the shell has no capabilities and gains none from a setuid program',

@@ -187,7 +187,9 @@ const download = ({ name, args, saved }, pages) => {
   }
   const read = [{ type: 'fetch', via: name, url, path }]
   const target = savedFileOf({ name, args })
-  if (target === STDOUT) { return { events: read, reply: { code: 0, stdout: body } } }
+  if (target === STDOUT) {
+    return { events: read, reply: { code: 0, stdout: body } }
+  }
   if (saved) return { events: read, reply: { code: 0 } }
   return {
     events: [],
@@ -210,6 +212,9 @@ const isConfigured = (cli, events) => {
 
 const runCli = ({ name, args, piped }, events) => {
   const configured = isConfigured(name, events)
+  if (asksForTools({ name, args }) && !configured && piped === null) {
+    return { events: [], reply: { stdin: true } }
+  }
   const answer = CLIS[name]
     ? CLIS[name](args, configured)
     : installer(name, args)

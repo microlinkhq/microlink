@@ -104,6 +104,53 @@ test('a report whose body fills the job output exactly travels without its trace
   })
 })
 
+test('a report the decoder can hold exactly keeps its traces', () => {
+  const sample = reportWith({
+    text: 'ok',
+    trace: { events: [{ type: 'shell', command: '' }] }
+  })
+  const command = 'a'.repeat(
+    REPORT_LIMIT - Buffer.byteLength(JSON.stringify(sample))
+  )
+  const report = reportWith({
+    text: 'ok',
+    trace: { events: [{ type: 'shell', command }] }
+  })
+  assert.equal(Buffer.byteLength(JSON.stringify(report)), REPORT_LIMIT)
+  assert.deepEqual(unpack(pack(report)), report)
+})
+
+test('a report the decoder cannot hold drops its traces', () => {
+  const sample = reportWith({
+    text: 'ok',
+    trace: { events: [{ type: 'shell', command: '' }] }
+  })
+  const report = reportWith({
+    text: 'ok',
+    trace: {
+      events: [
+        {
+          type: 'shell',
+          command: 'a'.repeat(
+            REPORT_LIMIT - Buffer.byteLength(JSON.stringify(sample)) + 1
+          )
+        }
+      ]
+    }
+  })
+  const carried = unpack(pack(report))
+  assert.equal(carried.tracesOmitted, true)
+  assert.equal(carried.results[0].text, 'ok')
+  assert.equal(carried.results[0].trace, undefined)
+})
+
+test('a report that stays over the decoder limit without its traces is refused', () => {
+  assert.throws(
+    () => pack(reportWith({ text: 'a'.repeat(REPORT_LIMIT) })),
+    /decoder accepts/
+  )
+})
+
 test('data that is not a report, or that unpacks into too much, is refused', () => {
   for (const value of [
     null,
