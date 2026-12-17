@@ -57,10 +57,11 @@ describe('client setup steps', () => {
   })
 
   test('the Grok notes name both apps, read right on the hub too, and promise a shared setup for Grok Bot only', () => {
-    const [apps] = clientById('grok').notes
+    const [apps, business] = clientById('grok').notes
     assert.match(apps, /^These steps cover two apps: Grok, .* and Grok Bot,/)
     assert.match(apps, /Grok Bot apps belong to your account/)
     assert.doesNotMatch(apps, /one page|every device/i)
+    assert.match(business, /^For grok\.com on Grok Business, an admin/)
   })
 
   test('the Claude page serves the chat apps only: no shell command before the link', () => {
