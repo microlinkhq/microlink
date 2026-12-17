@@ -29,11 +29,12 @@ const stubFetch = routes =>
     const wait = globalThis.setTimeout
     globalThis.setTimeout = (fn, ms, ...args) => {
       appendFileSync('sleep.log', String(ms) + '\\n')
-      return wait(fn, ms, ...args)
+      return wait(fn, 0, ...args)
     }
     globalThis.fetch = async (url, init = {}) => {
-      const authorization = init.headers?.authorization
-      appendFileSync('fetch.log', url + (authorization ? ' ' + authorization : '') + '\\n')
+      const headers = init.headers ?? {}
+      const note = [headers.accept ? 'accept=' + headers.accept : '', headers.authorization ?? ''].filter(Boolean).join(' ')
+      appendFileSync('fetch.log', url + (note ? ' ' + note : '') + '\\n')
       const queue = routes[url]
       if (!queue) throw new Error('unexpected URL ' + url)
       const { status, body = {} } = queue.length > 1 ? queue.shift() : queue[0]
@@ -41,26 +42,32 @@ const stubFetch = routes =>
     }
   `)}`
 
-const runCheck = async (t, { routes, manifest = pkg }) => {
+const runCheck = async (
+  t,
+  { routes, manifest = pkg, poll = 'short', githubOutput = true }
+) => {
   const cwd = await mkdtemp(join(tmpdir(), 'hosted-mcp-check-'))
   t.after(() => rm(cwd, { recursive: true }))
   await writeFile(join(cwd, 'package.json'), JSON.stringify(manifest))
   for (const name of ['fetch.log', 'sleep.log', 'output']) {
     await writeFile(join(cwd, name), '')
   }
-  const { status, stderr } = spawnSync(
+  const env = {
+    PATH: process.env.PATH,
+    GH_TOKEN: TOKEN
+  }
+  if (githubOutput) env.GITHUB_OUTPUT = join(cwd, 'output')
+  if (poll === 'short') {
+    env.NPM_POLL_INTERVAL_MS = '1'
+    env.NPM_POLL_ATTEMPTS = String(NPM_POLL_ATTEMPTS)
+  }
+  const { status, stderr, stdout } = spawnSync(
     process.execPath,
     ['--import', stubFetch(routes), CHECK_SCRIPT],
     {
       cwd,
       encoding: 'utf8',
-      env: {
-        PATH: process.env.PATH,
-        GH_TOKEN: TOKEN,
-        GITHUB_OUTPUT: join(cwd, 'output'),
-        NPM_POLL_INTERVAL_MS: '1',
-        NPM_POLL_ATTEMPTS: String(NPM_POLL_ATTEMPTS)
-      }
+      env
     }
   )
   const read = async name =>
@@ -68,13 +75,14 @@ const runCheck = async (t, { routes, manifest = pkg }) => {
   return {
     status,
     stderr,
+    stdout,
     output: await read('output'),
     fetched: await read('fetch.log'),
     sleeps: await read('sleep.log')
   }
 }
 
-const GATEWAY_FETCH = `${GATEWAY_URL} Bearer ${TOKEN}`
+const GATEWAY_FETCH = `${GATEWAY_URL} accept=application/vnd.github.raw+json Bearer ${TOKEN}`
 const ON_NPM = { status: 200 }
 
 for (const range of ['~2.0.0', '~2.0.1', '~2.1.0', '~3.0.0']) {
@@ -174,3 +182,29 @@ for (const [name, { routes, manifest, message, sleeps = [] }] of Object.entries(
     assert.deepEqual(result.sleeps, sleeps)
   })
 }
+
+test('polls npm for the default fifteen minute budget when the environment does not shorten it', async t => {
+  const { status, stderr, output, sleeps } = await runCheck(t, {
+    poll: 'default',
+    routes: {
+      [GATEWAY_URL]: [gatewayPins('~1.0.0')],
+      [NPM_URL]: [{ status: 404 }]
+    }
+  })
+
+  assert.equal(status, 1)
+  assert.match(stderr, /did not appear on npm/)
+  assert.deepEqual(output, [])
+  assert.deepEqual(sleeps, Array(44).fill('20000'))
+})
+
+test('records a skipped bump on stdout when no output file is configured', async t => {
+  const { status, stdout, output } = await runCheck(t, {
+    githubOutput: false,
+    routes: { [GATEWAY_URL]: [gatewayPins('~2.0.0')] }
+  })
+
+  assert.equal(status, 0)
+  assert.match(stdout, /^bump=false$/m)
+  assert.deepEqual(output, [])
+})

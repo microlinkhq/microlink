@@ -665,9 +665,9 @@ To retry a failed run, re-run that workflow. It checks out the commit that faile
 `mcp.microlink.io` runs `createMicrolinkServer` from the `@microlink/mcp` release pinned in `microlinkhq/gateway` (`dashboard/package.json` and its lockfile). The same release push starts the `hosted-mcp` workflow:
 
 1. The `check` job reads the gateway's `@microlink/mcp` range. When it pins this version or a newer one, the workflow stops. Otherwise it waits up to 15 minutes for the version to appear on npm.
-2. The `bump` job opens a pull request in the gateway that sets the range to `~<version>` and updates `pnpm-lock.yaml`, from a branch named `chore/microlink-mcp-<version>`. When that branch already exists it does nothing.
+2. The `bump` job opens a pull request in the gateway that sets the range to `~<version>` and updates `pnpm-lock.yaml`, from a branch named `chore/microlink-mcp-<version>`. When that branch, or a branch for a newer version, already exists, it does nothing. An open pull request for an older bump is closed as superseded.
 
-A patch release is bumped too, because the gateway lockfile holds the exact version. A release that adds or removes a tool fails the gateway's `mcp-endpoint` route test, which lists every tool the hosted server exposes, so someone decides whether the new tool belongs there before it ships. Both jobs use the `GH_TOKEN` secret, which must be able to read the gateway, push a branch to it and open a pull request. Running the workflow by hand from `master` checks the version on `master`.
+A patch release is bumped too, because the gateway lockfile holds the exact version. A release that adds or removes a tool fails the gateway's `mcp-endpoint` route test, which lists every tool the hosted server exposes, so someone decides whether the new tool belongs there before it ships. Both jobs use the `GH_TOKEN` secret, which must be able to read the private gateway, push a branch to it and open a pull request. The bump job also needs the `GIT_EMAIL` and `GIT_USERNAME` secrets for the commit. Running the workflow by hand from `master` checks the version on `master`.
 
 `server.json` lists only the npm package over stdio. Microlink doesn't host this server over HTTP, so it has no `remotes`.
 

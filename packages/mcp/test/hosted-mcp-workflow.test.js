@@ -1,0 +1,392 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { delimiter, join } from 'node:path'
+
+const workflow = await readFile(
+  new URL('../../../.github/workflows/hosted-mcp.yml', import.meta.url),
+  'utf8'
+)
+const checkSource = await readFile(
+  new URL('../../../.github/workflows/hosted-mcp-check.mjs', import.meta.url),
+  'utf8'
+)
+
+const [, script] = workflow.match(/ {8}run: \|\n((?:(?: {10}.*)?\n)+)/)
+const TOKEN = 'test-token'
+const EMAIL = 'release@microlink.io'
+const NAME = 'Microlink'
+const VERSION = '2.0.0'
+
+const STUB = `#!/bin/bash
+line=$(printf '%s' "$*" | tr '\\n' ' ')
+printf '%s %s\\n' "$(basename "$0")" "$line" >> commands.log
+if [ "$(basename "$0")" = git ] && [[ "$*" == *ls-remote* ]]; then
+  printf '%s' "$LS_REMOTE_STDOUT"
+  exit "\${LS_REMOTE_STATUS:-0}"
+fi
+if [ "$(basename "$0")" = gh ] && [ "$1" = pr ] && [ "$2" = view ]; then
+  if [ -n "\${GH_VIEW_STATE:-}" ]; then
+    printf '%s\\n' "$GH_VIEW_STATE"
+    exit 0
+  fi
+  exit "\${GH_VIEW_STATUS:-1}"
+fi
+if [ "$(basename "$0")" = gh ] && [ "$1" = pr ] && [ "$2" = close ]; then
+  exit "\${GH_CLOSE_STATUS:-0}"
+fi
+exit 0
+`
+
+const ref = version => `abc\trefs/heads/chore/microlink-mcp-${version}\n`
+
+const runBump = async (t, { env = {}, lsRemote = '', ...status } = {}) => {
+  const cwd = await mkdtemp(join(tmpdir(), 'hosted-mcp-workflow-'))
+  t.after(() => rm(cwd, { recursive: true }))
+  await writeFile(join(cwd, 'commands.log'), '')
+  for (const command of ['git', 'gh', 'pnpm']) {
+    await writeFile(join(cwd, command), STUB, { mode: 0o755 })
+  }
+  const {
+    status: exitStatus,
+    stdout,
+    stderr
+  } = spawnSync('bash', ['-c', script], {
+    cwd,
+    encoding: 'utf8',
+    env: {
+      PATH: [cwd, process.env.PATH].join(delimiter),
+      GH_TOKEN: TOKEN,
+      GIT_EMAIL: EMAIL,
+      GIT_USERNAME: NAME,
+      VERSION,
+      LS_REMOTE_STDOUT: lsRemote,
+      LS_REMOTE_STATUS: status.lsRemoteStatus ?? '0',
+      GH_VIEW_STATE: status.viewState ?? '',
+      GH_VIEW_STATUS: status.viewStatus ?? '',
+      GH_CLOSE_STATUS: status.closeStatus ?? '',
+      ...env
+    }
+  })
+  const log = await readFile(join(cwd, 'commands.log'), 'utf8')
+  return {
+    status: exitStatus,
+    stdout,
+    stderr,
+    commands: log.split('\n').filter(Boolean)
+  }
+}
+
+const commandNames = commands => commands.map(command => command.split(' ')[0])
+
+test('the hosted workflow runs when server.json changes on master, or by hand', () => {
+  assert.match(
+    workflow,
+    /^on:\n {2}push:\n {4}branches:\n {6}- master\n {4}paths:\n {6}- packages\/mcp\/server\.json\n {2}workflow_dispatch:\n\n/m
+  )
+  assert.match(workflow, /^ {4}if: github\.ref == 'refs\/heads\/master'$/m)
+  assert.match(workflow, /^ {10}ref: master$/m)
+  assert.equal([...workflow.matchAll(/\bif:/g)].length, 2)
+})
+
+test('releases bump one at a time, and every queued release waits its turn instead of being cancelled', () => {
+  assert.match(
+    workflow,
+    /^concurrency:\n {2}group: hosted-mcp\n {2}cancel-in-progress: false\n {2}queue: max\n\n/m
+  )
+  assert.equal([...workflow.matchAll(/concurrency:/g)].length, 1)
+})
+
+test('the hosted workflow can only read this repository', () => {
+  assert.match(workflow, /^permissions:\n {2}contents: read\n\n/m)
+  assert.equal([...workflow.matchAll(/permissions:/g)].length, 1)
+})
+
+test('only opens a pull request when the check asks for a bump', () => {
+  const [, check] = workflow.match(/( {2}check:\n(?: {4}.*\n)+)/)
+  const [, bump] = workflow.match(/( {2}bump:\n(?: {4}.*\n)+)/)
+
+  assert.doesNotMatch(check, /GIT_EMAIL|GIT_USERNAME|persist-credentials/)
+  assert.match(check, /^ {6}bump: \$\{\{ steps\.check\.outputs\.bump \}\}$/m)
+  assert.match(
+    check,
+    /^ {6}version: \$\{\{ steps\.check\.outputs\.version \}\}$/m
+  )
+  assert.match(bump, /^ {4}needs: check$/m)
+  assert.match(bump, /^ {4}if: needs\.check\.outputs\.bump == 'true'$/m)
+  assert.doesNotMatch(workflow, /continue-on-error|\|\| true|2>\/dev\/null/)
+})
+
+test('the gateway token is not stored for the setup actions', () => {
+  const setupNode = workflow.match(/- name: Setup Node\.js\n(?: {8}.*\n)+/)[0]
+  const setupPnpm = workflow.match(/- name: Setup PNPM\n(?: {8}.*\n)+/)[0]
+  const checkout = workflow.match(
+    /- name: Checkout the gateway\n(?: {8}.*\n)+/
+  )[0]
+  const open = workflow.match(
+    /- name: Open the bump pull request\n(?: {8}.*\n)+/
+  )[0]
+
+  assert.match(checkout, /persist-credentials: false/)
+  assert.match(checkout, /token: \$\{\{ secrets\.GH_TOKEN \}\}/)
+  assert.match(checkout, /repository: microlinkhq\/gateway/)
+  assert.doesNotMatch(setupNode, /GH_TOKEN|secrets/)
+  assert.doesNotMatch(setupPnpm, /GH_TOKEN|secrets/)
+  assert.match(open, /GH_TOKEN: \$\{\{ secrets\.GH_TOKEN \}\}/)
+  assert.match(open, /GIT_EMAIL: \$\{\{ secrets\.GIT_EMAIL \}\}/)
+  assert.match(open, /GIT_USERNAME: \$\{\{ secrets\.GIT_USERNAME \}\}/)
+  assert.equal([...workflow.matchAll(/secrets\.GH_TOKEN/g)].length, 3)
+  assert.equal([...workflow.matchAll(/persist-credentials:/g)].length, 1)
+})
+
+test('the hosted workflow pins its actions and uses the gateway toolchain', () => {
+  const actions = [...workflow.matchAll(/uses: ([^@\n]+)@([0-9a-f]{40})/g)]
+
+  assert.equal(workflow.match(/uses:/g).length, actions.length)
+  assert.deepEqual(
+    actions.map(([, name]) => name),
+    [
+      'actions/checkout',
+      'actions/checkout',
+      'actions/setup-node',
+      'pnpm/action-setup'
+    ]
+  )
+  assert.match(workflow, /node-version: lts\/\*/)
+  assert.match(workflow, /version: latest/)
+})
+
+test('the npm poll finishes inside the job timeout', () => {
+  const interval = Number(
+    checkSource
+      .match(/NPM_POLL_INTERVAL_MS = Number\(.+?\?\? ([\d_]+)\)/)[1]
+      .replaceAll('_', '')
+  )
+  const attempts = Number(
+    checkSource.match(/NPM_POLL_ATTEMPTS = Number\(.+?\?\? (\d+)\)/)[1]
+  )
+  const timeouts = [...workflow.matchAll(/timeout-minutes: (\d+)/g)].map(
+    ([, minutes]) => Number(minutes)
+  )
+
+  assert.deepEqual(timeouts, [20, 20])
+  assert.ok((attempts - 1) * interval < timeouts[0] * 60 * 1000)
+})
+
+test('a release with no open bump opens one pull request', async t => {
+  const { status, stdout, commands } = await runBump(t)
+
+  assert.equal(status, 0)
+  assert.equal(stdout, '')
+  assert.deepEqual(commandNames(commands), [
+    'git',
+    'git',
+    'git',
+    'git',
+    'pnpm',
+    'git',
+    'git',
+    'git',
+    'gh'
+  ])
+  assert.match(
+    commands[0],
+    new RegExp(`http.extraheader=AUTHORIZATION: bearer ${TOKEN}`)
+  )
+  assert.match(
+    commands[0],
+    /ls-remote --heads origin refs\/heads\/chore\/microlink-mcp-\*/
+  )
+  assert.doesNotMatch(commands[0], /--exit-code|x-access-token|set-url/)
+  assert.match(commands[1], new RegExp(`user.email ${EMAIL}`))
+  assert.match(commands[2], new RegExp(`user.name ${NAME}`))
+  assert.match(commands[3], /switch -c chore\/microlink-mcp-2\.0\.0/)
+  assert.equal(
+    commands[4],
+    'pnpm --filter ./dashboard add @microlink/mcp@~2.0.0 --config.save=true --lockfile-only --ignore-scripts'
+  )
+  assert.equal(commands[5], 'git add dashboard/package.json pnpm-lock.yaml')
+  assert.equal(
+    commands[6],
+    'git commit -m chore(deps): bump @microlink/mcp to 2.0.0'
+  )
+  assert.match(commands[7], /push -u origin chore\/microlink-mcp-2\.0\.0/)
+  assert.match(
+    commands[8],
+    /pr create --base master --head chore\/microlink-mcp-2\.0\.0/
+  )
+  assert.match(commands[8], /REMOTE_EXCLUDED_TOOLS/)
+  assert.match(commands[8], /route\.test\.ts/)
+})
+
+test('an existing branch for this version does nothing', async t => {
+  const { status, stdout, commands } = await runBump(t, {
+    lsRemote: ref(VERSION)
+  })
+
+  assert.equal(status, 0)
+  assert.match(stdout, /chore\/microlink-mcp-2\.0\.0 already exists/)
+  assert.deepEqual(commandNames(commands), ['git'])
+})
+
+test('a newer bump branch does nothing', async t => {
+  const { status, stdout, commands } = await runBump(t, {
+    lsRemote: ref('3.0.0')
+  })
+
+  assert.equal(status, 0)
+  assert.match(stdout, /chore\/microlink-mcp-3\.0\.0 already covers 2\.0\.0/)
+  assert.deepEqual(commandNames(commands), ['git'])
+})
+
+test('a numerically newer patch branch covers a smaller decimal', async t => {
+  const { status, stdout, commands } = await runBump(t, {
+    env: { VERSION: '2.0.9' },
+    lsRemote: ref('2.0.10')
+  })
+
+  assert.equal(status, 0)
+  assert.match(stdout, /chore\/microlink-mcp-2\.0\.10 already covers 2\.0\.9/)
+  assert.deepEqual(commandNames(commands), ['git'])
+})
+
+test('an older open bump is closed and this version is opened', async t => {
+  const { status, commands } = await runBump(t, {
+    lsRemote: ref('1.9.9'),
+    viewState: 'OPEN'
+  })
+
+  assert.equal(status, 0)
+  assert.match(commands[1], /pr view chore\/microlink-mcp-1\.9\.9/)
+  assert.match(
+    commands[2],
+    /pr close chore\/microlink-mcp-1\.9\.9 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
+  )
+  assert.equal(commandNames(commands).at(-1), 'gh')
+  assert.match(commands.at(-1), /pr create/)
+})
+
+test('a smaller patch is closed when this patch is numerically newer', async t => {
+  const { status, commands } = await runBump(t, {
+    env: { VERSION: '2.0.10' },
+    lsRemote: ref('2.0.9'),
+    viewState: 'OPEN'
+  })
+
+  assert.equal(status, 0)
+  assert.match(
+    commands[2],
+    /pr close chore\/microlink-mcp-2\.0\.9 --comment Superseded by chore\/microlink-mcp-2\.0\.10\./
+  )
+  assert.match(
+    commands.find(command => command.startsWith('pnpm')),
+    /add @microlink\/mcp@~2\.0\.10/
+  )
+})
+
+test('a closed older bump is left closed', async t => {
+  const { status, commands } = await runBump(t, {
+    lsRemote: ref('1.0.0'),
+    viewState: 'CLOSED'
+  })
+
+  assert.equal(status, 0)
+  assert.equal(
+    commands.filter(command => command.startsWith('gh pr close')).length,
+    0
+  )
+  assert.match(commands.at(-1), /pr create/)
+})
+
+test('an older branch without a pull request still opens this version', async t => {
+  const { status, commands } = await runBump(t, {
+    lsRemote: ref('1.0.0'),
+    viewStatus: '1'
+  })
+
+  assert.equal(status, 0)
+  assert.equal(
+    commands.filter(command => command.startsWith('gh pr close')).length,
+    0
+  )
+  assert.match(commands.at(-1), /pr create/)
+})
+
+test('a newer branch supersedes an older open bump without opening another', async t => {
+  const { status, stdout, commands } = await runBump(t, {
+    env: { VERSION: '2.0.1' },
+    lsRemote: ref('2.0.0') + ref('2.0.2'),
+    viewState: 'OPEN'
+  })
+
+  assert.equal(status, 0)
+  assert.match(stdout, /chore\/microlink-mcp-2\.0\.2 already covers 2\.0\.1/)
+  assert.equal(
+    commands.filter(command => command.includes('pr close')).length,
+    1
+  )
+  assert.match(
+    commands[2],
+    /pr close chore\/microlink-mcp-2\.0\.0 --comment Superseded by chore\/microlink-mcp-2\.0\.2\./
+  )
+  assert.equal(
+    commands.filter(command => command.includes('pr create')).length,
+    0
+  )
+  assert.equal(commandNames(commands).includes('pnpm'), false)
+})
+
+for (const [name, env] of [
+  ['ls-remote cannot reach the gateway', { lsRemoteStatus: '128' }],
+  ['ls-remote finds no ref and exits 2', { lsRemoteStatus: '2' }],
+  [
+    'the older pull request cannot be read',
+    { lsRemote: ref('1.0.0'), viewStatus: '2' }
+  ],
+  [
+    'the older pull request cannot be closed',
+    { lsRemote: ref('1.0.0'), viewState: 'OPEN', closeStatus: '1' }
+  ]
+]) {
+  test(`opens nothing when ${name}`, async t => {
+    const { status, commands } = await runBump(t, env)
+
+    assert.notEqual(status, 0)
+    assert.equal(
+      commands.filter(command => command.startsWith('pnpm')).length,
+      0
+    )
+    assert.equal(
+      commands.filter(command => command.includes('pr create')).length,
+      0
+    )
+  })
+}
+
+test('a bump branch that is not a version fails before any pull request', async t => {
+  const { status, stderr, commands } = await runBump(t, {
+    lsRemote: 'abc\trefs/heads/chore/microlink-mcp-wip\n'
+  })
+
+  assert.equal(status, 1)
+  assert.match(
+    stderr,
+    /unexpected bump branch refs\/heads\/chore\/microlink-mcp-wip/
+  )
+  assert.deepEqual(commandNames(commands), ['git'])
+})
+
+for (const [name, env] of [
+  ['missing', { env: { VERSION: '' } }],
+  ['unset', { env: { VERSION: undefined } }]
+]) {
+  test(`opens nothing when VERSION is ${name}`, async t => {
+    const { status, stderr, commands } = await runBump(t, env)
+
+    assert.notEqual(status, 0)
+    assert.deepEqual(commands, [])
+    if (name === 'missing') assert.match(stderr, /missing VERSION/)
+  })
+}

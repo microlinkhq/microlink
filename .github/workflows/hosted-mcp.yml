@@ -41,9 +41,6 @@ jobs:
     if: needs.check.outputs.bump == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      GH_TOKEN: ${{ secrets.GH_TOKEN }}
-      VERSION: ${{ needs.check.outputs.version }}
     steps:
       - name: Checkout the gateway
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -51,29 +48,108 @@ jobs:
           repository: microlinkhq/gateway
           ref: master
           token: ${{ secrets.GH_TOKEN }}
+          persist-credentials: false
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: lts/*
       - name: Setup PNPM
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
         with:
           version: latest
       - name: Open the bump pull request
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GIT_EMAIL: ${{ secrets.GIT_EMAIL }}
+          GIT_USERNAME: ${{ secrets.GIT_USERNAME }}
+          VERSION: ${{ needs.check.outputs.version }}
         run: |
           set -euo pipefail
+          if [ -z "$VERSION" ]; then
+            echo "missing VERSION" >&2
+            exit 1
+          fi
           branch="chore/microlink-mcp-$VERSION"
-          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
-            echo "$branch already exists."
+          git_auth=(-c "http.extraheader=AUTHORIZATION: bearer ${GH_TOKEN}")
+
+          version_of() {
+            local line=$1
+            local ref=${line#*$'\t'}
+            local ver=${ref#refs/heads/chore/microlink-mcp-}
+            if ! printf '%s\n' "$ver" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+              echo "unexpected bump branch $ref" >&2
+              exit 1
+            fi
+            printf '%s\n' "$ver"
+          }
+
+          covers() {
+            awk -v theirs="$1" -v ours="$2" 'BEGIN {
+              split(theirs, a, ".")
+              split(ours, b, ".")
+              for (i = 1; i <= 3; i++) {
+                if ((a[i] + 0) > (b[i] + 0)) exit 0
+                if ((a[i] + 0) < (b[i] + 0)) exit 1
+              }
+              exit 0
+            }'
+          }
+
+          close_if_open() {
+            local name="chore/microlink-mcp-$1"
+            local status=0
+            local state
+            state=$(gh pr view "$name" --json state --jq .state) || status=$?
+            if [ "$status" -eq 0 ] && [ "$state" = "OPEN" ]; then
+              gh pr close "$name" --comment "Superseded by chore/microlink-mcp-$highest."
+              return 0
+            fi
+            if [ "$status" -ne 0 ] && [ "$status" -ne 1 ]; then
+              exit "$status"
+            fi
+          }
+
+          refs=$(git "${git_auth[@]}" ls-remote --heads origin 'refs/heads/chore/microlink-mcp-*')
+          parsed=
+          while IFS= read -r line; do
+            if [ -n "$line" ]; then
+              ver=$(version_of "$line")
+              parsed="${parsed}${ver}"$'\n'
+            fi
+          done <<< "$refs"
+
+          highest=$VERSION
+          while IFS= read -r ver; do
+            if [ -n "$ver" ] && covers "$ver" "$highest"; then
+              highest=$ver
+            fi
+          done <<< "$parsed"
+
+          while IFS= read -r ver; do
+            if [ -n "$ver" ] && [ "$ver" != "$highest" ]; then
+              close_if_open "$ver"
+            fi
+          done <<< "$parsed"
+
+          if [ "$highest" != "$VERSION" ]; then
+            echo "chore/microlink-mcp-$highest already covers $VERSION."
             exit 0
           fi
-          git config user.email "${{ secrets.GIT_EMAIL }}"
-          git config user.name "${{ secrets.GIT_USERNAME }}"
+
+          while IFS= read -r ver; do
+            if [ "$ver" = "$VERSION" ]; then
+              echo "$branch already exists."
+              exit 0
+            fi
+          done <<< "$parsed"
+
+          git config user.email "$GIT_EMAIL"
+          git config user.name "$GIT_USERNAME"
           git switch -c "$branch"
           pnpm --filter ./dashboard add "@microlink/mcp@~$VERSION" --config.save=true --lockfile-only --ignore-scripts
           git add dashboard/package.json pnpm-lock.yaml
           git commit -m "chore(deps): bump @microlink/mcp to $VERSION"
-          git push -u origin "$branch"
+          git "${git_auth[@]}" push -u origin "$branch"
           gh pr create \
             --base master \
             --head "$branch" \
