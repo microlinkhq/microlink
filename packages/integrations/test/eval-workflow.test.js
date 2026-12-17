@@ -34,6 +34,19 @@ test('bubblewrap is installed before every command that confines a shell', () =>
       if (command === -1) continue
       const setup = job.indexOf('uses: ./.github/actions/setup-bubblewrap')
       assert.ok(setup !== -1 && setup < command, name)
+      const step = job.slice(job.lastIndexOf('- name:', setup), setup)
+      if (job.includes('exec c8 pnpm test')) {
+        assert.match(
+          step,
+          /if: matrix\.package\.name == '@microlink\/integrations'/
+        )
+      }
+      if (job.includes('pnpm --recursive --workspace-concurrency=1 test')) {
+        assert.doesNotMatch(step, /matrix\.package\.name/)
+      }
+      if (job.includes('pnpm --filter @microlink/integrations eval')) {
+        assert.match(step, /if: env\.HAS_GATEWAY_KEY == 'true'/)
+      }
     }
   }
 })
