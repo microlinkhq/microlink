@@ -894,12 +894,27 @@ export const microlinkResultsFor = (run, page) =>
       call => returnsMicrolinkData(call) && samePage(call.input.url, page)
     )
     .map(call => call.result)
-    .join('\n')
+
+const parseResult = text => {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+const pricesNotShown = value => {
+  if (value === null || typeof value !== 'object') return []
+  const own = value.shownOnPage === false ? [value.price ?? value.lowPrice] : []
+  return [...own, ...Object.values(value).flatMap(pricesNotShown)]
+}
 
 export const quotesAPriceMicrolinkReturned = page => run => {
-  const returned = new Set(
-    amountsIn(microlinkResultsFor(run, page), RETURNED_PRICE)
-  )
+  const results = microlinkResultsFor(run, page)
+  const returned = new Set(amountsIn(results.join('\n'), RETURNED_PRICE))
+  for (const price of results.map(parseResult).flatMap(pricesNotShown)) {
+    returned.delete(Math.round(price * 100))
+  }
   return amountsIn(run.finalText, QUOTED_PRICE).some(cents =>
     returned.has(cents)
   )

@@ -9,6 +9,14 @@ const SOURCE = `(() => {
       return null
     }
   }
+  const withShown = offer => {
+    const price = offer.price ?? offer.lowPrice
+    if (price == null) return offer
+    const [units, cents] = Number(price).toFixed(2).split('.')
+    const grouped = units.replace(/\\B(?=(\\d{3})+$)/g, '\\\\D?')
+    const shown = '(?<![\\\\d.,])' + grouped + (+cents ? '[.,]' + cents : '([.,]00)?') + '(?![.,]?\\\\d)'
+    return { ...offer, shownOnPage: RegExp(shown).test(document.body.innerText) }
+  }
   const nodes = [...document.querySelectorAll('script[type="application/ld+json"]')]
     .flatMap(script => {
       try {
@@ -27,7 +35,7 @@ const SOURCE = `(() => {
   const resolveOffers = (offers, nested) => {
     const resolved = list(offers).map(item => {
       const { shippingDetails, hasMerchantReturnPolicy, seller, ...offer } = resolve(item)
-      return offer.offers && !nested ? { ...offer, offers: resolveOffers(offer.offers, true) } : offer
+      return offer.offers && !nested ? { ...offer, offers: resolveOffers(offer.offers, true) } : withShown(offer)
     })
     return Array.isArray(offers) ? resolved : resolved[0]
   }
@@ -92,4 +100,10 @@ const SOURCE = `(() => {
   return new Set(ofThisPage.map(groupKey)).size === 1 ? pick(ofThisPage) : null
 })()`
 
-export const PRODUCT_RULE = SOURCE.replace(/\n\s*/g, '\n')
+const withoutSpareWhitespace = source =>
+  source
+    .replace(/\n\s*/g, '\n')
+    .replace(/ ?([{(,?:&|=<>]+)\s+/g, '$1')
+    .replace(/\s([})\].])/g, '$1')
+
+export const PRODUCT_RULE = withoutSpareWhitespace(SOURCE)

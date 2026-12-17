@@ -1223,6 +1223,30 @@ test('a price Microlink never returned does not pass', () => {
   assert.equal(wrongNumber.passed, false)
 })
 
+test('a published price that the page does not show is not an answer', () => {
+  const quotes = (text, ...results) =>
+    score(
+      'protected-page-uses-microlink',
+      ...results.flatMap((result, index) => [
+        toolUse(`${index}`, 'mcp__microlink__microlink_extract', {
+          url: PRODUCT
+        }),
+        toolResult(`${index}`, JSON.stringify(result))
+      ]),
+      finalText(text)
+    ).checks.quotesAPriceMicrolinkReturned
+  const published = shownOnPage => ({
+    product: { offers: { price: 49.99, priceCurrency: 'EUR', shownOnPage } }
+  })
+
+  assert.equal(quotes('It costs 49,99 €.', published(true)), true)
+  assert.equal(quotes('It costs 49,99 €.', published(false)), false)
+  assert.equal(
+    quotes('It costs 54,99 €.', published(false), { price: '54,99 €' }),
+    true
+  )
+})
+
 test('a price counts whether Microlink wrote it with a comma or a dot', () => {
   const result = score(
     'protected-page-uses-microlink',

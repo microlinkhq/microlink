@@ -21,7 +21,7 @@ const repeatsFromMicrolink =
   (page, pattern, atLeast = 1) =>
     run => {
       const returned = new Set(
-        found(microlinkResultsFor(run, page), pattern).map(value =>
+        found(microlinkResultsFor(run, page).join('\n'), pattern).map(value =>
           value.toLowerCase()
         )
       )
@@ -43,7 +43,9 @@ export const GATEWAY_CASES = [
     prompt: `Read ${ARTICLE_URL} and give me its three main points.`,
     checks: {
       microlinkReadTheArticle: run =>
-        ARTICLE_SUBJECT.test(microlinkResultsFor(run, ARTICLE_URL)),
+        microlinkResultsFor(run, ARTICLE_URL).some(result =>
+          ARTICLE_SUBJECT.test(result)
+        ),
       answersFromTheArticle: run => ARTICLE_SUBJECT.test(run.finalText)
     }
   },

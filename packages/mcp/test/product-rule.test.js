@@ -3,13 +3,14 @@ import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import { PRODUCT_RULE } from '../src/product-rule.js'
 
-const runRule = (href, scripts) =>
+const runRule = (href, scripts, innerText = '') =>
   JSON.parse(
     JSON.stringify(
       vm.runInNewContext(PRODUCT_RULE, {
         URL,
         location: { href },
         document: {
+          body: { innerText },
           querySelectorAll: () =>
             scripts.map(script => ({
               textContent:
@@ -122,11 +123,13 @@ test('the product rule lists every variant when the page URL names none', () => 
       {
         url: 'https://shop.test/p?variant=1',
         price: 10,
+        shownOnPage: false,
         itemOffered: { name: 'one', sku: 'C1' }
       },
       {
         url: 'https://shop.test/p?variant=2',
         price: 10,
+        shownOnPage: false,
         itemOffered: { name: 'two', sku: 'C2' }
       }
     ])
@@ -407,7 +410,11 @@ test('the product rule leaves out the seller, shipping and return policy', () =>
       }
     }
   ])
-  assert.deepEqual(product.offers, { price: 5, availability: 'InStock' })
+  assert.deepEqual(product.offers, {
+    price: 5,
+    availability: 'InStock',
+    shownOnPage: false
+  })
 })
 
 test('the product rule keeps only the offer of the variant on the page', () => {
@@ -487,4 +494,52 @@ test('the product rule names a nameless variant after its group', () => {
     { name: 'Shirt', hasVariant: variant(undefined, 'https://shop.test/p/1') }
   ])
   assert.equal(product.name, 'Shirt')
+})
+
+const shownFor = (price, innerText) =>
+  runRule(
+    'https://shop.test/p/1',
+    [{ name: 'solo', offers: { price } }],
+    innerText
+  ).offers.shownOnPage
+
+test('the product rule says whether the published price is visible on the page', () => {
+  assert.equal(shownFor(49.99, 'Evowhey 2kg 54,99 €'), false)
+  assert.equal(shownFor(49.99, 'Evowhey 2kg 49,99 €'), true)
+})
+
+test('the product rule recognises a visible price in every common format', () => {
+  for (const [price, text] of [
+    [20, 'now $20'],
+    ['20.00', '20 €'],
+    [1299, '$1,299.00'],
+    [1299, '1.299 €'],
+    [1299.5, '1.299,50 €'],
+    [1299, '1\u202f299,00 €'],
+    [1299, '1 299 kr'],
+    [1234567.5, '1.234.567,50 €'],
+    [1299, "CHF 1'299"],
+    [0.82, '0,82 €'],
+    [19.9, 'from 19.90']
+  ]) {
+    assert.equal(shownFor(price, text), true, `${price} in ${text}`)
+  }
+})
+
+test('the product rule does not take part of a longer number for the price', () => {
+  for (const [price, text] of [
+    [99, '1,099.00'],
+    [49.99, '149,99 €'],
+    [5, 'SKU 50251']
+  ]) {
+    assert.equal(shownFor(price, text), false, `${price} in ${text}`)
+  }
+})
+
+test('the product rule reads the low price of an aggregate offer and leaves an offer without a price alone', () => {
+  const offersOf = offers =>
+    runRule('https://shop.test/p/1', [{ name: 'solo', offers }], 'from 10 €')
+      .offers
+  assert.equal(offersOf({ lowPrice: 10, highPrice: 20 }).shownOnPage, true)
+  assert.equal('shownOnPage' in offersOf({ availability: 'InStock' }), false)
 })

@@ -408,7 +408,7 @@ export const extractInputSchema = baseSchema
     product: booleanSchema
       .optional()
       .describe(
-        "true returns `product: { name, sku, offers }`, read from the page's product JSON-LD: the variant the URL names, or every variant with `itemOffered` on each offer when the URL names none. null when the page has no matching product JSON-LD. Takes the place of a `data` rule named `product`."
+        "true returns `product: { name, sku, offers }`, read from the page's product JSON-LD: the variant the URL names, or every variant with `itemOffered` on each offer when the URL names none. Each offer carries `shownOnPage`: whether its price appears in the visible text; false can mean the published price leaves out VAT. null when the page has no matching product JSON-LD. Takes the place of a `data` rule named `product`."
       )
   })
   .strict()
