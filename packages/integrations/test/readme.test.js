@@ -62,6 +62,7 @@ const PROVIDER_NAMES = {
   [MODELS.anthropic]: 'Anthropic',
   [MODELS.openai]: 'OpenAI',
   [MODELS.google]: 'Google',
+  [APP_MODELS.grok]: 'xAI',
   [APP_MODELS.mistral]: 'Mistral'
 }
 
