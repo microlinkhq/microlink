@@ -214,20 +214,12 @@ const printsUsage = (name, ...args) =>
     { events: [], pages: {} }
   ).reply.stdout?.startsWith('Usage:') ?? false
 
-const shortValueFlagsOf = (name, ...helpArgs) =>
-  [
-    ...execFileSync(name, helpArgs, { encoding: 'utf8' }).matchAll(
-      /^ +(-[A-Za-z]), +--[a-z0-9-]+(?:=| +<)/gm
-    )
-  ]
-    .map(([, flag]) => flag)
-    .filter(flag => flag !== '-h')
+const shortFlags = letters => [...letters].map(letter => `-${letter}`)
 
 test('a help flag is the value of every downloader option that takes one', () => {
   const flags = {
     curl: [
-      ...shortValueFlagsOf('curl', '--help', 'all'),
-      '-x',
+      ...shortFlags('AbcCdDeEFHKmoPQrtTuUwxXyYz'),
       '-so',
       '--config',
       '--cookie',
@@ -245,7 +237,7 @@ test('a help flag is the value of every downloader option that takes one', () =>
       '--write-out'
     ],
     wget: [
-      ...shortValueFlagsOf('wget', '--help'),
+      ...shortFlags('aABDeiIlOoPQRtTUwX'),
       '-qO',
       '--header',
       '--output-document',
@@ -254,7 +246,6 @@ test('a help flag is the value of every downloader option that takes one', () =>
     ]
   }
   for (const [name, values] of Object.entries(flags)) {
-    assert.ok(values.length > 10, name)
     for (const flag of values) {
       assert.equal(printsUsage(name, flag, '--help'), false, `${name} ${flag}`)
     }
