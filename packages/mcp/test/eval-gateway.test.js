@@ -712,6 +712,38 @@ test('a commented or quoted script does not hide the text after it', async () =>
   }
 })
 
+test('an equals sign inside an unquoted attribute does not hide the text after it', async () => {
+  const html =
+    "<div data-x=a='><p>Price 49,99 €</p></div><script>secret()</script><p>after</p>"
+  const text = await fetchPage(
+    'https://a.test',
+    async () => new Response(html),
+    undefined,
+    publicHost
+  )
+  assert.match(text, /Price 49,99/)
+  assert.match(text, /\bafter\b/)
+  assert.doesNotMatch(text, /secret/)
+})
+
+test('a script inside a textarea or a title does not hide the text after it', async () => {
+  const pages = [
+    '<textarea><script></textarea><p>Price 49,99 €</p><script>secret()</script><p>after</p>',
+    '<title><script></title><p>Price 49,99 €</p><script>secret()</script><p>after</p>'
+  ]
+  for (const html of pages) {
+    const text = await fetchPage(
+      'https://a.test',
+      async () => new Response(html),
+      undefined,
+      publicHost
+    )
+    assert.match(text, /Price 49,99/)
+    assert.match(text, /\bafter\b/)
+    assert.doesNotMatch(text, /secret/)
+  }
+})
+
 test('an apostrophe in an unquoted attribute does not hide the text after it', async () => {
   const html =
     "<meta content=It's fine><p>Price 49,99 €</p><script>secret()</script><p>after</p>"
@@ -991,6 +1023,34 @@ test('a cost cap left in the environment does not bind the next run', async t =>
     { EVAL_RUNS: '3', EVAL_CONCURRENCY: '1' }
   )
   assert.equal(runs, 3)
+})
+
+test('a step charge counts before the trial returns, so the next lane does not start another', async t => {
+  let started = 0
+  let releaseFirst
+  const firstHeld = new Promise(resolve => {
+    releaseFirst = resolve
+  })
+  let markStarted
+  const bothStarted = new Promise(resolve => {
+    markStarted = resolve
+  })
+  const { code, text } = await runMain(
+    t,
+    async ({ onCharge }) => {
+      const turn = ++started
+      if (started === 2) markStarted()
+      await bothStarted
+      onCharge(0.5)
+      if (turn === 1) await firstHeld
+      else releaseFirst()
+      return trialThat({ pass: true, cost: 0.5 })()
+    },
+    { EVAL_RUNS: '4', EVAL_CONCURRENCY: '2', EVAL_MAX_COST: '0.5' }
+  )
+  assert.equal(started, 2)
+  assert.equal(code, 2)
+  assert.equal(JSON.parse(text).cost, 1)
 })
 
 test('the gateway eval starts no run over the budget, and still reports the ones that finished', async t => {

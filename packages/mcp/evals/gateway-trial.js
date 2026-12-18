@@ -140,61 +140,64 @@ const isSpace = character =>
 const tagAt = (html, index) => {
   const head = /^(<\/?)([a-zA-Z][\w:-]*)/i.exec(html.slice(index))
   if (!head) return null
-  let cursor = index + head[0].length
-  let quote = ''
-  while (cursor < html.length) {
-    const character = html[cursor]
-    if (quote) {
-      if (character === quote) quote = ''
-      cursor++
-      continue
-    }
-    if (character === '>') {
-      return {
-        closing: head[1] === '</',
-        name: head[2].toLowerCase(),
-        end: cursor + 1
-      }
-    }
-    if (character === '=') {
-      let value = cursor + 1
-      while (value < html.length && isSpace(html[value])) value++
-      if (html[value] === '"' || html[value] === "'") {
-        quote = html[value]
-        cursor = value + 1
-        continue
-      }
-    }
-    cursor++
-  }
-  return {
+  const tag = {
     closing: head[1] === '</',
     name: head[2].toLowerCase(),
     end: -1
   }
+  let cursor = index + head[0].length
+  while (cursor < html.length) {
+    while (cursor < html.length && isSpace(html[cursor])) cursor++
+    if (cursor >= html.length) return tag
+    if (html[cursor] === '>') return { ...tag, end: cursor + 1 }
+    if (html[cursor] === '/') {
+      cursor++
+      continue
+    }
+    while (
+      cursor < html.length &&
+      !isSpace(html[cursor]) &&
+      html[cursor] !== '=' &&
+      html[cursor] !== '>' &&
+      html[cursor] !== '/'
+    ) {
+      cursor++
+    }
+    if (html[cursor] !== '=') continue
+    cursor++
+    while (cursor < html.length && isSpace(html[cursor])) cursor++
+    const opener = html[cursor]
+    if (opener === '"' || opener === "'") {
+      cursor++
+      while (cursor < html.length && html[cursor] !== opener) cursor++
+      if (cursor >= html.length) return tag
+      cursor++
+      continue
+    }
+    while (
+      cursor < html.length &&
+      !isSpace(html[cursor]) &&
+      html[cursor] !== '>'
+    ) {
+      cursor++
+    }
+  }
+  return tag
 }
 
-const closeTagAt = (html, name, from) => {
+const closingTag = (html, name, from) => {
   const closer = new RegExp(`</${name}\\s*>`, 'ig')
   closer.lastIndex = from
   const found = closer.exec(html)
-  return found ? found.index + found[0].length : -1
+  if (!found) return null
+  return { start: found.index, end: found.index + found[0].length }
 }
 
 const maskMarkup = html => {
   let openAt = -1
-  let openName = ''
   let cursor = 0
   const blanks = []
   while (cursor < html.length) {
-    if (openAt >= 0) {
-      const end = closeTagAt(html, openName, cursor)
-      if (end < 0) return { text: blankRanges(html, blanks), openAt }
-      blanks.push([openAt, end])
-      openAt = -1
-      cursor = end
-      continue
-    }
     const start = html.indexOf('<', cursor)
     if (start < 0) break
     if (html.startsWith('<!--', start)) {
@@ -212,8 +215,25 @@ const maskMarkup = html => {
     const hidesText = tag.name === 'script' || tag.name === 'style'
     if (hidesText && !tag.closing) {
       openAt = start
-      openName = tag.name
-      cursor = tag.end < 0 ? html.length : tag.end
+      if (tag.end < 0) return { text: blankRanges(html, blanks), openAt }
+      const close = closingTag(html, tag.name, tag.end)
+      if (!close) return { text: blankRanges(html, blanks), openAt }
+      blanks.push([start, close.end])
+      openAt = -1
+      cursor = close.end
+      continue
+    }
+    const literal = tag.name === 'textarea' || tag.name === 'title'
+    if (literal && !tag.closing) {
+      if (tag.end < 0) break
+      blanks.push([start, tag.end])
+      const close = closingTag(html, tag.name, tag.end)
+      if (!close) {
+        cursor = html.length
+        continue
+      }
+      blanks.push([close.start, close.end])
+      cursor = close.end
       continue
     }
     if (tag.end < 0) break
@@ -417,7 +437,8 @@ export const runTrial = async ({
   generate = generateText,
   connect = connectServer,
   resolve,
-  fetchUrl
+  fetchUrl,
+  onCharge
 }) => {
   const startedAt = Date.now()
   const { calls, record } = createRecorder()
@@ -446,7 +467,9 @@ export const runTrial = async ({
       abortSignal: AbortSignal.timeout(TRIAL_TIMEOUT_MS),
       providerOptions: { gateway: { caching: 'auto' } },
       onStepFinish: step => {
-        spentOnFailure += Number(step.providerMetadata?.gateway?.cost ?? 0)
+        const spent = Number(step.providerMetadata?.gateway?.cost ?? 0)
+        spentOnFailure += spent
+        onCharge?.(spent)
       }
     })
     const run = { calls, finalText: generated.text }

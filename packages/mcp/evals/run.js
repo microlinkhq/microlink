@@ -1,7 +1,6 @@
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import {
-  chmodSync,
   mkdirSync,
   mkdtempSync,
   realpathSync,
@@ -263,15 +262,15 @@ async function main () {
     )
   }
 
-  mkdirSync(outDir, { recursive: true })
+  mkdirSync(outDir, { recursive: true, mode: 0o700 })
   const file = path.join(
     outDir,
     `${new Date().toISOString().replace(/[:.]/g, '-')}.json`
   )
   writeFileSync(file, JSON.stringify({ threshold, report }, null, 2), {
-    mode: 0o600
+    mode: 0o600,
+    flag: 'wx'
   })
-  chmodSync(file, 0o600)
   console.log(`report: ${file}`)
 
   if (report.some(({ errors }) => errors > 0)) return EXIT_COULD_NOT_RUN

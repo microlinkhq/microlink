@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -90,8 +90,15 @@ export const main = async ({
     options.concurrency,
     async ({ testCase, model }) => {
       if (overBudget()) return null
-      const result = await trial({ testCase, model, apiKey })
-      cost += result.cost ?? 0
+      let live = 0
+      const onCharge = amount => {
+        const spent = Number(amount) || 0
+        live += spent
+        cost += spent
+      }
+      const result = await trial({ testCase, model, apiKey, onCharge })
+      const remainder = (result.cost ?? 0) - live
+      if (remainder !== 0) cost += remainder
       log(trialLine(result))
       return result
     }
@@ -104,7 +111,7 @@ export const main = async ({
   const results = answered.filter(Boolean)
   const summary = summarize(results, options.threshold)
   const skipped = answered.length - results.length
-  mkdirSync(out, { recursive: true })
+  mkdirSync(out, { recursive: true, mode: 0o700 })
   const file = path.join(
     out,
     `gateway-${new Date().toISOString().replace(/[:.]/g, '-')}.json`
@@ -123,9 +130,8 @@ export const main = async ({
       null,
       2
     )}\n`,
-    { mode: 0o600 }
+    { mode: 0o600, flag: 'wx' }
   )
-  chmodSync(file, 0o600)
   log(
     `\n${formatSummary(summary, options.threshold)}\ncost: $${cost.toFixed(
       2
