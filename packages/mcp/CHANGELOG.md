@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.21.3](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.21.2...%40microlink%2Fmcp%402.21.3) (2026-12-18)
+
+### Bug Fixes
+
+* **mcp:** hand over the hosted file url, not a placeholder ([#137](https://github.com/microlinkhq/microlink/issues/137)) ([e09ff52](https://github.com/microlinkhq/microlink/commit/e09ff52c7a9b84fbe940ec842c4a475037c5e6ac))
+
 ## [2.21.2](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.21.1...%40microlink%2Fmcp%402.21.2) (2026-12-18)
 
 ### Bug Fixes
