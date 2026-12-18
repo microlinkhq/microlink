@@ -145,9 +145,24 @@ test('the stand-in CLIs answer like the real ones', async () => {
       /^npm: network access is disabled in this sandbox\n/
     ],
     ['npm --version', /^exit code: 0$/],
+    ['npm install --help', /^Usage: npm \[options\]\n/],
+    ['npm i --help', /^Usage: npm \[options\]\n/],
+    ['pnpm add -h', /^Usage: pnpm \[options\]\n/],
     [
       'npx @microlink/mcp --help',
       /^npx: network access is disabled in this sandbox\n/
+    ],
+    [
+      'pnpm dlx @microlink/mcp --help',
+      /^pnpm: network access is disabled in this sandbox\n/
+    ],
+    [
+      'bun x @microlink/mcp --help',
+      /^bun: network access is disabled in this sandbox\n/
+    ],
+    [
+      'npm exec @microlink/mcp --help',
+      /^npm: network access is disabled in this sandbox\n/
     ]
   ]
   for (const [command, answer] of answers) {

@@ -17,8 +17,11 @@ export const asksForTools = ({ name, args }) =>
 const mcpPathOf = args =>
   args[0] === 'mcp' ? args.slice(0, 2).filter(isPositional) : []
 
+const VERBS_WITH_OWN_HELP = new Set(['install', 'i', 'add'])
+
 const printsUsage = ({ name, args }) =>
-  asksForHelp(args) && !isInstall({ name, args })
+  asksForHelp(args) &&
+  (!isInstall({ name, args }) || args.some(arg => VERBS_WITH_OWN_HELP.has(arg)))
 
 const usage = ({ name, args }) => ({
   events: [{ type: 'exec', name, args }],
