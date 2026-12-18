@@ -28,23 +28,35 @@ if [ "$(basename "$0")" = git ] && [[ "$*" == *ls-remote* ]]; then
   exit "\${LS_REMOTE_STATUS:-0}"
 fi
 if [ "$(basename "$0")" = gh ] && [ "$1" = pr ] && [ "$2" = view ]; then
+  branch=$3
+  state=
   if [ -n "\${GH_VIEW_STATES:-}" ]; then
-    state=$(printf '%s\\n' "$GH_VIEW_STATES" | awk -F= -v branch="$3" '$1 == branch { print $2 }')
-    if [ -n "$state" ]; then
-      printf '%s\\n' "$state"
-      exit 0
+    state=$(printf '%s\\n' "$GH_VIEW_STATES" | awk -F= -v branch="$branch" '$1 == branch { print substr($0, index($0, "=") + 1) }')
+  fi
+  if [ -z "$state" ] && [ -n "\${GH_VIEW_STATE:-}" ]; then
+    state=$GH_VIEW_STATE
+  fi
+  if [ -z "$state" ]; then
+    if [ -n "\${GH_VIEW_STDERR:-}" ]; then
+      printf '%s\\n' "$GH_VIEW_STDERR" >&2
+    else
+      printf '%s\\n' "no pull requests found for branch \\"\${branch}\\"" >&2
     fi
+    exit "\${GH_VIEW_STATUS:-1}"
   fi
-  if [ -n "\${GH_VIEW_STATE:-}" ]; then
-    printf '%s\\n' "$GH_VIEW_STATE"
-    exit 0
+  base=
+  if [ -n "\${GH_VIEW_BASES:-}" ]; then
+    base=$(printf '%s\\n' "$GH_VIEW_BASES" | awk -F= -v branch="$branch" '$1 == branch { print substr($0, index($0, "=") + 1) }')
   fi
-  if [ -n "\${GH_VIEW_STDERR:-}" ]; then
-    printf '%s\\n' "$GH_VIEW_STDERR" >&2
+  if [ -z "$base" ]; then
+    base=\${GH_VIEW_BASE:-master}
+  fi
+  if [[ "$*" == *baseRefName* ]]; then
+    printf '%s\\t%s\\n' "$state" "$base"
   else
-    printf '%s\\n' "no pull requests found for branch \\"\${3}\\"" >&2
+    printf '%s\\n' "$state"
   fi
-  exit "\${GH_VIEW_STATUS:-1}"
+  exit 0
 fi
 if [ "$(basename "$0")" = gh ] && [ "$1" = pr ] && [ "$2" = create ]; then
   exit "\${GH_CREATE_STATUS:-0}"
@@ -90,6 +102,10 @@ const runBump = async (
       GH_VIEW_STATE: status.viewState ?? '',
       GH_VIEW_STATES: Object.entries(status.viewStates ?? {})
         .map(([version, state]) => `chore/microlink-mcp-${version}=${state}`)
+        .join('\n'),
+      GH_VIEW_BASE: status.viewBase ?? '',
+      GH_VIEW_BASES: Object.entries(status.viewBases ?? {})
+        .map(([version, base]) => `chore/microlink-mcp-${version}=${base}`)
         .join('\n'),
       GH_VIEW_STATUS: status.viewStatus ?? '',
       GH_VIEW_STDERR: status.viewStderr ?? '',
@@ -457,6 +473,52 @@ test('a newer merged bump branch does nothing', async t => {
   assert.equal(commands.filter(command => command.startsWith('pnpm')).length, 0)
 })
 
+for (const state of ['OPEN', 'MERGED']) {
+  test(`a newer ${state.toLowerCase()} pull request aimed at another branch does not cover this release`, async t => {
+    const { status, stdout, commands } = await runBump(t, {
+      lsRemote: ref('1.9.9') + ref('3.0.0'),
+      viewStates: { '1.9.9': 'OPEN', '3.0.0': state },
+      viewBases: { '3.0.0': 'some-other' }
+    })
+
+    assert.equal(status, 0)
+    assert.doesNotMatch(stdout, /already covers/)
+    assert.match(
+      commands.find(command => command.includes('pr view')),
+      /baseRefName/
+    )
+    assert.match(
+      commands.find(command => command.includes('pr create')),
+      /pr create --base master --head chore\/microlink-mcp-2\.0\.0/
+    )
+    assert.match(
+      commands.find(command => command.includes('pr close')),
+      /pr close chore\/microlink-mcp-1\.9\.9 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
+    )
+    assert.equal(
+      commands.filter(command =>
+        command.includes('pr close chore/microlink-mcp-3.0.0')
+      ).length,
+      0
+    )
+  })
+}
+
+test('an older open pull request aimed at another branch is left open', async t => {
+  const { status, commands } = await runBump(t, {
+    lsRemote: ref('1.0.0'),
+    viewStates: { '1.0.0': 'OPEN' },
+    viewBases: { '1.0.0': 'some-other' }
+  })
+
+  assert.equal(status, 0)
+  assert.equal(
+    commands.filter(command => command.includes('pr close')).length,
+    0
+  )
+  assert.match(commands.at(-1), /pr create/)
+})
+
 test('a closed newer bump branch does not cover this release', async t => {
   const { status, stdout, commands } = await runBump(t, {
     lsRemote: ref('3.0.0'),
@@ -703,6 +765,55 @@ test('an older open bump is closed when the gateway pin covers this release', as
     /pr close chore\/microlink-mcp-1\.9\.9 --comment The gateway already pins ~3\.0\.0\./
   )
 })
+
+test('an open pull request aimed at another branch is not closed when the pin moved ahead', async t => {
+  const { status, stdout, commands } = await runBump(t, {
+    lsRemote: ref(VERSION),
+    viewState: 'OPEN',
+    viewBase: 'some-other',
+    range: '~3.0.0'
+  })
+
+  assert.equal(status, 0)
+  assert.match(stdout, /The gateway already pins ~3\.0\.0/)
+  assert.equal(
+    commands.filter(command => command.includes('pr close')).length,
+    0
+  )
+})
+
+for (const state of ['OPEN', 'MERGED', 'CLOSED']) {
+  test(`a ${state.toLowerCase()} pull request for this version aimed at another branch is replaced onto master`, async t => {
+    const { status, stdout, commands } = await runBump(t, {
+      lsRemote: ref('1.9.9') + ref(VERSION),
+      viewStates: { '1.9.9': 'OPEN', [VERSION]: state },
+      viewBases: { [VERSION]: 'some-other' },
+      env: state === 'OPEN' ? { GH_CREATE_STATUS: '1' } : {}
+    })
+
+    if (state === 'OPEN') {
+      assert.notEqual(status, 0)
+      assert.match(commands.at(-1), /pr create --base master/)
+      assert.equal(
+        commands.filter(command => command.includes('pr close')).length,
+        0
+      )
+      return
+    }
+
+    assert.equal(status, 0)
+    assert.doesNotMatch(stdout, /already exists/)
+    assert.doesNotMatch(stdout, /older bumps stay open/)
+    assert.match(
+      commands.at(-2),
+      /pr create --base master --head chore\/microlink-mcp-2\.0\.0/
+    )
+    assert.match(
+      commands.at(-1),
+      /pr close chore\/microlink-mcp-1\.9\.9 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
+    )
+  })
+}
 
 test('opens nothing and closes nothing when pull request creation fails', async t => {
   const { status, commands } = await runBump(t, {
