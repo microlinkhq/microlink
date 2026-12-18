@@ -54,6 +54,10 @@ test('createMicrolinkServer sets default instructions and honors overrides', () 
     withDefaults.server._instructions,
     /use a selector rule for the price element/
   )
+  assert.match(
+    withDefaults.server._instructions,
+    /An offer with `priceWithVat` or `shownOnPage: true` is the answer: reply with that price and do not check it with more calls/
+  )
   assert.doesNotMatch(withDefaults.server._instructions, /captcha/i)
 
   const custom = createMicrolinkServer({ instructions: 'Custom.' })
