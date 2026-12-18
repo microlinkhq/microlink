@@ -167,6 +167,10 @@ for (const [
       routes: { [GATEWAY_URL]: [{ status: 200, body: { dependencies: {} } }] },
       message: /range is undefined/
     },
+    'a gateway manifest without dependencies': {
+      routes: { [GATEWAY_URL]: [{ status: 200, body: {} }] },
+      message: /range is undefined/
+    },
     'a prerelease version': {
       manifest: { ...pkg, version: '2.0.0-beta.1' },
       routes: { [GATEWAY_URL]: [gatewayPins('~1.0.0')] },

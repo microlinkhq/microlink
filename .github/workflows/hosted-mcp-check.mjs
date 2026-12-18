@@ -22,7 +22,7 @@ const parse = (pattern, value, label) => {
 
 const isNewer = (version, pinned) => {
   const index = version.findIndex((part, position) => part !== pinned[position])
-  return index !== -1 && version[index] > pinned[index]
+  return version[index] > pinned[index]
 }
 
 const fetchGatewayRange = async name => {
