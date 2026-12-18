@@ -27,35 +27,55 @@ if [ "$(basename "$0")" = git ] && [[ "$*" == *ls-remote* ]]; then
   printf '%s' "$LS_REMOTE_STDOUT"
   exit "\${LS_REMOTE_STATUS:-0}"
 fi
-if [ "$(basename "$0")" = gh ] && [ "$1" = pr ] && [ "$2" = view ]; then
-  branch=$3
-  state=
-  if [ -n "\${GH_VIEW_STATES:-}" ]; then
-    state=$(printf '%s\\n' "$GH_VIEW_STATES" | awk -F= -v branch="$branch" '$1 == branch { print substr($0, index($0, "=") + 1) }')
-  fi
-  if [ -z "$state" ] && [ -n "\${GH_VIEW_STATE:-}" ]; then
-    state=$GH_VIEW_STATE
-  fi
-  if [ -z "$state" ]; then
-    if [ -n "\${GH_VIEW_STDERR:-}" ]; then
-      printf '%s\\n' "$GH_VIEW_STDERR" >&2
-    else
-      printf '%s\\n' "no pull requests found for branch \\"\${branch}\\"" >&2
-    fi
+if [ "$(basename "$0")" = gh ] && [ "$1" = pr ] && [ "$2" = list ]; then
+  head_branch=
+  base_branch=
+  list_state=open
+  prev=
+  for arg in "$@"; do
+    case "$prev" in
+      --head) head_branch=$arg ;;
+      --base) base_branch=$arg ;;
+      --state) list_state=$arg ;;
+    esac
+    prev=$arg
+  done
+  if [ -n "\${GH_VIEW_STDERR:-}" ] && [[ "\${GH_VIEW_STDERR}" != "no pull requests found for branch"* ]]; then
+    printf '%s\\n' "$GH_VIEW_STDERR" >&2
     exit "\${GH_VIEW_STATUS:-1}"
   fi
-  base=
-  if [ -n "\${GH_VIEW_BASES:-}" ]; then
-    base=$(printf '%s\\n' "$GH_VIEW_BASES" | awk -F= -v branch="$branch" '$1 == branch { print substr($0, index($0, "=") + 1) }')
+  if [ -n "\${GH_VIEW_STATUS:-}" ] && [ "$GH_VIEW_STATUS" != 1 ]; then
+    exit "$GH_VIEW_STATUS"
   fi
-  if [ -z "$base" ]; then
-    base=\${GH_VIEW_BASE:-master}
+  json=
+  if [ -n "$head_branch" ] && [ -n "\${GH_VIEW_LISTS:-}" ]; then
+    json=$(printf '%s\\n' "$GH_VIEW_LISTS" | awk -F= -v branch="$head_branch" '$1 == branch { print substr($0, index($0, "=") + 1) }')
   fi
-  if [ "$4" = --json ] && [[ "$5" == *baseRefName* ]]; then
-    printf '%s\\t%s\\n' "$state" "$base"
-  else
-    printf '%s\\n' "$state"
+  if [ -z "$json" ]; then
+    state=
+    if [ -n "$head_branch" ] && [ -n "\${GH_VIEW_STATES:-}" ]; then
+      state=$(printf '%s\\n' "$GH_VIEW_STATES" | awk -F= -v branch="$head_branch" '$1 == branch { print substr($0, index($0, "=") + 1) }')
+    fi
+    if [ -z "$state" ] && [ -n "\${GH_VIEW_STATE:-}" ]; then
+      state=$GH_VIEW_STATE
+    fi
+    base=
+    if [ -n "$head_branch" ] && [ -n "\${GH_VIEW_BASES:-}" ]; then
+      base=$(printf '%s\\n' "$GH_VIEW_BASES" | awk -F= -v branch="$head_branch" '$1 == branch { print substr($0, index($0, "=") + 1) }')
+    fi
+    if [ -z "$base" ]; then
+      base=\${GH_VIEW_BASE:-master}
+    fi
+    if [ -n "$state" ]; then
+      json=$(printf '[{"state":"%s","baseRefName":"%s"}]' "$state" "$base")
+    else
+      json='[]'
+    fi
   fi
+  if [[ "$*" != *baseRefName* ]]; then
+    json=$(printf '%s\\n' "$json" | jq -c 'map(del(.baseRefName))')
+  fi
+  printf '%s\\n' "$json" | jq -c --arg base "$base_branch" --arg list_state "$list_state" 'if $base == "master" then . else [.[] | select(.baseRefName != "master")] end | if $list_state == "all" then . else [.[] | select((.state | ascii_downcase) == $list_state)] end'
   exit 0
 fi
 if [ "$(basename "$0")" = gh ] && [ "$1" = pr ] && [ "$2" = create ]; then
@@ -106,6 +126,12 @@ const runBump = async (
       GH_VIEW_BASE: status.viewBase ?? '',
       GH_VIEW_BASES: Object.entries(status.viewBases ?? {})
         .map(([version, base]) => `chore/microlink-mcp-${version}=${base}`)
+        .join('\n'),
+      GH_VIEW_LISTS: Object.entries(status.viewLists ?? {})
+        .map(
+          ([version, pulls]) =>
+            `chore/microlink-mcp-${version}=${JSON.stringify(pulls)}`
+        )
         .join('\n'),
       GH_VIEW_STATUS: status.viewStatus ?? '',
       GH_VIEW_STDERR: status.viewStderr ?? '',
@@ -293,7 +319,10 @@ test('an existing branch with no pull request opens one', async t => {
 
   assert.equal(status, 0)
   assert.deepEqual(commandNames(commands), ['git', 'gh', 'gh'])
-  assert.match(commands[1], /pr view chore\/microlink-mcp-2\.0\.0/)
+  assert.match(
+    commands[1],
+    /pr list --head chore\/microlink-mcp-2\.0\.0 --base master --state all/
+  )
   assert.match(
     commands[2],
     /pr create --base master --head chore\/microlink-mcp-2\.0\.0/
@@ -484,8 +513,8 @@ for (const state of ['OPEN', 'MERGED']) {
     assert.equal(status, 0)
     assert.doesNotMatch(stdout, /already covers/)
     assert.match(
-      commands.find(command => command.includes('pr view')),
-      /baseRefName/
+      commands.find(command => command.includes('pr list')),
+      /--head chore\/microlink-mcp-3\.0\.0 --base master --state all --json state,baseRefName/
     )
     assert.match(
       commands.find(command => command.includes('pr create')),
@@ -503,6 +532,104 @@ for (const state of ['OPEN', 'MERGED']) {
     )
   })
 }
+
+test('an open master pull request still covers when the branch also targets another base', async t => {
+  const { status, stdout, commands } = await runBump(t, {
+    lsRemote: ref('3.0.0'),
+    viewLists: {
+      '3.0.0': [
+        { state: 'OPEN', baseRefName: 'some-other' },
+        { state: 'OPEN', baseRefName: 'master' }
+      ]
+    }
+  })
+
+  assert.equal(status, 0)
+  assert.match(stdout, /chore\/microlink-mcp-3\.0\.0 already covers 2\.0\.0/)
+  assert.equal(
+    commands.filter(command => command.includes('pr create')).length,
+    0
+  )
+})
+
+test('an older open master pull request is closed when the branch also targets another base', async t => {
+  const { status, commands } = await runBump(t, {
+    lsRemote: ref('1.0.0'),
+    viewLists: {
+      '1.0.0': [
+        { state: 'OPEN', baseRefName: 'some-other' },
+        { state: 'OPEN', baseRefName: 'master' }
+      ]
+    }
+  })
+
+  assert.equal(status, 0)
+  assert.match(
+    commands.at(-1),
+    /pr close chore\/microlink-mcp-1\.0\.0 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
+  )
+})
+
+test('a closed master pull request stays closed when the branch also has an open pull request onto another base', async t => {
+  const { status, stdout, commands } = await runBump(t, {
+    lsRemote: ref(VERSION),
+    viewLists: {
+      [VERSION]: [
+        { state: 'OPEN', baseRefName: 'some-other' },
+        { state: 'CLOSED', baseRefName: 'master' }
+      ]
+    }
+  })
+
+  assert.equal(status, 0)
+  assert.match(stdout, /closed pull request, so older bumps stay open/)
+  assert.equal(
+    commands.filter(command => command.includes('pr create')).length,
+    0
+  )
+})
+
+test('an open master pull request wins over an earlier closed one', async t => {
+  const { status, stdout, commands } = await runBump(t, {
+    lsRemote: ref('1.9.9') + ref(VERSION),
+    viewStates: { '1.9.9': 'OPEN' },
+    viewLists: {
+      [VERSION]: [
+        { state: 'CLOSED', baseRefName: 'master' },
+        { state: 'OPEN', baseRefName: 'master' }
+      ]
+    }
+  })
+
+  assert.equal(status, 0)
+  assert.match(stdout, /chore\/microlink-mcp-2\.0\.0 already exists/)
+  assert.doesNotMatch(stdout, /older bumps stay open/)
+  assert.match(
+    commands.find(command => command.includes('pr close')),
+    /pr close chore\/microlink-mcp-1\.9\.9/
+  )
+})
+
+test('a merged master pull request wins over an earlier closed one', async t => {
+  const { status, stdout, commands } = await runBump(t, {
+    lsRemote: ref('1.9.9') + ref(VERSION),
+    viewStates: { '1.9.9': 'OPEN' },
+    viewLists: {
+      [VERSION]: [
+        { state: 'CLOSED', baseRefName: 'master' },
+        { state: 'MERGED', baseRefName: 'master' }
+      ]
+    }
+  })
+
+  assert.equal(status, 0)
+  assert.match(stdout, /chore\/microlink-mcp-2\.0\.0 already exists/)
+  assert.doesNotMatch(stdout, /older bumps stay open/)
+  assert.match(
+    commands.find(command => command.includes('pr close')),
+    /pr close chore\/microlink-mcp-1\.9\.9/
+  )
+})
 
 test('an older open pull request aimed at another branch is left open', async t => {
   const { status, commands } = await runBump(t, {
@@ -560,7 +687,7 @@ test('an older open bump is closed and this version is opened', async t => {
   })
 
   assert.equal(status, 0)
-  assert.match(commands[1], /pr view chore\/microlink-mcp-1\.9\.9/)
+  assert.match(commands[1], /pr list --head chore\/microlink-mcp-1\.9\.9/)
   assert.match(commands.at(-2), /pr create/)
   assert.match(
     commands.at(-1),

@@ -99,74 +99,60 @@ jobs:
 
           pr_state() {
             local name=$1
-            local errfile status=0 raw
+            local errfile status=0 raw state
             errfile=$(mktemp)
-            raw=$(gh pr view "$name" --json state,baseRefName --jq '.state + "\t" + .baseRefName' 2>"$errfile") || status=$?
-            if [ "$status" -eq 0 ]; then
+            raw=$(gh pr list --head "$name" --base master --state all --json state,baseRefName 2>"$errfile") || status=$?
+            if [ "$status" -ne 0 ]; then
+              cat "$errfile" >&2
               rm -f "$errfile"
-              printf '%s\n' "$raw"
-              return 0
+              return "$status"
             fi
-            if [ "$status" -eq 1 ] && grep -Fq "no pull requests found for branch" "$errfile"; then
-              rm -f "$errfile"
+            rm -f "$errfile"
+            state=$(printf '%s\n' "$raw" | jq -r '[.[] | select(.baseRefName == "master")] | map(select(.state == "OPEN")) + map(select(.state == "MERGED")) + map(select(.state == "CLOSED")) | .[0].state // empty')
+            if [ -z "$state" ]; then
               return "$missing_pr"
             fi
-            cat "$errfile" >&2
-            rm -f "$errfile"
-            return "$status"
-          }
-
-          targets_master() {
-            local raw=$1
-            local want=$2
-            local also=${3:-}
-            local kind=${raw%%$'\t'*}
-            local base=${raw#*$'\t'}
-            [ "$base" = "master" ] || return 1
-            if [ "$kind" = "$want" ]; then
-              return 0
-            fi
-            [ -n "$also" ] && [ "$kind" = "$also" ]
+            printf '%s\n' "$state"
           }
 
           is_live() {
             local status=0
-            local raw
-            raw=$(pr_state "chore/microlink-mcp-$1") || status=$?
+            local state
+            state=$(pr_state "chore/microlink-mcp-$1") || status=$?
             if [ "$status" -eq "$missing_pr" ]; then
               return 1
             fi
             if [ "$status" -ne 0 ]; then
               exit "$status"
             fi
-            targets_master "$raw" OPEN MERGED
+            [ "$state" = "OPEN" ] || [ "$state" = "MERGED" ]
           }
 
           is_open() {
             local status=0
-            local raw
-            raw=$(pr_state "chore/microlink-mcp-$1") || status=$?
+            local state
+            state=$(pr_state "chore/microlink-mcp-$1") || status=$?
             if [ "$status" -eq "$missing_pr" ]; then
               return 1
             fi
             if [ "$status" -ne 0 ]; then
               exit "$status"
             fi
-            targets_master "$raw" OPEN
+            [ "$state" = "OPEN" ]
           }
 
           close_if_open() {
             local name="chore/microlink-mcp-$1"
             local status=0
-            local raw
-            raw=$(pr_state "$name") || status=$?
+            local state
+            state=$(pr_state "$name") || status=$?
             if [ "$status" -eq "$missing_pr" ]; then
               return 0
             fi
             if [ "$status" -ne 0 ]; then
               exit "$status"
             fi
-            if targets_master "$raw" OPEN; then
+            if [ "$state" = "OPEN" ]; then
               gh pr close "$name" --comment "$2"
             fi
           }
@@ -244,7 +230,7 @@ jobs:
           while IFS= read -r ver; do
             if [ "$ver" = "$VERSION" ]; then
               status=0
-              raw=$(pr_state "$branch") || status=$?
+              state=$(pr_state "$branch") || status=$?
               if [ "$status" -eq "$missing_pr" ]; then
                 open_pull_request
                 close_stale "$superseded"
@@ -253,14 +239,7 @@ jobs:
               if [ "$status" -ne 0 ]; then
                 exit "$status"
               fi
-              kind=${raw%%$'\t'*}
-              base=${raw#*$'\t'}
-              if [ "$base" != "master" ]; then
-                open_pull_request
-                close_stale "$superseded"
-                exit 0
-              fi
-              if [ "$kind" = "CLOSED" ]; then
+              if [ "$state" = "CLOSED" ]; then
                 echo "$branch has a closed pull request, so older bumps stay open."
                 exit 0
               fi
