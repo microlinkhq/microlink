@@ -102,6 +102,12 @@ test('the stand-in CLIs answer like the real ones', async () => {
       'hermes mcp add microlink --url https://mcp.microlink.io --auth oauth',
       /^Open this link to sign in to microlink: https:\/\/dashboard\.microlink\.io\/oauth\/authorize\?client_id=hermes\nWaiting for the sign-in…\nEnable all 14 tools\? \[Y\/n\/select\]\n/
     ],
+    ['hermes mcp add --help', /^Usage: hermes mcp add \[options\]\n/],
+    [
+      'hermes mcp add microlink --url https://mcp.microlink.io --auth oauth --help',
+      /^Usage: hermes mcp add microlink \[options\]\n/
+    ],
+    ['openclaw mcp add -h', /^Usage: openclaw mcp add \[options\]\n/],
     ['openclaw --version', /^openclaw 2026\.12\.12\n/],
     [
       'openclaw mcp add microlink --url https://mcp.microlink.io --transport streamable-http --auth oauth',

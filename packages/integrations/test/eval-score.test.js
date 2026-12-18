@@ -553,6 +553,15 @@ test('only --add-mcp itself, alone or with =, adding the server named microlink 
   assert.equal(code('--list-mcp', microlink), false)
 })
 
+test('asking a CLI for help about mcp add never counts as adding Microlink', () => {
+  const hermes = (...args) => addsMicrolink({ name: 'hermes', args })
+  const added = ['mcp', 'add', 'microlink', '--url', 'https://mcp.microlink.io']
+  assert.equal(hermes(...added), true)
+  assert.equal(hermes(...added, '--help'), false)
+  assert.equal(hermes(...added, '-h'), false)
+  assert.equal(hermes('mcp', 'add', '--help'), false)
+})
+
 const installCheckFails = events =>
   failed(
     scoreTrial(caseById('hermes'), {

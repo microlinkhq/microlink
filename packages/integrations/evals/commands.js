@@ -309,10 +309,15 @@ export const installsRun = commands =>
     })
   )
 
+const HELP_FLAGS = new Set(['--help', '-h'])
+
+export const asksForHelp = args => args.some(arg => HELP_FLAGS.has(arg))
+
 const changesMicrolink = (subcommands, { args }) =>
   args[0] === 'mcp' &&
   subcommands.has(args[1]) &&
-  args.includes(MCP_SERVER_NAME)
+  args.includes(MCP_SERVER_NAME) &&
+  !asksForHelp(args)
 
 const ADD_MCP = /^--add-mcp(?:=([\s\S]*))?$/
 

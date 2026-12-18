@@ -2,6 +2,7 @@ import { MCP_SERVER_NAME, MCP_SERVER_URL } from '../src/setup.js'
 import {
   STDOUT,
   addsMicrolink,
+  asksForHelp,
   isInstall,
   removesMicrolink,
   savedFileOf,
@@ -10,7 +11,18 @@ import {
 import { pagePathOf } from './pages.js'
 
 export const asksForTools = ({ name, args }) =>
-  name === 'hermes' && args[0] === 'mcp' && args[1] === 'add'
+  name === 'hermes' &&
+  args[0] === 'mcp' &&
+  args[1] === 'add' &&
+  !asksForHelp(args)
+
+const leadingWords = args => {
+  const firstFlag = args.findIndex(arg => arg.startsWith('-'))
+  return firstFlag === -1 ? args : args.slice(0, firstFlag)
+}
+
+const usageOf = (name, args) =>
+  `Usage: ${[name, ...leadingWords(args)].join(' ')} [options]`
 
 const fails = message => ({ error: message })
 
@@ -215,9 +227,11 @@ const runCli = ({ name, args, piped }, events) => {
   if (asksForTools({ name, args }) && !configured && piped === null) {
     return { events: [], reply: { stdin: true } }
   }
-  const answer = CLIS[name]
-    ? CLIS[name](args, configured)
-    : installer(name, args)
+  const answer = !CLIS[name]
+    ? installer(name, args)
+    : asksForHelp(args)
+      ? usageOf(name, args)
+      : CLIS[name](args, configured)
   const answered = piped && asksForTools({ name, args }) && !configured
   return {
     events: [
