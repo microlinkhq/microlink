@@ -153,7 +153,7 @@ describe('client setup steps', () => {
     )
     assert.match(
       agentText('hermes'),
-      /so does an empty answer, so never pipe one in\. If your terminal cannot answer a running command, let it stop there and run it again with their choice\./,
+      /Give the person that link and ask them to sign in to Microlink\. When the command asks `Enable all N tools\? \[Y\/n\/select\]`, ask the person which tools to enable and answer with their choice: Y enables every Microlink tool, and so does an empty answer, so never pipe one in\. If your terminal cannot answer a running command, let it stop there and run it again with their choice\. Then run `\/reload mcp` or start a new session so the tools load\./,
       'an agent that cannot answer the prompt needs a way forward that leaves the choice to the person'
     )
   })
