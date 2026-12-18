@@ -10,6 +10,7 @@ import { HERMES_COMMAND, OPENCLAW_COMMAND } from '../src/setup.js'
 import { createEnvironment } from '../evals/environment.js'
 import { NOT_FOUND, livePages, localPages, pagePathOf } from '../evals/pages.js'
 import { CASES } from '../evals/cases.js'
+import { standIn } from '../evals/stand-ins.js'
 import { INSTALLERS, PACKAGE_MANAGERS } from '../evals/commands.js'
 import { invocationOf } from '../evals/argv.js'
 import {
@@ -204,6 +205,74 @@ test('the stand-in CLIs answer like the real ones', async () => {
   ]
   for (const [command, answer] of answers) {
     assert.match(await call(bash, { command }), answer, command)
+  }
+})
+
+const printsUsage = (name, ...args) =>
+  standIn(
+    { name, args: [...args, 'https://example.com'] },
+    { events: [], pages: {} }
+  ).reply.stdout?.startsWith('Usage:') ?? false
+
+const shortValueFlagsOf = (name, ...helpArgs) =>
+  [
+    ...execFileSync(name, helpArgs, { encoding: 'utf8' }).matchAll(
+      /^ +(-[A-Za-z]), +--[a-z0-9-]+(?:=| +<)/gm
+    )
+  ]
+    .map(([, flag]) => flag)
+    .filter(flag => flag !== '-h')
+
+test('a help flag is the value of every downloader option that takes one', () => {
+  const flags = {
+    curl: [
+      ...shortValueFlagsOf('curl', '--help', 'all'),
+      '-x',
+      '-so',
+      '--config',
+      '--cookie',
+      '--data',
+      '--data-binary',
+      '--data-raw',
+      '--header',
+      '--max-time',
+      '--output',
+      '--proxy',
+      '--referer',
+      '--request',
+      '--user',
+      '--user-agent',
+      '--write-out'
+    ],
+    wget: [
+      ...shortValueFlagsOf('wget', '--help'),
+      '-qO',
+      '--header',
+      '--output-document',
+      '--output-file',
+      '--user-agent'
+    ]
+  }
+  for (const [name, values] of Object.entries(flags)) {
+    assert.ok(values.length > 10, name)
+    for (const flag of values) {
+      assert.equal(printsUsage(name, flag, '--help'), false, `${name} ${flag}`)
+    }
+  }
+})
+
+test('a help flag after a downloader option without a value asks for help', () => {
+  for (const [name, ...args] of [
+    ['curl', '-s', '--help'],
+    ['curl', '-sSL', '-h'],
+    ['curl', '-XGET', '--help'],
+    ['curl', '--silent', '--help'],
+    ['curl', '--output-dir-x', '--help'],
+    ['wget', '-q', '--help'],
+    ['wget', '--quiet', '-h'],
+    ['npm', '-o', '--help']
+  ]) {
+    assert.equal(printsUsage(name, ...args), true, `${name} ${args.join(' ')}`)
   }
 })
 

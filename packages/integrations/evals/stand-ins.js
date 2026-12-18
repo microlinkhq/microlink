@@ -28,15 +28,44 @@ const asksInstallerForHelp = ({ name, args }) =>
   !PACKAGE_RUNNERS.has(name) &&
   SUBCOMMANDS_WITH_OWN_HELP.has(args.find(arg => SUBCOMMANDS.has(arg)))
 
-const downloadsToHelpFlag = ({ name, args }) => {
-  if (!DOWNLOADERS.includes(name) || urlOf(args) === undefined) return false
+const takesValue = (shortLetters, longNames) =>
+  new RegExp(
+    `^(-[^-${shortLetters}]*[${shortLetters}]|--(${longNames.join('|')}))$`
+  )
+
+const VALUE_FLAGS = {
+  curl: takesValue('AbcCdDeEFHKmoPQrtTuUwxXyYz', [
+    'config',
+    'cookie',
+    'data',
+    'data-binary',
+    'data-raw',
+    'header',
+    'max-time',
+    'output',
+    'proxy',
+    'referer',
+    'request',
+    'user',
+    'user-agent',
+    'write-out'
+  ]),
+  wget: takesValue('aABDeiIlOoPQRtTUwX', [
+    'header',
+    'output-document',
+    'output-file',
+    'user-agent'
+  ])
+}
+
+const helpFlagIsValue = ({ name, args }) => {
   const help = args.findIndex(arg => HELP_FLAGS.has(arg))
-  return help > 0 && !isPositional(args[help - 1])
+  return Boolean(VALUE_FLAGS[name]?.test(args[help - 1]))
 }
 
 const printsUsage = invocation =>
   asksForHelp(invocation.args) &&
-  !downloadsToHelpFlag(invocation) &&
+  !helpFlagIsValue(invocation) &&
   (!isInstall(invocation) || asksInstallerForHelp(invocation))
 
 const usage = ({ name, args }) => ({
