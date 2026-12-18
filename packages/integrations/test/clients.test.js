@@ -133,11 +133,6 @@ describe('client setup steps', () => {
     )
     assert.ok(agentText('openclaw').includes('openclaw mcp login microlink'))
     assert.doesNotMatch(agentText('hermes'), /manage_connections/)
-    assert.ok(
-      agentText('hermes').includes(
-        'ask the person which tools to enable and answer with their choice'
-      )
-    )
     assert.match(
       agentText('hermes'),
       /^Run this yourself with your terminal tool now, before you ask the person anything\./m
@@ -151,9 +146,10 @@ describe('client setup steps', () => {
       /Run this, or ask the person/,
       'an up-front way out lets the agent skip the command it can run'
     )
-    assert.match(
-      agentText('hermes'),
-      /Give the person that link and ask them to sign in to Microlink\. When the command asks `Enable all N tools\? \[Y\/n\/select\]`, ask the person which tools to enable and answer with their choice: Y enables every Microlink tool, and so does an empty answer, so never pipe one in\. If your terminal cannot answer a running command, let it stop there and run it again with their choice\. Then run `\/reload mcp` or start a new session so the tools load\./,
+    assert.ok(
+      agentText('hermes').includes(
+        'Give the person that link and ask them to sign in to Microlink. When the command asks `Enable all N tools? [Y/n/select]`, ask the person which tools to enable and answer with their choice: Y enables every Microlink tool, and so does an empty answer, so never pipe one in. If your terminal cannot answer a running command, let it stop there and run it again with their choice. Then run `/reload mcp` or start a new session so the tools load.'
+      ),
       'an agent that cannot answer the prompt needs a way forward that leaves the choice to the person'
     )
   })
