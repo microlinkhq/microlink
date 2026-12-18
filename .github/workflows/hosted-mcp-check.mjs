@@ -15,7 +15,7 @@ const VERSION = /^(\d+)\.(\d+)\.(\d+)$/
 const readJson = async path => JSON.parse(await readFile(path, 'utf8'))
 
 const parse = (pattern, value, label) => {
-  const match = pattern.exec(value ?? '')
+  const match = pattern.exec(value)
   if (!match) throw new Error(`${label} is ${value}, expected ${pattern === TILDE_RANGE ? '~X.Y.Z' : 'X.Y.Z'}.`)
   return match.slice(1).map(Number)
 }

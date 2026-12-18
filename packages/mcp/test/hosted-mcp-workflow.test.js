@@ -51,7 +51,8 @@ const runBump = async (
     lsRemoteStatus,
     list = '',
     listStatus,
-    createStatus
+    createStatus,
+    failCommands = []
   } = {}
 ) => {
   const cwd = await mkdtemp(join(tmpdir(), 'hosted-mcp-workflow-'))
@@ -59,6 +60,11 @@ const runBump = async (
   await writeFile(join(cwd, 'commands.log'), '')
   for (const command of ['git', 'gh', 'pnpm']) {
     await writeFile(join(cwd, command), STUB, { mode: 0o755 })
+  }
+  for (const command of failCommands) {
+    await writeFile(join(cwd, command), '#!/bin/bash\nexit 1\n', {
+      mode: 0o755
+    })
   }
   const {
     status: exitStatus,
@@ -300,6 +306,23 @@ test('fails when the pull request cannot be opened', async t => {
 
   assert.notEqual(status, 0)
   assert.match(commands.at(-1), /pr create/)
+})
+
+test('opens nothing when the token pipeline fails', async t => {
+  const { status, commands } = await runBump(t, { failCommands: ['base64'] })
+
+  assert.notEqual(status, 0)
+  assert.equal(count(commands, /^pnpm/), 0)
+  assert.equal(count(commands, /pr create/), 0)
+})
+
+test('opens nothing when GH_TOKEN is unset', async t => {
+  const { status, commands } = await runBump(t, {
+    env: { GH_TOKEN: undefined }
+  })
+
+  assert.notEqual(status, 0)
+  assert.deepEqual(commands, [])
 })
 
 for (const [name, env] of [
