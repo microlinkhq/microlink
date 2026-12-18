@@ -43,7 +43,7 @@ const setupStep = clients => {
       .concat(
         `- Any other MCP client: add ${MCP_SERVER_URL} as a remote MCP server (Streamable HTTP) and sign in to Microlink when it asks.`
       )
-      .join('\n')
+      .join(PARAGRAPH)
   ].join(PARAGRAPH)
 }
 

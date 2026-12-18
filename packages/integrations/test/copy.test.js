@@ -88,10 +88,10 @@ describe('agent copy', () => {
       agentCopy({ clients: CLIENTS, url: 'https://microlink.io/integrations' })
     )
     for (const client of CLIENTS) {
-      assert.ok(copy.includes(`\n- ${client.label}: `), client.id)
+      assert.ok(copy.includes(`\n\n- ${client.label}: `), client.id)
     }
     assert.ok(
-      copy.includes('\n- Any other MCP client: add https://mcp.microlink.io')
+      copy.includes('\n\n- Any other MCP client: add https://mcp.microlink.io')
     )
     assert.ok(
       copy.includes(
