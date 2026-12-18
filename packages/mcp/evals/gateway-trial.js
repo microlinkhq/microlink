@@ -143,29 +143,32 @@ const redirectTo = (target, response) => {
 const release = response => response.body?.cancel()
 
 const HIDDEN_TEXT = new Set(['script', 'style', 'noscript', 'template'])
-const BLOCK = new Set([
-  'article',
-  'br',
-  'dd',
-  'div',
-  'dt',
-  'footer',
-  'h1',
-  'h2',
-  'h3',
-  'h4',
-  'h5',
-  'h6',
-  'header',
-  'li',
-  'ol',
-  'p',
-  'section',
-  'table',
-  'td',
-  'th',
-  'tr',
-  'ul'
+const INLINE = new Set([
+  'a',
+  'abbr',
+  'b',
+  'bdi',
+  'bdo',
+  'cite',
+  'code',
+  'data',
+  'dfn',
+  'em',
+  'i',
+  'kbd',
+  'mark',
+  'q',
+  's',
+  'samp',
+  'small',
+  'span',
+  'strong',
+  'sub',
+  'sup',
+  'time',
+  'u',
+  'var',
+  'wbr'
 ])
 const GAP = Symbol('gap')
 
@@ -199,15 +202,15 @@ const pageText = html => {
       continue
     }
     if (!node.tagName) continue
-    const block = BLOCK.has(node.tagName)
-    if (block) text += ' '
+    const inline = INLINE.has(node.tagName)
+    if (!inline) text += ' '
     const shadow = node.tagName === 'template' && isShadowRoot(node)
     if (HIDDEN_TEXT.has(node.tagName) && !shadow) {
       if (!node.sourceCodeLocation?.endTag) needsMore = true
       continue
     }
     if (shadow && !node.sourceCodeLocation?.endTag) needsMore = true
-    if (block) stack.push(GAP)
+    if (!inline) stack.push(GAP)
     const children = shadow ? node.content?.childNodes ?? [] : node.childNodes
     for (let index = children.length - 1; index >= 0; index--) {
       stack.push(children[index])

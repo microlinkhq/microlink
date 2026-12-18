@@ -934,6 +934,18 @@ test('an inline element keeps a split price together', async () => {
   }
 })
 
+test('a minified pair of blocks keeps the price separate', async () => {
+  const text = await fetchPage(
+    'https://a.test',
+    async () => new Response('<main>2</main><aside>249,99</aside>'),
+    undefined,
+    publicHost
+  )
+  assert.match(text, /\b2\b/)
+  assert.match(text, /249,99/)
+  assert.doesNotMatch(text, /2249/)
+})
+
 test('a block keeps the number after it separate', async () => {
   const text = await fetchPage(
     'https://a.test',

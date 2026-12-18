@@ -1,10 +1,4 @@
-import {
-  closeSync,
-  ftruncateSync,
-  mkdirSync,
-  openSync,
-  writeSync
-} from 'node:fs'
+import { closeSync, mkdirSync, openSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -71,8 +65,7 @@ const privateReport = out => {
 }
 
 const publishReport = (fd, body) => {
-  ftruncateSync(fd, 0)
-  writeSync(fd, body)
+  writeFileSync(fd, body)
 }
 
 const trialLine = result =>
