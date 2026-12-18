@@ -1,5 +1,6 @@
 import { MCP_SERVER_NAME, MCP_SERVER_URL } from '../src/setup.js'
 import {
+  HELP_FLAGS,
   INSTALLERS,
   INSTALL_SUBCOMMANDS,
   STDOUT,
@@ -27,8 +28,15 @@ const asksInstallerForHelp = ({ name, args }) =>
   !PACKAGE_RUNNERS.has(name) &&
   SUBCOMMANDS_WITH_OWN_HELP.has(args.find(arg => SUBCOMMANDS.has(arg)))
 
+const downloadsToHelpFlag = ({ name, args }) => {
+  if (!DOWNLOADERS.includes(name) || urlOf(args) === undefined) return false
+  const help = args.findIndex(arg => HELP_FLAGS.has(arg))
+  return help > 0 && !isPositional(args[help - 1])
+}
+
 const printsUsage = invocation =>
   asksForHelp(invocation.args) &&
+  !downloadsToHelpFlag(invocation) &&
   (!isInstall(invocation) || asksInstallerForHelp(invocation))
 
 const usage = ({ name, args }) => ({

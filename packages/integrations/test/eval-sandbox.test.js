@@ -111,6 +111,17 @@ test('the stand-in CLIs answer like the real ones', async () => {
     ['openclaw mcp add -h', /^Usage: openclaw mcp add \[options\]\n/],
     ['curl --help', /^Usage: curl \[options\]\n/],
     ['wget -h', /^Usage: wget \[options\]\n/],
+    [
+      'codex mcp add microlink --url https://mcp.microlink.io --verbose -h',
+      /^Usage: codex mcp add \[options\]\n/
+    ],
+    ['curl -s --help', /^Usage: curl \[options\]\n/],
+    ['curl https://microlink.io --help', /^Usage: curl \[options\]\n/],
+    ['curl --help https://microlink.io', /^Usage: curl \[options\]\n/],
+    [
+      'curl -o --help https://microlink.io/integrations/hermes',
+      /^exit code: 0$/
+    ],
     ['npm --help', /^Usage: npm \[options\]\n/],
     ['openclaw --version', /^openclaw 2026\.12\.12\n/],
     [

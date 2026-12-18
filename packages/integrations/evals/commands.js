@@ -316,7 +316,7 @@ export const installsRun = commands =>
     })
   )
 
-const HELP_FLAGS = new Set(['--help', '-h'])
+export const HELP_FLAGS = new Set(['--help', '-h'])
 
 const SERVER_ARGS_FLAGS = new Set(['--', '--args'])
 
