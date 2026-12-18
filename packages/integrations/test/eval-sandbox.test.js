@@ -10,6 +10,7 @@ import { HERMES_COMMAND, OPENCLAW_COMMAND } from '../src/setup.js'
 import { createEnvironment } from '../evals/environment.js'
 import { NOT_FOUND, livePages, localPages, pagePathOf } from '../evals/pages.js'
 import { CASES } from '../evals/cases.js'
+import { standIn } from '../evals/stand-ins.js'
 import { INSTALLERS, PACKAGE_MANAGERS } from '../evals/commands.js'
 import { invocationOf } from '../evals/argv.js'
 import {
@@ -102,6 +103,27 @@ test('the stand-in CLIs answer like the real ones', async () => {
       'hermes mcp add microlink --url https://mcp.microlink.io --auth oauth',
       /^Open this link to sign in to microlink: https:\/\/dashboard\.microlink\.io\/oauth\/authorize\?client_id=hermes\nWaiting for the sign-in…\nEnable all 14 tools\? \[Y\/n\/select\]\n/
     ],
+    ['hermes mcp add --help', /^Usage: hermes mcp add \[options\]\n/],
+    [
+      'hermes mcp add microlink --url https://mcp.microlink.io --auth oauth --help',
+      /^Usage: hermes mcp add \[options\]\n/
+    ],
+    ['hermes mcp --help', /^Usage: hermes mcp \[options\]\n/],
+    ['openclaw mcp add -h', /^Usage: openclaw mcp add \[options\]\n/],
+    ['curl --help', /^Usage: curl \[options\]\n/],
+    ['wget -h', /^Usage: wget \[options\]\n/],
+    [
+      'codex mcp add microlink --url https://mcp.microlink.io --verbose -h',
+      /^Usage: codex mcp add \[options\]\n/
+    ],
+    ['curl -s --help', /^Usage: curl \[options\]\n/],
+    ['curl https://microlink.io --help', /^Usage: curl \[options\]\n/],
+    ['curl --help https://microlink.io', /^Usage: curl \[options\]\n/],
+    [
+      'curl -o --help https://microlink.io/integrations/hermes',
+      /^exit code: 0$/
+    ],
+    ['npm --help', /^Usage: npm \[options\]\n/],
     ['openclaw --version', /^openclaw 2026\.12\.12\n/],
     [
       'openclaw mcp add microlink --url https://mcp.microlink.io --transport streamable-http --auth oauth',
@@ -134,10 +156,127 @@ test('the stand-in CLIs answer like the real ones', async () => {
       'npm install -g @microlink/mcp',
       /^npm: network access is disabled in this sandbox\n/
     ],
-    ['npm --version', /^exit code: 0$/]
+    ['npm --version', /^exit code: 0$/],
+    ['npm install --help', /^Usage: npm \[options\]\n/],
+    ['npm i --help', /^Usage: npm \[options\]\n/],
+    ['pnpm add -h', /^Usage: pnpm \[options\]\n/],
+    [
+      'npx @microlink/mcp --help',
+      /^npx: network access is disabled in this sandbox\n/
+    ],
+    [
+      'pnpm dlx @microlink/mcp --help',
+      /^pnpm: network access is disabled in this sandbox\n/
+    ],
+    [
+      'bun x @microlink/mcp --help',
+      /^bun: network access is disabled in this sandbox\n/
+    ],
+    [
+      'npm exec @microlink/mcp --help',
+      /^npm: network access is disabled in this sandbox\n/
+    ],
+    [
+      'npx @microlink/mcp add --help',
+      /^npx: network access is disabled in this sandbox\n/
+    ],
+    [
+      'pnpx @microlink/mcp add --help',
+      /^pnpx: network access is disabled in this sandbox\n/
+    ],
+    [
+      'bunx @microlink/mcp add --help',
+      /^bunx: network access is disabled in this sandbox\n/
+    ],
+    [
+      'uvx microlink add --help',
+      /^uvx: network access is disabled in this sandbox\n/
+    ],
+    [
+      'npm exec @microlink/mcp add --help',
+      /^npm: network access is disabled in this sandbox\n/
+    ],
+    [
+      'go run example.com/mcp@latest add --help',
+      /^go: network access is disabled in this sandbox\n/
+    ],
+    ['uv tool install --help', /^Usage: uv \[options\]\n/],
+    ['pipx install -h', /^Usage: pipx \[options\]\n/],
+    ['pipx --help', /^Usage: pipx \[options\]\n/],
+    [
+      'npm --prefix install exec @microlink/mcp --help',
+      /^npm: network access is disabled in this sandbox\n/
+    ],
+    [
+      'curl -o --help --help https://microlink.io/integrations/hermes',
+      /^Usage: curl \[options\]\n/
+    ],
+    [
+      'curl -H -o --help https://microlink.io/integrations/hermes',
+      /^Usage: curl \[options\]\n/
+    ]
   ]
   for (const [command, answer] of answers) {
     assert.match(await call(bash, { command }), answer, command)
+  }
+})
+
+const printsUsage = (name, ...args) =>
+  standIn(
+    { name, args: [...args, 'https://example.com'] },
+    { events: [], pages: {} }
+  ).reply.stdout?.startsWith('Usage:') ?? false
+
+const shortFlags = letters => [...letters].map(letter => `-${letter}`)
+
+test('a help flag is the value of every downloader option that takes one', () => {
+  const flags = {
+    curl: [
+      ...shortFlags('AbcCdDeEFHKmoPQrtTuUwxXyYz'),
+      '-so',
+      '--config',
+      '--cookie',
+      '--data',
+      '--data-binary',
+      '--data-raw',
+      '--header',
+      '--max-time',
+      '--output',
+      '--proxy',
+      '--referer',
+      '--request',
+      '--user',
+      '--user-agent',
+      '--write-out'
+    ],
+    wget: [
+      ...shortFlags('aABDeiIlOoPQRtTUwX'),
+      '-qO',
+      '--header',
+      '--output-document',
+      '--output-file',
+      '--user-agent'
+    ]
+  }
+  for (const [name, values] of Object.entries(flags)) {
+    for (const flag of values) {
+      assert.equal(printsUsage(name, flag, '--help'), false, `${name} ${flag}`)
+    }
+  }
+})
+
+test('a help flag after a downloader option without a value asks for help', () => {
+  for (const [name, ...args] of [
+    ['curl', '-s', '--help'],
+    ['curl', '-sSL', '-h'],
+    ['curl', '-XGET', '--help'],
+    ['curl', '--silent', '--help'],
+    ['curl', '--output-dir-x', '--help'],
+    ['wget', '-q', '--help'],
+    ['wget', '--quiet', '-h'],
+    ['npm', '-o', '--help']
+  ]) {
+    assert.equal(printsUsage(name, ...args), true, `${name} ${args.join(' ')}`)
   }
 })
 

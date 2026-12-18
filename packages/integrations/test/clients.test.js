@@ -135,8 +135,21 @@ describe('client setup steps', () => {
     assert.doesNotMatch(agentText('hermes'), /manage_connections/)
     assert.ok(
       agentText('hermes').includes(
-        'ask the person and answer with their choice'
+        'ask the person which tools to enable and answer with their choice'
       )
+    )
+    assert.match(
+      agentText('hermes'),
+      /^Run this yourself with your terminal tool:/m
+    )
+    assert.match(
+      agentText('hermes'),
+      /Ask the person to run it in their own terminal only if you have no terminal tool\./
+    )
+    assert.doesNotMatch(
+      agentText('hermes'),
+      /Run this, or ask the person/,
+      'an up-front way out lets the agent skip the command it can run'
     )
   })
 

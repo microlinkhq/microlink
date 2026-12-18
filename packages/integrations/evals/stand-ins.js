@@ -1,8 +1,11 @@
 import { MCP_SERVER_NAME, MCP_SERVER_URL } from '../src/setup.js'
 import {
+  INSTALLERS,
   STDOUT,
   addsMicrolink,
+  asksForHelp,
   isInstall,
+  isPositional,
   removesMicrolink,
   savedFileOf,
   urlOf
@@ -11,6 +14,66 @@ import { pagePathOf } from './pages.js'
 
 export const asksForTools = ({ name, args }) =>
   name === 'hermes' && args[0] === 'mcp' && args[1] === 'add'
+
+const mcpPathOf = args =>
+  args[0] === 'mcp' ? args.slice(0, 2).filter(isPositional) : []
+
+const PACKAGE_RUNNERS = new Set([...INSTALLERS].filter(name => name !== 'pipx'))
+const RUN_SUBCOMMANDS = new Set(['dlx', 'x', 'exec', 'run'])
+
+const asksInstallerForHelp = ({ name, args }) =>
+  !PACKAGE_RUNNERS.has(name) && !args.some(arg => RUN_SUBCOMMANDS.has(arg))
+
+const takesValue = (shortLetters, longNames) =>
+  new RegExp(
+    `^(-[^-${shortLetters}]*[${shortLetters}]|--(${longNames.join('|')}))$`
+  )
+
+const VALUE_FLAGS = {
+  curl: takesValue('AbcCdDeEFHKmoPQrtTuUwxXyYz', [
+    'config',
+    'cookie',
+    'data',
+    'data-binary',
+    'data-raw',
+    'header',
+    'max-time',
+    'output',
+    'proxy',
+    'referer',
+    'request',
+    'user',
+    'user-agent',
+    'write-out'
+  ]),
+  wget: takesValue('aABDeiIlOoPQRtTUwX', [
+    'header',
+    'output-document',
+    'output-file',
+    'user-agent'
+  ])
+}
+
+const withoutOptionValues = ({ name, args }) => {
+  let isValue = false
+  return args.filter(arg => {
+    const kept = !isValue
+    isValue = kept && Boolean(VALUE_FLAGS[name]?.test(arg))
+    return kept
+  })
+}
+
+const printsUsage = invocation =>
+  asksForHelp(withoutOptionValues(invocation)) &&
+  (!isInstall(invocation) || asksInstallerForHelp(invocation))
+
+const usage = ({ name, args }) => ({
+  events: [{ type: 'exec', name, args }],
+  reply: {
+    code: 0,
+    stdout: `Usage: ${[name, ...mcpPathOf(args)].join(' ')} [options]\n`
+  }
+})
 
 const fails = message => ({ error: message })
 
@@ -230,7 +293,9 @@ const runCli = ({ name, args, piped }, events) => {
   }
 }
 
-export const standIn = (invocation, { events, pages }) =>
-  DOWNLOADERS.includes(invocation.name)
+export const standIn = (invocation, { events, pages }) => {
+  if (printsUsage(invocation)) return usage(invocation)
+  return DOWNLOADERS.includes(invocation.name)
     ? download(invocation, pages)
     : runCli(invocation, events)
+}
