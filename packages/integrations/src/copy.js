@@ -38,12 +38,8 @@ const setupStep = clients => {
   if (clients.length === 1) return clientBlocks(clients[0]).join(PARAGRAPH)
   return [
     'Work out which client you are running in, then follow its steps. If you cannot tell, ask the person.',
-    clients
-      .map(client => `- ${client.label}: ${inlineSteps(client)}`)
-      .concat(
-        `- Any other MCP client: add ${MCP_SERVER_URL} as a remote MCP server (Streamable HTTP) and sign in to Microlink when it asks.`
-      )
-      .join('\n')
+    ...clients.map(client => `- ${client.label}: ${inlineSteps(client)}`),
+    `- Any other MCP client: add ${MCP_SERVER_URL} as a remote MCP server (Streamable HTTP) and sign in to Microlink when it asks.`
   ].join(PARAGRAPH)
 }
 
