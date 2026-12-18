@@ -89,11 +89,33 @@ const createLookup = resolve => {
   }
 }
 
-const acceptHost = (lookup, host) =>
+const acceptHost = (lookup, host, signal) =>
   new Promise((resolve, reject) => {
-    lookup(host, { all: true }, (error, records) =>
-      error ? reject(error) : resolve(records)
-    )
+    let settled = false
+    const fail = error => {
+      if (settled) return
+      settled = true
+      signal?.removeEventListener('abort', onAbort)
+      reject(
+        error ?? new DOMException('The operation was aborted', 'AbortError')
+      )
+    }
+    const succeed = records => {
+      if (settled) return
+      settled = true
+      signal?.removeEventListener('abort', onAbort)
+      resolve(records)
+    }
+    const onAbort = () => fail(signal.reason)
+    if (signal?.aborted) {
+      fail(signal.reason)
+      return
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+    lookup(host, { all: true }, (error, records) => {
+      if (error) fail(error)
+      else succeed(records)
+    })
   })
 const FETCH_TEXT_LIMIT = 20_000
 const FETCH_BYTE_LIMIT = 256 * 1024
@@ -121,6 +143,7 @@ const redirectTo = (target, response) => {
 const release = response => response.body?.cancel()
 
 const HIDDEN_TEXT = new Set(['script', 'style', 'noscript', 'template'])
+const GAP = Symbol('gap')
 
 const isShadowRoot = node =>
   (node.attrs ?? []).some(
@@ -139,6 +162,10 @@ const pageText = html => {
   }
   while (stack.length > 0) {
     const node = stack.pop()
+    if (node === GAP) {
+      text += ' '
+      continue
+    }
     if (node.nodeName === '#text') {
       text += node.value
       continue
@@ -155,6 +182,7 @@ const pageText = html => {
       continue
     }
     if (shadow && !node.sourceCodeLocation?.endTag) needsMore = true
+    stack.push(GAP)
     const children = shadow ? node.content?.childNodes ?? [] : node.childNodes
     for (let index = children.length - 1; index >= 0; index--) {
       stack.push(children[index])
@@ -200,7 +228,7 @@ const readPage = async response => {
   return pageText(raw).text
 }
 
-export const fetchPage = async (
+const fetchDocument = async (
   url,
   fetchUrl = request,
   signal,
@@ -220,7 +248,11 @@ export const fetchPage = async (
       if (isIP(host)) {
         if (!isPublicUnicast(host)) throw new Error(REFUSE_ADDRESS)
       } else {
-        await acceptHost(lookup, host)
+        await acceptHost(
+          lookup,
+          host,
+          signal ? AbortSignal.any([signal, timeout]) : timeout
+        )
       }
       const response = await fetchUrl(current, {
         dispatcher,
@@ -241,14 +273,19 @@ export const fetchPage = async (
       if (!response.ok) {
         await release(response)
         const status = [response.status, response.statusText]
-        return `The server returned HTTP ${status.filter(Boolean).join(' ')}.`
+        return {
+          status: response.status,
+          text: `The server returned HTTP ${status.filter(Boolean).join(' ')}.`
+        }
       }
-      return await readPage(response)
+      return { status: response.status, text: await readPage(response) }
     }
   } finally {
     await dispatcher.close()
   }
 }
+
+export const fetchPage = async (...args) => (await fetchDocument(...args)).text
 
 export const createRecorder = () => {
   const calls = []
@@ -336,9 +373,15 @@ const webFetchTool = (record, resolve, fetchUrl) =>
     description: 'Fetch a web page and return its text.',
     inputSchema: z.object({ url: z.string().describe('The URL to fetch') }),
     execute: (input, { abortSignal } = {}) =>
-      record('WebFetch', input, async () => ({
-        result: await fetchPage(input.url, fetchUrl, abortSignal, resolve)
-      }))
+      record('WebFetch', input, async () => {
+        const page = await fetchDocument(
+          input.url,
+          fetchUrl,
+          abortSignal,
+          resolve
+        )
+        return { result: page.text, httpStatus: page.status }
+      })
   })
 
 const costOf = steps =>

@@ -55,6 +55,16 @@ const requireKeys = () => {
 
 const markOf = ({ error, pass }) => (error ? '!' : pass ? '✓' : '✗')
 
+const privateReport = out => {
+  mkdirSync(out, { recursive: true, mode: 0o700 })
+  const file = path.join(
+    out,
+    `gateway-${new Date().toISOString().replace(/[:.]/g, '-')}.json`
+  )
+  writeFileSync(file, '', { mode: 0o600, flag: 'wx' })
+  return file
+}
+
 const trialLine = result =>
   [
     markOf(result),
@@ -80,6 +90,7 @@ export const main = async ({
     throw new Error(`AI Gateway has no model ${missing.join(', ')}`)
   }
   const plan = planTrials({ ...options, cases })
+  const file = privateReport(out)
   log(`running ${plan.length} trials, up to $${options.maxCost}`)
 
   let crashed
@@ -111,27 +122,26 @@ export const main = async ({
   const results = answered.filter(Boolean)
   const summary = summarize(results, options.threshold)
   const skipped = answered.length - results.length
-  mkdirSync(out, { recursive: true, mode: 0o700 })
-  const file = path.join(
-    out,
-    `gateway-${new Date().toISOString().replace(/[:.]/g, '-')}.json`
-  )
-  writeFileSync(
-    file,
-    `${JSON.stringify(
-      {
-        options: { ...options, cases: cases.map(({ id }) => id) },
-        summary,
-        cost,
-        skipped,
-        crashed,
-        results
-      },
-      null,
-      2
-    )}\n`,
-    { mode: 0o600, flag: 'wx' }
-  )
+  const body = `${JSON.stringify(
+    {
+      options: { ...options, cases: cases.map(({ id }) => id) },
+      summary,
+      cost,
+      skipped,
+      crashed,
+      results
+    },
+    null,
+    2
+  )}\n`
+  try {
+    writeFileSync(file, body, { flag: 'w' })
+  } catch (error) {
+    log(body)
+    log(`report write failed: ${error.message}`)
+    log(`cost: $${cost.toFixed(2)}`)
+    return EXIT_COULD_NOT_RUN
+  }
   log(
     `\n${formatSummary(summary, options.threshold)}\ncost: $${cost.toFixed(
       2

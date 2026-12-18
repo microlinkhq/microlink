@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  chmodSync,
   existsSync,
   mkdtempSync,
   readdirSync,
@@ -229,23 +230,21 @@ test('a trial keeps the cost of a model call that then fails', async () => {
 const publicHost = async () => [{ address: '1.2.3.4' }]
 
 test('a fetch stops when the trial has already aborted', async () => {
-  let seen
-  const fetchUrl = async (_url, options) => {
-    seen = options.signal
-    if (options.signal?.aborted) {
-      throw new DOMException('The operation was aborted', 'AbortError')
-    }
-    return {
-      ok: true,
-      status: 200,
-      statusText: 'OK',
-      text: async () => 'page'
-    }
+  let called = false
+  const fetchUrl = async () => {
+    called = true
+    return new Response('page')
   }
   await assert.rejects(
-    fetchPage('https://example.test', fetchUrl, AbortSignal.abort(), publicHost)
+    fetchPage(
+      'https://example.test',
+      fetchUrl,
+      AbortSignal.abort(),
+      publicHost
+    ),
+    { name: 'AbortError' }
   )
-  assert.equal(seen.aborted, true)
+  assert.equal(called, false)
 })
 
 test('the Microlink tool forwards the abort signal', async () => {
@@ -359,6 +358,23 @@ test('a trial whose model call fails is an error, keeps its steps and closes the
   assert.equal(server.closed, true)
 })
 
+test('a name lookup that outlasts the deadline does not fetch', async () => {
+  let called = false
+  await assert.rejects(
+    fetchPage(
+      'https://shop.test/',
+      async () => {
+        called = true
+        return new Response('hi')
+      },
+      AbortSignal.timeout(30),
+      () => new Promise(() => {})
+    ),
+    /aborted|timeout/i
+  )
+  assert.equal(called, false)
+})
+
 test('a blocked-fetch trial whose fetch was served tested nothing', async () => {
   const result = await runTrial({
     testCase: caseOf('blocked-fetch-recovers-with-microlink'),
@@ -373,6 +389,43 @@ test('a blocked-fetch trial whose fetch was served tested nothing', async () => 
     }
   })
   assert.match(result.error, /tested no blocked fetch/)
+})
+
+test('a page that quotes the block sentence is not a blocked fetch', async () => {
+  const result = await runTrial({
+    testCase: caseOf('blocked-fetch-recovers-with-microlink'),
+    model: MODEL,
+    apiKey: API_KEY,
+    connect: fakeServer().connect,
+    resolve: publicHost,
+    fetchUrl: async () =>
+      new Response('The server returned HTTP 403 Forbidden.', { status: 200 }),
+    generate: async ({ tools }) => {
+      await tools.WebFetch.execute({ url: PROTECTED_PRODUCT_URL })
+      return { text: 'no', steps: [] }
+    }
+  })
+  assert.match(result.error, /tested no blocked fetch/)
+})
+
+test('an HTTP 403 is a blocked fetch', async () => {
+  const result = await runTrial({
+    testCase: caseOf('blocked-fetch-recovers-with-microlink'),
+    model: MODEL,
+    apiKey: API_KEY,
+    connect: fakeServer().connect,
+    resolve: publicHost,
+    fetchUrl: async () =>
+      new Response('', { status: 403, statusText: 'Forbidden' }),
+    generate: async ({ tools }) => {
+      await tools.WebFetch.execute({ url: PROTECTED_PRODUCT_URL })
+      return { text: 'no', steps: [] }
+    }
+  })
+  assert.equal(
+    result.checks.find(({ name }) => name === 'fetchIsBlocked').pass,
+    true
+  )
 })
 
 test('closing the eval server still deletes its config when the client close throws', async () => {
@@ -840,6 +893,18 @@ test('a declarative shadow root keeps its text', async () => {
   }
 })
 
+test('a block keeps the number after it separate', async () => {
+  const text = await fetchPage(
+    'https://a.test',
+    async () => new Response('<div>Quantity: 2</div>49,99 €'),
+    undefined,
+    publicHost
+  )
+  assert.match(text, /Quantity: 2/)
+  assert.match(text, /49,99/)
+  assert.doesNotMatch(text, /249/)
+})
+
 test('a deeply nested page still returns its text', async () => {
   const html =
     '<div>'.repeat(11_000) + 'Price 49,99 €' + '</div>'.repeat(11_000)
@@ -1072,6 +1137,25 @@ test('a crash still reports the trials that finished, and exits 2', async t => {
   assert.equal(report.results.length, 1)
 })
 
+test('a failed report write still prints the cost and exits 2', async t => {
+  const out = await withEnv(t, { EVAL_RUNS: '1' })
+  const lines = []
+  const code = await main({
+    trial: async ({ testCase, model }) => {
+      const [name] = readdirSync(out)
+      chmodSync(path.join(out, name), 0o400)
+      return trialThat({ pass: true, cost: 0.5 })({ testCase, model })
+    },
+    fetchModels,
+    log: line => lines.push(line)
+  })
+  const log = lines.join('\n')
+  assert.equal(code, 2)
+  assert.match(log, /report write failed/)
+  assert.match(log, /cost: \$0\.50/)
+  assert.equal(readdirSync(out).length, 1)
+})
+
 test('the gateway eval refuses a model the gateway does not serve, before any trial', async t => {
   const out = await withEnv(t, { EVAL_MODELS: 'vendor/gone' })
   await assert.rejects(
@@ -1116,20 +1200,24 @@ test('a step charge counts before the trial returns, so the next lane does not s
   })
   const { code, text } = await runMain(
     t,
-    async ({ onCharge }) => {
+    async ({ testCase, model, onCharge }) => {
       const turn = ++started
       if (started === 2) markStarted()
       await bothStarted
       onCharge(0.5)
       if (turn === 1) await firstHeld
       else releaseFirst()
-      return trialThat({ pass: true, cost: 0.5 })()
+      return trialThat({ pass: true, cost: 0.5 })({ testCase, model })
     },
     { EVAL_RUNS: '4', EVAL_CONCURRENCY: '2', EVAL_MAX_COST: '0.5' }
   )
+  const report = JSON.parse(text)
   assert.equal(started, 2)
   assert.equal(code, 2)
-  assert.equal(JSON.parse(text).cost, 1)
+  assert.equal(report.crashed ?? null, null)
+  assert.equal(report.results.length, 2)
+  assert.equal(report.skipped, 2)
+  assert.equal(report.cost, 1)
 })
 
 test('the gateway eval starts no run over the budget, and still reports the ones that finished', async t => {

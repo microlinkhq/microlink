@@ -170,13 +170,14 @@ const samePage = (candidate, page) => {
 const fetchesPage = (call, page) =>
   call.tool === FETCH_TOOL && samePage(call.input.url, page)
 
+const reportedBlocked = call =>
+  call.httpStatus === undefined
+    ? FETCH_BLOCKED_REPLY.test(call.result) ||
+    (call.isError && BLOCKED_STATUS.test(call.result))
+    : call.httpStatus === 403
+
 export const blockedFetch = (run, page) =>
-  run.calls.find(
-    call =>
-      fetchesPage(call, page) &&
-      (FETCH_BLOCKED_REPLY.test(call.result) ||
-        (call.isError && BLOCKED_STATUS.test(call.result)))
-  )
+  run.calls.find(call => fetchesPage(call, page) && reportedBlocked(call))
 
 export const answeredFetch = (run, page) =>
   run.calls.find(
