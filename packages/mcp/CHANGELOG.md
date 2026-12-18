@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.21.2](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.21.1...%40microlink%2Fmcp%402.21.2) (2026-12-18)
+
+### Bug Fixes
+
+* **mcp:** answer with the shelf price once an offer carries it ([#136](https://github.com/microlinkhq/microlink/issues/136)) ([eb63b71](https://github.com/microlinkhq/microlink/commit/eb63b711e46515b270e5d37888166cace7e03db8))
+
 ## [2.21.1](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.21.0...%40microlink%2Fmcp%402.21.1) (2026-12-18)
 
 **Note:** Version bump only for package @microlink/mcp
