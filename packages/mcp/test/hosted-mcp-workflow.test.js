@@ -299,6 +299,25 @@ test('a closed pull request for this version stays closed', async t => {
   )
 })
 
+test('a merged pull request for this version is left merged', async t => {
+  const { status, stdout, commands } = await runBump(t, {
+    lsRemote: ref('1.9.9') + ref(VERSION),
+    viewStates: { '1.9.9': 'OPEN', [VERSION]: 'MERGED' }
+  })
+
+  assert.equal(status, 0)
+  assert.match(stdout, /chore\/microlink-mcp-2\.0\.0 already exists/)
+  assert.doesNotMatch(stdout, /older bumps stay open/)
+  assert.equal(
+    commands.filter(command => command.includes('pr create')).length,
+    0
+  )
+  assert.match(
+    commands.find(command => command.includes('pr close')),
+    /pr close chore\/microlink-mcp-1\.9\.9 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
+  )
+})
+
 test('a gateway that already pins this release or a newer one is not rewritten', async t => {
   const { status, stdout, commands } = await runBump(t, { range: '~3.0.0' })
 
@@ -354,6 +373,27 @@ test('an open pull request is closed when the gateway pin moved ahead', async t 
   )
   assert.equal(commands.filter(command => command.startsWith('pnpm')).length, 0)
 })
+
+for (const state of ['MERGED', 'CLOSED']) {
+  test(`a ${state.toLowerCase()} pull request is not closed when the gateway pin moved ahead`, async t => {
+    const { status, stdout, commands } = await runBump(t, {
+      lsRemote: ref(VERSION),
+      viewState: state,
+      range: '~3.0.0'
+    })
+
+    assert.equal(status, 0)
+    assert.match(stdout, /The gateway already pins ~3\.0\.0/)
+    assert.equal(
+      commands.filter(command => command.includes('pr close')).length,
+      0
+    )
+    assert.equal(
+      commands.filter(command => command.includes('pr create')).length,
+      0
+    )
+  })
+}
 
 test('opens nothing when this version pull request cannot be read', async t => {
   const { status, commands } = await runBump(t, {
@@ -493,6 +533,20 @@ test('a closed older bump is left closed', async t => {
   assert.equal(status, 0)
   assert.equal(
     commands.filter(command => command.startsWith('gh pr close')).length,
+    0
+  )
+  assert.match(commands.at(-1), /pr create/)
+})
+
+test('a merged older bump is left merged', async t => {
+  const { status, commands } = await runBump(t, {
+    lsRemote: ref('1.0.0'),
+    viewState: 'MERGED'
+  })
+
+  assert.equal(status, 0)
+  assert.equal(
+    commands.filter(command => command.includes('pr close')).length,
     0
   )
   assert.match(commands.at(-1), /pr create/)

@@ -1,4 +1,5 @@
 import { appendFile, readFile } from 'node:fs/promises'
+import { assertInSync } from './mcp-registry-check.mjs'
 
 const sleep = milliseconds =>
   new Promise(resolve => globalThis.setTimeout(resolve, milliseconds))
@@ -63,6 +64,8 @@ const setOutput = async (key, value) => {
 
 const main = async () => {
   const pkg = await readJson('package.json')
+  const server = await readJson('server.json')
+  assertInSync(server, pkg)
   const version = parse(VERSION, pkg.version, `${pkg.name} version`)
   const range = await fetchGatewayRange(pkg.name)
   const pinned = parse(TILDE_RANGE, range, `the gateway's ${pkg.name} range`)

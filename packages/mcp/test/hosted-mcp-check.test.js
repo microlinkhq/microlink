@@ -15,7 +15,17 @@ const NPM_URL = 'https://registry.npmjs.org/@microlink/mcp/2.0.0'
 const NPM_POLL_ATTEMPTS = 3
 const TOKEN = 'test-token'
 
-const pkg = { name: '@microlink/mcp', version: '2.0.0' }
+const pkg = {
+  name: '@microlink/mcp',
+  version: '2.0.0',
+  mcpName: 'io.microlink/mcp'
+}
+
+const serverFor = manifest => ({
+  name: manifest.mcpName,
+  version: manifest.version,
+  packages: [{ identifier: manifest.name, version: manifest.version }]
+})
 
 const gatewayPins = range => ({
   status: 200,
@@ -44,11 +54,15 @@ const stubFetch = routes =>
 
 const runCheck = async (
   t,
-  { routes, manifest = pkg, poll = 'short', githubOutput = true }
+  { routes, manifest = pkg, server, poll = 'short', githubOutput = true }
 ) => {
   const cwd = await mkdtemp(join(tmpdir(), 'hosted-mcp-check-'))
   t.after(() => rm(cwd, { recursive: true }))
   await writeFile(join(cwd, 'package.json'), JSON.stringify(manifest))
+  await writeFile(
+    join(cwd, 'server.json'),
+    JSON.stringify(server ?? serverFor(manifest))
+  )
   for (const name of ['fetch.log', 'sleep.log', 'output']) {
     await writeFile(join(cwd, name), '')
   }
@@ -137,8 +151,10 @@ test('waits for npm when the release commit lands before the npm publish', async
   assert.deepEqual(sleeps, ['1', '1'])
 })
 
-for (const [name, { routes, manifest, message, sleeps = [] }] of Object.entries(
-  {
+for (const [
+  name,
+  { routes, manifest, server, message, sleeps = [] }
+] of Object.entries({
     'a gateway manifest it cannot read': {
       routes: { [GATEWAY_URL]: [{ status: 404 }] },
       message: /returned 404/
@@ -170,11 +186,16 @@ for (const [name, { routes, manifest, message, sleeps = [] }] of Object.entries(
         [NPM_URL]: [{ status: 500 }]
       },
       message: /returned 500/
+    },
+    'a server.json with another name': {
+      routes: {},
+      server: { ...serverFor(pkg), name: 'io.github.someone/mcp' },
+      message:
+      /server\.json is named io\.github\.someone\/mcp but package\.json has mcpName io\.microlink\/mcp/
     }
-  }
-)) {
+  })) {
   test(`fails on ${name}, without a bump output`, async t => {
-    const result = await runCheck(t, { routes, manifest })
+    const result = await runCheck(t, { routes, manifest, server })
 
     assert.equal(result.status, 1)
     assert.match(result.stderr, message)
@@ -182,6 +203,26 @@ for (const [name, { routes, manifest, message, sleeps = [] }] of Object.entries(
     assert.deepEqual(result.sleeps, sleeps)
   })
 }
+
+test('any one version in server.json that differs from package.json bumps nothing', async t => {
+  const mismatched = [
+    { ...serverFor(pkg), version: '1.9.0' },
+    { ...serverFor(pkg), packages: [{ version: '1.9.0' }] },
+    {
+      ...serverFor(pkg),
+      packages: [{ version: pkg.version }, { version: '1.9.0' }]
+    }
+  ]
+
+  for (const server of mismatched) {
+    const result = await runCheck(t, { routes: {}, server })
+
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /server\.json lists/)
+    assert.deepEqual(result.output, [])
+    assert.deepEqual(result.fetched, [])
+  }
+})
 
 test('polls npm for the default fifteen minute budget when the environment does not shorten it', async t => {
   const { status, stderr, output, sleeps } = await runCheck(t, {

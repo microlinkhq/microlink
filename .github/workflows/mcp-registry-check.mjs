@@ -1,4 +1,5 @@
 import { appendFile, readFile } from 'node:fs/promises'
+import { pathToFileURL } from 'node:url'
 
 const sleep = milliseconds =>
   new Promise(resolve => globalThis.setTimeout(resolve, milliseconds))
@@ -10,7 +11,7 @@ const NPM_POLL_ATTEMPTS = Number(process.env.NPM_POLL_ATTEMPTS ?? 45)
 
 const readJson = async path => JSON.parse(await readFile(path, 'utf8'))
 
-const assertInSync = (server, pkg) => {
+export const assertInSync = (server, pkg) => {
   const versions = [server.version, ...server.packages.map(it => it.version)]
   if (versions.some(version => version !== pkg.version)) {
     throw new Error(
@@ -77,7 +78,12 @@ const main = async () => {
   await setOutput('publish', 'true')
 }
 
-main().catch(error => {
-  console.error(`::error::${error.message}`)
-  process.exitCode = 1
-})
+const invokedDirectly =
+  process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
+
+if (invokedDirectly) {
+  main().catch(error => {
+    console.error(`::error::${error.message}`)
+    process.exitCode = 1
+  })
+}
