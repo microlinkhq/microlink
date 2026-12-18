@@ -82,6 +82,33 @@ if [ "$(basename "$0")" = gh ] && [ "$1" = pr ] && [ "$2" = list ]; then
   printf '%s\\n' "$json" | jq -c --arg base "$base_branch" --arg list_state "$list_state" 'if $base == "master" then . else [.[] | select(.baseRefName != "master")] end | if $list_state == "all" then . else [.[] | select((.state | ascii_downcase) == $list_state)] end'
   exit 0
 fi
+if [ "$(basename "$0")" = gh ] && [ "$1" = pr ] && [ "$2" = view ]; then
+  number=$3
+  if [ -n "\${GH_CLOSE_VIEW_STATUS:-}" ]; then
+    printf '%s\\n' "\${GH_CLOSE_VIEW_STDERR:-}" >&2
+    exit "$GH_CLOSE_VIEW_STATUS"
+  fi
+  found=
+  if [ -n "\${GH_CLOSE_VIEWS:-}" ]; then
+    found=$(printf '%s\\n' "$GH_CLOSE_VIEWS" | awk -F= -v n="$number" '$1 == n { print substr($0, index($0, "=") + 1); exit }')
+  fi
+  if [ -n "$found" ]; then
+    view_state=\${found%%,*}
+    view_base=\${found#*,}
+  else
+    view_state=OPEN
+    view_base=master
+  fi
+  json=$(printf '{"state":"%s","baseRefName":"%s"}' "$view_state" "$view_base")
+  if [[ "$*" != *state* ]]; then
+    json=$(printf '%s\\n' "$json" | jq -c 'del(.state)')
+  fi
+  if [[ "$*" != *baseRefName* ]]; then
+    json=$(printf '%s\\n' "$json" | jq -c 'del(.baseRefName)')
+  fi
+  printf '%s\\n' "$json"
+  exit 0
+fi
 if [ "$(basename "$0")" = gh ] && [ "$1" = pr ] && [ "$2" = create ]; then
   exit "\${GH_CREATE_STATUS:-0}"
 fi
@@ -140,6 +167,11 @@ const runBump = async (
       GH_VIEW_STATUS: status.viewStatus ?? '',
       GH_VIEW_STDERR: status.viewStderr ?? '',
       GH_CLOSE_STATUS: status.closeStatus ?? '',
+      GH_CLOSE_VIEW_STATUS: status.closeViewStatus ?? '',
+      GH_CLOSE_VIEW_STDERR: status.closeViewStderr ?? '',
+      GH_CLOSE_VIEWS: Object.entries(status.closeViews ?? {})
+        .map(([number, view]) => `${number}=${view}`)
+        .join('\n'),
       ...env
     }
   })
@@ -554,6 +586,83 @@ test('an open master pull request still covers when the branch also targets anot
   )
 })
 
+test('an older master pull request retargeted before close stays open', async t => {
+  const { status, commands } = await runBump(t, {
+    lsRemote: ref('1.0.0'),
+    viewStates: { '1.0.0': 'OPEN' },
+    closeViews: { 100: 'OPEN,some-other' }
+  })
+
+  assert.equal(status, 0)
+  assert.match(
+    commands.find(command => command.includes('pr view 100')),
+    /pr view 100 --json state,baseRefName/
+  )
+  assert.match(
+    commands.find(command => command.includes('pr create')),
+    /pr create/
+  )
+  assert.equal(
+    commands.filter(command => command.includes('pr close')).length,
+    0
+  )
+})
+
+test('an older master pull request closed before cleanup is not closed again', async t => {
+  const { status, commands } = await runBump(t, {
+    lsRemote: ref('1.0.0'),
+    viewStates: { '1.0.0': 'OPEN' },
+    closeViews: { 100: 'CLOSED,master' }
+  })
+
+  assert.equal(status, 0)
+  assert.match(
+    commands.find(command => command.includes('pr create')),
+    /pr create/
+  )
+  assert.equal(
+    commands.filter(command => command.includes('pr close')).length,
+    0
+  )
+})
+
+test('a retargeted bump stays open while another master bump is still closed', async t => {
+  const { status, commands } = await runBump(t, {
+    lsRemote: ref('1.0.0') + ref('1.9.9'),
+    viewStates: { '1.0.0': 'OPEN', '1.9.9': 'OPEN' },
+    closeViews: { 100: 'OPEN,some-other' }
+  })
+
+  assert.equal(status, 0)
+  assert.equal(
+    commands.filter(command => command.includes('pr close 100')).length,
+    0
+  )
+  assert.match(
+    commands.find(command => command.includes('pr close')),
+    /pr close 199 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
+  )
+})
+
+test('a pull request lookup failure at close stops the job', async t => {
+  const { status, commands } = await runBump(t, {
+    lsRemote: ref('1.0.0'),
+    viewStates: { '1.0.0': 'OPEN' },
+    closeViewStatus: '1',
+    closeViewStderr: 'HTTP 502'
+  })
+
+  assert.notEqual(status, 0)
+  assert.match(
+    commands.find(command => command.includes('pr create')),
+    /pr create/
+  )
+  assert.equal(
+    commands.filter(command => command.includes('pr close')).length,
+    0
+  )
+})
+
 test('an older open master pull request is closed when the branch also targets another base', async t => {
   const { status, commands } = await runBump(t, {
     lsRemote: ref('1.0.0'),
@@ -712,7 +821,8 @@ test('an older open bump is closed and this version is opened', async t => {
 
   assert.equal(status, 0)
   assert.match(commands[1], /pr list --head chore\/microlink-mcp-1\.9\.9/)
-  assert.match(commands.at(-2), /pr create/)
+  assert.match(commands.at(-3), /pr create/)
+  assert.match(commands.at(-2), /pr view 199 --json state,baseRefName/)
   assert.match(
     commands.at(-1),
     /pr close 199 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
@@ -850,7 +960,8 @@ test('fails when the older pull request cannot be closed after this one opens', 
   })
 
   assert.notEqual(status, 0)
-  assert.match(commands.at(-2), /pr create/)
+  assert.match(commands.at(-3), /pr create/)
+  assert.match(commands.at(-2), /pr view 100 --json state,baseRefName/)
   assert.match(commands.at(-1), /pr close 100/)
 })
 
@@ -881,9 +992,10 @@ test('an older open bump is closed once this version branch opens its pull reque
 
   assert.equal(status, 0)
   assert.match(
-    commands.at(-2),
+    commands.at(-3),
     /pr create --base master --head chore\/microlink-mcp-2\.0\.0/
   )
+  assert.match(commands.at(-2), /pr view 199 --json state,baseRefName/)
   assert.match(
     commands.at(-1),
     /pr close 199 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
@@ -956,9 +1068,10 @@ for (const state of ['OPEN', 'MERGED', 'CLOSED']) {
     assert.doesNotMatch(stdout, /already exists/)
     assert.doesNotMatch(stdout, /older bumps stay open/)
     assert.match(
-      commands.at(-2),
+      commands.at(-3),
       /pr create --base master --head chore\/microlink-mcp-2\.0\.0/
     )
+    assert.match(commands.at(-2), /pr view 199 --json state,baseRefName/)
     assert.match(
       commands.at(-1),
       /pr close 199 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./

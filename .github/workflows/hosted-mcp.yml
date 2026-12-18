@@ -195,9 +195,22 @@ jobs:
           done <<< "$parsed"
 
           close_stale() {
-            local number
+            local number status raw state errfile
             while IFS= read -r number; do
-              if [ -n "$number" ]; then
+              if [ -z "$number" ]; then
+                continue
+              fi
+              status=0
+              errfile=$(mktemp)
+              raw=$(gh pr view "$number" --json state,baseRefName 2>"$errfile") || status=$?
+              if [ "$status" -ne 0 ]; then
+                cat "$errfile" >&2
+                rm -f "$errfile"
+                exit "$status"
+              fi
+              rm -f "$errfile"
+              state=$(printf '%s\n' "$raw" | jq -r 'select(.baseRefName == "master") | .state')
+              if [ "$state" = "OPEN" ]; then
                 gh pr close "$number" --comment "$1"
               fi
             done <<< "$stale"
