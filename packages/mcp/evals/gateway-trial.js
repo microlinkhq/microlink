@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ipaddr from 'ipaddr.js'
+import { parseFragment } from 'parse5'
 import { Agent, fetch as request } from 'undici'
 import { z } from 'zod'
 
@@ -119,134 +120,34 @@ const redirectTo = (target, response) => {
 
 const release = response => response.body?.cancel()
 
-const blankRanges = (text, ranges) => {
-  if (ranges.length === 0) return text
-  let out = ''
-  let cursor = 0
-  for (const [from, to] of ranges) {
-    out += text.slice(cursor, from) + ' '.repeat(to - from)
-    cursor = to
-  }
-  return out + text.slice(cursor)
-}
-
-const isSpace = character =>
-  character === ' ' ||
-  character === '\n' ||
-  character === '\t' ||
-  character === '\r' ||
-  character === '\f'
-
-const tagAt = (html, index) => {
-  const head = /^(<\/?)([a-zA-Z][\w:-]*)/i.exec(html.slice(index))
-  if (!head) return null
-  const tag = {
-    closing: head[1] === '</',
-    name: head[2].toLowerCase(),
-    end: -1
-  }
-  let cursor = index + head[0].length
-  while (cursor < html.length) {
-    while (cursor < html.length && isSpace(html[cursor])) cursor++
-    if (cursor >= html.length) return tag
-    if (html[cursor] === '>') return { ...tag, end: cursor + 1 }
-    if (html[cursor] === '/') {
-      cursor++
-      continue
-    }
-    while (
-      cursor < html.length &&
-      !isSpace(html[cursor]) &&
-      html[cursor] !== '=' &&
-      html[cursor] !== '>' &&
-      html[cursor] !== '/'
-    ) {
-      cursor++
-    }
-    if (html[cursor] !== '=') continue
-    cursor++
-    while (cursor < html.length && isSpace(html[cursor])) cursor++
-    const opener = html[cursor]
-    if (opener === '"' || opener === "'") {
-      cursor++
-      while (cursor < html.length && html[cursor] !== opener) cursor++
-      if (cursor >= html.length) return tag
-      cursor++
-      continue
-    }
-    while (
-      cursor < html.length &&
-      !isSpace(html[cursor]) &&
-      html[cursor] !== '>'
-    ) {
-      cursor++
-    }
-  }
-  return tag
-}
-
-const closingTag = (html, name, from) => {
-  const closer = new RegExp(`</${name}\\s*>`, 'ig')
-  closer.lastIndex = from
-  const found = closer.exec(html)
-  if (!found) return null
-  return { start: found.index, end: found.index + found[0].length }
-}
-
-const maskMarkup = html => {
-  let openAt = -1
-  let cursor = 0
-  const blanks = []
-  while (cursor < html.length) {
-    const start = html.indexOf('<', cursor)
-    if (start < 0) break
-    if (html.startsWith('<!--', start)) {
-      const close = html.indexOf('-->', start + 4)
-      const end = close < 0 ? html.length : close + 3
-      blanks.push([start, end])
-      cursor = end
-      continue
-    }
-    const tag = tagAt(html, start)
-    if (!tag) {
-      cursor = start + 1
-      continue
-    }
-    const hidesText = tag.name === 'script' || tag.name === 'style'
-    if (hidesText && !tag.closing) {
-      openAt = start
-      if (tag.end < 0) return { text: blankRanges(html, blanks), openAt }
-      const close = closingTag(html, tag.name, tag.end)
-      if (!close) return { text: blankRanges(html, blanks), openAt }
-      blanks.push([start, close.end])
-      openAt = -1
-      cursor = close.end
-      continue
-    }
-    const literal = tag.name === 'textarea' || tag.name === 'title'
-    if (literal && !tag.closing) {
-      if (tag.end < 0) break
-      blanks.push([start, tag.end])
-      const close = closingTag(html, tag.name, tag.end)
-      if (!close) {
-        cursor = html.length
-        continue
-      }
-      blanks.push([close.start, close.end])
-      cursor = close.end
-      continue
-    }
-    if (tag.end < 0) break
-    blanks.push([start, tag.end])
-    cursor = tag.end
-  }
-  return { text: blankRanges(html, blanks), openAt }
-}
+const HIDDEN_TEXT = new Set(['script', 'style', 'noscript', 'template'])
 
 const pageText = html => {
-  const { text, openAt } = maskMarkup(html)
-  const kept = openAt < 0 ? text : text.slice(0, openAt)
-  return kept.replace(/\s+/g, ' ').slice(0, FETCH_TEXT_LIMIT)
+  const fragment = parseFragment(html, { sourceCodeLocationInfo: true })
+  let needsMore = false
+  let text = ''
+  const walk = node => {
+    if (node.nodeName === '#text') {
+      text += node.value
+      return
+    }
+    if (node.nodeName === '#comment') {
+      text += ' '
+      return
+    }
+    if (!node.tagName) return
+    text += ' '
+    if (HIDDEN_TEXT.has(node.tagName)) {
+      if (!node.sourceCodeLocation?.endTag) needsMore = true
+      return
+    }
+    for (const child of node.childNodes) walk(child)
+  }
+  for (const child of fragment.childNodes) walk(child)
+  return {
+    needsMore,
+    text: text.replace(/\s+/g, ' ').slice(0, FETCH_TEXT_LIMIT)
+  }
 }
 
 const finishReader = reader =>
@@ -272,14 +173,15 @@ const readPage = async response => {
       const piece = value.byteLength > room ? value.subarray(0, room) : value
       bytes += piece.byteLength
       raw += decoder.decode(piece, { stream: true })
-      if (maskMarkup(raw).openAt >= 0) continue
-      if (pageText(raw).length >= FETCH_TEXT_LIMIT) break
+      const page = pageText(raw)
+      if (page.needsMore) continue
+      if (page.text.length >= FETCH_TEXT_LIMIT) break
     }
     raw += decoder.decode()
   } finally {
     await finishReader(reader)
   }
-  return pageText(raw)
+  return pageText(raw).text
 }
 
 export const fetchPage = async (

@@ -805,6 +805,55 @@ test('a fetch reads past a long script to the text after it', async () => {
   assert.equal(reads, 3)
 })
 
+test('a noscript or a template does not hide the text after it', async () => {
+  const pages = [
+    '<noscript>hidden 1,00 €</noscript><p>Price 49,99 €</p>',
+    '<template><p>hidden 1,00 €</p></template><p>Price 49,99 €</p>'
+  ]
+  for (const html of pages) {
+    const text = await fetchPage(
+      'https://a.test',
+      async () => new Response(html),
+      undefined,
+      publicHost
+    )
+    assert.match(text, /Price 49,99/)
+    assert.doesNotMatch(text, /hidden/)
+  }
+})
+
+test('a fetch reads past a long template to the text after it', async () => {
+  const parts = [
+    new TextEncoder().encode('<template>' + 'x'.repeat(25_000)),
+    new TextEncoder().encode('</template>Hi there')
+  ]
+  let reads = 0
+  const fetchUrl = async () => ({
+    ok: true,
+    status: 200,
+    statusText: 'OK',
+    body: {
+      getReader: () => ({
+        read: async () => {
+          const value = parts[reads]
+          reads += 1
+          if (!value) return { done: true }
+          return { done: false, value }
+        },
+        cancel: async () => undefined
+      })
+    }
+  })
+  const text = await fetchPage(
+    'https://a.test',
+    fetchUrl,
+    undefined,
+    publicHost
+  )
+  assert.equal(text.trim(), 'Hi there')
+  assert.equal(reads, 3)
+})
+
 test('a redirect and an error release the body before the next step', async () => {
   const cancelled = []
   const page = (status, location) => ({
