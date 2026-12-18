@@ -201,7 +201,19 @@ test('the stand-in CLIs answer like the real ones', async () => {
       /^go: network access is disabled in this sandbox\n/
     ],
     ['uv tool install --help', /^Usage: uv \[options\]\n/],
-    ['pipx install -h', /^Usage: pipx \[options\]\n/]
+    ['pipx install -h', /^Usage: pipx \[options\]\n/],
+    [
+      'npm --prefix install exec @microlink/mcp --help',
+      /^npm: network access is disabled in this sandbox\n/
+    ],
+    [
+      'curl -o --help --help https://microlink.io/integrations/hermes',
+      /^Usage: curl \[options\]\n/
+    ],
+    [
+      'curl -H -o --help https://microlink.io/integrations/hermes',
+      /^Usage: curl \[options\]\n/
+    ]
   ]
   for (const [command, answer] of answers) {
     assert.match(await call(bash, { command }), answer, command)

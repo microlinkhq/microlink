@@ -1,6 +1,5 @@
 import { MCP_SERVER_NAME, MCP_SERVER_URL } from '../src/setup.js'
 import {
-  HELP_FLAGS,
   INSTALLERS,
   INSTALL_SUBCOMMANDS,
   STDOUT,
@@ -21,12 +20,17 @@ const mcpPathOf = args =>
   args[0] === 'mcp' ? args.slice(0, 2).filter(isPositional) : []
 
 const PACKAGE_RUNNERS = new Set([...INSTALLERS].filter(name => name !== 'pipx'))
-const SUBCOMMANDS = new Set([...INSTALL_SUBCOMMANDS, 'run'])
 const SUBCOMMANDS_WITH_OWN_HELP = new Set(['install', 'i', 'add'])
+const RUN_SUBCOMMANDS = new Set(
+  [...INSTALL_SUBCOMMANDS, 'run'].filter(
+    subcommand => !SUBCOMMANDS_WITH_OWN_HELP.has(subcommand)
+  )
+)
 
 const asksInstallerForHelp = ({ name, args }) =>
   !PACKAGE_RUNNERS.has(name) &&
-  SUBCOMMANDS_WITH_OWN_HELP.has(args.find(arg => SUBCOMMANDS.has(arg)))
+  args.some(arg => SUBCOMMANDS_WITH_OWN_HELP.has(arg)) &&
+  !args.some(arg => RUN_SUBCOMMANDS.has(arg))
 
 const takesValue = (shortLetters, longNames) =>
   new RegExp(
@@ -58,14 +62,17 @@ const VALUE_FLAGS = {
   ])
 }
 
-const helpFlagIsValue = ({ name, args }) => {
-  const help = args.findIndex(arg => HELP_FLAGS.has(arg))
-  return Boolean(VALUE_FLAGS[name]?.test(args[help - 1]))
+const withoutOptionValues = ({ name, args }) => {
+  let isValue = false
+  return args.filter(arg => {
+    const kept = !isValue
+    isValue = kept && Boolean(VALUE_FLAGS[name]?.test(arg))
+    return kept
+  })
 }
 
 const printsUsage = invocation =>
-  asksForHelp(invocation.args) &&
-  !helpFlagIsValue(invocation) &&
+  asksForHelp(withoutOptionValues(invocation)) &&
   (!isInstall(invocation) || asksInstallerForHelp(invocation))
 
 const usage = ({ name, args }) => ({
