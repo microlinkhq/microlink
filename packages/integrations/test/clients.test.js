@@ -135,8 +135,14 @@ describe('client setup steps', () => {
     assert.doesNotMatch(agentText('hermes'), /manage_connections/)
     assert.ok(
       agentText('hermes').includes(
-        'ask the person and answer with their choice'
+        'ask the person and send their choice to the command'
       )
+    )
+    assert.match(agentText('hermes'), /^Run this yourself\./m)
+    assert.doesNotMatch(
+      agentText('hermes'),
+      /Run this, or ask the person/,
+      'an up-front way out lets the agent skip the command it can run'
     )
   })
 
