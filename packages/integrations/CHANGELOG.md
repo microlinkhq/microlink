@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.7.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.6.0...%40microlink%2Fintegrations%400.7.0) (2026-12-18)
+
+### Features
+
+* **integrations:** list brand and product prices ([#138](https://github.com/microlinkhq/microlink/issues/138)) ([abd6d4c](https://github.com/microlinkhq/microlink/commit/abd6d4c26a7f9f28da1a28730aac1dc191cb197f))
+
 ## [0.6.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.5.0...%40microlink%2Fintegrations%400.6.0) (2026-12-17)
 
 ### Features
