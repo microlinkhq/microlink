@@ -51,7 +51,7 @@ if [ "$(basename "$0")" = gh ] && [ "$1" = pr ] && [ "$2" = view ]; then
   if [ -z "$base" ]; then
     base=\${GH_VIEW_BASE:-master}
   fi
-  if [[ "$*" == *baseRefName* ]]; then
+  if [ "$4" = --json ] && [[ "$5" == *baseRefName* ]]; then
     printf '%s\\t%s\\n' "$state" "$base"
   else
     printf '%s\\n' "$state"
