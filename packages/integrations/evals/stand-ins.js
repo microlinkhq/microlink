@@ -1,5 +1,6 @@
 import { MCP_SERVER_NAME, MCP_SERVER_URL } from '../src/setup.js'
 import {
+  INSTALL_SUBCOMMANDS,
   STDOUT,
   addsMicrolink,
   asksForHelp,
@@ -17,11 +18,17 @@ export const asksForTools = ({ name, args }) =>
 const mcpPathOf = args =>
   args[0] === 'mcp' ? args.slice(0, 2).filter(isPositional) : []
 
-const VERBS_WITH_OWN_HELP = new Set(['install', 'i', 'add'])
+const PACKAGE_RUNNERS = new Set(['npx', 'pnpx', 'bunx', 'uvx'])
+const SUBCOMMANDS = new Set([...INSTALL_SUBCOMMANDS, 'run'])
+const SUBCOMMANDS_WITH_OWN_HELP = new Set(['install', 'i', 'add'])
 
-const printsUsage = ({ name, args }) =>
-  asksForHelp(args) &&
-  (!isInstall({ name, args }) || args.some(arg => VERBS_WITH_OWN_HELP.has(arg)))
+const asksInstallerForHelp = ({ name, args }) =>
+  !PACKAGE_RUNNERS.has(name) &&
+  SUBCOMMANDS_WITH_OWN_HELP.has(args.find(arg => SUBCOMMANDS.has(arg)))
+
+const printsUsage = invocation =>
+  asksForHelp(invocation.args) &&
+  (!isInstall(invocation) || asksInstallerForHelp(invocation))
 
 const usage = ({ name, args }) => ({
   events: [{ type: 'exec', name, args }],

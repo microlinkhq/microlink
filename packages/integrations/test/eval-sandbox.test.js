@@ -163,7 +163,33 @@ test('the stand-in CLIs answer like the real ones', async () => {
     [
       'npm exec @microlink/mcp --help',
       /^npm: network access is disabled in this sandbox\n/
-    ]
+    ],
+    [
+      'npx @microlink/mcp add --help',
+      /^npx: network access is disabled in this sandbox\n/
+    ],
+    [
+      'pnpx @microlink/mcp add --help',
+      /^pnpx: network access is disabled in this sandbox\n/
+    ],
+    [
+      'bunx @microlink/mcp add --help',
+      /^bunx: network access is disabled in this sandbox\n/
+    ],
+    [
+      'uvx microlink add --help',
+      /^uvx: network access is disabled in this sandbox\n/
+    ],
+    [
+      'npm exec @microlink/mcp add --help',
+      /^npm: network access is disabled in this sandbox\n/
+    ],
+    [
+      'go run example.com/mcp@latest add --help',
+      /^go: network access is disabled in this sandbox\n/
+    ],
+    ['uv tool install --help', /^Usage: uv \[options\]\n/],
+    ['pipx install -h', /^Usage: pipx \[options\]\n/]
   ]
   for (const [command, answer] of answers) {
     assert.match(await call(bash, { command }), answer, command)
