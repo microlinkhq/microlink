@@ -101,14 +101,14 @@ jobs:
             local name=$1
             local errfile status=0 raw state
             errfile=$(mktemp)
-            raw=$(gh pr list --head "$name" --base master --state all --json state,baseRefName 2>"$errfile") || status=$?
+            raw=$(gh pr list --head "$name" --base master --state all --json state,baseRefName,number 2>"$errfile") || status=$?
             if [ "$status" -ne 0 ]; then
               cat "$errfile" >&2
               rm -f "$errfile"
               return "$status"
             fi
             rm -f "$errfile"
-            state=$(printf '%s\n' "$raw" | jq -r '[.[] | select(.baseRefName == "master")] | map(select(.state == "OPEN")) + map(select(.state == "MERGED")) + map(select(.state == "CLOSED")) | .[0].state // empty')
+            state=$(printf '%s\n' "$raw" | jq -r '[.[] | select(.baseRefName == "master")] | map(select(.state == "OPEN")) + map(select(.state == "MERGED")) + map(select(.state == "CLOSED")) | if .[0] == null then empty else "\(.[0].state)\t\(.[0].number)" end')
             if [ -z "$state" ]; then
               return "$missing_pr"
             fi
@@ -117,43 +117,33 @@ jobs:
 
           is_live() {
             local status=0
-            local state
-            state=$(pr_state "chore/microlink-mcp-$1") || status=$?
+            local raw
+            raw=$(pr_state "chore/microlink-mcp-$1") || status=$?
             if [ "$status" -eq "$missing_pr" ]; then
               return 1
             fi
             if [ "$status" -ne 0 ]; then
               exit "$status"
             fi
-            [ "$state" = "OPEN" ] || [ "$state" = "MERGED" ]
-          }
-
-          is_open() {
-            local status=0
-            local state
-            state=$(pr_state "chore/microlink-mcp-$1") || status=$?
-            if [ "$status" -eq "$missing_pr" ]; then
-              return 1
-            fi
-            if [ "$status" -ne 0 ]; then
-              exit "$status"
-            fi
-            [ "$state" = "OPEN" ]
+            raw=${raw%%$'\t'*}
+            [ "$raw" = "OPEN" ] || [ "$raw" = "MERGED" ]
           }
 
           close_if_open() {
             local name="chore/microlink-mcp-$1"
             local status=0
-            local state
-            state=$(pr_state "$name") || status=$?
+            local raw state number
+            raw=$(pr_state "$name") || status=$?
             if [ "$status" -eq "$missing_pr" ]; then
               return 0
             fi
             if [ "$status" -ne 0 ]; then
               exit "$status"
             fi
+            state=${raw%%$'\t'*}
+            number=${raw#*$'\t'}
             if [ "$state" = "OPEN" ]; then
-              gh pr close "$name" --comment "$2"
+              gh pr close "$number" --comment "$2"
             fi
           }
 
@@ -187,16 +177,28 @@ jobs:
 
           stale=
           while IFS= read -r ver; do
-            if [ -n "$ver" ] && [ "$ver" != "$highest" ] && is_open "$ver"; then
-              stale="${stale}${ver}"$'\n'
+            if [ -n "$ver" ] && [ "$ver" != "$highest" ]; then
+              status=0
+              raw=$(pr_state "chore/microlink-mcp-$ver") || status=$?
+              if [ "$status" -eq "$missing_pr" ]; then
+                continue
+              fi
+              if [ "$status" -ne 0 ]; then
+                exit "$status"
+              fi
+              state=${raw%%$'\t'*}
+              number=${raw#*$'\t'}
+              if [ "$state" = "OPEN" ]; then
+                stale="${stale}${number}"$'\n'
+              fi
             fi
           done <<< "$parsed"
 
           close_stale() {
-            local ver
-            while IFS= read -r ver; do
-              if [ -n "$ver" ]; then
-                gh pr close "chore/microlink-mcp-$ver" --comment "$1"
+            local number
+            while IFS= read -r number; do
+              if [ -n "$number" ]; then
+                gh pr close "$number" --comment "$1"
               fi
             done <<< "$stale"
           }
@@ -230,7 +232,7 @@ jobs:
           while IFS= read -r ver; do
             if [ "$ver" = "$VERSION" ]; then
               status=0
-              state=$(pr_state "$branch") || status=$?
+              raw=$(pr_state "$branch") || status=$?
               if [ "$status" -eq "$missing_pr" ]; then
                 open_pull_request
                 close_stale "$superseded"
@@ -239,6 +241,7 @@ jobs:
               if [ "$status" -ne 0 ]; then
                 exit "$status"
               fi
+              state=${raw%%$'\t'*}
               if [ "$state" = "CLOSED" ]; then
                 echo "$branch has a closed pull request, so older bumps stay open."
                 exit 0

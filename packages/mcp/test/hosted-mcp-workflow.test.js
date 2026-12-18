@@ -72,6 +72,10 @@ if [ "$(basename "$0")" = gh ] && [ "$1" = pr ] && [ "$2" = list ]; then
       json='[]'
     fi
   fi
+  json=$(printf '%s\\n' "$json" | jq -c --arg branch "$head_branch" '( ($branch | gsub("[^0-9]";"")) | if . == "" then "0" else . end | tonumber) as $seed | [to_entries[] | .value.number = (.value.number // ($seed + .key)) | .value]')
+  if [[ "$*" != *number* ]]; then
+    json=$(printf '%s\\n' "$json" | jq -c 'map(del(.number))')
+  fi
   if [[ "$*" != *baseRefName* ]]; then
     json=$(printf '%s\\n' "$json" | jq -c 'map(del(.baseRefName))')
   fi
@@ -359,7 +363,7 @@ test('a merged pull request for this version is left merged', async t => {
   )
   assert.match(
     commands.find(command => command.includes('pr close')),
-    /pr close chore\/microlink-mcp-1\.9\.9 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
+    /pr close 199 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
   )
 })
 
@@ -410,7 +414,7 @@ test('an open pull request is closed when the gateway pin moved ahead', async t 
   assert.match(stdout, /The gateway already pins ~3\.0\.0/)
   assert.match(
     commands.find(command => command.includes('pr close')),
-    /pr close chore\/microlink-mcp-2\.0\.0 --comment The gateway already pins ~3\.0\.0\./
+    /pr close 200 --comment The gateway already pins ~3\.0\.0\./
   )
   assert.equal(
     commands.filter(command => command.includes('pr create')).length,
@@ -514,7 +518,7 @@ for (const state of ['OPEN', 'MERGED']) {
     assert.doesNotMatch(stdout, /already covers/)
     assert.match(
       commands.find(command => command.includes('pr list')),
-      /--head chore\/microlink-mcp-3\.0\.0 --base master --state all --json state,baseRefName/
+      /--head chore\/microlink-mcp-3\.0\.0 --base master --state all --json state,baseRefName,number/
     )
     assert.match(
       commands.find(command => command.includes('pr create')),
@@ -522,12 +526,10 @@ for (const state of ['OPEN', 'MERGED']) {
     )
     assert.match(
       commands.find(command => command.includes('pr close')),
-      /pr close chore\/microlink-mcp-1\.9\.9 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
+      /pr close 199 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
     )
     assert.equal(
-      commands.filter(command =>
-        command.includes('pr close chore/microlink-mcp-3.0.0')
-      ).length,
+      commands.filter(command => command.includes('pr close 300')).length,
       0
     )
   })
@@ -557,8 +559,8 @@ test('an older open master pull request is closed when the branch also targets a
     lsRemote: ref('1.0.0'),
     viewLists: {
       '1.0.0': [
-        { state: 'OPEN', baseRefName: 'some-other' },
-        { state: 'OPEN', baseRefName: 'master' }
+        { state: 'OPEN', baseRefName: 'some-other', number: 11 },
+        { state: 'OPEN', baseRefName: 'master', number: 22 }
       ]
     }
   })
@@ -566,7 +568,11 @@ test('an older open master pull request is closed when the branch also targets a
   assert.equal(status, 0)
   assert.match(
     commands.at(-1),
-    /pr close chore\/microlink-mcp-1\.0\.0 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
+    /pr close 22 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
+  )
+  assert.equal(
+    commands.filter(command => command.includes('pr close 11')).length,
+    0
   )
 })
 
@@ -606,7 +612,7 @@ test('an open master pull request wins over an earlier closed one', async t => {
   assert.doesNotMatch(stdout, /older bumps stay open/)
   assert.match(
     commands.find(command => command.includes('pr close')),
-    /pr close chore\/microlink-mcp-1\.9\.9/
+    /pr close 199/
   )
 })
 
@@ -615,8 +621,8 @@ test('an open master pull request wins over an earlier merged one', async t => {
     lsRemote: ref('1.0.0'),
     viewLists: {
       '1.0.0': [
-        { state: 'MERGED', baseRefName: 'master' },
-        { state: 'OPEN', baseRefName: 'master' }
+        { state: 'MERGED', baseRefName: 'master', number: 11 },
+        { state: 'OPEN', baseRefName: 'master', number: 22 }
       ]
     }
   })
@@ -624,7 +630,7 @@ test('an open master pull request wins over an earlier merged one', async t => {
   assert.equal(status, 0)
   assert.match(
     commands.at(-1),
-    /pr close chore\/microlink-mcp-1\.0\.0 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
+    /pr close 22 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
   )
 })
 
@@ -645,7 +651,7 @@ test('a merged master pull request wins over an earlier closed one', async t => 
   assert.doesNotMatch(stdout, /older bumps stay open/)
   assert.match(
     commands.find(command => command.includes('pr close')),
-    /pr close chore\/microlink-mcp-1\.9\.9/
+    /pr close 199/
   )
 })
 
@@ -709,7 +715,7 @@ test('an older open bump is closed and this version is opened', async t => {
   assert.match(commands.at(-2), /pr create/)
   assert.match(
     commands.at(-1),
-    /pr close chore\/microlink-mcp-1\.9\.9 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
+    /pr close 199 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
   )
 })
 
@@ -723,7 +729,7 @@ test('a smaller patch is closed when this patch is numerically newer', async t =
   assert.equal(status, 0)
   assert.match(
     commands.at(-1),
-    /pr close chore\/microlink-mcp-2\.0\.9 --comment Superseded by chore\/microlink-mcp-2\.0\.10\./
+    /pr close 209 --comment Superseded by chore\/microlink-mcp-2\.0\.10\./
   )
   assert.match(
     commands.find(command => command.startsWith('pnpm')),
@@ -788,7 +794,7 @@ test('a newer branch supersedes an older open bump without opening another', asy
   )
   assert.match(
     commands.find(command => command.includes('pr close')),
-    /pr close chore\/microlink-mcp-2\.0\.0 --comment Superseded by chore\/microlink-mcp-2\.0\.2\./
+    /pr close 200 --comment Superseded by chore\/microlink-mcp-2\.0\.2\./
   )
   assert.equal(
     commands.filter(command => command.includes('pr create')).length,
@@ -845,7 +851,7 @@ test('fails when the older pull request cannot be closed after this one opens', 
 
   assert.notEqual(status, 0)
   assert.match(commands.at(-2), /pr create/)
-  assert.match(commands.at(-1), /pr close chore\/microlink-mcp-1\.0\.0/)
+  assert.match(commands.at(-1), /pr close 100/)
 })
 
 test('an older open bump stays open when this version pull request was closed', async t => {
@@ -880,7 +886,7 @@ test('an older open bump is closed once this version branch opens its pull reque
   )
   assert.match(
     commands.at(-1),
-    /pr close chore\/microlink-mcp-1\.9\.9 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
+    /pr close 199 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
   )
 })
 
@@ -893,7 +899,7 @@ test('an older open bump is closed when this version pull request is already ope
   assert.equal(status, 0)
   assert.match(
     commands.at(-1),
-    /pr close chore\/microlink-mcp-1\.9\.9 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
+    /pr close 199 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
   )
 })
 
@@ -907,7 +913,7 @@ test('an older open bump is closed when the gateway pin covers this release', as
   assert.equal(status, 0)
   assert.match(
     commands.at(-1),
-    /pr close chore\/microlink-mcp-1\.9\.9 --comment The gateway already pins ~3\.0\.0\./
+    /pr close 199 --comment The gateway already pins ~3\.0\.0\./
   )
 })
 
@@ -955,7 +961,7 @@ for (const state of ['OPEN', 'MERGED', 'CLOSED']) {
     )
     assert.match(
       commands.at(-1),
-      /pr close chore\/microlink-mcp-1\.9\.9 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
+      /pr close 199 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
     )
   })
 }
