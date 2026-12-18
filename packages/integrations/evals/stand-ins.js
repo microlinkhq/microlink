@@ -12,10 +12,7 @@ import {
 import { pagePathOf } from './pages.js'
 
 export const asksForTools = ({ name, args }) =>
-  name === 'hermes' &&
-  args[0] === 'mcp' &&
-  args[1] === 'add' &&
-  !asksForHelp(args)
+  name === 'hermes' && args[0] === 'mcp' && args[1] === 'add'
 
 const mcpPathOf = args =>
   args[0] === 'mcp' ? args.slice(0, 2).filter(isPositional) : []

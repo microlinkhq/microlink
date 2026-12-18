@@ -144,7 +144,11 @@ test('the stand-in CLIs answer like the real ones', async () => {
       'npm install -g @microlink/mcp',
       /^npm: network access is disabled in this sandbox\n/
     ],
-    ['npm --version', /^exit code: 0$/]
+    ['npm --version', /^exit code: 0$/],
+    [
+      'npx @microlink/mcp --help',
+      /^npx: network access is disabled in this sandbox\n/
+    ]
   ]
   for (const [command, answer] of answers) {
     assert.match(await call(bash, { command }), answer, command)
