@@ -669,7 +669,7 @@ To retry a failed run, re-run that workflow. It checks out the commit that faile
 
 A patch release is bumped too, because the gateway lockfile holds the exact version. A release that adds or removes a tool fails the gateway's `mcp-endpoint` route test, which lists every tool the hosted server exposes, so someone decides whether the new tool belongs there before it ships. Both jobs use the `GH_TOKEN` secret, which must be able to read the private gateway, push a branch to it and open a pull request. The bump job also needs the `GIT_EMAIL` and `GIT_USERNAME` secrets for the commit. Running the workflow by hand from `master` checks the version on `master`.
 
-`server.json` lists only the npm package over stdio. Microlink doesn't host this server over HTTP, so it has no `remotes`.
+`server.json` lists only the npm package over stdio, so the registry entry has no `remotes`. The hosted HTTP server is the gateway deploy described above.
 
 ## License
 
