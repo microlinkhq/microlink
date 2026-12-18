@@ -1,13 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  chmodSync,
   existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
-  statSync
+  statSync,
+  writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -400,6 +401,28 @@ test('a page that quotes the block sentence is not a blocked fetch', async () =>
     resolve: publicHost,
     fetchUrl: async () =>
       new Response('The server returned HTTP 403 Forbidden.', { status: 200 }),
+    generate: async ({ tools }) => {
+      await tools.WebFetch.execute({ url: PROTECTED_PRODUCT_URL })
+      return { text: 'no', steps: [] }
+    }
+  })
+  assert.match(result.error, /tested no blocked fetch/)
+})
+
+test('a 403 after a redirect to another page is not a block of the first page', async () => {
+  const result = await runTrial({
+    testCase: caseOf('blocked-fetch-recovers-with-microlink'),
+    model: MODEL,
+    apiKey: API_KEY,
+    connect: fakeServer().connect,
+    resolve: publicHost,
+    fetchUrl: async url =>
+      url === PROTECTED_PRODUCT_URL
+        ? new Response(null, {
+          status: 302,
+          headers: { location: 'https://other.test/blocked' }
+        })
+        : new Response('', { status: 403, statusText: 'Forbidden' }),
     generate: async ({ tools }) => {
       await tools.WebFetch.execute({ url: PROTECTED_PRODUCT_URL })
       return { text: 'no', steps: [] }
@@ -893,6 +916,24 @@ test('a declarative shadow root keeps its text', async () => {
   }
 })
 
+test('an inline element keeps a split price together', async () => {
+  const pages = [
+    '<span>49</span>,99 €',
+    '49<sup>,99</sup> €',
+    '<span>49</span><span>,99 €</span>'
+  ]
+  for (const html of pages) {
+    const text = await fetchPage(
+      'https://a.test',
+      async () => new Response(html),
+      undefined,
+      publicHost
+    )
+    assert.match(text, /49,99/)
+    assert.doesNotMatch(text, /49 ,99/)
+  }
+})
+
 test('a block keeps the number after it separate', async () => {
   const text = await fetchPage(
     'https://a.test',
@@ -1137,23 +1178,46 @@ test('a crash still reports the trials that finished, and exits 2', async t => {
   assert.equal(report.results.length, 1)
 })
 
-test('a failed report write still prints the cost and exits 2', async t => {
+test('a replaced report path does not receive the trial record', async t => {
   const out = await withEnv(t, { EVAL_RUNS: '1' })
-  const lines = []
   const code = await main({
     trial: async ({ testCase, model }) => {
       const [name] = readdirSync(out)
-      chmodSync(path.join(out, name), 0o400)
+      const reserved = path.join(out, name)
+      renameSync(reserved, `${reserved}.kept`)
+      writeFileSync(reserved, 'replaced', { mode: 0o666 })
       return trialThat({ pass: true, cost: 0.5 })({ testCase, model })
     },
     fetchModels,
+    log: () => {}
+  })
+  const names = readdirSync(out)
+  const kept = names.find(name => name.endsWith('.kept'))
+  const replaced = names.find(name => !name.endsWith('.kept'))
+  assert.equal(code, 0)
+  assert.equal(readFileSync(path.join(out, replaced), 'utf8'), 'replaced')
+  assert.equal(statSync(path.join(out, kept)).mode & 0o777, 0o600)
+  assert.equal(JSON.parse(readFileSync(path.join(out, kept), 'utf8')).cost, 0.5)
+})
+
+test('a failed report write prints the cost and the summary, not the record', async t => {
+  const out = await withEnv(t, { EVAL_RUNS: '1' })
+  const lines = []
+  const code = await main({
+    trial: trialThat({ pass: true, cost: 0.5 }),
+    fetchModels,
+    publish: () => {
+      throw new Error('disk full')
+    },
     log: line => lines.push(line)
   })
   const log = lines.join('\n')
+  const [name] = readdirSync(out)
   assert.equal(code, 2)
-  assert.match(log, /report write failed/)
+  assert.match(log, /PASS\s+page-pdf-is-handed-over\s+vendor\/model\s+1\/1/)
   assert.match(log, /cost: \$0\.50/)
-  assert.equal(readdirSync(out).length, 1)
+  assert.doesNotMatch(log, /"results"/)
+  assert.equal(readFileSync(path.join(out, name), 'utf8'), '')
 })
 
 test('the gateway eval refuses a model the gateway does not serve, before any trial', async t => {

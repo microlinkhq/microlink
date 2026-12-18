@@ -1,4 +1,10 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import {
+  closeSync,
+  ftruncateSync,
+  mkdirSync,
+  openSync,
+  writeSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -61,8 +67,12 @@ const privateReport = out => {
     out,
     `gateway-${new Date().toISOString().replace(/[:.]/g, '-')}.json`
   )
-  writeFileSync(file, '', { mode: 0o600, flag: 'wx' })
-  return file
+  return { file, fd: openSync(file, 'wx', 0o600) }
+}
+
+const publishReport = (fd, body) => {
+  ftruncateSync(fd, 0)
+  writeSync(fd, body)
 }
 
 const trialLine = result =>
@@ -81,7 +91,8 @@ const trialLine = result =>
 export const main = async ({
   trial = runTrial,
   fetchModels = fetch,
-  log = console.log
+  log = console.log,
+  publish = publishReport
 } = {}) => {
   const { cases, out, ...options } = readOptions()
   const apiKey = requireKeys()
@@ -90,7 +101,33 @@ export const main = async ({
     throw new Error(`AI Gateway has no model ${missing.join(', ')}`)
   }
   const plan = planTrials({ ...options, cases })
-  const file = privateReport(out)
+  const reserved = privateReport(out)
+  try {
+    return await runReserved({
+      reserved,
+      plan,
+      cases,
+      options,
+      apiKey,
+      trial,
+      log,
+      publish
+    })
+  } finally {
+    closeSync(reserved.fd)
+  }
+}
+
+const runReserved = async ({
+  reserved,
+  plan,
+  cases,
+  options,
+  apiKey,
+  trial,
+  log,
+  publish
+}) => {
   log(`running ${plan.length} trials, up to $${options.maxCost}`)
 
   let crashed
@@ -135,17 +172,19 @@ export const main = async ({
     2
   )}\n`
   try {
-    writeFileSync(file, body, { flag: 'w' })
-  } catch (error) {
-    log(body)
-    log(`report write failed: ${error.message}`)
-    log(`cost: $${cost.toFixed(2)}`)
+    publish(reserved.fd, body)
+  } catch {
+    log(
+      `\n${formatSummary(summary, options.threshold)}\ncost: $${cost.toFixed(
+        2
+      )}`
+    )
     return EXIT_COULD_NOT_RUN
   }
   log(
     `\n${formatSummary(summary, options.threshold)}\ncost: $${cost.toFixed(
       2
-    )}\nreport: ${file}`
+    )}\nreport: ${reserved.file}`
   )
   if (skipped) {
     log(`stopped at $${options.maxCost}: ${skipped} trials did not run`)
