@@ -1,5 +1,6 @@
 import { MCP_SERVER_NAME, MCP_SERVER_URL } from '../src/setup.js'
 import {
+  INSTALLERS,
   INSTALL_SUBCOMMANDS,
   STDOUT,
   addsMicrolink,
@@ -18,7 +19,7 @@ export const asksForTools = ({ name, args }) =>
 const mcpPathOf = args =>
   args[0] === 'mcp' ? args.slice(0, 2).filter(isPositional) : []
 
-const PACKAGE_RUNNERS = new Set(['npx', 'pnpx', 'bunx', 'uvx'])
+const PACKAGE_RUNNERS = new Set([...INSTALLERS].filter(name => name !== 'pipx'))
 const SUBCOMMANDS = new Set([...INSTALL_SUBCOMMANDS, 'run'])
 const SUBCOMMANDS_WITH_OWN_HELP = new Set(['install', 'i', 'add'])
 
