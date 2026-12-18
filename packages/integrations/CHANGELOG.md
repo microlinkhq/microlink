@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.7.3](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.7.2...%40microlink%2Fintegrations%400.7.3) (2026-12-18)
+
+### Bug Fixes
+
+* **integrations:** separate the client steps with a blank line ([#141](https://github.com/microlinkhq/microlink/issues/141)) ([66ee56c](https://github.com/microlinkhq/microlink/commit/66ee56cfd90b66be1908f6226ddb151068ebcef7))
+
 ## [0.7.2](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.7.1...%40microlink%2Fintegrations%400.7.2) (2026-12-18)
 
 ### Bug Fixes
