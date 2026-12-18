@@ -822,6 +822,36 @@ test('a noscript or a template does not hide the text after it', async () => {
   }
 })
 
+test('a declarative shadow root keeps its text', async () => {
+  const pages = [
+    '<template shadowrootmode="open"><p>Price 49,99 €</p></template><template><p>hidden 1,00 €</p></template><p>after</p>',
+    '<template shadowroot="open"><span>Price 49,99 €</span></template><p>after</p>'
+  ]
+  for (const html of pages) {
+    const text = await fetchPage(
+      'https://a.test',
+      async () => new Response(html),
+      undefined,
+      publicHost
+    )
+    assert.match(text, /Price 49,99/)
+    assert.match(text, /\bafter\b/)
+    assert.doesNotMatch(text, /hidden/)
+  }
+})
+
+test('a deeply nested page still returns its text', async () => {
+  const html =
+    '<div>'.repeat(11_000) + 'Price 49,99 €' + '</div>'.repeat(11_000)
+  const text = await fetchPage(
+    'https://a.test',
+    async () => new Response(html),
+    undefined,
+    publicHost
+  )
+  assert.match(text, /Price 49,99/)
+})
+
 test('a fetch reads past a long template to the text after it', async () => {
   const parts = [
     new TextEncoder().encode('<template>' + 'x'.repeat(25_000)),

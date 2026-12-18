@@ -122,28 +122,44 @@ const release = response => response.body?.cancel()
 
 const HIDDEN_TEXT = new Set(['script', 'style', 'noscript', 'template'])
 
+const isShadowRoot = node =>
+  (node.attrs ?? []).some(
+    attr =>
+      (attr.name === 'shadowrootmode' || attr.name === 'shadowroot') &&
+      attr.value
+  )
+
 const pageText = html => {
   const fragment = parseFragment(html, { sourceCodeLocationInfo: true })
   let needsMore = false
   let text = ''
-  const walk = node => {
+  const stack = []
+  for (let index = fragment.childNodes.length - 1; index >= 0; index--) {
+    stack.push(fragment.childNodes[index])
+  }
+  while (stack.length > 0) {
+    const node = stack.pop()
     if (node.nodeName === '#text') {
       text += node.value
-      return
+      continue
     }
     if (node.nodeName === '#comment') {
       text += ' '
-      return
+      continue
     }
-    if (!node.tagName) return
+    if (!node.tagName) continue
     text += ' '
-    if (HIDDEN_TEXT.has(node.tagName)) {
+    const shadow = node.tagName === 'template' && isShadowRoot(node)
+    if (HIDDEN_TEXT.has(node.tagName) && !shadow) {
       if (!node.sourceCodeLocation?.endTag) needsMore = true
-      return
+      continue
     }
-    for (const child of node.childNodes) walk(child)
+    if (shadow && !node.sourceCodeLocation?.endTag) needsMore = true
+    const children = shadow ? node.content?.childNodes ?? [] : node.childNodes
+    for (let index = children.length - 1; index >= 0; index--) {
+      stack.push(children[index])
+    }
   }
-  for (const child of fragment.childNodes) walk(child)
   return {
     needsMore,
     text: text.replace(/\s+/g, ' ').slice(0, FETCH_TEXT_LIMIT)
