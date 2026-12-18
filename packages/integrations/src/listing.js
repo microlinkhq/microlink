@@ -53,7 +53,7 @@ export const CAPABILITIES = [
 
 export const DATA_ACCESS = [
   'Calls run on the Microlink account you sign in with, through OAuth.',
-  'The connector only reads pages anyone can open on the public internet. It does not sign in, click or type on websites, read your files or conversation history, or change anything in your Microlink account.',
+  'The connector opens the URLs it is given and can act on the page first: click, scroll, wait for elements, add scripts, or run your own JavaScript, which can type and submit forms. It only signs in to a site with the cookies or headers you send it. It does not read your files or conversation history, or change anything in your Microlink account.',
   'Screenshots and PDFs come back as links to files hosted by Microlink.'
 ]
 
