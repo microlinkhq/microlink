@@ -58,14 +58,19 @@ test('createMicrolinkServer sets default instructions and honors overrides', () 
     withDefaults.server._instructions,
     /An offer with `priceWithVat` or `shownOnPage: true` is the answer: reply with that price and do not check it with more calls/
   )
-  assert.match(
-    withDefaults.server._instructions,
-    /put its `url` in your reply exactly as returned, never a placeholder/
-  )
   assert.doesNotMatch(withDefaults.server._instructions, /captcha/i)
 
   const custom = createMicrolinkServer({ instructions: 'Custom.' })
   assert.equal(custom.server._instructions, 'Custom.')
+})
+
+test('every instructions variant asks for the hosted file url', () => {
+  for (const options of [{}, { headerApiKey: false }, { hints: 'remote' }]) {
+    assert.match(
+      createMicrolinkServer(options).server._instructions,
+      /A screenshot or pdf is a hosted file, also one `extract` attaches: put its `url` in your reply exactly as returned, never a placeholder/
+    )
+  }
 })
 
 test('startStdioServer connects provided server and transport', async () => {
