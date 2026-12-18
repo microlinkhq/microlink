@@ -108,9 +108,9 @@ export const CLIENTS = [
       'Hermes keeps the server in `~/.hermes/config.yaml`, so it is available in every session after this.'
     ],
     agent: [
-      'Run this yourself. Start it in the background with a PTY, so you can read the sign-in link it prints and answer its prompts:',
+      'Run this yourself with your terminal tool:',
       code(HERMES_COMMAND),
-      'It prints a sign-in link: ask the person to open it and sign in to Microlink. When it asks `Enable all N tools? [Y/n/select]`, ask the person and send their choice to the command: **Y** enables every Microlink tool. Then run `/reload mcp` or start a new session so the tools load. Ask the person to run it in their own terminal only if you have no terminal tool.'
+      'It prints a sign-in link: ask the person to open it and sign in to Microlink. When it asks `Enable all N tools? [Y/n/select]`, ask the person which tools to enable and answer with their choice: **Y** enables every Microlink tool. Then run `/reload mcp` or start a new session so the tools load. Ask the person to run it in their own terminal only if you have no terminal tool.'
     ]
   },
   {
