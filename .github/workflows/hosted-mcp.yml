@@ -210,7 +210,17 @@ jobs:
             exit 0
           fi
 
-          pinned=$(node --input-type=module -e 'import { readFileSync } from "node:fs"; const manifest = JSON.parse(readFileSync("dashboard/package.json", "utf8")); const range = manifest.dependencies && manifest.dependencies["@microlink/mcp"]; const match = /^~(\d+)\.(\d+)\.(\d+)$/.exec(range ?? ""); if (!match) { console.error("gateway range is " + range + ", expected ~X.Y.Z"); process.exit(1) } console.log(match.slice(1).join("."))')
+          pinned=$(node --input-type=module -e '
+            import { readFileSync } from "node:fs"
+            const manifest = JSON.parse(readFileSync("dashboard/package.json", "utf8"))
+            const range = manifest.dependencies && manifest.dependencies["@microlink/mcp"]
+            const match = /^~(\d+)\.(\d+)\.(\d+)$/.exec(range ?? "")
+            if (!match) {
+              console.error("gateway range is " + range + ", expected ~X.Y.Z")
+              process.exit(1)
+            }
+            console.log(match.slice(1).join("."))
+          ')
           if covers "$pinned" "$VERSION"; then
             close_if_open "$VERSION" "The gateway already pins ~$pinned."
             close_stale "The gateway already pins ~$pinned."
