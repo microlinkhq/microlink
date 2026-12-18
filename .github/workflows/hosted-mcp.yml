@@ -114,13 +114,14 @@ jobs:
           Opened by the hosted-mcp workflow in microlinkhq/microlink."
           }
 
+          pulls=$(gh pr list --head "$branch" --base master --state all --json number --jq '.[].number')
+          if [ -n "$pulls" ]; then
+            echo "$branch already has a pull request."
+            exit 0
+          fi
+
           heads=$(git "${git_auth[@]}" ls-remote --heads origin "refs/heads/$branch")
           if [ -n "$heads" ]; then
-            pulls=$(gh pr list --head "$branch" --base master --state all --json number --jq '.[].number')
-            if [ -n "$pulls" ]; then
-              echo "$branch already has a pull request."
-              exit 0
-            fi
             open_pull_request
             exit 0
           fi

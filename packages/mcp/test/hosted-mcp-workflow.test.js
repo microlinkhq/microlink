@@ -205,6 +205,7 @@ test('a release with no bump branch commits the bump and opens one pull request'
   assert.equal(status, 0)
   assert.equal(stdout, '')
   assert.deepEqual(commandNames(commands), [
+    'gh',
     'git',
     'git',
     'git',
@@ -216,38 +217,42 @@ test('a release with no bump branch commits the bump and opens one pull request'
     'git',
     'gh'
   ])
+  assert.equal(
+    commands[0],
+    `gh pr list --head ${BRANCH} --base master --state all --json number --jq .[].number`
+  )
   const basic = Buffer.from(`x-access-token:${TOKEN}`).toString('base64')
   assert.ok(
-    commands[0].includes(
+    commands[1].includes(
       `http.extraheader=AUTHORIZATION: basic ${basic} ls-remote --heads origin refs/heads/${BRANCH}`
     )
   )
   assert.doesNotMatch(commands.join('\n'), /bearer|x-access-token:|set-url/)
-  assert.match(commands[1], new RegExp(`user.email ${EMAIL}`))
-  assert.match(commands[2], new RegExp(`user.name ${NAME}`))
-  assert.equal(commands[3], `git switch -c ${BRANCH}`)
+  assert.match(commands[2], new RegExp(`user.email ${EMAIL}`))
+  assert.match(commands[3], new RegExp(`user.name ${NAME}`))
+  assert.equal(commands[4], `git switch -c ${BRANCH}`)
   assert.equal(
-    commands[4],
+    commands[5],
     'pnpm --filter ./dashboard add @microlink/mcp@~2.0.0 --config.save=true --lockfile-only --ignore-scripts'
   )
-  assert.equal(commands[5], 'pnpm GH_TOKEN=unset')
-  assert.equal(commands[6], 'git add dashboard/package.json pnpm-lock.yaml')
+  assert.equal(commands[6], 'pnpm GH_TOKEN=unset')
+  assert.equal(commands[7], 'git add dashboard/package.json pnpm-lock.yaml')
   assert.equal(
-    commands[7],
+    commands[8],
     'git commit -m chore(deps): bump @microlink/mcp to 2.0.0'
   )
   assert.ok(
-    commands[8].includes(
+    commands[9].includes(
       `http.extraheader=AUTHORIZATION: basic ${basic} push -u origin ${BRANCH}`
     )
   )
   assert.match(
-    commands[9],
+    commands[10],
     /^gh pr create --base master --head chore\/microlink-mcp-2\.0\.0 --title chore\(deps\): bump @microlink\/mcp to 2\.0\.0/
   )
-  assert.match(commands[9], /REMOTE_EXCLUDED_TOOLS/)
-  assert.match(commands[9], /route\.test\.ts/)
-  assert.match(commands[9], /close it when this one merges/)
+  assert.match(commands[10], /REMOTE_EXCLUDED_TOOLS/)
+  assert.match(commands[10], /route\.test\.ts/)
+  assert.match(commands[10], /close it when this one merges/)
 })
 
 test('a bump branch with a pull request onto master does nothing', async t => {
@@ -261,18 +266,27 @@ test('a bump branch with a pull request onto master does nothing', async t => {
     stdout,
     /chore\/microlink-mcp-2\.0\.0 already has a pull request/
   )
-  assert.deepEqual(commandNames(commands), ['git', 'gh'])
-  assert.equal(
-    commands[1],
+  assert.deepEqual(commands, [
     `gh pr list --head ${BRANCH} --base master --state all --json number --jq .[].number`
+  ])
+})
+
+test('a closed bump pull request whose branch was deleted is not opened again', async t => {
+  const { status, stdout, commands } = await runBump(t, { list: '12\n' })
+
+  assert.equal(status, 0)
+  assert.match(
+    stdout,
+    /chore\/microlink-mcp-2\.0\.0 already has a pull request/
   )
+  assert.equal(count(commands, /^pnpm|push|pr create/), 0)
 })
 
 test('a bump branch without a pull request gets one and no new commit', async t => {
   const { status, commands } = await runBump(t, { lsRemote: ref })
 
   assert.equal(status, 0)
-  assert.deepEqual(commandNames(commands), ['git', 'gh', 'gh'])
+  assert.deepEqual(commandNames(commands), ['gh', 'git', 'gh'])
   assert.match(
     commands[2],
     /^gh pr create --base master --head chore\/microlink-mcp-2\.0\.0/
