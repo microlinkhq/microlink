@@ -65,87 +65,13 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
           set -euo pipefail
-          if [ -z "$VERSION" ]; then
+          if [ -z "${VERSION:-}" ]; then
             echo "missing VERSION" >&2
             exit 1
           fi
           branch="chore/microlink-mcp-$VERSION"
           basic=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
           git_auth=(-c "http.extraheader=AUTHORIZATION: basic ${basic}")
-          missing_pr=10
-
-          version_of() {
-            local line=$1
-            local ref=${line#*$'\t'}
-            local ver=${ref#refs/heads/chore/microlink-mcp-}
-            if ! printf '%s\n' "$ver" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-              echo "unexpected bump branch $ref" >&2
-              exit 1
-            fi
-            printf '%s\n' "$ver"
-          }
-
-          covers() {
-            awk -v theirs="$1" -v ours="$2" 'BEGIN {
-              split(theirs, a, ".")
-              split(ours, b, ".")
-              for (i = 1; i <= 3; i++) {
-                if ((a[i] + 0) > (b[i] + 0)) exit 0
-                if ((a[i] + 0) < (b[i] + 0)) exit 1
-              }
-              exit 0
-            }'
-          }
-
-          pr_state() {
-            local name=$1
-            local errfile status=0 raw state
-            errfile=$(mktemp)
-            raw=$(gh pr list --head "$name" --base master --state all --json state,baseRefName,number 2>"$errfile") || status=$?
-            if [ "$status" -ne 0 ]; then
-              cat "$errfile" >&2
-              rm -f "$errfile"
-              return "$status"
-            fi
-            rm -f "$errfile"
-            state=$(printf '%s\n' "$raw" | jq -r '[.[] | select(.baseRefName == "master")] | map(select(.state == "OPEN")) + map(select(.state == "MERGED")) + map(select(.state == "CLOSED")) | if .[0] == null then empty else "\(.[0].state)\t\(.[0].number)" end')
-            if [ -z "$state" ]; then
-              return "$missing_pr"
-            fi
-            printf '%s\n' "$state"
-          }
-
-          is_live() {
-            local status=0
-            local raw
-            raw=$(pr_state "chore/microlink-mcp-$1") || status=$?
-            if [ "$status" -eq "$missing_pr" ]; then
-              return 1
-            fi
-            if [ "$status" -ne 0 ]; then
-              exit "$status"
-            fi
-            raw=${raw%%$'\t'*}
-            [ "$raw" = "OPEN" ] || [ "$raw" = "MERGED" ]
-          }
-
-          close_if_open() {
-            local name="chore/microlink-mcp-$1"
-            local status=0
-            local raw state number
-            raw=$(pr_state "$name") || status=$?
-            if [ "$status" -eq "$missing_pr" ]; then
-              return 0
-            fi
-            if [ "$status" -ne 0 ]; then
-              exit "$status"
-            fi
-            state=${raw%%$'\t'*}
-            number=${raw#*$'\t'}
-            if [ "$state" = "OPEN" ]; then
-              gh pr close "$number" --comment "$2"
-            fi
-          }
 
           open_pull_request() {
             gh pr create \
@@ -156,121 +82,27 @@ jobs:
 
           A release that adds or removes a tool fails \`dashboard/src/app/mcp-endpoint/route.test.ts\`, which lists every tool the hosted server exposes. Update that list after checking the new tool belongs on the hosted server, or add it to \`REMOTE_EXCLUDED_TOOLS\`.
 
+          This replaces any older open \`chore/microlink-mcp-*\` pull request: close it when this one merges.
+
           Opened by the hosted-mcp workflow in microlinkhq/microlink."
           }
 
-          refs=$(git "${git_auth[@]}" ls-remote --heads origin 'refs/heads/chore/microlink-mcp-*')
-          parsed=
-          while IFS= read -r line; do
-            if [ -n "$line" ]; then
-              ver=$(version_of "$line")
-              parsed="${parsed}${ver}"$'\n'
-            fi
-          done <<< "$refs"
-
-          highest=$VERSION
-          while IFS= read -r ver; do
-            if [ -n "$ver" ] && [ "$ver" != "$VERSION" ] && covers "$ver" "$highest" && is_live "$ver"; then
-              highest=$ver
-            fi
-          done <<< "$parsed"
-
-          stale=
-          while IFS= read -r ver; do
-            if [ -n "$ver" ] && [ "$ver" != "$highest" ]; then
-              status=0
-              raw=$(pr_state "chore/microlink-mcp-$ver") || status=$?
-              if [ "$status" -eq "$missing_pr" ]; then
-                continue
-              fi
-              if [ "$status" -ne 0 ]; then
-                exit "$status"
-              fi
-              state=${raw%%$'\t'*}
-              number=${raw#*$'\t'}
-              if [ "$state" = "OPEN" ]; then
-                stale="${stale}${number}"$'\n'
-              fi
-            fi
-          done <<< "$parsed"
-
-          close_stale() {
-            local number status raw state errfile
-            while IFS= read -r number; do
-              if [ -z "$number" ]; then
-                continue
-              fi
-              status=0
-              errfile=$(mktemp)
-              raw=$(gh pr view "$number" --json state,baseRefName 2>"$errfile") || status=$?
-              if [ "$status" -ne 0 ]; then
-                cat "$errfile" >&2
-                rm -f "$errfile"
-                exit "$status"
-              fi
-              rm -f "$errfile"
-              state=$(printf '%s\n' "$raw" | jq -r 'select(.baseRefName == "master") | .state')
-              if [ "$state" = "OPEN" ]; then
-                gh pr close "$number" --comment "$1"
-              fi
-            done <<< "$stale"
-          }
-
-          superseded="Superseded by chore/microlink-mcp-$highest."
-
-          if [ "$highest" != "$VERSION" ]; then
-            close_stale "$superseded"
-            echo "chore/microlink-mcp-$highest already covers $VERSION."
-            exit 0
-          fi
-
-          pinned=$(node --input-type=module -e '
-            import { readFileSync } from "node:fs"
-            const manifest = JSON.parse(readFileSync("dashboard/package.json", "utf8"))
-            const range = manifest.dependencies && manifest.dependencies["@microlink/mcp"]
-            const match = /^~(\d+)\.(\d+)\.(\d+)$/.exec(range ?? "")
-            if (!match) {
-              console.error("gateway range is " + range + ", expected ~X.Y.Z")
-              process.exit(1)
-            }
-            console.log(match.slice(1).join("."))
-          ')
-          if covers "$pinned" "$VERSION"; then
-            close_if_open "$VERSION" "The gateway already pins ~$pinned."
-            close_stale "The gateway already pins ~$pinned."
-            echo "The gateway already pins ~$pinned."
-            exit 0
-          fi
-
-          while IFS= read -r ver; do
-            if [ "$ver" = "$VERSION" ]; then
-              status=0
-              raw=$(pr_state "$branch") || status=$?
-              if [ "$status" -eq "$missing_pr" ]; then
-                open_pull_request
-                close_stale "$superseded"
-                exit 0
-              fi
-              if [ "$status" -ne 0 ]; then
-                exit "$status"
-              fi
-              state=${raw%%$'\t'*}
-              if [ "$state" = "CLOSED" ]; then
-                echo "$branch has a closed pull request, so older bumps stay open."
-                exit 0
-              fi
-              close_stale "$superseded"
-              echo "$branch already exists."
+          heads=$(git "${git_auth[@]}" ls-remote --heads origin "refs/heads/$branch")
+          if [ -n "$heads" ]; then
+            pulls=$(gh pr list --head "$branch" --base master --state all --json number --jq '.[].number')
+            if [ -n "$pulls" ]; then
+              echo "$branch already has a pull request."
               exit 0
             fi
-          done <<< "$parsed"
+            open_pull_request
+            exit 0
+          fi
 
           git config user.email "$GIT_EMAIL"
           git config user.name "$GIT_USERNAME"
           git switch -c "$branch"
-          pnpm --filter ./dashboard add "@microlink/mcp@~$VERSION" --config.save=true --lockfile-only --ignore-scripts
+          env -u GH_TOKEN pnpm --filter ./dashboard add "@microlink/mcp@~$VERSION" --config.save=true --lockfile-only --ignore-scripts
           git add dashboard/package.json pnpm-lock.yaml
           git commit -m "chore(deps): bump @microlink/mcp to $VERSION"
           git "${git_auth[@]}" push -u origin "$branch"
           open_pull_request
-          close_stale "$superseded"
