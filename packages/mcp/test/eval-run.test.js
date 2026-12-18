@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url'
 
 import { shellQuote } from '../evals/shell.js'
 import { isolationFlags, killAfter, pool } from '../evals/run.js'
+import { traceStep } from '../evals/trace.js'
 
 const MCP = fileURLToPath(new URL('..', import.meta.url))
 const REPO = fileURLToPath(new URL('../../..', import.meta.url))
@@ -419,6 +420,11 @@ test('a passing screenshot run exits 0 and the sandbox keeps the saved key off t
   assert.equal(stem.includes(':'), false)
   assert.equal(stem.includes('.'), false)
   assert.equal(reportOf(result).report[0].ok, true)
+  const reportFile = result.stdout
+    .split('\n')
+    .find(item => item.startsWith('report: '))
+    .slice('report: '.length)
+  assert.equal(statSync(reportFile).mode & 0o777, 0o600)
 })
 
 test('runs stay with the case that started them, and an invalid key never reads the saved one', t => {
@@ -667,4 +673,23 @@ test('a run where the site served the page to WebFetch is reported as ERROR, not
   )
   assert.equal(item.errors, 1)
   assert.match(item.runs[0].error, /tested no blocked fetch/)
+})
+
+test('a report step keeps the tool, a capped input and result, and the error flag', () => {
+  const long = 'x'.repeat(1000)
+  const step = traceStep({
+    tool: 'microlink_extract',
+    input: { url: 'https://example.com', data: { price: { evaluate: long } } },
+    result: long,
+    isError: true
+  })
+  assert.equal(step.tool, 'microlink_extract')
+  assert.equal(step.input.length, 400)
+  assert.ok(step.input.startsWith('{"url":"https://example.com"'))
+  assert.equal(step.result.length, 400)
+  assert.equal(step.isError, true)
+  assert.deepEqual(
+    traceStep({ tool: 'ToolSearch', result: '', isError: false }),
+    { tool: 'ToolSearch', input: '{}', result: '', isError: false }
+  )
 })

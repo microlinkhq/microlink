@@ -123,6 +123,7 @@ Once the server is configured, talk to your assistant in plain language. It pick
 - *"Run a Lighthouse performance audit on https://example.com."* → `microlink_lighthouse`
 - *"Get the colors, fonts and button styles of https://stripe.com."* → `microlink_brand`
 - *"Scrape every article title from this page using the `.title` selector."* → `microlink_extract` with `data`
+- *"How much does this cost, and is it in stock?"* → `microlink_extract` with `product`
 - *"What parameters does screenshot take?"* → `microlink_docs`
 
 Tools can also be invoked directly. URL-processing tools take a `url`; onboarding tools use the inputs listed below; `microlink_docs` takes a `product`. Every tool returns `structuredContent` (see [Response shape](#response-shape)):
@@ -162,7 +163,7 @@ URL-processing tools are thin wrappers over a [`microlink.io`](https://github.co
 - `microlink_lighthouse`: Google Lighthouse audit.
 - `microlink_search`: Google as structured data (requires an API key).
 - `microlink_function`: run a JavaScript function in Microlink's server-side browser sandbox.
-- `microlink_extract`: custom scraping rules (`data`) + multi-capability composition in one call.
+- `microlink_extract`: custom scraping rules (`data`), product data (`product`) + multi-capability composition in one call.
 - Cross-cutting request capabilities: device/viewport emulation, click/scroll actions, JS/CSS injection, modules, wait conditions, cache controls (`ttl`, `staleTtl`, `force`), background requests (`detach`, stopped when the client cancels the call), retries/timeouts, media mode, headers/proxy, and endpoint/auth routing.
 
 ### Response shape
@@ -206,6 +207,7 @@ For `screenshot`, `pdf`, and `insights`, use `true` for defaults or an object fo
 | `url` | `string` | The URL to extract data from *(required)* |
 | `apiKey` | `string` | Microlink API key *(optional; see [Authentication](#authentication))* |
 | `data` | `object` | Custom CSS-selector extraction rules |
+| `product` | `boolean` | Return the page's product as `product: { name, sku, offers }` (see [Product data](#product-data)) |
 | `meta` | `boolean \| object` | Include/exclude normalized metadata fields |
 | `embed` | `string` | Microlink embed mode |
 | `iframe` | `boolean \| object` | Include iframe payload options |
@@ -230,7 +232,7 @@ For `screenshot`, `pdf`, and `insights`, use `true` for defaults or an object fo
 | `styles` | `string \| string[]` | CSS to inject |
 | `mediaType` | `"screen" \| "print"` | CSS media mode |
 | `prerender` | `"auto" \| boolean` | Prerender strategy |
-| `proxy` | `string \| object` | Proxy configuration *(PRO)* |
+| `proxy` | `string \| object` | Forces a specific exit: a country (`{ location: 'es' }`) or your own proxy. Leave it unset otherwise: Microlink detects antibot protection and picks a proxy on its own *(PRO)* |
 | `retry` | `number` | Retry count |
 | `ttl` | `string \| number` | Cache TTL |
 | `cacheKey` | `string` | Custom cache key for the request *(PRO)* |
@@ -244,6 +246,35 @@ For `screenshot`, `pdf`, and `insights`, use `true` for defaults or an object fo
 | `waitForSelector` | `string` | Wait for element before capture |
 | `waitForTimeout` | `string \| number` | Wait an additional timeout before capture |
 | `waitUntil` | `string \| string[]` | Navigation event(s): `auto`, `load`, `domcontentloaded`, `networkidle0`, `networkidle2` |
+
+#### Product data
+
+`product: true` reads the product JSON-LD of the page and returns its name, SKU and offers (price, currency, stock):
+
+```json
+{
+  "name": "microlink_extract",
+  "arguments": {
+    "url": "https://www.deathwishcoffee.com/products/death-wish-coffee",
+    "product": true
+  }
+}
+```
+
+The result is under `data.product`, next to the fields of any `data` rules on the same call:
+
+- The URL names a variant (by its path or a query parameter such as `?variant=ID`): that variant. Tracking parameters are ignored.
+- The URL names no variant, and several share the page: the group's name and SKU, with the offers of every variant. Each offer carries `itemOffered: { name, sku }`, so a price is never shown without saying whose it is.
+- The URL names a variant no offer lists, or the page has no product JSON-LD: `null`. Use a `data` rule with a selector for the price element instead.
+
+`price` is the one the site publishes in its JSON-LD, which some shops give without VAT. Each offer therefore says how it compares with the page:
+
+- `shownOnPage`: whether that price is visible on the page. `true` is not a guarantee: the same amount can belong to something else.
+- `priceWithVat`: the price shoppers see. Present when `price` is not visible, the product has one offer, and exactly one visible price in that currency equals it plus a VAT rate. The currency has to match. That match is not a guarantee: another number in the same currency can still be the one it picks.
+
+With `shownOnPage: false` and no `priceWithVat`, read the price element with a `data` rule.
+
+Seller, shipping and return-policy details are left out of each offer; read them with a `data` rule. It understands `@graph`, `hasVariant`, `isVariantOf`, and offers or variants referenced by `@id`. It takes the place of a `data` rule named `product`.
 
 ---
 
@@ -272,7 +303,7 @@ Set `screenshot` to `true` for defaults, or pass `screenshot: { ... }` for optio
 | `scripts` | `string \| string[]` | JavaScript to inject before capture |
 | `styles` | `string \| string[]` | CSS to inject before capture |
 | `modules` | `string \| string[]` | Browser module(s) to inject |
-| `proxy` | `string \| object` | Proxy configuration *(PRO)* |
+| `proxy` | `string \| object` | Forces a specific exit: a country (`{ location: 'es' }`) or your own proxy. Leave it unset otherwise: Microlink detects antibot protection and picks a proxy on its own *(PRO)* |
 | `headers` | `object` | Custom HTTP headers *(PRO)* |
 | `force` | `boolean` | Bypass cache |
 | `detach` | `boolean` | Run in the background (up to 5 minutes) and wait for the result; only the first try and the one that gets the result count as requests |
@@ -318,7 +349,7 @@ Set `pdf` to `true` for defaults, or pass `pdf: { ... }` for options. `pdf: {}` 
 | `scripts` | `string \| string[]` | JavaScript to inject before rendering |
 | `styles` | `string \| string[]` | CSS to inject before rendering |
 | `modules` | `string \| string[]` | Browser module(s) to inject |
-| `proxy` | `string \| object` | Proxy configuration *(PRO)* |
+| `proxy` | `string \| object` | Forces a specific exit: a country (`{ location: 'es' }`) or your own proxy. Leave it unset otherwise: Microlink detects antibot protection and picks a proxy on its own *(PRO)* |
 | `headers` | `object` | Custom HTTP headers *(PRO)* |
 | `force` | `boolean` | Bypass cache |
 | `detach` | `boolean` | Run in the background (up to 5 minutes) and wait for the result; only the first try and the one that gets the result count as requests |
@@ -353,7 +384,7 @@ Supports YouTube, Vimeo, Twitter/X, TikTok, Instagram, Dailymotion, and hundreds
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `url` | `string` | The URL containing a video *(required)* |
-| `proxy` | `string \| object` | Proxy for restricted platforms *(PRO)* |
+| `proxy` | `string \| object` | Forces a specific exit: a country (`{ location: 'es' }`) or your own proxy. Leave it unset otherwise: Microlink detects antibot protection and picks a proxy on its own *(PRO)* |
 | `meta` | `boolean \| object` | Include/suppress page metadata |
 
 ---
@@ -369,7 +400,7 @@ Supports SoundCloud, Spotify, Mixcloud, and other audio platforms.
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `url` | `string` | The URL containing audio *(required)* |
-| `proxy` | `string \| object` | Proxy for restricted platforms *(PRO)* |
+| `proxy` | `string \| object` | Forces a specific exit: a country (`{ location: 'es' }`) or your own proxy. Leave it unset otherwise: Microlink detects antibot protection and picks a proxy on its own *(PRO)* |
 | `meta` | `boolean \| object` | Include/suppress page metadata |
 
 ---

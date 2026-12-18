@@ -48,10 +48,12 @@ test('a mistyped EVAL_CASE is an error, never an empty run that passes', () => {
   assert.deepEqual(selectCases(cases, undefined), cases)
   assert.deepEqual(selectCases(cases, ''), cases)
   assert.deepEqual(selectCases(cases, 'b'), [{ id: 'b' }])
+  assert.deepEqual(selectCases(cases, 'b, a'), cases)
   assert.throws(
     () => selectCases(cases, 'typo'),
     /matches no case\. Cases: a, b/
   )
+  assert.throws(() => selectCases(cases, 'a,typo'), /"typo" matches no case/)
 })
 
 test('run and concurrency counts must be whole numbers, so runs never land in the wrong case', t => {

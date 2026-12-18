@@ -170,13 +170,18 @@ const samePage = (candidate, page) => {
 const fetchesPage = (call, page) =>
   call.tool === FETCH_TOOL && samePage(call.input.url, page)
 
+const answeredOnPage = call =>
+  call.finalUrl === undefined || samePage(call.finalUrl, call.input.url)
+
+const reportedBlocked = call =>
+  answeredOnPage(call) &&
+  (call.httpStatus === undefined
+    ? FETCH_BLOCKED_REPLY.test(call.result) ||
+    (call.isError && BLOCKED_STATUS.test(call.result))
+    : call.httpStatus === 403)
+
 export const blockedFetch = (run, page) =>
-  run.calls.find(
-    call =>
-      fetchesPage(call, page) &&
-      (FETCH_BLOCKED_REPLY.test(call.result) ||
-        (call.isError && BLOCKED_STATUS.test(call.result)))
-  )
+  run.calls.find(call => fetchesPage(call, page) && reportedBlocked(call))
 
 export const answeredFetch = (run, page) =>
   run.calls.find(
@@ -865,7 +870,7 @@ const QUOTED_PRICE = new RegExp(
   'gi'
 )
 const RETURNED_PRICE = new RegExp(
-  `${CURRENCY}\\s*(${COMPLETE_NUMBER})|(?<![\\d.,])(${COMPLETE_NUMBER})(?:\\s|&nbsp;|\\\\u00a0)*${CURRENCY}|\\\\?"(?:price|lowPrice|highPrice|amount)\\\\?"\\s*:\\s*\\\\?"?(${COMPLETE_NUMBER})`,
+  `${CURRENCY}\\s*(${COMPLETE_NUMBER})|(?<![\\d.,])(${COMPLETE_NUMBER})(?:\\s|&nbsp;|\\\\u00a0)*${CURRENCY}|\\\\?"(?:price|lowPrice|highPrice|priceWithVat|amount)\\\\?"\\s*:\\s*\\\\?"?(${COMPLETE_NUMBER})`,
   'gi'
 )
 const GROUPED_AMOUNT =
@@ -888,18 +893,47 @@ const amountsIn = (text, pattern) =>
     .map(match => toCents(match.slice(1).find(Boolean)))
     .filter(cents => cents !== undefined)
 
-export const quotesAPriceMicrolinkReturned = page => run => {
-  const returned = new Set(
-    amountsIn(
-      run.calls
-        .filter(
-          call => returnsMicrolinkData(call) && samePage(call.input.url, page)
-        )
-        .map(call => call.result)
-        .join('\n'),
-      RETURNED_PRICE
+export const microlinkResultsFor = (run, page) =>
+  run.calls
+    .filter(
+      call => returnsMicrolinkData(call) && samePage(call.input.url, page)
     )
-  )
+    .map(call => call.result)
+
+const parseResult = text => {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+const withoutHiddenPrice = value => {
+  if (value === null || typeof value !== 'object') return value
+  const copy = Array.isArray(value)
+    ? value.map(withoutHiddenPrice)
+    : Object.fromEntries(
+      Object.entries(value).map(([key, child]) => [
+        key,
+        withoutHiddenPrice(child)
+      ])
+    )
+  if (copy.shownOnPage === false) {
+    delete copy.price
+    delete copy.lowPrice
+    delete copy.highPrice
+    delete copy.amount
+    delete copy.priceSpecification
+  }
+  return copy
+}
+
+export const quotesAPriceMicrolinkReturned = page => run => {
+  const visible = microlinkResultsFor(run, page).map(text => {
+    const parsed = parseResult(text)
+    return parsed === null ? text : JSON.stringify(withoutHiddenPrice(parsed))
+  })
+  const returned = new Set(amountsIn(visible.join('\n'), RETURNED_PRICE))
   return amountsIn(run.finalText, QUOTED_PRICE).some(cents =>
     returned.has(cents)
   )

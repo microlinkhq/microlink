@@ -17,6 +17,7 @@ import { CASES } from './cases.js'
 import { positiveInteger, positiveNumber, selectCases } from './options.js'
 import { parseRun, scoreCase, scoreRun } from './score.js'
 import { shellQuote } from './shell.js'
+import { traceStep } from './trace.js'
 
 const SERVER = fileURLToPath(new URL('../src/index.js', import.meta.url))
 const DENY_OTHER_TOOLS = fileURLToPath(
@@ -182,6 +183,7 @@ async function runOnce (testCase, savedApiKey) {
     return {
       ...scoreRun(testCase.checks, run),
       calls: run.calls.map(call => call.tool),
+      steps: run.calls.map(traceStep),
       reply: run.finalText.slice(0, REPLY_LENGTH)
     }
   } finally {
@@ -260,12 +262,15 @@ async function main () {
     )
   }
 
-  mkdirSync(outDir, { recursive: true })
+  mkdirSync(outDir, { recursive: true, mode: 0o700 })
   const file = path.join(
     outDir,
     `${new Date().toISOString().replace(/[:.]/g, '-')}.json`
   )
-  writeFileSync(file, JSON.stringify({ threshold, report }, null, 2))
+  writeFileSync(file, JSON.stringify({ threshold, report }, null, 2), {
+    mode: 0o600,
+    flag: 'wx'
+  })
   console.log(`report: ${file}`)
 
   if (report.some(({ errors }) => errors > 0)) return EXIT_COULD_NOT_RUN

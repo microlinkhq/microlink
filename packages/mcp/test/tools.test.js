@@ -12,6 +12,8 @@ import { links } from '../src/tools/links.js'
 import { technologies } from '../src/tools/technologies.js'
 import { lighthouse } from '../src/tools/lighthouse.js'
 import { embed } from '../src/tools/embed.js'
+import { extract } from '../src/tools/extract.js'
+import { PRODUCT_RULE } from '../src/product-rule.js'
 import { search } from '../src/tools/search.js'
 import { fn } from '../src/tools/function.js'
 import { tools } from '../src/tools/index.js'
@@ -123,6 +125,131 @@ test('microlink_brand maps each group to brand.<group>', async t => {
     assert.equal(params.get('brand'), null)
     assert.equal(params.get('logo'), null)
     assert.equal(params.get('colorScheme'), 'dark')
+  })
+})
+
+const PRODUCT_PARAM = 'data.product.evaluate'
+
+test('microlink_extract with `product` runs the product rule next to the caller rules', async t => {
+  const product = {
+    name: 'Coffee',
+    sku: 'C1',
+    offers: { price: 50, priceCurrency: 'EUR' },
+    numbers: ['only 55 €']
+  }
+  const handlers = captureTool(extract)
+  await withStubbedRequest(
+    t,
+    async getUrl => {
+      const res = await handlers.microlink_extract(
+        {
+          url: 'https://example.com',
+          product: true,
+          data: { title: { selector: 'h1' } }
+        },
+        {}
+      )
+      const params = getUrl().searchParams
+      assert.equal(params.get(PRODUCT_PARAM), PRODUCT_RULE)
+      assert.equal(params.get('data.title.selector'), 'h1')
+      assert.equal(params.has('product'), false)
+      assert.deepEqual(res.structuredContent.data.product, {
+        name: 'Coffee',
+        sku: 'C1',
+        offers: {
+          price: 50,
+          priceCurrency: 'EUR',
+          shownOnPage: false,
+          priceWithVat: 55
+        }
+      })
+    },
+    { data: { product, title: 'Coffee' } }
+  )
+})
+
+test('microlink_extract returns `product: null` on a page without one', async t => {
+  const handlers = captureTool(extract)
+  await withStubbedRequest(
+    t,
+    async () => {
+      const res = await handlers.microlink_extract(
+        { url: 'https://example.com', product: 'true' },
+        {}
+      )
+      assert.equal(res.isError, false)
+      assert.deepEqual(res.structuredContent.data, { product: null })
+    },
+    { data: { product: null } }
+  )
+})
+
+test('microlink_extract `product` replaces a caller rule of that name', async t => {
+  const handlers = captureTool(extract)
+  await withStubbedRequest(t, async getUrl => {
+    await handlers.microlink_extract(
+      {
+        url: 'https://example.com',
+        product: true,
+        data: { product: { selector: '.price' } }
+      },
+      {}
+    )
+    const params = getUrl().searchParams
+    assert.equal(params.get(PRODUCT_PARAM), PRODUCT_RULE)
+    assert.equal(params.has('data.product.selector'), false)
+  })
+})
+
+test('microlink_extract with `product` leaves a null result alone', async t => {
+  const handlers = captureTool(extract)
+  await withStubbedRequest(
+    t,
+    async () => {
+      const res = await handlers.microlink_extract(
+        { url: 'https://example.com', product: true },
+        {}
+      )
+      assert.equal(res.isError, false)
+      assert.equal(res.structuredContent.data, null)
+    },
+    { data: null }
+  )
+})
+
+test('microlink_extract without data sends no rules', async t => {
+  const handlers = captureTool(extract)
+  await withStubbedRequest(t, async getUrl => {
+    const res = await handlers.microlink_extract(
+      { url: 'https://example.com' },
+      {}
+    )
+    assert.equal(res.isError, false)
+    const params = getUrl().searchParams
+    assert.equal(
+      [...params.keys()].some(key => key.startsWith('data.')),
+      false
+    )
+  })
+})
+
+test('microlink_extract without `product` sends only the caller rules', async t => {
+  const handlers = captureTool(extract)
+  await withStubbedRequest(t, async getUrl => {
+    for (const product of [undefined, false]) {
+      await handlers.microlink_extract(
+        {
+          url: 'https://example.com',
+          product,
+          data: { product: { selector: '.price' } }
+        },
+        {}
+      )
+      const params = getUrl().searchParams
+      assert.equal(params.has(PRODUCT_PARAM), false)
+      assert.equal(params.has('product'), false)
+      assert.equal(params.get('data.product.selector'), '.price')
+    }
   })
 })
 
@@ -508,6 +635,14 @@ test('product tool descriptions name the job, not every parameter', () => {
   assert.match(
     configs.microlink_extract.description,
     /a catch with a binding such as `catch \(err\) \{`/
+  )
+  assert.match(
+    configs.microlink_extract.description,
+    /With `product: true`, returns `product`: the name, sku and offers/
+  )
+  assert.doesNotMatch(
+    JSON.stringify(configs.microlink_extract),
+    /querySelectorAll/
   )
   assert.match(configs.microlink_video.description, /^Primary playable video/)
   assert.match(configs.microlink_videos.description, /^Every video source URL/)
