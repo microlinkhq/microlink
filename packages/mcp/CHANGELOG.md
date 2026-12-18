@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.21.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.20.0...%40microlink%2Fmcp%402.21.0) (2026-12-18)
+
+### Features
+
+* **mcp:** read product prices in one call and evaluate plain-language requests ([#134](https://github.com/microlinkhq/microlink/issues/134)) ([de94770](https://github.com/microlinkhq/microlink/commit/de947702cc160bc60d949347af7658acce0cc4aa)), references [#118](https://github.com/microlinkhq/microlink/issues/118) [#125](https://github.com/microlinkhq/microlink/issues/125)
+
 ## [2.20.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.19.0...%40microlink%2Fmcp%402.20.0) (2026-12-17)
 
 ### Features
