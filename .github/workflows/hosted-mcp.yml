@@ -1,0 +1,136 @@
+name: hosted-mcp
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - packages/mcp/server.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hosted-mcp
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: packages/mcp
+    outputs:
+      bump: ${{ steps.check.outputs.bump }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Compare with the gateway
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        run: node ../../.github/workflows/hosted-mcp-check.mjs
+
+  bump:
+    needs: check
+    if: needs.check.outputs.bump == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout the gateway
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: microlinkhq/gateway
+          ref: master
+          token: ${{ secrets.GH_TOKEN }}
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: lts/*
+      - name: Setup PNPM
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: latest
+      - name: Open the bump pull request
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GIT_EMAIL: ${{ secrets.GIT_EMAIL }}
+          GIT_USERNAME: ${{ secrets.GIT_USERNAME }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -z "${VERSION:-}" ]; then
+            echo "missing VERSION" >&2
+            exit 1
+          fi
+          if node --input-type=module -e '
+            import { readFileSync } from "node:fs"
+            const manifest = JSON.parse(readFileSync("dashboard/package.json", "utf8"))
+            const range = manifest.dependencies?.["@microlink/mcp"]
+            const pinned = /^~(\d+)\.(\d+)\.(\d+)$/.exec(range)
+            if (!pinned) {
+              console.error(`the gateway @microlink/mcp range is ${range}, expected ~X.Y.Z.`)
+              process.exit(1)
+            }
+            const version = process.env.VERSION.split(".").map(Number)
+            const pin = pinned.slice(1).map(Number)
+            const index = version.findIndex((part, place) => part !== pin[place])
+            if (index === -1 || version[index] < pin[index]) {
+              console.log(`The gateway pins ${range}, not older than ${process.env.VERSION}.`)
+              process.exit(2)
+            }
+          '; then
+            decision=continue
+          else
+            decision=$?
+          fi
+          if [ "$decision" = 2 ]; then
+            exit 0
+          fi
+          if [ "$decision" != continue ]; then
+            exit "$decision"
+          fi
+          branch="chore/microlink-mcp-$VERSION"
+          basic=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+          git_auth=(-c "http.extraheader=AUTHORIZATION: basic ${basic}")
+
+          open_pull_request() {
+            gh pr create \
+              --base master \
+              --head "$branch" \
+              --title "chore(deps): bump @microlink/mcp to $VERSION" \
+              --body "mcp.microlink.io serves \`createMicrolinkServer\` from \`@microlink/mcp\`. This moves it to $VERSION, the release that just went out ([changelog](https://github.com/microlinkhq/microlink/blob/master/packages/mcp/CHANGELOG.md)).
+
+          A release that adds or removes a tool fails \`dashboard/src/app/mcp-endpoint/route.test.ts\`, which lists every tool the hosted server exposes. Update that list after checking the new tool belongs on the hosted server, or add it to \`REMOTE_EXCLUDED_TOOLS\`.
+
+          This replaces any older open \`chore/microlink-mcp-*\` pull request: close it when this one merges.
+
+          Opened by the hosted-mcp workflow in microlinkhq/microlink."
+          }
+
+          pulls=$(gh pr list --head "$branch" --base master --state all --json number --jq '.[].number')
+          if [ -n "$pulls" ]; then
+            echo "$branch already has a pull request."
+            exit 0
+          fi
+
+          heads=$(git "${git_auth[@]}" ls-remote --heads origin "refs/heads/$branch")
+          if [ -n "$heads" ]; then
+            open_pull_request
+            exit 0
+          fi
+
+          git config user.email "$GIT_EMAIL"
+          git config user.name "$GIT_USERNAME"
+          git switch -c "$branch"
+          env -u GH_TOKEN pnpm --filter ./dashboard add "@microlink/mcp@~$VERSION" --config.save=true --lockfile-only --ignore-scripts
+          git add dashboard/package.json pnpm-lock.yaml
+          git commit -m "chore(deps): bump @microlink/mcp to $VERSION"
+          git "${git_auth[@]}" push -u origin "$branch"
+          open_pull_request
