@@ -1,11 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
 
+import { tools } from '../../mcp/src/tools/index.js'
 import { CAPABILITIES } from '../src/listing.js'
-
-const TOOLS_DIRECTORY = new URL('../../mcp/src/tools/', import.meta.url)
-const TOOL_NAME = /name: '(microlink_[a-z_]+)'/g
 
 const CAPABILITY_OF_TOOL = {
   microlink_audio: 'Video and audio',
@@ -39,13 +36,11 @@ const ACCOUNT_AND_DOCS_TOOLS = [
   'microlink_login'
 ]
 
-const toolNames = () =>
-  readdirSync(TOOLS_DIRECTORY).flatMap(file =>
-    Array.from(
-      readFileSync(new URL(file, TOOLS_DIRECTORY), 'utf8').matchAll(TOOL_NAME),
-      ([, name]) => name
-    )
-  )
+const toolNames = () => {
+  const names = []
+  tools({ registerTool: name => names.push(name) })
+  return names
+}
 
 const unique = values => [...new Set(values)].sort()
 
