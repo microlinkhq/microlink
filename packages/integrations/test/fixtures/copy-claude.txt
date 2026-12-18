@@ -21,11 +21,12 @@ What it can do:
 - Markdown, text and HTML: The page as clean markdown, plain text or rendered HTML.
 - Metadata: Title, description, author, publisher, date, language, image and logo, unified from Open Graph, Twitter Cards, JSON-LD and the HTML.
 - Logo: The brand logo behind any URL.
+- Brand: The design behind a site: logo, colors, typography, layout and components.
 - Screenshot: The page as a hosted image, viewport or full page.
 - PDF: The page as a hosted PDF.
 - Video and audio: The direct playable file behind a page or post.
 - Links, images, videos, audios and emails: Every one found on the page.
-- Extract: Specific fields pulled out with CSS selectors.
+- Extract: Specific fields pulled out with CSS selectors, or a product's name, SKU, price and stock.
 - Embed: oEmbed iframe markup for YouTube, X, Spotify, TikTok and hundreds of other providers.
 - Technologies: The tech stack a site runs on.
 - Lighthouse: A performance, accessibility and SEO audit.

@@ -27,7 +27,7 @@ test('the manifest carries every client copy and the hub copy, ready to render',
     assert.equal(client.copy, copyFor(client.id))
   }
   assert.equal(manifest.hub.copy, hubCopy())
-  assert.equal(manifest.listing.capabilities.length, 12)
+  assert.equal(manifest.listing.capabilities.length, 13)
 })
 
 test('pnpm build writes the manifest the source builds', () => {
