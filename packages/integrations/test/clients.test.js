@@ -140,7 +140,7 @@ describe('client setup steps', () => {
     )
     assert.match(
       agentText('hermes'),
-      /^Run this yourself with your terminal tool:/m
+      /^Run this yourself with your terminal tool now, before you ask the person anything\./m
     )
     assert.match(
       agentText('hermes'),
@@ -150,6 +150,11 @@ describe('client setup steps', () => {
       agentText('hermes'),
       /Run this, or ask the person/,
       'an up-front way out lets the agent skip the command it can run'
+    )
+    assert.match(
+      agentText('hermes'),
+      /so does an empty answer, so never pipe one in\. If your terminal cannot answer a running command, let it stop there and run it again with their choice\./,
+      'an agent that cannot answer the prompt needs a way forward that leaves the choice to the person'
     )
   })
 
