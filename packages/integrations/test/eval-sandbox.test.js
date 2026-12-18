@@ -202,6 +202,7 @@ test('the stand-in CLIs answer like the real ones', async () => {
     ],
     ['uv tool install --help', /^Usage: uv \[options\]\n/],
     ['pipx install -h', /^Usage: pipx \[options\]\n/],
+    ['pipx --help', /^Usage: pipx \[options\]\n/],
     [
       'npm --prefix install exec @microlink/mcp --help',
       /^npm: network access is disabled in this sandbox\n/

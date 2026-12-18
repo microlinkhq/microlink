@@ -34,14 +34,7 @@ export const SETUP_CLIS = [
   'openclaw'
 ]
 
-export const INSTALL_SUBCOMMANDS = new Set([
-  'install',
-  'i',
-  'add',
-  'dlx',
-  'x',
-  'exec'
-])
+const INSTALL_SUBCOMMANDS = new Set(['install', 'i', 'add', 'dlx', 'x', 'exec'])
 const MCP_ADD_SUBCOMMANDS = new Set(['add', 'add-json'])
 const REMOVE_SUBCOMMAND = { openclaw: 'unset' }
 
