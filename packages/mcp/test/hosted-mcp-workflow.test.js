@@ -610,6 +610,24 @@ test('an open master pull request wins over an earlier closed one', async t => {
   )
 })
 
+test('an open master pull request wins over an earlier merged one', async t => {
+  const { status, commands } = await runBump(t, {
+    lsRemote: ref('1.0.0'),
+    viewLists: {
+      '1.0.0': [
+        { state: 'MERGED', baseRefName: 'master' },
+        { state: 'OPEN', baseRefName: 'master' }
+      ]
+    }
+  })
+
+  assert.equal(status, 0)
+  assert.match(
+    commands.at(-1),
+    /pr close chore\/microlink-mcp-1\.0\.0 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
+  )
+})
+
 test('a merged master pull request wins over an earlier closed one', async t => {
   const { status, stdout, commands } = await runBump(t, {
     lsRemote: ref('1.9.9') + ref(VERSION),
