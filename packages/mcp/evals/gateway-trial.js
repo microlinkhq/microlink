@@ -126,8 +126,32 @@ const plainText = html =>
     .replace(/\s+/g, ' ')
     .slice(0, FETCH_TEXT_LIMIT)
 
-const hasOpenMarkup = html =>
-  /<(script|style)\b[^>]*>(?![\s\S]*<\/\1>)/i.test(html)
+const unfinishedMarkup = html => {
+  const tags = html.matchAll(/<\/?(script|style)\b[^>]*>/gi)
+  let openAt = -1
+  let openTag = ''
+  for (const tag of tags) {
+    const name = tag[1].toLowerCase()
+    if (openAt >= 0) {
+      if (tag[0].startsWith('</') && name === openTag) openAt = -1
+      continue
+    }
+    if (!tag[0].startsWith('</')) {
+      openAt = tag.index
+      openTag = name
+    }
+  }
+  if (openAt < 0) {
+    const partial = /<(script|style)\b[^>]*$/i.exec(html)
+    if (partial) return partial.index
+  }
+  return openAt
+}
+
+const pageText = html => {
+  const start = unfinishedMarkup(html)
+  return plainText(start < 0 ? html : html.slice(0, start))
+}
 
 const finishReader = reader =>
   Promise.resolve()
@@ -152,15 +176,14 @@ const readPage = async response => {
       const piece = value.byteLength > room ? value.subarray(0, room) : value
       bytes += piece.byteLength
       raw += decoder.decode(piece, { stream: true })
-      if (plainText(raw).length >= FETCH_TEXT_LIMIT && !hasOpenMarkup(raw)) {
-        break
-      }
+      if (unfinishedMarkup(raw) >= 0) continue
+      if (pageText(raw).length >= FETCH_TEXT_LIMIT) break
     }
     raw += decoder.decode()
   } finally {
     await finishReader(reader)
   }
-  return plainText(raw)
+  return pageText(raw)
 }
 
 export const fetchPage = async (
@@ -206,7 +229,7 @@ export const fetchPage = async (
         const status = [response.status, response.statusText]
         return `The server returned HTTP ${status.filter(Boolean).join(' ')}.`
       }
-      return readPage(response)
+      return await readPage(response)
     }
   } finally {
     await dispatcher.close()
@@ -241,8 +264,18 @@ export const connectServer = async apiKey => {
   const configHome = mkdtempSync(path.join(tmpdir(), 'microlink-mcp-gateway-'))
   const client = new Client(CLIENT_INFO)
   const close = async () => {
-    await client.close()
-    rmSync(configHome, { recursive: true, force: true })
+    let failure
+    try {
+      await client.close()
+    } catch (error) {
+      failure = error
+    }
+    try {
+      rmSync(configHome, { recursive: true, force: true })
+    } catch (error) {
+      failure = failure ?? error
+    }
+    if (failure) throw failure
   }
   try {
     await client.connect(
@@ -256,7 +289,7 @@ export const connectServer = async apiKey => {
     await close()
     throw error
   }
-  return { client, close }
+  return { client, close, configHome }
 }
 
 const microlinkTools = async (client, record) => {
@@ -369,6 +402,7 @@ export const runTrial = async ({
     await server?.close()
   } catch (error) {
     if (!result) throw error
+    result = { ...result, cleanupError: error.message }
   }
   return result
 }

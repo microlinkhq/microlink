@@ -62,7 +62,8 @@ const trialLine = result =>
     result.model,
     `${result.ms}ms`,
     result.steps.map(({ tool }) => tool.replace('microlink_', '')).join('>'),
-    result.error
+    result.error,
+    result.cleanupError && `cleanup ${result.cleanupError}`
   ]
     .filter(Boolean)
     .join(' · ')

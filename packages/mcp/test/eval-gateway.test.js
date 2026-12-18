@@ -207,6 +207,7 @@ test('a trial keeps its result when closing the server throws', async () => {
   assert.equal(result.pass, true)
   assert.equal(result.cost, 0.4)
   assert.equal(result.error, undefined)
+  assert.equal(result.cleanupError, 'close failed')
   assert.equal(server.closed, true)
 })
 
@@ -372,6 +373,17 @@ test('a blocked-fetch trial whose fetch was served tested nothing', async () => 
     }
   })
   assert.match(result.error, /tested no blocked fetch/)
+})
+
+test('closing the eval server still deletes its config when the client close throws', async () => {
+  const server = await connectServer(API_KEY)
+  const closeClient = server.client.close.bind(server.client)
+  server.client.close = async () => {
+    await closeClient()
+    throw new Error('client close failed')
+  }
+  await assert.rejects(server.close(), /client close failed/)
+  assert.equal(existsSync(server.configHome), false)
 })
 
 test('the eval server starts over stdio and offers the product option', async () => {
@@ -623,6 +635,59 @@ test('a fetch keeps only the first 20,000 characters of a long page', async () =
   assert.equal(text, 'a'.repeat(20_000))
   assert.equal(reads, 1)
   assert.equal(cancelled, true)
+})
+
+test('a fetch drops a script the byte cap cuts off', async () => {
+  const head = new TextEncoder().encode('<p>Price 49,99 €</p><script>')
+  const filler = new TextEncoder().encode("'<script>'".repeat(4000))
+  let reads = 0
+  const fetchUrl = async () => ({
+    ok: true,
+    status: 200,
+    statusText: 'OK',
+    body: {
+      getReader: () => ({
+        read: async () => {
+          reads += 1
+          if (reads === 1) return { done: false, value: head }
+          if (reads > 8) return { done: true }
+          return { done: false, value: filler }
+        },
+        cancel: async () => undefined
+      })
+    }
+  })
+  const started = Date.now()
+  const text = await fetchPage(
+    'https://a.test',
+    fetchUrl,
+    undefined,
+    publicHost
+  )
+  assert.match(text, /Price 49,99/)
+  assert.ok(text.length < 100)
+  assert.equal(reads, 8)
+  assert.ok(Date.now() - started < 1000)
+})
+
+test('a body read failure rejects the fetch', async () => {
+  const fetchUrl = async () => ({
+    ok: true,
+    status: 200,
+    statusText: 'OK',
+    body: {
+      getReader: () => ({
+        read: async () => {
+          throw new Error('socket dropped')
+        },
+        cancel: async () => undefined
+      })
+    }
+  })
+  await assert.rejects(
+    fetchPage('https://a.test', fetchUrl, undefined, publicHost),
+    /socket dropped/
+  )
 })
 
 test('a fetch reads past a long script to the text after it', async () => {

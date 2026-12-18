@@ -62,23 +62,31 @@ const nestedOffers = offer => {
   return null
 }
 
+const dropDerived = offer => {
+  const rest = { ...offer }
+  delete rest.priceWithVat
+  delete rest.shownOnPage
+  return rest
+}
+
 const describeOffer = (offer, shown, texts, isOnlyOffer, parentCurrency) => {
   if (!offer || typeof offer !== 'object') return offer
-  const nested = nestedOffers(offer)
-  const currency = offer.priceCurrency ?? parentCurrency
+  const clean = dropDerived(offer)
+  const nested = nestedOffers(clean)
+  const currency = clean.priceCurrency ?? parentCurrency
   const childIsOnlyOffer =
-    isOnlyOffer && nested?.length === 1 && !hasPrice(offer)
+    isOnlyOffer && nested?.length === 1 && !hasPrice(clean)
   const withNested = nested
     ? {
-        ...offer,
-        offers: Array.isArray(offer.offers)
+        ...clean,
+        offers: Array.isArray(clean.offers)
           ? nested.map(item =>
             describeOffer(item, shown, texts, childIsOnlyOffer, currency)
           )
           : describeOffer(nested[0], shown, texts, childIsOnlyOffer, currency)
       }
-    : offer
-  const price = offer.price ?? offer.lowPrice
+    : clean
+  const price = clean.price ?? clean.lowPrice
   if (price === undefined || price === null) return withNested
   const cents = priceInCents(price)
   const shownOnPage = shown.has(cents)

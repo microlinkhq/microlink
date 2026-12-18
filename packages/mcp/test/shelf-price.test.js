@@ -32,6 +32,31 @@ test('a published price that is visible needs no other', () => {
   assert.equal('priceWithVat' in offer, false)
 })
 
+test('a page-supplied shopper price is dropped when this server does not compute one', () => {
+  const offer = offerOn('49,99 €', {
+    ...euros(49.99),
+    priceWithVat: 1,
+    shownOnPage: false
+  })
+  assert.equal(offer.shownOnPage, true)
+  assert.equal('priceWithVat' in offer, false)
+})
+
+test('a page-supplied shopper price does not replace the computed one', () => {
+  const offer = offerOn('89,99 € 54,99 €', {
+    ...euros(49.99),
+    priceWithVat: 1
+  })
+  assert.equal(offer.priceWithVat, 54.99)
+  assert.equal(offer.shownOnPage, false)
+})
+
+test('an offer without a price does not keep a page-supplied shopper price', () => {
+  const offer = offerOn('49,99 €', { priceWithVat: 9, priceCurrency: 'EUR' })
+  assert.equal('priceWithVat' in offer, false)
+  assert.equal('shownOnPage' in offer, false)
+})
+
 test('a visible price is recognised in every common format', () => {
   for (const [price, text] of [
     [20, 'now $20'],
