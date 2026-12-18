@@ -15,6 +15,10 @@ export const CAPABILITIES = [
   },
   { name: 'Logo', text: 'The brand logo behind any URL.' },
   {
+    name: 'Brand',
+    text: 'The design behind a site: logo, colors, typography, layout and components.'
+  },
+  {
     name: 'Screenshot',
     text: 'The page as a hosted image, viewport or full page.'
   },
@@ -27,7 +31,14 @@ export const CAPABILITIES = [
     name: 'Links, images, videos, audios and emails',
     text: 'Every one found on the page.'
   },
-  { name: 'Extract', text: 'Specific fields pulled out with CSS selectors.' },
+  {
+    name: 'Extract',
+    text: "Specific fields pulled out with CSS selectors, or a product's name, SKU, price and stock."
+  },
+  {
+    name: 'Function',
+    text: 'Your own JavaScript run against the page in a browser sandbox.'
+  },
   {
     name: 'Embed',
     text: 'oEmbed iframe markup for YouTube, X, Spotify, TikTok and hundreds of other providers.'
