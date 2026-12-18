@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.7.2](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.7.1...%40microlink%2Fintegrations%400.7.2) (2026-12-18)
+
+### Bug Fixes
+
+* **integrations:** say the connector can act on pages ([#140](https://github.com/microlinkhq/microlink/issues/140)) ([86bf732](https://github.com/microlinkhq/microlink/commit/86bf7324b5b802d4dff574a7b509359fa3ec0095))
+
 ## [0.7.1](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.7.0...%40microlink%2Fintegrations%400.7.1) (2026-12-18)
 
 ### Bug Fixes
