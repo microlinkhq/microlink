@@ -34,7 +34,7 @@ const PRODUCT_INSTRUCTIONS = [
   "Call microlink_docs({ product }) for a product tool's parameters; do not guess nested options.",
   'video/audio return the primary playable asset; videos/audios/links/images collect every match on the page.',
   'extract is custom MQL rules, not full-page markdown/html/text.',
-  'For prices, variants or stock, call extract with `product: true`; it returns { name, sku, offers } for the product on the page. `priceWithVat` on an offer is the price shoppers see; `price` then leaves out VAT. If `product` is null, or an offer has `shownOnPage: false` and no `priceWithVat`, use a selector rule for the price element.'
+  'For prices, variants or stock, call extract with `product: true`; it returns { name, sku, offers } for the product on the page. `priceWithVat` on an offer is the price shoppers see; `price` then leaves out VAT. An offer with `priceWithVat` or `shownOnPage: true` is the answer: reply with that price and do not check it with more calls. If `product` is null, or an offer has `shownOnPage: false` and no `priceWithVat`, use a selector rule for the price element.'
 ]
 
 const FAILURE_INSTRUCTIONS =
