@@ -129,6 +129,19 @@ jobs:
             [ "$state" = "OPEN" ] || [ "$state" = "MERGED" ]
           }
 
+          is_open() {
+            local status=0
+            local state
+            state=$(pr_state "chore/microlink-mcp-$1") || status=$?
+            if [ "$status" -eq "$missing_pr" ]; then
+              return 1
+            fi
+            if [ "$status" -ne 0 ]; then
+              exit "$status"
+            fi
+            [ "$state" = "OPEN" ]
+          }
+
           close_if_open() {
             local name="chore/microlink-mcp-$1"
             local status=0
@@ -173,13 +186,26 @@ jobs:
             fi
           done <<< "$parsed"
 
+          stale=
           while IFS= read -r ver; do
-            if [ -n "$ver" ] && [ "$ver" != "$highest" ]; then
-              close_if_open "$ver" "Superseded by chore/microlink-mcp-$highest."
+            if [ -n "$ver" ] && [ "$ver" != "$highest" ] && is_open "$ver"; then
+              stale="${stale}${ver}"$'\n'
             fi
           done <<< "$parsed"
 
+          close_stale() {
+            local ver
+            while IFS= read -r ver; do
+              if [ -n "$ver" ]; then
+                gh pr close "chore/microlink-mcp-$ver" --comment "$1"
+              fi
+            done <<< "$stale"
+          }
+
+          superseded="Superseded by chore/microlink-mcp-$highest."
+
           if [ "$highest" != "$VERSION" ]; then
+            close_stale "$superseded"
             echo "chore/microlink-mcp-$highest already covers $VERSION."
             exit 0
           fi
@@ -187,6 +213,7 @@ jobs:
           pinned=$(node --input-type=module -e 'import { readFileSync } from "node:fs"; const manifest = JSON.parse(readFileSync("dashboard/package.json", "utf8")); const range = manifest.dependencies && manifest.dependencies["@microlink/mcp"]; const match = /^~(\d+)\.(\d+)\.(\d+)$/.exec(range ?? ""); if (!match) { console.error("gateway range is " + range + ", expected ~X.Y.Z"); process.exit(1) } console.log(match.slice(1).join("."))')
           if covers "$pinned" "$VERSION"; then
             close_if_open "$VERSION" "The gateway already pins ~$pinned."
+            close_stale "The gateway already pins ~$pinned."
             echo "The gateway already pins ~$pinned."
             exit 0
           fi
@@ -197,11 +224,17 @@ jobs:
               state=$(pr_state "$branch") || status=$?
               if [ "$status" -eq "$missing_pr" ]; then
                 open_pull_request
+                close_stale "$superseded"
                 exit 0
               fi
               if [ "$status" -ne 0 ]; then
                 exit "$status"
               fi
+              if [ "$state" = "CLOSED" ]; then
+                echo "$branch has a closed pull request, so older bumps stay open."
+                exit 0
+              fi
+              close_stale "$superseded"
               echo "$branch already exists."
               exit 0
             fi
@@ -215,3 +248,4 @@ jobs:
           git commit -m "chore(deps): bump @microlink/mcp to $VERSION"
           git "${git_auth[@]}" push -u origin "$branch"
           open_pull_request
+          close_stale "$superseded"

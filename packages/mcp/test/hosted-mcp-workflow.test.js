@@ -28,6 +28,13 @@ if [ "$(basename "$0")" = git ] && [[ "$*" == *ls-remote* ]]; then
   exit "\${LS_REMOTE_STATUS:-0}"
 fi
 if [ "$(basename "$0")" = gh ] && [ "$1" = pr ] && [ "$2" = view ]; then
+  if [ -n "\${GH_VIEW_STATES:-}" ]; then
+    state=$(printf '%s\\n' "$GH_VIEW_STATES" | awk -F= -v branch="$3" '$1 == branch { print $2 }')
+    if [ -n "$state" ]; then
+      printf '%s\\n' "$state"
+      exit 0
+    fi
+  fi
   if [ -n "\${GH_VIEW_STATE:-}" ]; then
     printf '%s\\n' "$GH_VIEW_STATE"
     exit 0
@@ -38,6 +45,9 @@ if [ "$(basename "$0")" = gh ] && [ "$1" = pr ] && [ "$2" = view ]; then
     printf '%s\\n' "no pull requests found for branch \\"\${3}\\"" >&2
   fi
   exit "\${GH_VIEW_STATUS:-1}"
+fi
+if [ "$(basename "$0")" = gh ] && [ "$1" = pr ] && [ "$2" = create ]; then
+  exit "\${GH_CREATE_STATUS:-0}"
 fi
 if [ "$(basename "$0")" = gh ] && [ "$1" = pr ] && [ "$2" = close ]; then
   exit "\${GH_CLOSE_STATUS:-0}"
@@ -78,6 +88,9 @@ const runBump = async (
       LS_REMOTE_STDOUT: lsRemote,
       LS_REMOTE_STATUS: status.lsRemoteStatus ?? '0',
       GH_VIEW_STATE: status.viewState ?? '',
+      GH_VIEW_STATES: Object.entries(status.viewStates ?? {})
+        .map(([version, state]) => `chore/microlink-mcp-${version}=${state}`)
+        .join('\n'),
       GH_VIEW_STATUS: status.viewStatus ?? '',
       GH_VIEW_STDERR: status.viewStderr ?? '',
       GH_CLOSE_STATUS: status.closeStatus ?? '',
@@ -446,12 +459,11 @@ test('an older open bump is closed and this version is opened', async t => {
 
   assert.equal(status, 0)
   assert.match(commands[1], /pr view chore\/microlink-mcp-1\.9\.9/)
+  assert.match(commands.at(-2), /pr create/)
   assert.match(
-    commands[2],
+    commands.at(-1),
     /pr close chore\/microlink-mcp-1\.9\.9 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
   )
-  assert.equal(commandNames(commands).at(-1), 'gh')
-  assert.match(commands.at(-1), /pr create/)
 })
 
 test('a smaller patch is closed when this patch is numerically newer', async t => {
@@ -463,7 +475,7 @@ test('a smaller patch is closed when this patch is numerically newer', async t =
 
   assert.equal(status, 0)
   assert.match(
-    commands[2],
+    commands.at(-1),
     /pr close chore\/microlink-mcp-2\.0\.9 --comment Superseded by chore\/microlink-mcp-2\.0\.10\./
   )
   assert.match(
@@ -546,10 +558,6 @@ for (const [name, env] of [
       viewStatus: '1',
       viewStderr: 'HTTP 401: Bad credentials (https://api.github.com/graphql)'
     }
-  ],
-  [
-    'the older pull request cannot be closed',
-    { lsRemote: ref('1.0.0'), viewState: 'OPEN', closeStatus: '1' }
   ]
 ]) {
   test(`opens nothing when ${name}`, async t => {
@@ -566,6 +574,96 @@ for (const [name, env] of [
     )
   })
 }
+
+test('fails when the older pull request cannot be closed after this one opens', async t => {
+  const { status, commands } = await runBump(t, {
+    lsRemote: ref('1.0.0'),
+    viewState: 'OPEN',
+    closeStatus: '1'
+  })
+
+  assert.notEqual(status, 0)
+  assert.match(commands.at(-2), /pr create/)
+  assert.match(commands.at(-1), /pr close chore\/microlink-mcp-1\.0\.0/)
+})
+
+test('an older open bump stays open when this version pull request was closed', async t => {
+  const { status, stdout, commands } = await runBump(t, {
+    lsRemote: ref('1.9.9') + ref(VERSION),
+    viewStates: { '1.9.9': 'OPEN', [VERSION]: 'CLOSED' }
+  })
+
+  assert.equal(status, 0)
+  assert.match(stdout, /closed pull request, so older bumps stay open/)
+  assert.equal(
+    commands.filter(command => command.includes('pr close')).length,
+    0
+  )
+  assert.equal(
+    commands.filter(command => command.includes('pr create')).length,
+    0
+  )
+})
+
+test('an older open bump is closed once this version branch opens its pull request', async t => {
+  const { status, commands } = await runBump(t, {
+    lsRemote: ref('1.9.9') + ref(VERSION),
+    viewStates: { '1.9.9': 'OPEN' },
+    viewStatus: '1'
+  })
+
+  assert.equal(status, 0)
+  assert.match(
+    commands.at(-2),
+    /pr create --base master --head chore\/microlink-mcp-2\.0\.0/
+  )
+  assert.match(
+    commands.at(-1),
+    /pr close chore\/microlink-mcp-1\.9\.9 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
+  )
+})
+
+test('an older open bump is closed when this version pull request is already open', async t => {
+  const { status, commands } = await runBump(t, {
+    lsRemote: ref('1.9.9') + ref(VERSION),
+    viewStates: { '1.9.9': 'OPEN', [VERSION]: 'OPEN' }
+  })
+
+  assert.equal(status, 0)
+  assert.match(
+    commands.at(-1),
+    /pr close chore\/microlink-mcp-1\.9\.9 --comment Superseded by chore\/microlink-mcp-2\.0\.0\./
+  )
+})
+
+test('an older open bump is closed when the gateway pin covers this release', async t => {
+  const { status, commands } = await runBump(t, {
+    lsRemote: ref('1.9.9'),
+    viewStates: { '1.9.9': 'OPEN' },
+    range: '~3.0.0'
+  })
+
+  assert.equal(status, 0)
+  assert.match(
+    commands.at(-1),
+    /pr close chore\/microlink-mcp-1\.9\.9 --comment The gateway already pins ~3\.0\.0\./
+  )
+})
+
+test('opens nothing and closes nothing when pull request creation fails', async t => {
+  const { status, commands } = await runBump(t, {
+    lsRemote: ref('1.9.9'),
+    viewStates: { '1.9.9': 'OPEN' },
+    env: { GH_CREATE_STATUS: '1' }
+  })
+
+  assert.notEqual(status, 0)
+  assert.match(commands.at(-1), /pr create/)
+  assert.equal(
+    commands.filter(command => command.includes('pr close')).length,
+    0
+  )
+})
 
 test('a bump branch that is not a version fails before any pull request', async t => {
   const { status, stderr, commands } = await runBump(t, {
