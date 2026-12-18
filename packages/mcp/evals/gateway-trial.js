@@ -119,38 +119,96 @@ const redirectTo = (target, response) => {
 
 const release = response => response.body?.cancel()
 
-const plainText = html =>
-  html
-    .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .slice(0, FETCH_TEXT_LIMIT)
+const blankRanges = (text, ranges) => {
+  let out = text
+  for (const [from, to] of ranges) {
+    out = out.slice(0, from) + ' '.repeat(to - from) + out.slice(to)
+  }
+  return out
+}
 
-const unfinishedMarkup = html => {
-  const tags = html.matchAll(/<\/?(script|style)\b[^>]*>/gi)
+const tagAt = (html, index) => {
+  const head = /^(<\/?)([a-zA-Z][\w:-]*)/i.exec(html.slice(index))
+  if (!head) return null
+  let cursor = index + head[0].length
+  let quote = ''
+  while (cursor < html.length) {
+    const character = html[cursor]
+    if (quote) {
+      if (character === quote) quote = ''
+    } else if (character === '"' || character === "'") {
+      quote = character
+    } else if (character === '>') {
+      return {
+        closing: head[1] === '</',
+        name: head[2].toLowerCase(),
+        end: cursor + 1
+      }
+    }
+    cursor++
+  }
+  return {
+    closing: head[1] === '</',
+    name: head[2].toLowerCase(),
+    end: -1
+  }
+}
+
+const closeTagAt = (html, name, from) => {
+  const closer = new RegExp(`</${name}\\s*>`, 'ig')
+  closer.lastIndex = from
+  const found = closer.exec(html)
+  return found ? found.index + found[0].length : -1
+}
+
+const maskMarkup = html => {
   let openAt = -1
-  let openTag = ''
-  for (const tag of tags) {
-    const name = tag[1].toLowerCase()
+  let openName = ''
+  let cursor = 0
+  const blanks = []
+  while (cursor < html.length) {
     if (openAt >= 0) {
-      if (tag[0].startsWith('</') && name === openTag) openAt = -1
+      const end = closeTagAt(html, openName, cursor)
+      if (end < 0) return { text: blankRanges(html, blanks), openAt }
+      blanks.push([openAt, end])
+      openAt = -1
+      cursor = end
       continue
     }
-    if (!tag[0].startsWith('</')) {
-      openAt = tag.index
-      openTag = name
+    const start = html.indexOf('<', cursor)
+    if (start < 0) break
+    if (html.startsWith('<!--', start)) {
+      const close = html.indexOf('-->', start + 4)
+      const end = close < 0 ? html.length : close + 3
+      blanks.push([start, end])
+      cursor = end
+      continue
     }
+    const tag = tagAt(html, start)
+    if (!tag) {
+      cursor = start + 1
+      continue
+    }
+    const hidesText = tag.name === 'script' || tag.name === 'style'
+    if (hidesText && !tag.closing) {
+      openAt = start
+      openName = tag.name
+      cursor = tag.end < 0 ? html.length : tag.end
+      continue
+    }
+    if (tag.end < 0) break
+    cursor = tag.end
   }
-  if (openAt < 0) {
-    const partial = /<(script|style)\b[^>]*$/i.exec(html)
-    if (partial) return partial.index
-  }
-  return openAt
+  return { text: blankRanges(html, blanks), openAt }
 }
 
 const pageText = html => {
-  const start = unfinishedMarkup(html)
-  return plainText(start < 0 ? html : html.slice(0, start))
+  const { text, openAt } = maskMarkup(html)
+  const kept = openAt < 0 ? text : text.slice(0, openAt)
+  return kept
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .slice(0, FETCH_TEXT_LIMIT)
 }
 
 const finishReader = reader =>
@@ -176,7 +234,7 @@ const readPage = async response => {
       const piece = value.byteLength > room ? value.subarray(0, room) : value
       bytes += piece.byteLength
       raw += decoder.decode(piece, { stream: true })
-      if (unfinishedMarkup(raw) >= 0) continue
+      if (maskMarkup(raw).openAt >= 0) continue
       if (pageText(raw).length >= FETCH_TEXT_LIMIT) break
     }
     raw += decoder.decode()

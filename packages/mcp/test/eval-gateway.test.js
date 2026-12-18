@@ -690,6 +690,40 @@ test('a body read failure rejects the fetch', async () => {
   )
 })
 
+test('a commented or quoted script does not hide the text after it', async () => {
+  const pages = [
+    '<!-- <script src="a.js"> --><p>Price 49,99 €</p><script>secret()</script><p>after</p>',
+    '<div title="<script>"><p>Price 49,99 €</p></div><script>secret()</script><p>after</p>',
+    '<!-- <style> --><p>Price 49,99 €</p><style>.x{}</style><p>after</p>'
+  ]
+  for (const html of pages) {
+    const text = await fetchPage(
+      'https://a.test',
+      async () => new Response(html),
+      undefined,
+      publicHost
+    )
+    assert.match(text, /Price 49,99/)
+    assert.match(text, /\bafter\b/)
+    assert.doesNotMatch(text, /secret/)
+    assert.doesNotMatch(text, /\.x/)
+  }
+})
+
+test('a closed script stays hidden when a later script never closes', async () => {
+  const html =
+    '<script>var x = "<!--"; secretOne()</script><p>Price 49,99 €</p><script>secretTwo()'
+  const text = await fetchPage(
+    'https://a.test',
+    async () => new Response(html),
+    undefined,
+    publicHost
+  )
+  assert.match(text, /Price 49,99/)
+  assert.doesNotMatch(text, /secret/)
+  assert.doesNotMatch(text, /var x/)
+})
+
 test('a fetch reads past a long script to the text after it', async () => {
   const parts = [
     new TextEncoder().encode('<script>' + 'x'.repeat(25_000)),
