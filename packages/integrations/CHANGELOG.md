@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.7.1](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.7.0...%40microlink%2Fintegrations%400.7.1) (2026-12-18)
+
+### Bug Fixes
+
+* **integrations:** hermes runs the add command itself ([#139](https://github.com/microlinkhq/microlink/issues/139)) ([567b0e0](https://github.com/microlinkhq/microlink/commit/567b0e0f571b25bddabb028bc2d327f4ce263338))
+
 ## [0.7.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.6.0...%40microlink%2Fintegrations%400.7.0) (2026-12-18)
 
 ### Features
