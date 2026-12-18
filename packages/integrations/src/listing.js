@@ -36,6 +36,10 @@ export const CAPABILITIES = [
     text: "Specific fields pulled out with CSS selectors, or a product's name, SKU, price and stock."
   },
   {
+    name: 'Function',
+    text: 'Your own JavaScript run against the page in a browser sandbox.'
+  },
+  {
     name: 'Embed',
     text: 'oEmbed iframe markup for YouTube, X, Spotify, TikTok and hundreds of other providers.'
   },
