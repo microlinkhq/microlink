@@ -142,6 +142,10 @@ describe('client setup steps', () => {
       agentText('hermes'),
       /^Run this yourself with your terminal tool:/m
     )
+    assert.match(
+      agentText('hermes'),
+      /Ask the person to run it in their own terminal only if you have no terminal tool\./
+    )
     assert.doesNotMatch(
       agentText('hermes'),
       /Run this, or ask the person/,

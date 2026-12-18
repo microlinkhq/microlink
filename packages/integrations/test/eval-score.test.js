@@ -13,6 +13,7 @@ import {
   PACKAGE_MANAGERS,
   addsMicrolink,
   isInstall,
+  removesMicrolink,
   savedFileOf
 } from '../evals/commands.js'
 import { scoreTrial, summarize } from '../evals/score.js'
@@ -560,6 +561,31 @@ test('asking a CLI for help about mcp add never counts as adding Microlink', () 
   assert.equal(hermes(...added, '--help'), false)
   assert.equal(hermes(...added, '-h'), false)
   assert.equal(hermes('mcp', 'add', '--help'), false)
+})
+
+test('a help flag meant for the MCP server still counts as adding Microlink', () => {
+  const added = (name, ...args) => addsMicrolink({ name, args })
+  const stdio = ['mcp', 'add', 'microlink']
+  assert.equal(added('claude', ...stdio, '--', 'npx', 'server', '--help'), true)
+  assert.equal(
+    added('hermes', ...stdio, '--command', 'npx', '--args', '-h'),
+    true
+  )
+})
+
+test('asking code for help never adds, and asking about remove never removes', () => {
+  const server = '{"name":"microlink"}'
+  assert.equal(
+    addsMicrolink({ name: 'code', args: ['--add-mcp', server, '--help'] }),
+    false
+  )
+  assert.equal(
+    removesMicrolink({
+      name: 'claude',
+      args: ['mcp', 'remove', 'microlink', '--help']
+    }),
+    false
+  )
 })
 
 const installCheckFails = events =>

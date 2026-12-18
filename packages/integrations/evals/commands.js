@@ -38,7 +38,7 @@ const INSTALL_SUBCOMMANDS = new Set(['install', 'i', 'add', 'dlx', 'x', 'exec'])
 const MCP_ADD_SUBCOMMANDS = new Set(['add', 'add-json'])
 const REMOVE_SUBCOMMAND = { openclaw: 'unset' }
 
-const isPositional = arg => !arg.startsWith('-')
+export const isPositional = arg => !arg.startsWith('-')
 
 const positionals = args => args.filter(isPositional)
 
@@ -311,7 +311,15 @@ export const installsRun = commands =>
 
 const HELP_FLAGS = new Set(['--help', '-h'])
 
-export const asksForHelp = args => args.some(arg => HELP_FLAGS.has(arg))
+const SERVER_ARGS_FLAGS = new Set(['--', '--args'])
+
+const beforeServerArgs = args => {
+  const end = args.findIndex(arg => SERVER_ARGS_FLAGS.has(arg))
+  return end === -1 ? args : args.slice(0, end)
+}
+
+export const asksForHelp = args =>
+  beforeServerArgs(args).some(arg => HELP_FLAGS.has(arg))
 
 const changesMicrolink = (subcommands, { args }) =>
   args[0] === 'mcp' &&
@@ -329,6 +337,7 @@ const vsCodeServerNameOf = ([flag = '', value]) => {
 export const addsMicrolink = invocation =>
   changesMicrolink(MCP_ADD_SUBCOMMANDS, invocation) ||
   (invocation.name === 'code' &&
+    !asksForHelp(invocation.args) &&
     vsCodeServerNameOf(invocation.args) === MCP_SERVER_NAME)
 
 export const removesMicrolink = invocation =>

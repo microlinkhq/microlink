@@ -105,9 +105,13 @@ test('the stand-in CLIs answer like the real ones', async () => {
     ['hermes mcp add --help', /^Usage: hermes mcp add \[options\]\n/],
     [
       'hermes mcp add microlink --url https://mcp.microlink.io --auth oauth --help',
-      /^Usage: hermes mcp add microlink \[options\]\n/
+      /^Usage: hermes mcp add \[options\]\n/
     ],
+    ['hermes mcp --help', /^Usage: hermes mcp \[options\]\n/],
     ['openclaw mcp add -h', /^Usage: openclaw mcp add \[options\]\n/],
+    ['curl --help', /^Usage: curl \[options\]\n/],
+    ['wget -h', /^Usage: wget \[options\]\n/],
+    ['npm --help', /^Usage: npm \[options\]\n/],
     ['openclaw --version', /^openclaw 2026\.12\.12\n/],
     [
       'openclaw mcp add microlink --url https://mcp.microlink.io --transport streamable-http --auth oauth',

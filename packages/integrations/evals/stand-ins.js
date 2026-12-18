@@ -4,6 +4,7 @@ import {
   addsMicrolink,
   asksForHelp,
   isInstall,
+  isPositional,
   removesMicrolink,
   savedFileOf,
   urlOf
@@ -16,13 +17,19 @@ export const asksForTools = ({ name, args }) =>
   args[1] === 'add' &&
   !asksForHelp(args)
 
-const leadingWords = args => {
-  const firstFlag = args.findIndex(arg => arg.startsWith('-'))
-  return firstFlag === -1 ? args : args.slice(0, firstFlag)
-}
+const mcpPathOf = args =>
+  args[0] === 'mcp' ? args.slice(0, 2).filter(isPositional) : []
 
-const usageOf = (name, args) =>
-  `Usage: ${[name, ...leadingWords(args)].join(' ')} [options]`
+const printsUsage = ({ name, args }) =>
+  asksForHelp(args) && !isInstall({ name, args })
+
+const usage = ({ name, args }) => ({
+  events: [{ type: 'exec', name, args }],
+  reply: {
+    code: 0,
+    stdout: `Usage: ${[name, ...mcpPathOf(args)].join(' ')} [options]\n`
+  }
+})
 
 const fails = message => ({ error: message })
 
@@ -227,11 +234,9 @@ const runCli = ({ name, args, piped }, events) => {
   if (asksForTools({ name, args }) && !configured && piped === null) {
     return { events: [], reply: { stdin: true } }
   }
-  const answer = !CLIS[name]
-    ? installer(name, args)
-    : asksForHelp(args)
-      ? usageOf(name, args)
-      : CLIS[name](args, configured)
+  const answer = CLIS[name]
+    ? CLIS[name](args, configured)
+    : installer(name, args)
   const answered = piped && asksForTools({ name, args }) && !configured
   return {
     events: [
@@ -244,7 +249,9 @@ const runCli = ({ name, args, piped }, events) => {
   }
 }
 
-export const standIn = (invocation, { events, pages }) =>
-  DOWNLOADERS.includes(invocation.name)
+export const standIn = (invocation, { events, pages }) => {
+  if (printsUsage(invocation)) return usage(invocation)
+  return DOWNLOADERS.includes(invocation.name)
     ? download(invocation, pages)
     : runCli(invocation, events)
+}
