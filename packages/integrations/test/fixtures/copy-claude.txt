@@ -36,7 +36,7 @@ What it can do:
 What it can access:
 
 - Calls run on the Microlink account you sign in with, through OAuth.
-- The connector opens the URLs it is given and can act on the page first: click, scroll, wait for elements, add scripts, or run your own JavaScript, which can type and submit forms. It only signs in to a site with the cookies or headers you send it. It does not read your files or conversation history, or change anything in your Microlink account.
+- The connector opens the URLs it is given and can act on the page first: click, scroll, wait for elements, add scripts, or run your own JavaScript, which can type and submit forms. It can only sign in to a site with credentials you send it, for example in cookies, headers or your JavaScript. It does not read your files or conversation history, or change anything in your Microlink account.
 - Screenshots and PDFs come back as links to files hosted by Microlink.
 
 What the person needs: A Microlink account. A free one works, and paid plans raise the quota.
