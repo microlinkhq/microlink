@@ -120,12 +120,22 @@ const redirectTo = (target, response) => {
 const release = response => response.body?.cancel()
 
 const blankRanges = (text, ranges) => {
-  let out = text
+  if (ranges.length === 0) return text
+  let out = ''
+  let cursor = 0
   for (const [from, to] of ranges) {
-    out = out.slice(0, from) + ' '.repeat(to - from) + out.slice(to)
+    out += text.slice(cursor, from) + ' '.repeat(to - from)
+    cursor = to
   }
-  return out
+  return out + text.slice(cursor)
 }
+
+const isSpace = character =>
+  character === ' ' ||
+  character === '\n' ||
+  character === '\t' ||
+  character === '\r' ||
+  character === '\f'
 
 const tagAt = (html, index) => {
   const head = /^(<\/?)([a-zA-Z][\w:-]*)/i.exec(html.slice(index))
@@ -136,13 +146,23 @@ const tagAt = (html, index) => {
     const character = html[cursor]
     if (quote) {
       if (character === quote) quote = ''
-    } else if (character === '"' || character === "'") {
-      quote = character
-    } else if (character === '>') {
+      cursor++
+      continue
+    }
+    if (character === '>') {
       return {
         closing: head[1] === '</',
         name: head[2].toLowerCase(),
         end: cursor + 1
+      }
+    }
+    if (character === '=') {
+      let value = cursor + 1
+      while (value < html.length && isSpace(html[value])) value++
+      if (html[value] === '"' || html[value] === "'") {
+        quote = html[value]
+        cursor = value + 1
+        continue
       }
     }
     cursor++
@@ -197,6 +217,7 @@ const maskMarkup = html => {
       continue
     }
     if (tag.end < 0) break
+    blanks.push([start, tag.end])
     cursor = tag.end
   }
   return { text: blankRanges(html, blanks), openAt }
@@ -205,10 +226,7 @@ const maskMarkup = html => {
 const pageText = html => {
   const { text, openAt } = maskMarkup(html)
   const kept = openAt < 0 ? text : text.slice(0, openAt)
-  return kept
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .slice(0, FETCH_TEXT_LIMIT)
+  return kept.replace(/\s+/g, ' ').slice(0, FETCH_TEXT_LIMIT)
 }
 
 const finishReader = reader =>

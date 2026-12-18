@@ -707,7 +707,24 @@ test('a commented or quoted script does not hide the text after it', async () =>
     assert.match(text, /\bafter\b/)
     assert.doesNotMatch(text, /secret/)
     assert.doesNotMatch(text, /\.x/)
+    assert.doesNotMatch(text, /script/)
+    assert.doesNotMatch(text, />/)
   }
+})
+
+test('an apostrophe in an unquoted attribute does not hide the text after it', async () => {
+  const html =
+    "<meta content=It's fine><p>Price 49,99 €</p><script>secret()</script><p>after</p>"
+  const text = await fetchPage(
+    'https://a.test',
+    async () => new Response(html),
+    undefined,
+    publicHost
+  )
+  assert.match(text, /Price 49,99/)
+  assert.match(text, /\bafter\b/)
+  assert.doesNotMatch(text, /secret/)
+  assert.doesNotMatch(text, /It's/)
 })
 
 test('a closed script stays hidden when a later script never closes', async () => {
