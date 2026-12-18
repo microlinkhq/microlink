@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 
@@ -52,12 +52,15 @@ const runBump = async (
     list = '',
     listStatus,
     createStatus,
-    failCommands = []
+    failCommands = [],
+    gateway = { dependencies: { '@microlink/mcp': '~0.0.1' } }
   } = {}
 ) => {
   const cwd = await mkdtemp(join(tmpdir(), 'hosted-mcp-workflow-'))
   t.after(() => rm(cwd, { recursive: true }))
   await writeFile(join(cwd, 'commands.log'), '')
+  await mkdir(join(cwd, 'dashboard'))
+  await writeFile(join(cwd, 'dashboard/package.json'), JSON.stringify(gateway))
   for (const command of ['git', 'gh', 'pnpm']) {
     await writeFile(join(cwd, command), STUB, { mode: 0o755 })
   }
@@ -334,6 +337,32 @@ for (const [name, env] of [
 
     assert.equal(status, 1)
     assert.match(stderr, /missing VERSION/)
+    assert.deepEqual(commands, [])
+  })
+}
+
+for (const range of ['~2.0.0', '~2.0.1', '~3.0.0']) {
+  test(`opens nothing when the gateway already pins ${range}`, async t => {
+    const { status, stdout, commands } = await runBump(t, {
+      gateway: { dependencies: { '@microlink/mcp': range } }
+    })
+
+    assert.equal(status, 0)
+    assert.match(stdout, /not older than 2\.0\.0/)
+    assert.deepEqual(commands, [])
+  })
+}
+
+for (const [name, gateway] of [
+  ['a caret range', { dependencies: { '@microlink/mcp': '^1.0.0' } }],
+  ['no @microlink/mcp dependency', { dependencies: {} }],
+  ['no dependencies', {}]
+]) {
+  test(`opens nothing when the gateway pin is ${name}`, async t => {
+    const { status, stderr, commands } = await runBump(t, { gateway })
+
+    assert.notEqual(status, 0)
+    assert.match(stderr, /expected ~X\.Y\.Z/)
     assert.deepEqual(commands, [])
   })
 }
