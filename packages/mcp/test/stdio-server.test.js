@@ -64,6 +64,15 @@ test('createMicrolinkServer sets default instructions and honors overrides', () 
   assert.equal(custom.server._instructions, 'Custom.')
 })
 
+test('every instructions variant asks for the hosted file url', () => {
+  for (const options of [{}, { headerApiKey: false }, { hints: 'remote' }]) {
+    assert.match(
+      createMicrolinkServer(options).server._instructions,
+      /A screenshot or pdf is a hosted file, also one `extract` attaches: put its `url` in your reply exactly as returned, never a placeholder/
+    )
+  }
+})
+
 test('startStdioServer connects provided server and transport', async () => {
   let receivedTransport
   const fakeServer = {
