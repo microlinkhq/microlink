@@ -178,6 +178,38 @@ test('a trial gives the model the server instructions and tools, and scores the 
   assert.equal(server.closed, true)
 })
 
+test('a trial keeps its result when closing the server throws', async () => {
+  const server = fakeServer()
+  const result = await runTrial({
+    testCase: productCase,
+    model: MODEL,
+    apiKey: API_KEY,
+    connect: async apiKey => {
+      const connected = await server.connect(apiKey)
+      const close = connected.close
+      connected.close = async () => {
+        await close()
+        throw new Error('close failed')
+      }
+      return connected
+    },
+    generate: async options => {
+      const answered = await answering(
+        'It costs 49,99 €.',
+        PROTECTED_PRODUCT_URL
+      )(options)
+      return {
+        ...answered,
+        steps: [{ providerMetadata: { gateway: { cost: 0.4 } } }]
+      }
+    }
+  })
+  assert.equal(result.pass, true)
+  assert.equal(result.cost, 0.4)
+  assert.equal(result.error, undefined)
+  assert.equal(server.closed, true)
+})
+
 test('a trial keeps the cost of a model call that then fails', async () => {
   const result = await runTrial({
     testCase: productCase,
@@ -499,6 +531,131 @@ const lookupRecords = (lookup, hostname) =>
       error ? reject(error) : resolve(records)
     )
   })
+
+test('a redirect chain shares one timeout', async () => {
+  const signals = []
+  const fetchUrl = async (url, options) => {
+    signals.push(options.signal)
+    if (url === 'https://shop.test/a') {
+      return {
+        status: 302,
+        ok: false,
+        headers: {
+          get: name => (name === 'location' ? 'https://cdn.test/b' : null)
+        },
+        body: { cancel: async () => undefined }
+      }
+    }
+    return new Response('<p>Hi</p>')
+  }
+  assert.equal(
+    (
+      await fetchPage('https://shop.test/a', fetchUrl, undefined, publicHost)
+    ).trim(),
+    'Hi'
+  )
+  assert.equal(signals.length, 2)
+  assert.equal(signals[0], signals[1])
+  assert.equal(signals[0].aborted, false)
+})
+
+test('a fetch stops reading a body once the cap is reached', async () => {
+  const chunk = new TextEncoder().encode('<b></b>'.repeat(8000))
+  let reads = 0
+  let cancelled = false
+  const fetchUrl = async () => ({
+    ok: true,
+    status: 200,
+    statusText: 'OK',
+    body: {
+      getReader: () => ({
+        read: async () => {
+          reads += 1
+          if (reads > 40) return { done: true }
+          return { done: false, value: chunk }
+        },
+        cancel: async () => {
+          cancelled = true
+        }
+      })
+    }
+  })
+  const text = await fetchPage(
+    'https://a.test',
+    fetchUrl,
+    undefined,
+    publicHost
+  )
+  assert.equal(cancelled, true)
+  assert.ok(reads < 20)
+  assert.ok(text.length < 20_000)
+})
+
+test('a fetch keeps only the first 20,000 characters of a long page', async () => {
+  let reads = 0
+  let cancelled = false
+  const fetchUrl = async () => ({
+    ok: true,
+    status: 200,
+    statusText: 'OK',
+    body: {
+      getReader: () => ({
+        read: async () => {
+          reads += 1
+          if (reads > 3) return { done: true }
+          return {
+            done: false,
+            value: new TextEncoder().encode('a'.repeat(30_000))
+          }
+        },
+        cancel: async () => {
+          cancelled = true
+        }
+      })
+    }
+  })
+  const text = await fetchPage(
+    'https://a.test',
+    fetchUrl,
+    undefined,
+    publicHost
+  )
+  assert.equal(text, 'a'.repeat(20_000))
+  assert.equal(reads, 1)
+  assert.equal(cancelled, true)
+})
+
+test('a fetch reads past a long script to the text after it', async () => {
+  const parts = [
+    new TextEncoder().encode('<script>' + 'x'.repeat(25_000)),
+    new TextEncoder().encode('</script>Hi there')
+  ]
+  let reads = 0
+  const fetchUrl = async () => ({
+    ok: true,
+    status: 200,
+    statusText: 'OK',
+    body: {
+      getReader: () => ({
+        read: async () => {
+          const value = parts[reads]
+          reads += 1
+          if (!value) return { done: true }
+          return { done: false, value }
+        },
+        cancel: async () => undefined
+      })
+    }
+  })
+  const text = await fetchPage(
+    'https://a.test',
+    fetchUrl,
+    undefined,
+    publicHost
+  )
+  assert.equal(text.trim(), 'Hi there')
+  assert.equal(reads, 3)
+})
 
 test('a redirect and an error release the body before the next step', async () => {
   const cancelled = []

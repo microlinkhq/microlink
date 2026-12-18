@@ -95,6 +95,7 @@ const acceptHost = (lookup, host) =>
     )
   })
 const FETCH_TEXT_LIMIT = 20_000
+const FETCH_BYTE_LIMIT = 256 * 1024
 const REPLY_LENGTH = 1500
 
 const systemPrompt = instructions =>
@@ -118,6 +119,50 @@ const redirectTo = (target, response) => {
 
 const release = response => response.body?.cancel()
 
+const plainText = html =>
+  html
+    .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .slice(0, FETCH_TEXT_LIMIT)
+
+const hasOpenMarkup = html =>
+  /<(script|style)\b[^>]*>(?![\s\S]*<\/\1>)/i.test(html)
+
+const finishReader = reader =>
+  Promise.resolve()
+    .then(() => reader.cancel?.())
+    .then(
+      () => undefined,
+      () => undefined
+    )
+
+const readPage = async response => {
+  const reader = response.body?.getReader?.()
+  if (!reader) return ''
+  const decoder = new TextDecoder()
+  let raw = ''
+  let bytes = 0
+  try {
+    while (bytes < FETCH_BYTE_LIMIT) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (!value?.byteLength) continue
+      const room = FETCH_BYTE_LIMIT - bytes
+      const piece = value.byteLength > room ? value.subarray(0, room) : value
+      bytes += piece.byteLength
+      raw += decoder.decode(piece, { stream: true })
+      if (plainText(raw).length >= FETCH_TEXT_LIMIT && !hasOpenMarkup(raw)) {
+        break
+      }
+    }
+    raw += decoder.decode()
+  } finally {
+    await finishReader(reader)
+  }
+  return plainText(raw)
+}
+
 export const fetchPage = async (
   url,
   fetchUrl = request,
@@ -126,6 +171,7 @@ export const fetchPage = async (
 ) => {
   const lookup = createLookup(resolve)
   const dispatcher = new Agent({ connect: { lookup } })
+  const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS)
   try {
     let current = url
     for (let hop = 0; hop <= FETCH_REDIRECTS; hop++) {
@@ -139,7 +185,6 @@ export const fetchPage = async (
       } else {
         await acceptHost(lookup, host)
       }
-      const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS)
       const response = await fetchUrl(current, {
         dispatcher,
         headers: { 'user-agent': FETCH_USER_AGENT },
@@ -161,12 +206,7 @@ export const fetchPage = async (
         const status = [response.status, response.statusText]
         return `The server returned HTTP ${status.filter(Boolean).join(' ')}.`
       }
-      const html = await response.text()
-      return html
-        .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ')
-        .replace(/<[^>]+>/g, ' ')
-        .replace(/\s+/g, ' ')
-        .slice(0, FETCH_TEXT_LIMIT)
+      return readPage(response)
     }
   } finally {
     await dispatcher.close()
@@ -281,6 +321,7 @@ export const runTrial = async ({
   })
   let server
   let spentOnFailure = 0
+  let result
   try {
     server = await connect(apiKey)
     const { client } = server
@@ -307,22 +348,27 @@ export const runTrial = async ({
     }
     const invalid = testCase.invalidRun?.(run)
     if (invalid) {
-      return outcome({ ...spent, pass: false, checks: [], error: invalid })
+      result = outcome({ ...spent, pass: false, checks: [], error: invalid })
+    } else {
+      const { passed, checks } = scoreRun(testCase.checks, run)
+      result = outcome({
+        ...spent,
+        pass: passed,
+        checks: Object.entries(checks).map(([name, pass]) => ({ name, pass }))
+      })
     }
-    const { passed, checks } = scoreRun(testCase.checks, run)
-    return outcome({
-      ...spent,
-      pass: passed,
-      checks: Object.entries(checks).map(([name, pass]) => ({ name, pass }))
-    })
   } catch (error) {
-    return outcome({
+    result = outcome({
       pass: false,
       checks: [],
       error: error.message,
       cost: spentOnFailure
     })
-  } finally {
-    await server?.close()
   }
+  try {
+    await server?.close()
+  } catch (error) {
+    if (!result) throw error
+  }
+  return result
 }

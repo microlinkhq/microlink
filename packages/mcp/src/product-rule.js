@@ -54,11 +54,11 @@ const SOURCE = `(() => {
   const samePath = here.flatMap(({ links }) => links.filter(isHere))
   const ask = page.searchParams
   const params = [...new Set(samePath.flatMap(link => [...link.searchParams.keys()]))].filter(key => {
-    const got = new Set(samePath.flatMap(link => link.searchParams.has(key) ? [link.searchParams.get(key)] : []))
+    const got = new Set(samePath.map(link => link.searchParams.get(key)))
     return got.size > 1 || ask.has(key) && !got.has(ask.get(key))
   })
-  const isChosen = link => isHere(link) && (params.length ? params.some(param => ask.has(param)) && params.every(param => !ask.has(param) || link.searchParams.get(param) === ask.get(param)) : !link.searchParams.size && !ask.size)
   const pageChooses = params.some(param => ask.has(param))
+  const isChosen = link => isHere(link) && (params.length ? pageChooses ? params.every(param => !ask.has(param) || link.searchParams.get(param) === ask.get(param)) : params.every(param => !link.searchParams.has(param)) : !link.searchParams.size && !ask.size)
   const groupKey = ({ group }) => group && (group['@id'] ?? group.productGroupID ?? group.name ?? JSON.stringify(group))
   const unlinkedSiblings = matches => products.filter(product =>
     product.group && !product.links.length && matches.some(match => groupKey(match) === groupKey(product)))

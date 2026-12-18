@@ -49,7 +49,7 @@ The saved-key cases need `microlink login` (or `MICROLINK_API_KEY`) and spend at
 AI_GATEWAY_API_KEY=… pnpm eval:gateway
 ```
 
-Each run is one [AI SDK](https://ai-sdk.dev) `generateText` tool loop, at most 10 steps. The model gets what a chat client gives it: this checkout's stdio server (a fresh process per run, with its own empty config folder), its instructions in the system prompt, all its tools, and a plain `WebFetch` tool that competes with them. `WebFetch` is a real request from this machine, so a blocked page is blocked by the live site, not simulated. It fetches only public `http` and `https` addresses. Each redirect is checked the same way, and the connection uses the address that check already accepted.
+Each run is one [AI SDK](https://ai-sdk.dev) `generateText` tool loop, at most 10 steps. The model gets what a chat client gives it: this checkout's stdio server (a fresh process per run, with its own empty config folder), its instructions in the system prompt, all its tools, and a plain `WebFetch` tool that competes with them. `WebFetch` is a real request from this machine, so a blocked page is blocked by the live site, not simulated. It fetches only public `http` and `https` addresses. Each redirect is checked the same way, and the connection uses the address that check already accepted. One 15 second limit covers the redirects and the response. Reading stops at 256KB, and the text kept is the first 20,000 characters after markup is removed.
 
 The harness shares the model list, the pool, the gateway model check and the summary with the [integrations evals](../../integrations/evals/README.md), which measure the step before: setting the connection up.
 

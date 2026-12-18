@@ -269,20 +269,21 @@ test('the product rule names the variant when each offer URL adds its own parame
   assert.equal(product.name, 'two')
 })
 
-test('the product rule keeps the bare offer when the page repeats a currency the others share', () => {
-  const product = runRule('https://shop.test/p?currency=EUR', [
+test('the product rule treats a missing query value as its own offer', () => {
+  const offers = [
     {
       name: 'Shirt',
       hasVariant: [
         { name: 'default', offers: { url: 'https://shop.test/p', price: 10 } },
         {
           name: 'blue',
-          offers: { url: 'https://shop.test/p?currency=EUR', price: 12 }
+          offers: { url: 'https://shop.test/p?variant=blue', price: 12 }
         }
       ]
     }
-  ])
-  assert.deepEqual(offeredNames(product), ['default', 'blue'])
+  ]
+  assert.equal(runRule('https://shop.test/p', offers).name, 'default')
+  assert.equal(runRule('https://shop.test/p?variant=blue', offers).name, 'blue')
 })
 
 test('the product rule lists every variant when the page only repeats a shared parameter', () => {
