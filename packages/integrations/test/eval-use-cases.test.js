@@ -83,7 +83,7 @@ test('reads the prompts from either shape of the www list, never the links', () 
 test('never drops a prompt, and never reads a link or a comment as one', () => {
   const source = `// 'not one',
 /* 'nor this', */
-import x from './x.js'
+import text from './x.js'
 export const USE_CASES = [
   { text: 'one line', href: '/a' },
   {
@@ -93,7 +93,8 @@ export const USE_CASES = [
       'wrapped', // trailing
   },
   \`backticks\`,
-  { 'text': 'quoted key' },
+  { 'text': 'quoted key', 'href': '/quoted' },
+  'costs \${5}',
   'two \\
 \\\r\nlines\\\rand\\\u2028one\\\u2029more',
   "quoted // not a comment" // 'nor this'
@@ -106,6 +107,7 @@ export const USE_CASES = [
       'wrapped',
       'backticks',
       'quoted key',
+      ['costs $', '{5}'].join(''),
       'two linesandonemore',
       'quoted // not a comment'
     ]
@@ -334,6 +336,9 @@ if (mode === 'abort') {
   if (prompt === 'first prompt') mode = 'sleep'
   else writeFileSync(path.join(process.cwd(), '..', '3'), '')
 }
+if (mode === 'slow-first' && prompt === 'first prompt') {
+  await new Promise(resolve => setTimeout(resolve, 500))
+}
 if (mode === 'crash-second') mode = prompt === 'second prompt' ? 'crash' : ''
 
 if (mode === 'crash') {
@@ -455,6 +460,18 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   assert.equal(statSync(passed.out).mode & 0o777, 0o700)
   assert.deepEqual(
     readReport(passedReport).results.map(({ number }) => number),
+    [1, 2]
+  )
+
+  const slowFirst = runEval(t, {
+    CLAUDE_STUB_MODE: 'slow-first',
+    EVAL_CONCURRENCY: '2'
+  })
+  assert.match(slowFirst.stdout, /PASS 2\nPASS 1\n/)
+  assert.deepEqual(
+    readReport(slowFirst.stdout.match(/report: (.+)$/m)[1]).results.map(
+      ({ number }) => number
+    ),
     [1, 2]
   )
 

@@ -96,17 +96,9 @@ export const selectUseCases = (useCases, only) => {
   if (numbers.length === 0) {
     throw new Error(`EVAL_CASE lists nothing, got ${only}`)
   }
-  const parsed = numbers.map(item => {
-    const number = Number(item)
-    if (!Number.isInteger(number)) {
-      throw new Error(
-        `EVAL_CASE "${item}" matches no use case. Use cases: 1-${useCases.length}`
-      )
-    }
-    return number
-  })
-  const unknown = parsed.filter(
-    number => !useCases.some(useCase => useCase.number === number)
+  const parsed = numbers.map(Number)
+  const unknown = numbers.filter(
+    (_, index) => !useCases.some(useCase => useCase.number === parsed[index])
   )
   if (unknown.length > 0) {
     throw new Error(

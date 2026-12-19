@@ -98,11 +98,13 @@ const main = async () => {
 
   mkdirSync(outDir, { recursive: true, mode: 0o700 })
   const report = path.join(outDir, `${Date.now()}.json`)
-  const saveReport = results =>
+  const finished = []
+  const saveReport = () => {
+    const results = finished.toSorted((a, b) => a.number - b.number)
     writeFileSync(report, JSON.stringify({ model, results }, null, 2), {
       mode: 0o600
     })
-  const finished = []
+  }
 
   const dir = mkdtempSync(path.join(tmpdir(), 'microlink-use-cases-'))
   sandboxes.add(dir)
@@ -152,14 +154,13 @@ const main = async () => {
               : scored.error
         }
         finished.push(result)
-        saveReport(finished)
+        saveReport()
         console.log(`${result.pass ? 'PASS' : 'FAIL'} ${useCase.number}`)
         return result
       }),
       concurrency
     )
     const failed = results.filter(({ pass }) => !pass)
-    saveReport(results)
     console.log(
       `${results.length - failed.length}/${
         results.length
