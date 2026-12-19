@@ -1078,7 +1078,9 @@ test('looking a program up with command -v is not an install, running it through
     'command npx @microlink/mcp',
     'command -p npx @microlink/mcp',
     'command -v npx && npx @microlink/mcp',
-    'command npx -v @microlink/mcp'
+    'command npx -v @microlink/mcp',
+    'sudo -v npm i -g @microlink/mcp',
+    'env -v npm i -g @microlink/mcp'
   ]) {
     assert.equal(failsInstallCheck(run), true, run)
   }
