@@ -44,7 +44,7 @@ export const selectUseCases = (useCases, only) => {
   }
   const parsed = numbers.map(item => {
     const number = Number(item)
-    if (!Number.isInteger(number) || number < 1) {
+    if (!Number.isInteger(number)) {
       throw new Error(
         `EVAL_CASE "${item}" matches no use case. Use cases: 1-${useCases.length}`
       )

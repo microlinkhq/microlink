@@ -83,11 +83,13 @@ test('a mistyped EVAL_CASE is an error, never an empty run that passes', () => {
     "export const USE_CASES = [\n  'one',\n  'two'\n]\n"
   )
   assert.deepEqual(selectUseCases(useCases), useCases)
+  assert.deepEqual(selectUseCases(useCases, ''), useCases)
   assert.deepEqual(selectUseCases(useCases, '2, 1'), [
     { number: 1, prompt: 'one' },
     { number: 2, prompt: 'two' }
   ])
   assert.throws(() => selectUseCases(useCases, 'typo'), /matches no use case/)
+  assert.throws(() => selectUseCases(useCases, '0'), /matches no use case/)
   assert.throws(() => selectUseCases(useCases, '3'), /matches no use case/)
   assert.throws(() => selectUseCases(useCases, ','), /lists nothing/)
 })
@@ -246,6 +248,9 @@ if (mode === 'crash') {
   process.stderr.write('stub claude crashed')
   process.exit(1)
 } else if (mode === 'sleep') {
+  process.on('SIGTERM', () => {})
+  process.on('SIGINT', () => {})
+  process.on('SIGHUP', () => {})
   writeFileSync(process.env.CLAUDE_STUB_PID, String(process.pid))
   setInterval(() => {}, 1000)
 } else {
@@ -349,6 +354,11 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
     log[0].mcp.mcpServers.microlink.env.MICROLINK_API_KEY,
     'ml_test_key'
   )
+  assert.equal(log[0].mcp.mcpServers.microlink.command, process.execPath)
+  assert.equal(
+    log[0].mcp.mcpServers.microlink.args[0],
+    fileURLToPath(new URL('../../mcp/src/index.js', import.meta.url))
+  )
   assert.notEqual(log[0].cwd, log[1].cwd)
 
   const noKey = runEval(t, { MICROLINK_API_KEY: '', EVAL_CASE: '1' })
@@ -385,6 +395,54 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   assert.equal(missingClaude.status, 2)
   assert.match(missingClaude.stderr, /could not start `claude`/)
 })
+
+test('package.json runs the use-case eval from evals/use-cases-run.js', () => {
+  const pkg = JSON.parse(
+    readFileSync(new URL('../package.json', import.meta.url), 'utf8')
+  )
+  assert.equal(pkg.scripts['eval:use-cases'], 'node evals/use-cases-run.js')
+})
+
+test(
+  'EVAL_CONCURRENCY 2 starts both sleeping Claude Code children',
+  { timeout: 20000 },
+  async t => {
+    const { env, log } = fixture(t)
+    const pidFile = path.join(env.EVAL_OUT, '..', 'claude.pid')
+    const child = spawn(process.execPath, [RUN], {
+      env: {
+        ...env,
+        EVAL_CONCURRENCY: '2',
+        CLAUDE_STUB_MODE: 'sleep',
+        CLAUDE_STUB_PID: pidFile
+      }
+    })
+    t.after(() => child.kill('SIGKILL'))
+    const started = Date.now()
+    while (
+      !existsSync(log) ||
+      readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).length < 2
+    ) {
+      if (Date.now() - started > 5000) {
+        child.kill('SIGKILL')
+        throw new Error('second sleeping stub did not start')
+      }
+      await new Promise(resolve => setTimeout(resolve, 20))
+    }
+    child.kill('SIGTERM')
+    const status = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        child.kill('SIGKILL')
+        reject(new Error('runner did not exit after SIGTERM'))
+      }, 5000)
+      child.on('close', code => {
+        clearTimeout(timer)
+        resolve(code)
+      })
+    })
+    assert.equal(status, 2)
+  }
+)
 
 test(
   'SIGINT and SIGTERM kill a sleeping Claude Code child and exit 2',
