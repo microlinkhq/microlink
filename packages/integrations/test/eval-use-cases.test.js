@@ -223,7 +223,15 @@ test('a run passes only when it finished and a Microlink call worked', () => {
       const source = readFileSync(path.join(TOOLS_DIR, file), 'utf8')
       return source.match(/name: '(microlink_[^']+)'/)?.[1]
     })
-    .filter(name => name && !ACCOUNT_TOOLS.includes(name))
+    .filter(
+      name => name && name !== 'microlink_docs' && !ACCOUNT_TOOLS.includes(name)
+    )
+  assert.equal(
+    scoreUseCase(
+      stream(...call('1', false, 'mcp__microlink__microlink_docs'), done)
+    ).pass,
+    false
+  )
   for (const name of dataTools) {
     assert.equal(
       scoreUseCase(stream(...call('1', false, `mcp__microlink__${name}`), done))
@@ -287,7 +295,9 @@ if (mode === 'crash') {
   process.stderr.write('stub claude crashed')
   process.exit(1)
 } else if (mode === 'sleep') {
-  process.on('SIGTERM', () => {})
+  process.on('SIGTERM', () => {
+    if (process.env.CLAUDE_STUB_EXITS_ON_TERM) process.exit(143)
+  })
   process.on('SIGINT', () => {})
   process.on('SIGHUP', () => {})
   writeFileSync(process.env.CLAUDE_STUB_PID, String(process.pid))
@@ -499,6 +509,20 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   assert.match(timedOut.stdout, /FAIL 1/)
   const elapsed = Date.now() - started
   assert.ok(elapsed >= 5000 && elapsed < 10000, `killed after ${elapsed} ms`)
+
+  const exitsOnTerm = runEval(t, {
+    CLAUDE_STUB_MODE: 'sleep',
+    CLAUDE_STUB_EXITS_ON_TERM: '1',
+    CLAUDE_STUB_PID: path.join(tmpdir(), 'use-cases-timeout.pid'),
+    EVAL_CASE: '1',
+    EVAL_TIMEOUT_MS: '1000'
+  })
+  assert.equal(exitsOnTerm.status, 1, exitsOnTerm.stderr)
+  const timeoutReport = exitsOnTerm.stdout.match(/report: (.+)$/m)[1]
+  assert.equal(
+    JSON.parse(readFileSync(timeoutReport, 'utf8')).results[0].error,
+    'timed out after 1000 ms'
+  )
 })
 
 test('a run that aborts kills the sessions still open and exits 2', async t => {

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 
-import { parseRun } from '../../mcp/evals/score.js'
+import { microlinkReturnedData, parseRun } from '../../mcp/evals/score.js'
 
 export const USE_CASES_URL =
   'https://raw.githubusercontent.com/microlinkhq/www/master/src/components/pages/integrations/use-cases-data.js'
@@ -90,18 +90,17 @@ export const selectUseCases = (useCases, only) => {
   return useCases.filter(useCase => parsed.includes(useCase.number))
 }
 
-const returnedData = call =>
-  call.tool.startsWith('microlink_') &&
-  !ACCOUNT_TOOL.has(call.tool) &&
-  call.answeredAt !== undefined &&
-  !call.isError
+const returnedData = run =>
+  microlinkReturnedData({
+    calls: run.calls.filter(call => !ACCOUNT_TOOL.has(call.tool))
+  })
 
 export const scoreUseCase = stream => {
   const run = parseRun(stream)
   const calls = run.calls.map(({ tool, isError }) => ({ tool, isError }))
   const error = !run.finished ? 'ended without a result' : run.executionError
   return {
-    pass: !error && run.calls.some(returnedData),
+    pass: !error && returnedData(run),
     error: error || undefined,
     calls,
     reply: run.finalText

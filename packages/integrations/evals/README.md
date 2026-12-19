@@ -131,7 +131,7 @@ The output is compressed and capped at 127 KiB, because Linux limits one environ
 pnpm eval:use-cases
 ```
 
-[microlink.io/integrations](https://microlink.io/integrations) lists 100 prompts a person can copy. This eval sends each one to local Claude Code against this checkout's MCP server, isolated as in the [MCP evals](../../mcp/evals/README.md), with the account and checkout tools blocked. A prompt passes when the run finishes and at least one Microlink call other than login, plans, or checkout returns without error.
+[microlink.io/integrations](https://microlink.io/integrations) lists 100 prompts a person can copy. This eval sends each one to local Claude Code against this checkout's MCP server, isolated as in the [MCP evals](../../mcp/evals/README.md), with the account and checkout tools blocked. A prompt passes when the run finishes and at least one Microlink call other than docs, login, plans, or checkout returns without error.
 
 That is a floor, not a verdict: an image can come back broken and the call still succeed. Read the replies in the report, and open the files they link.
 

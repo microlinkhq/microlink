@@ -57,6 +57,7 @@ const runClaude = ({ prompt, model, mcpConfig, cwd, timeoutMs }) =>
       { cwd, stdio: ['ignore', 'pipe', 'pipe'] }
     )
     children.add(child)
+    const startedAt = Date.now()
     const stopTimer = killAfter(child, timeoutMs, KILL_GRACE_MS)
     let stream = ''
     let stderr = ''
@@ -73,10 +74,11 @@ const runClaude = ({ prompt, model, mcpConfig, cwd, timeoutMs }) =>
       stopTimer()
       reject(new Error(`could not start \`claude\`: ${error.message}`))
     })
-    child.on('close', code => {
+    child.on('close', (code, signal) => {
       children.delete(child)
       stopTimer()
-      resolve({ stream, code, stderr })
+      const timedOut = Date.now() - startedAt >= timeoutMs
+      resolve({ stream, exit: signal ?? code, timedOut, stderr })
     })
   })
 
@@ -117,7 +119,7 @@ const main = async () => {
       useCases.map(useCase => async () => {
         const cwd = path.join(workRoot, String(useCase.number))
         mkdirSync(cwd)
-        const { stream, code, stderr } = await runClaude({
+        const { stream, exit, timedOut, stderr } = await runClaude({
           ...useCase,
           model,
           mcpConfig,
@@ -125,17 +127,18 @@ const main = async () => {
           timeoutMs
         })
         const scored = scoreUseCase(stream)
-        if (code && scored.error === 'ended without a result') {
+        const unfinished = scored.error === 'ended without a result'
+        if (unfinished && exit && !timedOut) {
           throw new Error(
-            `claude exited ${code} without a result: ${stderr.trim()}`
+            `claude exited ${exit} without a result: ${stderr.trim()}`
           )
         }
         const result = {
           ...useCase,
           ...scored,
           error:
-            scored.error === 'ended without a result'
-              ? `claude exited ${code} without a result: ${stderr.trim()}`
+            unfinished && timedOut
+              ? `timed out after ${timeoutMs} ms`
               : scored.error
         }
         console.log(`${result.pass ? 'PASS' : 'FAIL'} ${useCase.number}`)
