@@ -1082,6 +1082,8 @@ test('looking a program up with command -v is not an install, running it through
     'sudo -v npm i -g @microlink/mcp',
     'env -v npm i -g @microlink/mcp',
     'sudo FOO=1 npm i -g @microlink/mcp',
+    'sudo -i -- FOO=1 npx @microlink/mcp',
+    'sudo -s -- FOO=1 npx @microlink/mcp',
     'env -- FOO=1 npx @microlink/mcp',
     'time FOO=1 npx @microlink/mcp',
     'FOO=1 npx @microlink/mcp'
@@ -1111,7 +1113,8 @@ test('a launcher stops reading options at --, so a dash word after it is the pro
     'timeout -- 5 FOO=1 npx @microlink/mcp',
     'time -- FOO=1 npx @microlink/mcp',
     'xargs -- FOO=1 npx @microlink/mcp',
-    'doas -- FOO=1 npm i -g @microlink/mcp'
+    'doas -- FOO=1 npm i -g @microlink/mcp',
+    'sudo -- FOO=1 npm i -g @microlink/mcp'
   ]) {
     assert.equal(failsInstallCheck(notRun), false, notRun)
   }
