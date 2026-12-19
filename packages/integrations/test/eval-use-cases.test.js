@@ -140,6 +140,8 @@ export const USE_CASES = [
     "{ text: 'a' }, { text }",
     "{ text: 'a' }, { ...BASE, text: 'b' }",
     "{ text: 'a' 'href': '/b' }",
+    "'",
+    "{ text: ' }",
     ['`a $', '{b}`'].join(''),
     ['`a \\\\$', '{b}`'].join('')
   ]) {
@@ -154,6 +156,7 @@ export const USE_CASES = [
     /plain strings only/
   )
   assert.throws(() => fromElement(''), /no use case/)
+  assert.equal(fromElement("''")[0].prompt, '')
   assert.deepEqual(
     fromElement("{ href: page('/a', [1, { b: 2 }]), text: 'a' }, 'b'").map(
       ({ prompt }) => prompt
@@ -338,6 +341,7 @@ test('account tools lists every login, plans, and checkout tool the server regis
 })
 
 const STUB = `#!/usr/bin/env node
+import { spawn } from 'node:child_process'
 import {
   appendFileSync,
   existsSync,
@@ -402,8 +406,19 @@ if (mode === 'crash') {
     type: 'user',
     message: { content: [{ type: 'tool_result', tool_use_id: '1', is_error: failed, content: '' }] }
   }))
-  console.log(JSON.stringify({ type: 'result', subtype: 'success', result: 'done' }))
+  const subtype = mode === 'turn-limit' ? 'error_max_turns' : 'success'
+  console.log(JSON.stringify({ type: 'result', subtype, result: 'done' }))
   if (mode === 'result-then-hang') setInterval(() => {}, 1000)
+  if (mode === 'result-then-crash') process.exitCode = 1
+  if (mode === 'turn-limit') process.exitCode = 1
+  if (mode === 'orphan') {
+    const orphan = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], {
+      stdio: 'inherit',
+      detached: true
+    })
+    orphan.unref()
+    writeFileSync(process.env.CLAUDE_STUB_PID, String(orphan.pid))
+  }
 }
 `
 
@@ -635,7 +650,7 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
 
   const crashed = runEval(t, { CLAUDE_STUB_MODE: 'crash', EVAL_CASE: '1' })
   assert.equal(crashed.status, 2, crashed.stderr)
-  assert.match(crashed.stderr, /claude exited 1 without a result/)
+  assert.match(crashed.stderr, /claude exited 1: /)
   assert.match(crashed.stderr, /stub claude crashed/)
 
   const half = runEval(t, { CLAUDE_STUB_MODE: 'crash-second' })
@@ -650,6 +665,28 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
     stream(...call('1', false), { type: 'result', subtype: 'error_max_turns' })
   )
   assert.equal(atTurnLimit.pass, true)
+
+  const crashedLate = runEval(t, {
+    CLAUDE_STUB_MODE: 'result-then-crash',
+    EVAL_CASE: '1'
+  })
+  assert.equal(crashedLate.status, 2, crashedLate.stdout)
+  assert.match(crashedLate.stderr, /claude exited 1/)
+
+  const turnLimit = runEval(t, {
+    CLAUDE_STUB_MODE: 'turn-limit',
+    EVAL_CASE: '1'
+  })
+  assert.equal(turnLimit.status, 0, turnLimit.stderr)
+
+  const orphaned = fixture(t)
+  const released = spawnSync(process.execPath, [RUN], {
+    encoding: 'utf8',
+    timeout: 15000,
+    env: { ...orphaned.env, CLAUDE_STUB_MODE: 'orphan', EVAL_CASE: '1' }
+  })
+  process.kill(Number(readFileSync(orphaned.env.CLAUDE_STUB_PID, 'utf8')))
+  assert.equal(released.status, 0, released.stderr)
 
   const missingClaude = runEval(t, {
     PATH: path.dirname(passed.log),

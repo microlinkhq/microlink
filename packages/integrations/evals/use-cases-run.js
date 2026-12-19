@@ -15,6 +15,7 @@ import { positiveInteger } from '../../mcp/evals/options.js'
 import {
   ACCOUNT_TOOLS,
   loadUseCases,
+  reportedSuccess,
   scoreUseCase,
   selectUseCases
 } from './use-cases.js'
@@ -81,6 +82,12 @@ const runClaude = ({ prompt, model, mcpConfig, cwd, timeoutMs }) =>
       stopTimer()
       reject(new Error(`could not start \`claude\`: ${error.message}`))
     })
+    child.on('exit', () => {
+      setTimeout(() => {
+        child.stdout.destroy()
+        child.stderr.destroy()
+      }, KILL_GRACE_MS).unref()
+    })
     child.on('close', (code, signal) => {
       children.delete(child)
       stopTimer()
@@ -146,11 +153,12 @@ const main = async () => {
         timeoutMs
       })
       const scored = scoreUseCase(stream)
-      const unfinished = scored.error === 'ended without a result'
-      if (unfinished && exit && !timedOut) {
-        throw new Error(
-          `claude exited ${exit} without a result: ${stderr.trim()}`
-        )
+      const crashed =
+        exit &&
+        !timedOut &&
+        (scored.error === 'ended without a result' || reportedSuccess(stream))
+      if (crashed) {
+        throw new Error(`claude exited ${exit}: ${stderr.trim()}`)
       }
       const result = {
         ...useCase,

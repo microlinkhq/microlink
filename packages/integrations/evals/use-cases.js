@@ -17,7 +17,7 @@ const ACCOUNT_TOOL = new Set(ACCOUNT_TOOLS)
 const TOKEN =
   /\/\/.*|\/\*[\s\S]*?\*\/|(['"`])(?:\\[\s\S]|(?!\1)[^\\])*\1|[\w$]+|\S/g
 const COMMENT = /^\/[/*]/
-const STRING = /^['"`]/
+const STRING = /^(['"`])[\s\S]*\1$/
 const TEXT_KEY = /^['"]?text['"]?$/
 const INTERPOLATION = /(?<!\\)(?:\\\\)*\$\{/
 const ESCAPE = /\\(\r\n|u\{[\da-fA-F]+\}|u[\da-fA-F]{4}|x[\da-fA-F]{2}|[\s\S])/g
@@ -169,3 +169,15 @@ export const scoreUseCase = stream => {
     reply: run.finalText
   }
 }
+
+const isSuccessResult = line => {
+  try {
+    const event = JSON.parse(line)
+    return event.type === 'result' && event.subtype === 'success'
+  } catch {
+    return false
+  }
+}
+
+export const reportedSuccess = stream =>
+  stream.split('\n').some(isSuccessResult)

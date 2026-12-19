@@ -144,7 +144,7 @@ That is a floor, not a verdict: an image can come back broken and the call still
 | `EVAL_OUT` | a new private `$TMPDIR/microlink-use-cases-report-*` | report folder |
 | `USE_CASES_FILE` | the list on `www` `master` | a local `use-cases-data.js` to test before merging |
 
-It uses `MICROLINK_API_KEY` when set, and your `microlink login` otherwise. A full pass is 100 agent sessions and at least 100 API requests. The report is saved after every prompt, so an interrupted pass keeps what finished. Exit codes: `0` every prompt passed, `1` a prompt failed, `2` the eval could not run (a bad variable, a list that does not load, `claude` missing, or a crash).
+It uses `MICROLINK_API_KEY` when set, and your `microlink login` otherwise. A full pass is 100 agent sessions and at least 100 API requests. The report is saved after every prompt, so an interrupted pass keeps what finished. Exit codes: `0` every prompt passed, `1` a prompt failed, `2` the eval could not run (a bad variable, a list that does not load, `claude` missing, or a crash, which is also a `claude` that exits with an error after reporting success).
 
 ## What is next
 
