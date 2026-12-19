@@ -98,6 +98,7 @@ test('never drops a prompt, and never reads a link or a comment as one', () => {
   const source = `// 'not one',
 /* 'nor this', */
 import text from './x.js'
+export const TAGS = ['not a prompt']
 export const USE_CASES = [
   { text: 'one line', href: '/a' },
   {
@@ -109,6 +110,7 @@ export const USE_CASES = [
   \`backticks\`,
   { 'text': 'quoted key', 'href': '/quoted' },
   'costs \${5}',
+  \`pays \\\${6}\`,
   'two \\
 \\\r\nlines\\\rand\\\u2028one\\\u2029more',
   "quoted // not a comment" // 'nor this'
@@ -122,6 +124,7 @@ export const USE_CASES = [
       'backticks',
       'quoted key',
       ['costs $', '{5}'].join(''),
+      ['pays $', '{6}'].join(''),
       'two linesandonemore',
       'quoted // not a comment'
     ]
@@ -608,6 +611,11 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   assert.match(path.basename(defaultDir), /^microlink-use-cases-report-/)
   assert.equal(statSync(defaultDir).mode & 0o777, 0o700)
   assert.match(path.basename(defaultReport), /^\d+-\d+\.json$/)
+
+  const nextDefault = runEval(t, { EVAL_OUT: '', EVAL_CASE: '1' })
+  const nextDir = path.dirname(reportPath(nextDefault))
+  t.after(() => rmSync(nextDir, { recursive: true, force: true }))
+  assert.notEqual(nextDir, defaultDir)
 
   const kept = runEval(t, { CLAUDE_STUB_MODE: 'keep-first' })
   assert.equal(kept.status, 0, kept.stderr)
