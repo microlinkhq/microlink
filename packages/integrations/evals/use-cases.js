@@ -14,7 +14,11 @@ export const ACCOUNT_TOOLS = [
 
 const ACCOUNT_TOOL = new Set(ACCOUNT_TOOLS)
 
-const PROMPT_LINE = /^\s*(?:text:\s*)?(['"])((?:\\.|(?!\1)[^\\\n])*)\1,?$/gm
+const TOKEN =
+  /\/\/.*|\/\*[\s\S]*?\*\/|(['"`])(?:\\[\s\S]|(?!\1)[^\\])*\1|[\w$]+|\S/g
+const COMMENT = /^\/[/*]/
+const STRING = /^['"`]/
+const ESCAPE = /\\(u\{[\da-fA-F]+\}|u[\da-fA-F]{4}|x[\da-fA-F]{2}|[\s\S])/g
 
 const SIMPLE_ESCAPES = {
   n: '\n',
@@ -39,13 +43,30 @@ const decodeEscape = (_, esc) => {
   return SIMPLE_ESCAPES[esc] ?? esc
 }
 
+const isComputed = (tokens, index) =>
+  tokens[index - 1] === '+' ||
+  tokens[index + 1] === '+' ||
+  (tokens[index].startsWith('`') && tokens[index].includes('${'))
+
+const isPrompt = (tokens, index) => {
+  if (!STRING.test(tokens[index])) return false
+  const previous = tokens[index - 1]
+  const isText = previous === ':' && tokens[index - 2] === 'text'
+  const isElement =
+    ['[', ','].includes(previous) && [',', ']'].includes(tokens[index + 1])
+  if (isComputed(tokens, index)) {
+    throw new Error(`a use case must be one plain string: ${tokens[index]}`)
+  }
+  return isText || isElement
+}
+
 export const parseUseCases = source => {
-  const prompts = Array.from(source.matchAll(PROMPT_LINE), ([, , text]) =>
-    text.replace(
-      /\\(u\{[\da-fA-F]+\}|u[\da-fA-F]{4}|x[\da-fA-F]{2}|[\s\S])/g,
-      decodeEscape
-    )
+  const tokens = (source.match(TOKEN) ?? []).filter(
+    token => !COMMENT.test(token)
   )
+  const prompts = tokens
+    .filter((_, index) => isPrompt(tokens, index))
+    .map(literal => literal.slice(1, -1).replace(ESCAPE, decodeEscape))
   if (prompts.length === 0) throw new Error('no use case found in the source')
   return prompts.map((prompt, index) => ({ number: index + 1, prompt }))
 }

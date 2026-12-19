@@ -28,6 +28,8 @@ import { isolationFlags } from '../../mcp/evals/run.js'
 const TOOLS_DIR = fileURLToPath(new URL('../../mcp/src/tools', import.meta.url))
 const RUN = fileURLToPath(new URL('../evals/use-cases-run.js', import.meta.url))
 
+const fromElement = line => parseUseCases(`[\n${line}]`)
+
 test('reads the prompts from either shape of the www list, never the links', () => {
   const strings = "export const USE_CASES = [\n  'one',\n  'two “quoted”'\n]\n"
   const objects =
@@ -38,44 +40,74 @@ test('reads the prompts from either shape of the www list, never the links', () 
   ]
   assert.deepEqual(parseUseCases(strings), expected)
   assert.deepEqual(parseUseCases(objects), expected)
-  assert.deepEqual(parseUseCases('  "it\'s here",\n'), [
+  assert.deepEqual(fromElement('  "it\'s here",\n'), [
     { number: 1, prompt: "it's here" }
   ])
-  assert.deepEqual(parseUseCases("  'it\\'s here',\n"), [
+  assert.deepEqual(fromElement("  'it\\'s here',\n"), [
     { number: 1, prompt: "it's here" }
   ])
-  assert.deepEqual(parseUseCases("  'line\\nbreak',\n"), [
+  assert.deepEqual(fromElement("  'line\\nbreak',\n"), [
     { number: 1, prompt: 'line\nbreak' }
   ])
-  assert.deepEqual(parseUseCases("  'caf\\u00e9',\n"), [
+  assert.deepEqual(fromElement("  'caf\\u00e9',\n"), [
     { number: 1, prompt: 'café' }
   ])
-  assert.deepEqual(parseUseCases("  'tab\\there',\n"), [
+  assert.deepEqual(fromElement("  'tab\\there',\n"), [
     { number: 1, prompt: 'tab\there' }
   ])
-  assert.deepEqual(parseUseCases("  'cr\\rhere',\n"), [
+  assert.deepEqual(fromElement("  'cr\\rhere',\n"), [
     { number: 1, prompt: 'cr\rhere' }
   ])
-  assert.deepEqual(parseUseCases("  'bs\\bhere',\n"), [
+  assert.deepEqual(fromElement("  'bs\\bhere',\n"), [
     { number: 1, prompt: 'bs\bhere' }
   ])
-  assert.deepEqual(parseUseCases("  'ff\\fhere',\n"), [
+  assert.deepEqual(fromElement("  'ff\\fhere',\n"), [
     { number: 1, prompt: 'ff\fhere' }
   ])
-  assert.deepEqual(parseUseCases("  'vt\\vhere',\n"), [
+  assert.deepEqual(fromElement("  'vt\\vhere',\n"), [
     { number: 1, prompt: 'vt\vhere' }
   ])
-  assert.deepEqual(parseUseCases("  'nul\\0here',\n"), [
+  assert.deepEqual(fromElement("  'nul\\0here',\n"), [
     { number: 1, prompt: 'nul\0here' }
   ])
-  assert.deepEqual(parseUseCases("  'caf\\xE9',\n"), [
+  assert.deepEqual(fromElement("  'caf\\xE9',\n"), [
     { number: 1, prompt: 'café' }
   ])
-  assert.deepEqual(parseUseCases("  'smile\\u{1F600}',\n"), [
+  assert.deepEqual(fromElement("  'smile\\u{1F600}',\n"), [
     { number: 1, prompt: 'smile😀' }
   ])
   assert.deepEqual(parseUseCases('\uFEFF' + strings), expected)
   assert.throws(() => parseUseCases('export default 1'), /no use case/)
+})
+
+test('never drops a prompt, and never reads a link or a comment as one', () => {
+  const source = `// 'not one',
+/* 'nor this', */
+import x from './x.js'
+export const USE_CASES = [
+  { text: 'one line', href: '/a' },
+  {
+    href:
+      '/wrapped',
+    text:
+      'wrapped', // trailing
+  },
+  \`backticks\`,
+  "quoted // not a comment" // 'nor this'
+]
+`
+  assert.deepEqual(
+    parseUseCases(source).map(({ prompt }) => prompt),
+    ['one line', 'wrapped', 'backticks', 'quoted // not a comment']
+  )
+  for (const computed of [
+    "[{ text: 'a' + 'b' }]",
+    "['a', x + 'b']",
+    "[{ text: 'a', href: '/' + page }]",
+    ['[`a $', '{b}`]'].join('')
+  ]) {
+    assert.throws(() => parseUseCases(computed), /one plain string/, computed)
+  }
 })
 
 test('loads a local list, or the www master file, and refuses a failed fetch', async () => {
@@ -275,6 +307,7 @@ const STUB = `#!/usr/bin/env node
 import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
+const prompt = process.argv.at(-1)
 const mcpPath = process.argv[process.argv.indexOf('--mcp-config') + 1]
 appendFileSync(
   process.env.CLAUDE_STUB_LOG,
@@ -287,10 +320,11 @@ appendFileSync(
 )
 let mode = process.env.CLAUDE_STUB_MODE
 if (mode === 'abort') {
-  const prompt = process.argv[process.argv.indexOf('-p') + 1]
   if (prompt === 'first prompt') mode = 'sleep'
   else writeFileSync(path.join(process.cwd(), '..', '3'), '')
 }
+if (mode === 'crash-second') mode = prompt === 'second prompt' ? 'crash' : ''
+
 if (mode === 'crash') {
   process.stderr.write('stub claude crashed')
   process.exit(1)
@@ -379,6 +413,8 @@ const assertGone = async pid => {
   assert.equal(isAlive(pid), false, `process ${pid} is still running`)
 }
 
+const readReport = file => JSON.parse(readFileSync(file, 'utf8'))
+
 const runEval = (t, overrides = {}) => {
   const { env, log, out } = fixture(t)
   const result = spawnSync(process.execPath, [RUN], {
@@ -398,13 +434,22 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
     .split('\n')
     .map(line => JSON.parse(line))
   assert.equal(log.length, 2)
-  assert.deepEqual(
-    log.map(entry => entry.argv[entry.argv.indexOf('-p') + 1]).sort(),
-    ['first prompt', 'second prompt']
-  )
+  assert.deepEqual(log.map(entry => entry.argv.at(-1)).sort(), [
+    'first prompt',
+    'second prompt'
+  ])
   assert.equal(log[0].mcpMode, 0o600)
   const passedReport = passed.stdout.match(/report: (.+)$/m)[1]
   assert.equal(statSync(passedReport).mode & 0o777, 0o600)
+  assert.equal(statSync(passed.out).mode & 0o777, 0o700)
+  assert.deepEqual(
+    readReport(passedReport).results.map(({ number }) => number),
+    [1, 2]
+  )
+
+  const badOut = runEval(t, { EVAL_OUT: passed.log })
+  assert.equal(badOut.status, 2, badOut.stderr)
+  assert.equal(existsSync(badOut.log), false)
 
   const customModel = runEval(t, { EVAL_MODEL: 'custom-model', EVAL_CASE: '1' })
   assert.equal(customModel.status, 0, customModel.stderr)
@@ -419,7 +464,6 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   const valueOf = flag => argv[argv.indexOf(flag) + 1]
   assert.deepEqual(argv, [
     '-p',
-    valueOf('-p'),
     '--model',
     'claude-sonnet-5-5',
     '--output-format',
@@ -439,7 +483,9 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
     '--allowedTools',
     'mcp__microlink__*',
     '--settings',
-    isolationFlags().at(-1)
+    isolationFlags().at(-1),
+    '--',
+    argv.at(-1)
   ])
   assert.equal(
     log[0].mcp.mcpServers.microlink.env.MICROLINK_API_KEY,
@@ -491,8 +537,21 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   assert.match(crashed.stderr, /claude exited 1 without a result/)
   assert.match(crashed.stderr, /stub claude crashed/)
 
+  const half = runEval(t, { CLAUDE_STUB_MODE: 'crash-second' })
+  assert.equal(half.status, 2, half.stderr)
+  const saved = half.stdout.match(/saving each result to (.+)$/m)[1]
+  assert.deepEqual(
+    readReport(saved).results.map(({ number }) => number),
+    [1]
+  )
+
+  const atTurnLimit = scoreUseCase(
+    stream(...call('1', false), { type: 'result', subtype: 'error_max_turns' })
+  )
+  assert.equal(atTurnLimit.pass, true)
+
   const missingClaude = runEval(t, {
-    PATH: mkdtempSync(path.join(tmpdir(), 'use-cases-no-claude-')),
+    PATH: path.dirname(passed.log),
     EVAL_CASE: '1'
   })
   assert.equal(missingClaude.status, 2)
@@ -501,7 +560,7 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   const started = Date.now()
   const timedOut = runEval(t, {
     CLAUDE_STUB_MODE: 'sleep',
-    CLAUDE_STUB_PID: path.join(tmpdir(), 'use-cases-timeout.pid'),
+    CLAUDE_STUB_PID: path.join(path.dirname(passed.log), 'timeout.pid'),
     EVAL_CASE: '1',
     EVAL_TIMEOUT_MS: '200'
   })
@@ -513,7 +572,7 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   const exitsOnTerm = runEval(t, {
     CLAUDE_STUB_MODE: 'sleep',
     CLAUDE_STUB_EXITS_ON_TERM: '1',
-    CLAUDE_STUB_PID: path.join(tmpdir(), 'use-cases-timeout.pid'),
+    CLAUDE_STUB_PID: path.join(path.dirname(passed.log), 'timeout.pid'),
     EVAL_CASE: '1',
     EVAL_TIMEOUT_MS: '1000'
   })
@@ -671,10 +730,10 @@ test(
 )
 
 test(
-  'SIGINT and SIGTERM kill a sleeping Claude Code child and exit 2',
+  'SIGINT, SIGTERM and SIGHUP kill a sleeping Claude Code child and exit 2',
   { timeout: 20000 },
   async t => {
-    for (const signal of ['SIGINT', 'SIGTERM']) {
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
       const { env, log } = fixture(t)
       const pidFile = path.join(env.EVAL_OUT, '..', 'claude.pid')
       const child = spawn(process.execPath, [RUN], {

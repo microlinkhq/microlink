@@ -40,7 +40,6 @@ const runClaude = ({ prompt, model, mcpConfig, cwd, timeoutMs }) =>
       'claude',
       [
         '-p',
-        prompt,
         '--model',
         model,
         '--output-format',
@@ -52,7 +51,9 @@ const runClaude = ({ prompt, model, mcpConfig, cwd, timeoutMs }) =>
         String(MAX_TURNS),
         '--disallowedTools',
         DISALLOWED_TOOLS,
-        ...isolationFlags()
+        ...isolationFlags(),
+        '--',
+        prompt
       ],
       { cwd, stdio: ['ignore', 'pipe', 'pipe'] }
     )
@@ -95,6 +96,14 @@ const main = async () => {
     process.env.EVAL_CASE
   )
 
+  mkdirSync(outDir, { recursive: true, mode: 0o700 })
+  const report = path.join(outDir, `${Date.now()}.json`)
+  const saveReport = results =>
+    writeFileSync(report, JSON.stringify({ model, results }, null, 2), {
+      mode: 0o600
+    })
+  const finished = []
+
   const dir = mkdtempSync(path.join(tmpdir(), 'microlink-use-cases-'))
   sandboxes.add(dir)
   const workRoot = path.join(dir, 'work')
@@ -115,6 +124,7 @@ const main = async () => {
   )
 
   try {
+    console.log(`saving each result to ${report}`)
     const results = await pool(
       useCases.map(useCase => async () => {
         const cwd = path.join(workRoot, String(useCase.number))
@@ -141,17 +151,15 @@ const main = async () => {
               ? `timed out after ${timeoutMs} ms`
               : scored.error
         }
+        finished.push(result)
+        saveReport(finished)
         console.log(`${result.pass ? 'PASS' : 'FAIL'} ${useCase.number}`)
         return result
       }),
       concurrency
     )
     const failed = results.filter(({ pass }) => !pass)
-    mkdirSync(outDir, { recursive: true })
-    const report = path.join(outDir, `${Date.now()}.json`)
-    writeFileSync(report, JSON.stringify({ model, results }, null, 2), {
-      mode: 0o600
-    })
+    saveReport(results)
     console.log(
       `${results.length - failed.length}/${
         results.length
@@ -165,7 +173,7 @@ const main = async () => {
 }
 
 process.on('exit', cleanUp)
-for (const signal of ['SIGINT', 'SIGTERM']) {
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   process.on(signal, () => process.exit(2))
 }
 
