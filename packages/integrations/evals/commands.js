@@ -206,11 +206,12 @@ const afterLauncher = ({ valueOptions, leadingPositionals }, words, index) => {
   let next = index
   while (
     next < words.length &&
+    words[next] !== '--' &&
     (!isPositional(words[next]) || ASSIGNMENT.test(words[next]))
   ) {
     next += valueOptions.has(words[next]) ? 2 : 1
   }
-  return next + leadingPositionals
+  return (words[next] === '--' ? next + 1 : next) + leadingPositionals
 }
 
 const redirectionsOf = words => {

@@ -1084,6 +1084,24 @@ test('looking a program up with command -v is not an install, running it through
   }
 })
 
+test('a launcher stops reading options at --, so a dash word after it is the program', () => {
+  for (const run of [
+    'command -- npx @microlink/mcp',
+    'command -p -- npx @microlink/mcp',
+    'timeout -- 5 npx @microlink/mcp'
+  ]) {
+    assert.equal(failsInstallCheck(run), true, run)
+  }
+  for (const notRun of [
+    'command -- -p npx @microlink/mcp',
+    'command -- -v npx @microlink/mcp',
+    'env -- -u FOO npx @microlink/mcp',
+    'nice -- -n 5 npx @microlink/mcp'
+  ]) {
+    assert.equal(failsInstallCheck(notRun), false, notRun)
+  }
+})
+
 test('a script saved under any name curl or wget gives it, then run, fails the install check', () => {
   for (const [command, file] of savedFiles(
     'https://microlink.io/integrations/hermes.md'
