@@ -191,8 +191,9 @@ async function runOnce (testCase, savedApiKey) {
   }
 }
 
-export function killAfter (child, timeoutMs, killGraceMs) {
+export function killAfter (child, timeoutMs, killGraceMs, onTimeout) {
   const timer = setTimeout(() => {
+    onTimeout?.()
     child.kill('SIGTERM')
     setTimeout(() => child.kill('SIGKILL'), killGraceMs).unref()
   }, timeoutMs)

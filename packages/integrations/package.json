@@ -18,6 +18,7 @@
     "build": "node scripts/build.js",
     "eval": "node evals/run.js",
     "eval:rescore": "node evals/rescore.js",
+    "eval:use-cases": "node evals/use-cases-run.js",
     "test": "node --test test/*.test.js"
   },
   "devDependencies": {
