@@ -83,6 +83,7 @@ const runClaude = ({ prompt, model, mcpConfig, cwd, timeoutMs }) =>
       reject(new Error(`could not start \`claude\`: ${error.message}`))
     })
     child.on('exit', () => {
+      stopTimer()
       setTimeout(() => {
         child.stdout.destroy()
         child.stderr.destroy()
@@ -90,7 +91,6 @@ const runClaude = ({ prompt, model, mcpConfig, cwd, timeoutMs }) =>
     })
     child.on('close', (code, signal) => {
       children.delete(child)
-      stopTimer()
       resolve({ stream, exit: signal ?? code, timedOut, stderr })
     })
   })

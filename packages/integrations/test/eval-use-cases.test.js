@@ -693,10 +693,15 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   const released = spawnSync(process.execPath, [RUN], {
     encoding: 'utf8',
     timeout: 15000,
-    env: { ...orphaned.env, CLAUDE_STUB_MODE: 'orphan', EVAL_CASE: '1' }
+    env: {
+      ...orphaned.env,
+      CLAUDE_STUB_MODE: 'orphan',
+      EVAL_CASE: '1',
+      EVAL_TIMEOUT_MS: '3000'
+    }
   })
   process.kill(Number(readFileSync(orphaned.env.CLAUDE_STUB_PID, 'utf8')))
-  assert.equal(released.status, 0, released.stderr)
+  assert.equal(released.status, 0, released.stdout)
 
   const missingClaude = runEval(t, {
     PATH: path.dirname(passed.log),
