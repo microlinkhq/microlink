@@ -18,7 +18,8 @@ const TOKEN =
   /\/\/.*|\/\*[\s\S]*?\*\/|(['"`])(?:\\[\s\S]|(?!\1)[^\\])*\1|[\w$]+|\S/g
 const COMMENT = /^\/[/*]/
 const STRING = /^['"`]/
-const ESCAPE = /\\(u\{[\da-fA-F]+\}|u[\da-fA-F]{4}|x[\da-fA-F]{2}|[\s\S])/g
+const TEXT_KEY = /^['"]?text['"]?$/
+const ESCAPE = /\\(\r\n|u\{[\da-fA-F]+\}|u[\da-fA-F]{4}|x[\da-fA-F]{2}|[\s\S])/g
 
 const SIMPLE_ESCAPES = {
   n: '\n',
@@ -27,7 +28,12 @@ const SIMPLE_ESCAPES = {
   b: '\b',
   f: '\f',
   v: '\v',
-  0: '\0'
+  0: '\0',
+  '\n': '',
+  '\r': '',
+  '\r\n': '',
+  '\u2028': '',
+  '\u2029': ''
 }
 
 const decodeEscape = (_, esc) => {
@@ -49,13 +55,14 @@ const isComputed = (tokens, index) =>
   (tokens[index].startsWith('`') && tokens[index].includes('${'))
 
 const isPrompt = (tokens, index) => {
-  if (!STRING.test(tokens[index])) return false
   const previous = tokens[index - 1]
-  const isText = previous === ':' && tokens[index - 2] === 'text'
+  const isText = previous === ':' && TEXT_KEY.test(tokens[index - 2])
+  const isString = STRING.test(tokens[index])
+  if (!isString && !isText) return false
   const isElement =
     ['[', ','].includes(previous) && [',', ']'].includes(tokens[index + 1])
-  if (isComputed(tokens, index)) {
-    throw new Error(`a use case must be one plain string: ${tokens[index]}`)
+  if (!isString || isComputed(tokens, index)) {
+    throw new Error(`the list takes plain strings only, got ${tokens[index]}`)
   }
   return isText || isElement
 }

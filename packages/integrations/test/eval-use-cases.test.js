@@ -93,20 +93,31 @@ export const USE_CASES = [
       'wrapped', // trailing
   },
   \`backticks\`,
+  { 'text': 'quoted key' },
+  'two \\
+\\\r\nlines\\\rand\\\u2028one\\\u2029more',
   "quoted // not a comment" // 'nor this'
 ]
 `
   assert.deepEqual(
     parseUseCases(source).map(({ prompt }) => prompt),
-    ['one line', 'wrapped', 'backticks', 'quoted // not a comment']
+    [
+      'one line',
+      'wrapped',
+      'backticks',
+      'quoted key',
+      'two linesandonemore',
+      'quoted // not a comment'
+    ]
   )
   for (const computed of [
     "[{ text: 'a' + 'b' }]",
     "['a', x + 'b']",
     "[{ text: 'a', href: '/' + page }]",
+    "[{ text: 'a' }, { text: PROMPT }]",
     ['[`a $', '{b}`]'].join('')
   ]) {
-    assert.throws(() => parseUseCases(computed), /one plain string/, computed)
+    assert.throws(() => parseUseCases(computed), /plain strings only/, computed)
   }
 })
 
