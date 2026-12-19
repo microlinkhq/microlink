@@ -159,10 +159,44 @@ test('a run passes only when it finished and a Microlink call worked', () => {
   )
   assert.equal(
     scoreUseCase(
-      stream(...call('1', false, 'mcp__microlink__microlink_docs'), done)
+      stream(
+        ...call(
+          '1',
+          false,
+          'mcp__microlink__microlink_create_checkout_session'
+        ),
+        done
+      )
     ).pass,
-    true
+    false
   )
+  assert.equal(
+    scoreUseCase(
+      stream(
+        ...call('1', false, 'mcp__microlink__microlink_get_checkout_session'),
+        done
+      )
+    ).pass,
+    false
+  )
+  const dataTools = readdirSync(TOOLS_DIR)
+    .filter(
+      file =>
+        file.endsWith('.js') && file !== 'index.js' && file !== 'register.js'
+    )
+    .map(file => {
+      const source = readFileSync(path.join(TOOLS_DIR, file), 'utf8')
+      return source.match(/name: '(microlink_[^']+)'/)?.[1]
+    })
+    .filter(name => name && !ACCOUNT_TOOLS.includes(name))
+  for (const name of dataTools) {
+    assert.equal(
+      scoreUseCase(stream(...call('1', false, `mcp__microlink__${name}`), done))
+        .pass,
+      true,
+      name
+    )
+  }
   assert.equal(
     scoreUseCase(
       stream(...call('1', false), {
@@ -294,10 +328,26 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
     assert.match(disallowed, new RegExp(`mcp__microlink__${name}`))
   }
   assert.equal(
+    log[0].argv[log[0].argv.indexOf('--model') + 1],
+    'claude-sonnet-5-5'
+  )
+  assert.ok(log[0].argv.includes('--strict-mcp-config'))
+  assert.equal(
+    log[0].argv[log[0].argv.indexOf('--allowedTools') + 1],
+    'mcp__microlink__*'
+  )
+  assert.equal(
     log[0].mcp.mcpServers.microlink.env.MICROLINK_API_KEY,
     'ml_test_key'
   )
   assert.notEqual(log[0].cwd, log[1].cwd)
+
+  const noKey = runEval(t, { MICROLINK_API_KEY: '', EVAL_CASE: '1' })
+  assert.equal(noKey.status, 0, noKey.stderr)
+  const noKeyLog = JSON.parse(
+    readFileSync(noKey.log, 'utf8').trim().split('\n')[0]
+  )
+  assert.deepEqual(noKeyLog.mcp.mcpServers.microlink.env, {})
 
   const failed = runEval(t, { CLAUDE_STUB_MODE: 'fail', EVAL_CASE: '1' })
   assert.equal(failed.status, 1, failed.stderr)
