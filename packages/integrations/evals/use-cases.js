@@ -66,7 +66,7 @@ const listElements = tokens => {
   }
 
   const readString = () => {
-    const token = tokens[index] ?? ''
+    const token = tokens[index]
     if (!STRING.test(token)) unreadable()
     if (token.startsWith('`') && INTERPOLATION.test(token)) unreadable()
     index++
@@ -74,13 +74,15 @@ const listElements = tokens => {
   }
 
   const skipValue = () => {
+    const valueStart = index
     let depth = 0
     while (index < tokens.length) {
-      if (depth === 0 && [',', '}'].includes(tokens[index])) return
+      if (depth === 0 && [',', '}'].includes(tokens[index])) break
       if (OPENING.includes(tokens[index])) depth++
       if (CLOSING.includes(tokens[index])) depth--
       index++
     }
+    if (index === valueStart) unreadable()
   }
 
   const readSeparator = closing => {
@@ -166,11 +168,16 @@ const parseEvent = line => {
   }
 }
 
-const successResult = stream =>
+const lastResult = stream =>
   stream
     .split('\n')
     .map(parseEvent)
-    .find(event => event?.type === 'result' && event.subtype === 'success')
+    .findLast(event => event?.type === 'result')
+
+const successResult = stream => {
+  const result = lastResult(stream)
+  return result?.subtype === 'success' ? result : undefined
+}
 
 export const reportedSuccess = stream => {
   const result = successResult(stream)
@@ -182,14 +189,16 @@ export const scoreUseCase = stream => {
   const calls = run.calls.map(({ tool, isError }) => ({ tool, isError }))
   const apiError =
     successResult(stream)?.is_error === true
-      ? `claude reported an error: ${run.finalText}`
+      ? run.finalText
+        ? `claude reported an error: ${run.finalText}`
+        : 'claude reported an error'
       : undefined
   const error = !run.finished
     ? 'ended without a result'
     : run.executionError ?? apiError
   return {
     pass: !error && returnedData(run),
-    error: error || undefined,
+    error,
     calls,
     reply: run.finalText
   }

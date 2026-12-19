@@ -77,6 +77,7 @@ const runClaude = ({ prompt, model, mcpConfig, cwd, timeoutMs }) =>
     child.stderr.on('data', chunk => {
       stderr = (stderr + chunk).slice(-STDERR_TAIL_LENGTH)
     })
+    let releasePipes
     child.on('error', error => {
       children.delete(child)
       stopTimer()
@@ -84,12 +85,14 @@ const runClaude = ({ prompt, model, mcpConfig, cwd, timeoutMs }) =>
     })
     child.on('exit', () => {
       stopTimer()
-      setTimeout(() => {
+      releasePipes = setTimeout(() => {
         child.stdout.destroy()
         child.stderr.destroy()
-      }, KILL_GRACE_MS).unref()
+      }, KILL_GRACE_MS)
+      releasePipes.unref()
     })
     child.on('close', (code, signal) => {
+      clearTimeout(releasePipes)
       children.delete(child)
       resolve({ stream, exit: signal ?? code, timedOut, stderr })
     })
@@ -156,7 +159,9 @@ const main = async () => {
       const crashed =
         exit &&
         !timedOut &&
-        (scored.error === 'ended without a result' || reportedSuccess(stream))
+        (typeof exit === 'string' ||
+          scored.error === 'ended without a result' ||
+          reportedSuccess(stream))
       if (crashed) {
         throw new Error(`claude exited ${exit}: ${stderr.trim()}`)
       }

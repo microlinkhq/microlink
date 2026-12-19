@@ -90,16 +90,22 @@ test('reads the prompts from either shape of the www list, never the links', () 
   assert.deepEqual(fromElement("  'smile\\u{1F600}',\n"), [
     { number: 1, prompt: 'smile😀' }
   ])
+  assert.deepEqual(fromElement("  'path\\\\new',\n"), [
+    { number: 1, prompt: 'path\\new' }
+  ])
   assert.deepEqual(parseUseCases('\uFEFF' + strings), expected)
+  assert.throws(() => parseUseCases(''), /no use case/)
   assert.throws(() => parseUseCases('export default 1'), /no use case/)
 })
 
 test('never drops a prompt, and never reads a link or a comment as one', () => {
   const source = `// 'not one',
 /* 'nor this', */
-import text from './x.js'
+import { USE_CASES } from './x.js'
+const fallback = USE_CASES = OTHER
 export const TAGS = ['not a prompt']
 export const USE_CASES = [
+  /* 'inside block comment', */
   { text: 'one line', href: '/a' },
   {
     href:
@@ -109,6 +115,9 @@ export const USE_CASES = [
   },
   \`backticks\`,
   { 'text': 'quoted key', 'href': '/quoted' },
+  { "text": 'double-quoted key', "href": '/dq' },
+  { href: ['/a', '/b'], text: 'array sibling' },
+  { href: { a: 1, b: 2 }, text: 'object sibling' },
   'costs \${5}',
   \`pays \\\${6}\`,
   'two \\
@@ -123,6 +132,9 @@ export const USE_CASES = [
       'wrapped',
       'backticks',
       'quoted key',
+      'double-quoted key',
+      'array sibling',
+      'object sibling',
       ['costs $', '{5}'].join(''),
       ['pays $', '{6}'].join(''),
       'two linesandonemore',
@@ -140,6 +152,8 @@ export const USE_CASES = [
     "{ text: 'a' }, { text }",
     "{ text: 'a' }, { ...BASE, text: 'b' }",
     "{ text: 'a' 'href': '/b' }",
+    "{ text: 'a', href: }",
+    "{ href:, text: 'a' }",
     "'",
     "{ text: ' }",
     ['`a $', '{b}`'].join(''),
@@ -203,6 +217,9 @@ test('a mistyped EVAL_CASE is an error, never an empty run that passes', () => {
   )
   assert.deepEqual(selectUseCases(useCases), useCases)
   assert.deepEqual(selectUseCases(useCases, ''), useCases)
+  assert.deepEqual(selectUseCases(useCases, '2'), [
+    { number: 2, prompt: 'two' }
+  ])
   assert.deepEqual(selectUseCases(useCases, '2, 1'), [
     { number: 1, prompt: 'one' },
     { number: 2, prompt: 'two' }
@@ -329,6 +346,26 @@ test('a run passes only when it finished and a Microlink call worked', () => {
     ).pass,
     false
   )
+  assert.deepEqual(
+    scoreUseCase(
+      stream(...call('1', false), {
+        type: 'result',
+        subtype: 'success',
+        is_error: true
+      })
+    ).error,
+    'claude reported an error'
+  )
+  assert.equal(
+    scoreUseCase(
+      stream(
+        ...call('1', false),
+        { type: 'result', subtype: 'success', result: 'ok', is_error: false },
+        { type: 'result', subtype: 'success', result: 'boom', is_error: true }
+      )
+    ).error,
+    'claude reported an error: boom'
+  )
 })
 
 test('account tools lists every login, plans, and checkout tool the server registers', () => {
@@ -386,8 +423,10 @@ if (mode === 'slow-first' && prompt === 'first prompt') {
 if (mode === 'crash-second') mode = prompt === 'second prompt' ? 'crash' : ''
 
 if (mode === 'crash') {
-  process.stderr.write('stub claude crashed')
+  process.stderr.write('HEADMARKER' + 'x'.repeat(500) + 'stub claude crashed')
   process.exit(1)
+} else if (mode === 'killed') {
+  process.kill(process.pid, 'SIGKILL')
 } else if (mode === 'sleep') {
   process.on('SIGTERM', () => {
     if (process.env.CLAUDE_STUB_EXITS_ON_TERM) process.exit(143)
@@ -406,12 +445,19 @@ if (mode === 'crash') {
     type: 'user',
     message: { content: [{ type: 'tool_result', tool_use_id: '1', is_error: failed, content: '' }] }
   }))
-  const subtype = mode === 'turn-limit' ? 'error_max_turns' : 'success'
-  const isError = mode === 'api-error' || mode === 'turn-limit'
+  const subtype =
+    mode === 'turn-limit' || mode === 'turn-limit-killed'
+      ? 'error_max_turns'
+      : 'success'
+  const isError =
+    mode === 'api-error' ||
+    mode === 'turn-limit' ||
+    mode === 'turn-limit-killed'
   console.log(JSON.stringify({ type: 'result', subtype, result: 'done', is_error: isError }))
   if (mode === 'result-then-hang') setInterval(() => {}, 1000)
   if (mode === 'result-then-crash') process.exitCode = 1
   if (mode === 'turn-limit') process.exitCode = 1
+  if (mode === 'turn-limit-killed') process.kill(process.pid, 'SIGKILL')
   if (mode === 'api-error') process.exitCode = 1
   if (mode === 'orphan') {
     const orphan = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], {
@@ -654,6 +700,18 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   assert.equal(crashed.status, 2, crashed.stderr)
   assert.match(crashed.stderr, /claude exited 1: /)
   assert.match(crashed.stderr, /stub claude crashed/)
+  assert.doesNotMatch(crashed.stderr, /HEADMARKER/)
+
+  const killed = runEval(t, { CLAUDE_STUB_MODE: 'killed', EVAL_CASE: '1' })
+  assert.equal(killed.status, 2, killed.stderr)
+  assert.match(killed.stderr, /claude exited SIGKILL/)
+
+  const turnLimitKilled = runEval(t, {
+    CLAUDE_STUB_MODE: 'turn-limit-killed',
+    EVAL_CASE: '1'
+  })
+  assert.equal(turnLimitKilled.status, 2, turnLimitKilled.stderr)
+  assert.match(turnLimitKilled.stderr, /claude exited SIGKILL/)
 
   const half = runEval(t, { CLAUDE_STUB_MODE: 'crash-second' })
   assert.equal(half.status, 2, half.stderr)
