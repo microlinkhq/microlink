@@ -25,6 +25,14 @@ const DISALLOWED_TOOLS = ACCOUNT_TOOLS.map(
 ).join(',')
 
 const children = new Set()
+const sandboxes = new Set()
+
+const cleanUp = () => {
+  for (const child of children) child.kill('SIGKILL')
+  children.clear()
+  for (const dir of sandboxes) rmSync(dir, { recursive: true, force: true })
+  sandboxes.clear()
+}
 
 const runClaude = ({ prompt, model, mcpConfig, cwd }) =>
   new Promise((resolve, reject) => {
@@ -85,6 +93,7 @@ const main = async () => {
   )
 
   const dir = mkdtempSync(path.join(tmpdir(), 'microlink-use-cases-'))
+  sandboxes.add(dir)
   const workRoot = path.join(dir, 'work')
   mkdirSync(workRoot)
   const mcpConfig = path.join(dir, 'mcp.json')
@@ -139,13 +148,15 @@ const main = async () => {
       } passed, report: ${report}`
     )
     process.exitCode = failed.length ? 1 : 0
-  } catch (error) {
-    for (const child of children) child.kill('SIGKILL')
-    children.clear()
-    throw error
   } finally {
+    sandboxes.delete(dir)
     rmSync(dir, { recursive: true, force: true })
   }
+}
+
+process.on('exit', cleanUp)
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => process.exit(2))
 }
 
 main().catch(error => {

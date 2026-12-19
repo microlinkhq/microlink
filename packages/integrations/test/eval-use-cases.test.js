@@ -1,9 +1,10 @@
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import {
   mkdtempSync,
   mkdirSync,
   readdirSync,
+  existsSync,
   readFileSync,
   rmSync,
   writeFileSync
@@ -229,7 +230,7 @@ test('account tools lists every login, plans, and checkout tool the server regis
 })
 
 const STUB = `#!/usr/bin/env node
-import { appendFileSync, readFileSync } from 'node:fs'
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 appendFileSync(
@@ -244,26 +245,31 @@ const mode = process.env.CLAUDE_STUB_MODE
 if (mode === 'crash') {
   process.stderr.write('stub claude crashed')
   process.exit(1)
-} else if (mode === 'fail') {
-  console.log(JSON.stringify({
-    type: 'assistant',
-    message: { content: [{ type: 'tool_use', id: '1', name: 'mcp__microlink__microlink_pdf' }] }
-  }))
-  console.log(JSON.stringify({
-    type: 'user',
-    message: { content: [{ type: 'tool_result', tool_use_id: '1', is_error: true, content: '' }] }
-  }))
+} else if (mode === 'sleep') {
+  writeFileSync(process.env.CLAUDE_STUB_PID, String(process.pid))
+  setInterval(() => {}, 1000)
 } else {
-  console.log(JSON.stringify({
-    type: 'assistant',
-    message: { content: [{ type: 'tool_use', id: '1', name: 'mcp__microlink__microlink_pdf' }] }
-  }))
-  console.log(JSON.stringify({
-    type: 'user',
-    message: { content: [{ type: 'tool_result', tool_use_id: '1', is_error: false, content: 'ok' }] }
-  }))
+  if (mode === 'fail') {
+    console.log(JSON.stringify({
+      type: 'assistant',
+      message: { content: [{ type: 'tool_use', id: '1', name: 'mcp__microlink__microlink_pdf' }] }
+    }))
+    console.log(JSON.stringify({
+      type: 'user',
+      message: { content: [{ type: 'tool_result', tool_use_id: '1', is_error: true, content: '' }] }
+    }))
+  } else {
+    console.log(JSON.stringify({
+      type: 'assistant',
+      message: { content: [{ type: 'tool_use', id: '1', name: 'mcp__microlink__microlink_pdf' }] }
+    }))
+    console.log(JSON.stringify({
+      type: 'user',
+      message: { content: [{ type: 'tool_result', tool_use_id: '1', is_error: false, content: 'ok' }] }
+    }))
+  }
+  console.log(JSON.stringify({ type: 'result', subtype: 'success', result: 'done' }))
 }
-console.log(JSON.stringify({ type: 'result', subtype: 'success', result: 'done' }))
 `
 
 const fixture = t => {
@@ -379,3 +385,49 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   assert.equal(missingClaude.status, 2)
   assert.match(missingClaude.stderr, /could not start `claude`/)
 })
+
+test(
+  'SIGINT and SIGTERM kill a sleeping Claude Code child and exit 2',
+  { timeout: 20000 },
+  async t => {
+    for (const signal of ['SIGINT', 'SIGTERM']) {
+      const { env, log } = fixture(t)
+      const pidFile = path.join(env.EVAL_OUT, '..', 'claude.pid')
+      const child = spawn(process.execPath, [RUN], {
+        env: {
+          ...env,
+          EVAL_CASE: '1',
+          CLAUDE_STUB_MODE: 'sleep',
+          CLAUDE_STUB_PID: pidFile
+        }
+      })
+      t.after(() => child.kill('SIGKILL'))
+      const started = Date.now()
+      while (!existsSync(pidFile)) {
+        if (Date.now() - started > 5000) {
+          child.kill('SIGKILL')
+          throw new Error('sleeping stub did not start')
+        }
+        await new Promise(resolve => setTimeout(resolve, 20))
+      }
+      const stubPid = Number(readFileSync(pidFile, 'utf8'))
+      const cwd = JSON.parse(
+        readFileSync(log, 'utf8').trim().split('\n')[0]
+      ).cwd
+      child.kill(signal)
+      const status = await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          child.kill('SIGKILL')
+          reject(new Error(`runner did not exit after ${signal}`))
+        }, 5000)
+        child.on('close', code => {
+          clearTimeout(timer)
+          resolve(code)
+        })
+      })
+      assert.equal(status, 2)
+      assert.throws(() => process.kill(stubPid, 0), /ESRCH/)
+      assert.equal(existsSync(cwd), false)
+    }
+  }
+)
