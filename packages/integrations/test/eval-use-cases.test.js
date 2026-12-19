@@ -493,7 +493,8 @@ test('a run that aborts kills the sessions still open and exits 2', async t => {
   assert.equal(aborted.status, 2, aborted.stderr)
   assert.match(aborted.stderr, /EEXIST/)
   const pid = existsSync(pidFile) && Number(readFileSync(pidFile, 'utf8'))
-  if (pid) await assertGone(pid)
+  assert.ok(pid)
+  await assertGone(pid)
 })
 
 test('the evals README names every use-case variable and its default', () => {
@@ -511,6 +512,11 @@ test('the evals README names every use-case variable and its default', () => {
   ]) {
     assert.equal(readme.includes(row), true, row)
   }
+  const runner = readFileSync(
+    new URL('../evals/use-cases-run.js', import.meta.url),
+    'utf8'
+  )
+  assert.match(runner, /const RUN_TIMEOUT_MS = 4 \* 60 \* 1000/)
 })
 
 test('package.json runs the use-case eval from evals/use-cases-run.js', () => {
