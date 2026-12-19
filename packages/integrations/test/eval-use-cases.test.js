@@ -241,7 +241,10 @@ appendFileSync(
   }) + '\\n'
 )
 const mode = process.env.CLAUDE_STUB_MODE
-if (mode === 'fail') {
+if (mode === 'crash') {
+  process.stderr.write('stub claude crashed')
+  process.exit(1)
+} else if (mode === 'fail') {
   console.log(JSON.stringify({
     type: 'assistant',
     message: { content: [{ type: 'tool_use', id: '1', name: 'mcp__microlink__microlink_pdf' }] }
@@ -361,4 +364,11 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   const badConcurrency = runEval(t, { EVAL_CONCURRENCY: '0' })
   assert.equal(badConcurrency.status, 2)
   assert.match(badConcurrency.stderr, /EVAL_CONCURRENCY/)
+
+  const crashed = runEval(t, { CLAUDE_STUB_MODE: 'crash', EVAL_CASE: '1' })
+  assert.equal(crashed.status, 1, crashed.stderr)
+  assert.match(crashed.stdout, /FAIL 1/)
+  const reportName = crashed.stdout.match(/report: (.+)$/m)[1]
+  const report = JSON.parse(readFileSync(reportName, 'utf8'))
+  assert.match(report.results[0].error, /stub claude crashed/)
 })
