@@ -1,7 +1,29 @@
+import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
+import {
+  mkdtempSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 
-import { parseUseCases, scoreUseCase } from '../evals/use-cases.js'
+import {
+  ACCOUNT_TOOLS,
+  loadUseCases,
+  parseUseCases,
+  scoreUseCase,
+  selectUseCases,
+  USE_CASES_URL
+} from '../evals/use-cases.js'
+
+const TOOLS_DIR = fileURLToPath(new URL('../../mcp/src/tools', import.meta.url))
+const RUN = fileURLToPath(new URL('../evals/use-cases-run.js', import.meta.url))
 
 test('reads the prompts from either shape of the www list, never the links', () => {
   const strings = "export const USE_CASES = [\n  'one',\n  'two “quoted”'\n]\n"
@@ -16,27 +38,92 @@ test('reads the prompts from either shape of the www list, never the links', () 
   assert.deepEqual(parseUseCases('  "it\'s here",\n'), [
     { number: 1, prompt: "it's here" }
   ])
+  assert.deepEqual(parseUseCases("  'it\\'s here',\n"), [
+    { number: 1, prompt: "it's here" }
+  ])
+  assert.deepEqual(parseUseCases('\uFEFF' + strings), expected)
   assert.throws(() => parseUseCases('export default 1'), /no use case/)
+})
+
+test('loads a local list, or the www master file, and refuses a failed fetch', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'use-cases-load-'))
+  const file = path.join(dir, 'use-cases-data.js')
+  writeFileSync(file, "export const USE_CASES = [\n  'from file'\n]\n")
+  try {
+    assert.deepEqual(await loadUseCases({ file }), [
+      { number: 1, prompt: 'from file' }
+    ])
+    assert.deepEqual(
+      await loadUseCases({
+        fetchSource: async url => {
+          assert.equal(url, USE_CASES_URL)
+          return {
+            ok: true,
+            text: async () => "export const USE_CASES = [\n  'from www'\n]\n"
+          }
+        }
+      }),
+      [{ number: 1, prompt: 'from www' }]
+    )
+    await assert.rejects(
+      () =>
+        loadUseCases({
+          fetchSource: async () => ({ ok: false, status: 404 })
+        }),
+      /HTTP 404/
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a mistyped EVAL_CASE is an error, never an empty run that passes', () => {
+  const useCases = parseUseCases(
+    "export const USE_CASES = [\n  'one',\n  'two'\n]\n"
+  )
+  assert.deepEqual(selectUseCases(useCases), useCases)
+  assert.deepEqual(selectUseCases(useCases, '2, 1'), [
+    { number: 1, prompt: 'one' },
+    { number: 2, prompt: 'two' }
+  ])
+  assert.throws(() => selectUseCases(useCases, 'typo'), /matches no use case/)
+  assert.throws(() => selectUseCases(useCases, '3'), /matches no use case/)
+  assert.throws(() => selectUseCases(useCases, ','), /lists nothing/)
 })
 
 const stream = (...events) => events.map(JSON.stringify).join('\n')
 
-const call = (id, isError) => [
-  {
-    type: 'assistant',
-    message: {
-      content: [{ type: 'tool_use', id, name: 'mcp__microlink__microlink_pdf' }]
+const call = (
+  id,
+  isError,
+  name = 'mcp__microlink__microlink_pdf',
+  answered = true
+) => {
+  const events = [
+    {
+      type: 'assistant',
+      message: {
+        content: [{ type: 'tool_use', id, name }]
+      }
     }
-  },
-  {
-    type: 'user',
-    message: {
-      content: [
-        { type: 'tool_result', tool_use_id: id, is_error: isError, content: '' }
-      ]
-    }
+  ]
+  if (answered) {
+    events.push({
+      type: 'user',
+      message: {
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: id,
+            is_error: isError,
+            content: ''
+          }
+        ]
+      }
+    })
   }
-]
+  return events
+}
 
 const done = { type: 'result', subtype: 'success', result: 'done' }
 
@@ -48,4 +135,180 @@ test('a run passes only when it finished and a Microlink call worked', () => {
   assert.equal(scoreUseCase(stream(...call('1', true), done)).pass, false)
   assert.equal(scoreUseCase(stream(done)).pass, false)
   assert.equal(scoreUseCase(stream(...call('1', false))).pass, false)
+  assert.equal(
+    scoreUseCase(stream(...call('1', false, 'ToolSearch'), done)).pass,
+    false
+  )
+  assert.equal(
+    scoreUseCase(
+      stream(...call('1', false, 'mcp__microlink__microlink_pdf', false), done)
+    ).pass,
+    false
+  )
+  assert.equal(
+    scoreUseCase(
+      stream(...call('1', false, 'mcp__microlink__microlink_login'), done)
+    ).pass,
+    false
+  )
+  assert.equal(
+    scoreUseCase(
+      stream(...call('1', false, 'mcp__microlink__microlink_list_plans'), done)
+    ).pass,
+    false
+  )
+  assert.equal(
+    scoreUseCase(
+      stream(...call('1', false, 'mcp__microlink__microlink_docs'), done)
+    ).pass,
+    true
+  )
+  assert.equal(
+    scoreUseCase(
+      stream(...call('1', false), {
+        type: 'result',
+        subtype: 'error_during_execution',
+        result: 'x',
+        errors: ['boom']
+      })
+    ).pass,
+    false
+  )
+})
+
+test('account tools lists every login, plans, and checkout tool the server registers', () => {
+  const names = readdirSync(TOOLS_DIR)
+    .filter(
+      file =>
+        file.endsWith('.js') && file !== 'index.js' && file !== 'register.js'
+    )
+    .map(file => {
+      const source = readFileSync(path.join(TOOLS_DIR, file), 'utf8')
+      return source.match(/name: '(microlink_[^']+)'/)?.[1]
+    })
+    .filter(Boolean)
+    .filter(name =>
+      /login|checkout|list_plans|register|account|logout/.test(name)
+    )
+    .sort()
+  assert.deepEqual([...ACCOUNT_TOOLS].sort(), names)
+})
+
+const STUB = `#!/usr/bin/env node
+import { appendFileSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+
+appendFileSync(
+  process.env.CLAUDE_STUB_LOG,
+  JSON.stringify({
+    argv: process.argv,
+    cwd: process.cwd(),
+    mcp: JSON.parse(readFileSync(path.join(process.cwd(), '..', '..', 'mcp.json'), 'utf8'))
+  }) + '\\n'
+)
+const mode = process.env.CLAUDE_STUB_MODE
+if (mode === 'fail') {
+  console.log(JSON.stringify({
+    type: 'assistant',
+    message: { content: [{ type: 'tool_use', id: '1', name: 'mcp__microlink__microlink_pdf' }] }
+  }))
+  console.log(JSON.stringify({
+    type: 'user',
+    message: { content: [{ type: 'tool_result', tool_use_id: '1', is_error: true, content: '' }] }
+  }))
+} else {
+  console.log(JSON.stringify({
+    type: 'assistant',
+    message: { content: [{ type: 'tool_use', id: '1', name: 'mcp__microlink__microlink_pdf' }] }
+  }))
+  console.log(JSON.stringify({
+    type: 'user',
+    message: { content: [{ type: 'tool_result', tool_use_id: '1', is_error: false, content: 'ok' }] }
+  }))
+}
+console.log(JSON.stringify({ type: 'result', subtype: 'success', result: 'done' }))
+`
+
+const fixture = t => {
+  const root = mkdtempSync(path.join(tmpdir(), 'use-cases-run-'))
+  const bin = path.join(root, 'bin')
+  const log = path.join(root, 'claude.log')
+  const out = path.join(root, 'out')
+  const file = path.join(root, 'use-cases-data.js')
+  mkdirSync(bin)
+  writeFileSync(path.join(bin, 'claude'), STUB, { mode: 0o755 })
+  writeFileSync(
+    file,
+    "export const USE_CASES = [\n  'first prompt',\n  'second prompt'\n]\n"
+  )
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const env = { ...process.env }
+  for (const key of Object.keys(env)) {
+    if (
+      key.startsWith('EVAL_') ||
+      key.startsWith('CLAUDE_STUB_') ||
+      key === 'USE_CASES_FILE'
+    ) {
+      delete env[key]
+    }
+  }
+  return {
+    log,
+    out,
+    env: {
+      ...env,
+      PATH: `${bin}${path.delimiter}${env.PATH}`,
+      USE_CASES_FILE: file,
+      EVAL_OUT: out,
+      EVAL_CONCURRENCY: '1',
+      CLAUDE_STUB_LOG: log
+    }
+  }
+}
+
+const runEval = (t, overrides = {}) => {
+  const { env, log, out } = fixture(t)
+  const result = spawnSync(process.execPath, [RUN], {
+    encoding: 'utf8',
+    timeout: 15000,
+    env: { ...env, ...overrides }
+  })
+  return { ...result, log, out }
+}
+
+test('the runner scores stubbed Claude Code sessions and writes a report', t => {
+  const passed = runEval(t, { MICROLINK_API_KEY: 'ml_test_key' })
+  assert.equal(passed.status, 0, passed.stderr)
+  assert.match(passed.stdout, /2\/2 passed/)
+  const log = readFileSync(passed.log, 'utf8')
+    .trim()
+    .split('\n')
+    .map(line => JSON.parse(line))
+  assert.equal(log.length, 2)
+  assert.deepEqual(
+    log.map(entry => entry.argv[entry.argv.indexOf('-p') + 1]).sort(),
+    ['first prompt', 'second prompt']
+  )
+  const disallowed = log[0].argv[log[0].argv.indexOf('--disallowedTools') + 1]
+  for (const name of ACCOUNT_TOOLS) {
+    assert.match(disallowed, new RegExp(`mcp__microlink__${name}`))
+  }
+  assert.equal(
+    log[0].mcp.mcpServers.microlink.env.MICROLINK_API_KEY,
+    'ml_test_key'
+  )
+  assert.notEqual(log[0].cwd, log[1].cwd)
+
+  const failed = runEval(t, { CLAUDE_STUB_MODE: 'fail', EVAL_CASE: '1' })
+  assert.equal(failed.status, 1, failed.stderr)
+  assert.match(failed.stdout, /FAIL 1/)
+  assert.match(failed.stdout, /0\/1 passed/)
+
+  const unknown = runEval(t, { EVAL_CASE: 'typo' })
+  assert.equal(unknown.status, 2)
+  assert.match(unknown.stderr, /matches no use case/)
+
+  const badConcurrency = runEval(t, { EVAL_CONCURRENCY: '0' })
+  assert.equal(badConcurrency.status, 2)
+  assert.match(badConcurrency.stderr, /EVAL_CONCURRENCY/)
 })

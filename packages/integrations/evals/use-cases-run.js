@@ -5,7 +5,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { isolationFlags, killAfter, pool } from '../../mcp/evals/run.js'
-import { loadUseCases, scoreUseCase } from './use-cases.js'
+import { positiveInteger } from '../../mcp/evals/options.js'
+import {
+  ACCOUNT_TOOLS,
+  loadUseCases,
+  scoreUseCase,
+  selectUseCases
+} from './use-cases.js'
 
 const SERVER = fileURLToPath(new URL('../../mcp/src/index.js', import.meta.url))
 const DEFAULT_MODEL = 'claude-sonnet-5-5'
@@ -13,12 +19,12 @@ const DEFAULT_CONCURRENCY = 4
 const MAX_TURNS = 20
 const RUN_TIMEOUT_MS = 4 * 60 * 1000
 const KILL_GRACE_MS = 5000
-const ACCOUNT_TOOLS = [
-  'create_checkout_session',
-  'get_checkout_session',
-  'login',
-  'register'
-].map(name => `mcp__microlink__microlink_${name}`)
+const STDERR_TAIL_LENGTH = 400
+const DISALLOWED_TOOLS = ACCOUNT_TOOLS.map(
+  name => `mcp__microlink__${name}`
+).join(',')
+
+const children = new Set()
 
 const runClaude = ({ prompt, model, mcpConfig, cwd }) =>
   new Promise((resolve, reject) => {
@@ -37,21 +43,32 @@ const runClaude = ({ prompt, model, mcpConfig, cwd }) =>
         '--max-turns',
         String(MAX_TURNS),
         '--disallowedTools',
-        ACCOUNT_TOOLS.join(','),
+        DISALLOWED_TOOLS,
         ...isolationFlags()
       ],
-      { cwd, stdio: ['ignore', 'pipe', 'ignore'] }
+      { cwd, stdio: ['ignore', 'pipe', 'pipe'] }
     )
+    children.add(child)
     const stopTimer = killAfter(child, RUN_TIMEOUT_MS, KILL_GRACE_MS)
     let stream = ''
+    let stderr = ''
     child.stdout.setEncoding('utf8')
+    child.stderr.setEncoding('utf8')
     child.stdout.on('data', chunk => {
       stream += chunk
     })
-    child.on('error', reject)
-    child.on('close', () => {
+    child.stderr.on('data', chunk => {
+      stderr = (stderr + chunk).slice(-STDERR_TAIL_LENGTH)
+    })
+    child.on('error', error => {
+      children.delete(child)
       stopTimer()
-      resolve(stream)
+      reject(new Error(`could not start \`claude\`: ${error.message}`))
+    })
+    child.on('close', code => {
+      children.delete(child)
+      stopTimer()
+      resolve({ stream, code, stderr })
     })
   })
 
@@ -61,14 +78,15 @@ const main = async () => {
   const outDir =
     process.env.EVAL_OUT ||
     path.join(tmpdir(), 'microlink-integrations-eval', 'use-cases')
-  const only = process.env.EVAL_CASE?.split(',').map(Number)
-  const useCases = (
-    await loadUseCases({ file: process.env.USE_CASES_FILE })
-  ).filter(({ number }) => !only || only.includes(number))
+  const concurrency = positiveInteger('EVAL_CONCURRENCY', DEFAULT_CONCURRENCY)
+  const useCases = selectUseCases(
+    await loadUseCases({ file: process.env.USE_CASES_FILE }),
+    process.env.EVAL_CASE
+  )
 
   const dir = mkdtempSync(path.join(tmpdir(), 'microlink-use-cases-'))
-  const cwd = path.join(dir, 'work')
-  mkdirSync(cwd)
+  const workRoot = path.join(dir, 'work')
+  mkdirSync(workRoot)
   const mcpConfig = path.join(dir, 'mcp.json')
   writeFileSync(
     mcpConfig,
@@ -87,16 +105,27 @@ const main = async () => {
   try {
     const results = await pool(
       useCases.map(useCase => async () => {
+        const cwd = path.join(workRoot, String(useCase.number))
+        mkdirSync(cwd)
+        const { stream, code, stderr } = await runClaude({
+          ...useCase,
+          model,
+          mcpConfig,
+          cwd
+        })
+        const scored = scoreUseCase(stream)
         const result = {
           ...useCase,
-          ...scoreUseCase(
-            await runClaude({ ...useCase, model, mcpConfig, cwd })
-          )
+          ...scored,
+          error:
+            scored.error === 'ended without a result'
+              ? `claude exited ${code} without a result: ${stderr.trim()}`
+              : scored.error
         }
         console.log(`${result.pass ? 'PASS' : 'FAIL'} ${useCase.number}`)
         return result
       }),
-      Number(process.env.EVAL_CONCURRENCY) || DEFAULT_CONCURRENCY
+      concurrency
     )
     const failed = results.filter(({ pass }) => !pass)
     mkdirSync(outDir, { recursive: true })
@@ -110,6 +139,10 @@ const main = async () => {
       } passed, report: ${report}`
     )
     process.exitCode = failed.length ? 1 : 0
+  } catch (error) {
+    for (const child of children) child.kill('SIGKILL')
+    children.clear()
+    throw error
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
