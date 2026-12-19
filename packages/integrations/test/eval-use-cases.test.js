@@ -421,6 +421,23 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   assert.match(timedOut.stdout, /FAIL 1/)
 })
 
+test('the evals README names every use-case variable and its default', () => {
+  const readme = readFileSync(
+    new URL('../evals/README.md', import.meta.url),
+    'utf8'
+  )
+  for (const row of [
+    '| `EVAL_CASE` | all | comma-separated line numbers. An unknown number stops the run |',
+    '| `EVAL_MODEL` | `claude-sonnet-5-5` | model Claude Code runs |',
+    '| `EVAL_CONCURRENCY` | `4` | parallel `claude` processes |',
+    '| `EVAL_TIMEOUT_MS` | `240000` | milliseconds before a `claude` process is killed |',
+    '| `EVAL_OUT` | `$TMPDIR/microlink-integrations-eval/use-cases` | report folder |',
+    '| `USE_CASES_FILE` | the list on `www` `master` | a local `use-cases-data.js` to test before merging |'
+  ]) {
+    assert.equal(readme.includes(row), true, row)
+  }
+})
+
 test('package.json runs the use-case eval from evals/use-cases-run.js', () => {
   const pkg = JSON.parse(
     readFileSync(new URL('../package.json', import.meta.url), 'utf8')
