@@ -25,13 +25,11 @@ const DISALLOWED_TOOLS = ACCOUNT_TOOLS.map(
 ).join(',')
 
 const children = new Set()
-const sandboxes = new Set()
+let sandbox
 
 const cleanUp = () => {
   for (const child of children) child.kill('SIGKILL')
-  children.clear()
-  for (const dir of sandboxes) rmSync(dir, { recursive: true, force: true })
-  sandboxes.clear()
+  if (sandbox) rmSync(sandbox, { recursive: true, force: true })
 }
 
 const runClaude = ({ prompt, model, mcpConfig, cwd, timeoutMs }) =>
@@ -106,11 +104,10 @@ const main = async () => {
     })
   }
 
-  const dir = mkdtempSync(path.join(tmpdir(), 'microlink-use-cases-'))
-  sandboxes.add(dir)
-  const workRoot = path.join(dir, 'work')
+  sandbox = mkdtempSync(path.join(tmpdir(), 'microlink-use-cases-'))
+  const workRoot = path.join(sandbox, 'work')
   mkdirSync(workRoot)
-  const mcpConfig = path.join(dir, 'mcp.json')
+  const mcpConfig = path.join(sandbox, 'mcp.json')
   writeFileSync(
     mcpConfig,
     JSON.stringify({
@@ -118,59 +115,56 @@ const main = async () => {
         microlink: {
           command: process.execPath,
           args: [SERVER],
-          env: apiKey ? { MICROLINK_API_KEY: apiKey, XDG_CONFIG_HOME: dir } : {}
+          env: apiKey
+            ? { MICROLINK_API_KEY: apiKey, XDG_CONFIG_HOME: sandbox }
+            : {}
         }
       }
     }),
     { mode: 0o600 }
   )
 
-  try {
-    console.log(`saving each result to ${report}`)
-    const results = await pool(
-      useCases.map(useCase => async () => {
-        const cwd = path.join(workRoot, String(useCase.number))
-        mkdirSync(cwd)
-        const { stream, exit, timedOut, stderr } = await runClaude({
-          ...useCase,
-          model,
-          mcpConfig,
-          cwd,
-          timeoutMs
-        })
-        const scored = scoreUseCase(stream)
-        const unfinished = scored.error === 'ended without a result'
-        if (unfinished && exit && !timedOut) {
-          throw new Error(
-            `claude exited ${exit} without a result: ${stderr.trim()}`
-          )
-        }
-        const result = {
-          ...useCase,
-          ...scored,
-          error:
-            unfinished && timedOut
-              ? `timed out after ${timeoutMs} ms`
-              : scored.error
-        }
-        finished.push(result)
-        saveReport()
-        console.log(`${result.pass ? 'PASS' : 'FAIL'} ${useCase.number}`)
-        return result
-      }),
-      concurrency
-    )
-    const failed = results.filter(({ pass }) => !pass)
-    console.log(
-      `${results.length - failed.length}/${
-        results.length
-      } passed, report: ${report}`
-    )
-    process.exitCode = failed.length ? 1 : 0
-  } finally {
-    sandboxes.delete(dir)
-    rmSync(dir, { recursive: true, force: true })
-  }
+  console.log(`saving each result to ${report}`)
+  const results = await pool(
+    useCases.map(useCase => async () => {
+      const cwd = path.join(workRoot, String(useCase.number))
+      mkdirSync(cwd)
+      const { stream, exit, timedOut, stderr } = await runClaude({
+        ...useCase,
+        model,
+        mcpConfig,
+        cwd,
+        timeoutMs
+      })
+      const scored = scoreUseCase(stream)
+      const unfinished = scored.error === 'ended without a result'
+      if (unfinished && exit && !timedOut) {
+        throw new Error(
+          `claude exited ${exit} without a result: ${stderr.trim()}`
+        )
+      }
+      const result = {
+        ...useCase,
+        ...scored,
+        error:
+          unfinished && timedOut
+            ? `timed out after ${timeoutMs} ms`
+            : scored.error
+      }
+      finished.push(result)
+      saveReport()
+      console.log(`${result.pass ? 'PASS' : 'FAIL'} ${useCase.number}`)
+      return result
+    }),
+    concurrency
+  )
+  const failed = results.filter(({ pass }) => !pass)
+  console.log(
+    `${results.length - failed.length}/${
+      results.length
+    } passed, report: ${report}`
+  )
+  process.exitCode = failed.length ? 1 : 0
 }
 
 process.on('exit', cleanUp)

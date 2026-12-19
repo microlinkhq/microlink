@@ -30,6 +30,18 @@ const RUN = fileURLToPath(new URL('../evals/use-cases-run.js', import.meta.url))
 
 const fromElement = line => parseUseCases(`[\n${line}]`)
 
+const registeredTools = () =>
+  readdirSync(TOOLS_DIR)
+    .filter(
+      file =>
+        file.endsWith('.js') && file !== 'index.js' && file !== 'register.js'
+    )
+    .map(file => {
+      const source = readFileSync(path.join(TOOLS_DIR, file), 'utf8')
+      return source.match(/name: '(microlink_[^']+)'/)?.[1]
+    })
+    .filter(Boolean)
+
 test('reads the prompts from either shape of the www list, never the links', () => {
   const strings = "export const USE_CASES = [\n  'one',\n  'two “quoted”'\n]\n"
   const objects =
@@ -259,18 +271,9 @@ test('a run passes only when it finished and a Microlink call worked', () => {
     ).pass,
     false
   )
-  const dataTools = readdirSync(TOOLS_DIR)
-    .filter(
-      file =>
-        file.endsWith('.js') && file !== 'index.js' && file !== 'register.js'
-    )
-    .map(file => {
-      const source = readFileSync(path.join(TOOLS_DIR, file), 'utf8')
-      return source.match(/name: '(microlink_[^']+)'/)?.[1]
-    })
-    .filter(
-      name => name && name !== 'microlink_docs' && !ACCOUNT_TOOLS.includes(name)
-    )
+  const dataTools = registeredTools().filter(
+    name => name !== 'microlink_docs' && !ACCOUNT_TOOLS.includes(name)
+  )
   assert.equal(
     scoreUseCase(
       stream(...call('1', false, 'mcp__microlink__microlink_docs'), done)
@@ -299,16 +302,7 @@ test('a run passes only when it finished and a Microlink call worked', () => {
 })
 
 test('account tools lists every login, plans, and checkout tool the server registers', () => {
-  const names = readdirSync(TOOLS_DIR)
-    .filter(
-      file =>
-        file.endsWith('.js') && file !== 'index.js' && file !== 'register.js'
-    )
-    .map(file => {
-      const source = readFileSync(path.join(TOOLS_DIR, file), 'utf8')
-      return source.match(/name: '(microlink_[^']+)'/)?.[1]
-    })
-    .filter(Boolean)
+  const names = registeredTools()
     .filter(name =>
       /login|checkout|list_plans|register|account|logout/.test(name)
     )
@@ -353,25 +347,15 @@ if (mode === 'crash') {
   writeFileSync(process.env.CLAUDE_STUB_PID, String(process.pid))
   setInterval(() => {}, 1000)
 } else {
-  if (mode === 'fail') {
-    console.log(JSON.stringify({
-      type: 'assistant',
-      message: { content: [{ type: 'tool_use', id: '1', name: 'mcp__microlink__microlink_pdf' }] }
-    }))
-    console.log(JSON.stringify({
-      type: 'user',
-      message: { content: [{ type: 'tool_result', tool_use_id: '1', is_error: true, content: '' }] }
-    }))
-  } else {
-    console.log(JSON.stringify({
-      type: 'assistant',
-      message: { content: [{ type: 'tool_use', id: '1', name: 'mcp__microlink__microlink_pdf' }] }
-    }))
-    console.log(JSON.stringify({
-      type: 'user',
-      message: { content: [{ type: 'tool_result', tool_use_id: '1', is_error: false, content: 'ok' }] }
-    }))
-  }
+  const failed = mode === 'fail'
+  console.log(JSON.stringify({
+    type: 'assistant',
+    message: { content: [{ type: 'tool_use', id: '1', name: 'mcp__microlink__microlink_pdf' }] }
+  }))
+  console.log(JSON.stringify({
+    type: 'user',
+    message: { content: [{ type: 'tool_result', tool_use_id: '1', is_error: failed, content: '' }] }
+  }))
   console.log(JSON.stringify({ type: 'result', subtype: 'success', result: 'done' }))
 }
 `
@@ -408,7 +392,8 @@ const fixture = t => {
       USE_CASES_FILE: file,
       EVAL_OUT: out,
       EVAL_CONCURRENCY: '1',
-      CLAUDE_STUB_LOG: log
+      CLAUDE_STUB_LOG: log,
+      CLAUDE_STUB_PID: path.join(root, 'claude.pid')
     }
   }
 }
@@ -420,6 +405,32 @@ const isAlive = pid => {
     return false
   }
 }
+
+const waitFor = async (condition, message) => {
+  const deadline = Date.now() + 5000
+  while (!condition()) {
+    if (Date.now() > deadline) throw new Error(message)
+    await new Promise(resolve => setTimeout(resolve, 20))
+  }
+}
+
+const exitStatus = (child, signal) =>
+  new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL')
+      reject(new Error(`runner did not exit after ${signal}`))
+    }, 5000)
+    child.on('close', code => {
+      clearTimeout(timer)
+      resolve(code)
+    })
+    child.kill(signal)
+  })
+
+const startedSessions = log =>
+  existsSync(log)
+    ? readFileSync(log, 'utf8').split('\n').filter(Boolean).length
+    : 0
 
 const assertGone = async pid => {
   const deadline = Date.now() + 5000
@@ -588,7 +599,6 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   const started = Date.now()
   const timedOut = runEval(t, {
     CLAUDE_STUB_MODE: 'sleep',
-    CLAUDE_STUB_PID: path.join(path.dirname(passed.log), 'timeout.pid'),
     EVAL_CASE: '1',
     EVAL_TIMEOUT_MS: '200'
   })
@@ -600,7 +610,6 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   const exitsOnTerm = runEval(t, {
     CLAUDE_STUB_MODE: 'sleep',
     CLAUDE_STUB_EXITS_ON_TERM: '1',
-    CLAUDE_STUB_PID: path.join(path.dirname(passed.log), 'timeout.pid'),
     EVAL_CASE: '1',
     EVAL_TIMEOUT_MS: '1000'
   })
@@ -613,25 +622,25 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
 })
 
 test('a run that aborts kills the sessions still open and exits 2', async t => {
-  const { env, out } = fixture(t)
+  const { env } = fixture(t)
   writeFileSync(
     env.USE_CASES_FILE,
     "export const USE_CASES = [\n  'first prompt',\n  'second prompt',\n  'third prompt'\n]\n"
   )
-  const pidFile = path.join(out, '..', 'claude.pid')
   const aborted = spawnSync(process.execPath, [RUN], {
     encoding: 'utf8',
     timeout: 15000,
     env: {
       ...env,
       EVAL_CONCURRENCY: '2',
-      CLAUDE_STUB_MODE: 'abort',
-      CLAUDE_STUB_PID: pidFile
+      CLAUDE_STUB_MODE: 'abort'
     }
   })
   assert.equal(aborted.status, 2, aborted.stderr)
   assert.match(aborted.stderr, /EEXIST/)
-  const pid = existsSync(pidFile) && Number(readFileSync(pidFile, 'utf8'))
+  const pid =
+    existsSync(env.CLAUDE_STUB_PID) &&
+    Number(readFileSync(env.CLAUDE_STUB_PID, 'utf8'))
   assert.ok(pid)
   await assertGone(pid)
 })
@@ -674,45 +683,21 @@ test(
       env.USE_CASES_FILE,
       "export const USE_CASES = [\n  'one',\n  'two',\n  'three',\n  'four',\n  'five'\n]\n"
     )
-    const pidFile = path.join(env.EVAL_OUT, '..', 'claude.pid')
     const child = spawn(process.execPath, [RUN], {
       env: {
         ...env,
         EVAL_CONCURRENCY: '',
-        CLAUDE_STUB_MODE: 'sleep',
-        CLAUDE_STUB_PID: pidFile
+        CLAUDE_STUB_MODE: 'sleep'
       }
     })
     t.after(() => child.kill('SIGKILL'))
-    const started = Date.now()
-    while (
-      !existsSync(log) ||
-      readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).length < 4
-    ) {
-      if (Date.now() - started > 5000) {
-        child.kill('SIGKILL')
-        throw new Error('fourth sleeping stub did not start')
-      }
-      await new Promise(resolve => setTimeout(resolve, 20))
-    }
+    await waitFor(
+      () => startedSessions(log) >= 4,
+      'fourth sleeping stub did not start'
+    )
     await new Promise(resolve => setTimeout(resolve, 200))
-    const startedCount = readFileSync(log, 'utf8')
-      .trim()
-      .split('\n')
-      .filter(Boolean).length
-    assert.equal(startedCount, 4)
-    child.kill('SIGTERM')
-    const status = await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        child.kill('SIGKILL')
-        reject(new Error('runner did not exit after SIGTERM'))
-      }, 5000)
-      child.on('close', code => {
-        clearTimeout(timer)
-        resolve(code)
-      })
-    })
-    assert.equal(status, 2)
+    assert.equal(startedSessions(log), 4)
+    assert.equal(await exitStatus(child, 'SIGTERM'), 2)
   }
 )
 
@@ -721,39 +706,19 @@ test(
   { timeout: 20000 },
   async t => {
     const { env, log } = fixture(t)
-    const pidFile = path.join(env.EVAL_OUT, '..', 'claude.pid')
     const child = spawn(process.execPath, [RUN], {
       env: {
         ...env,
         EVAL_CONCURRENCY: '2',
-        CLAUDE_STUB_MODE: 'sleep',
-        CLAUDE_STUB_PID: pidFile
+        CLAUDE_STUB_MODE: 'sleep'
       }
     })
     t.after(() => child.kill('SIGKILL'))
-    const started = Date.now()
-    while (
-      !existsSync(log) ||
-      readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).length < 2
-    ) {
-      if (Date.now() - started > 5000) {
-        child.kill('SIGKILL')
-        throw new Error('second sleeping stub did not start')
-      }
-      await new Promise(resolve => setTimeout(resolve, 20))
-    }
-    child.kill('SIGTERM')
-    const status = await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        child.kill('SIGKILL')
-        reject(new Error('runner did not exit after SIGTERM'))
-      }, 5000)
-      child.on('close', code => {
-        clearTimeout(timer)
-        resolve(code)
-      })
-    })
-    assert.equal(status, 2)
+    await waitFor(
+      () => startedSessions(log) >= 2,
+      'second sleeping stub did not start'
+    )
+    assert.equal(await exitStatus(child, 'SIGTERM'), 2)
   }
 )
 
@@ -763,40 +728,25 @@ test(
   async t => {
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
       const { env, log } = fixture(t)
-      const pidFile = path.join(env.EVAL_OUT, '..', 'claude.pid')
       const child = spawn(process.execPath, [RUN], {
         env: {
           ...env,
           EVAL_CASE: '1',
-          CLAUDE_STUB_MODE: 'sleep',
-          CLAUDE_STUB_PID: pidFile
+          CLAUDE_STUB_MODE: 'sleep'
         }
       })
       t.after(() => child.kill('SIGKILL'))
-      const started = Date.now()
-      while (!existsSync(pidFile) || !readFileSync(pidFile, 'utf8')) {
-        if (Date.now() - started > 5000) {
-          child.kill('SIGKILL')
-          throw new Error('sleeping stub did not start')
-        }
-        await new Promise(resolve => setTimeout(resolve, 20))
-      }
-      const stubPid = Number(readFileSync(pidFile, 'utf8'))
+      await waitFor(
+        () =>
+          existsSync(env.CLAUDE_STUB_PID) &&
+          readFileSync(env.CLAUDE_STUB_PID, 'utf8'),
+        'sleeping stub did not start'
+      )
+      const stubPid = Number(readFileSync(env.CLAUDE_STUB_PID, 'utf8'))
       const cwd = JSON.parse(
         readFileSync(log, 'utf8').trim().split('\n')[0]
       ).cwd
-      child.kill(signal)
-      const status = await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-          child.kill('SIGKILL')
-          reject(new Error(`runner did not exit after ${signal}`))
-        }, 5000)
-        child.on('close', code => {
-          clearTimeout(timer)
-          resolve(code)
-        })
-      })
-      assert.equal(status, 2)
+      assert.equal(await exitStatus(child, signal), 2)
       await assertGone(stubPid)
       assert.equal(existsSync(cwd), false)
     }
