@@ -171,7 +171,8 @@ const launcher = (
     startsShell = null,
     looksUp = null,
     acceptsAssignments = false,
-    assignmentsAfterDashDash = false
+    assignmentsAfterDashDash = false,
+    interspersedOptions = false
   } = {}
 ) => ({
   valueOptions: new Set(valueOptions),
@@ -179,7 +180,8 @@ const launcher = (
   startsShell,
   looksUp,
   acceptsAssignments,
-  assignmentsAfterDashDash
+  assignmentsAfterDashDash,
+  interspersedOptions
 })
 
 const LAUNCHERS = new Map([
@@ -187,7 +189,11 @@ const LAUNCHERS = new Map([
     'sudo',
     launcher(
       ['-u', '-g', '-U', '-C', '-D', '-h', '-p', '-r', '-t', '-T', '-R'],
-      { startsShell: /^-[a-zA-Z]*[is]/, acceptsAssignments: true }
+      {
+        startsShell: /^-[a-zA-Z]*[is]/,
+        acceptsAssignments: true,
+        interspersedOptions: true
+      }
     )
   ],
   ['doas', launcher(['-u', '-C'])],
@@ -217,7 +223,7 @@ const unquote = word => word.replace(/^["'(]+|["')]+$/g, '')
 const wordsOf = text => text.trim().split(/\s+/).filter(Boolean)
 
 const afterLauncher = (
-  { valueOptions, leadingPositionals, startsShell, acceptsAssignments },
+  { valueOptions, leadingPositionals, acceptsAssignments, interspersedOptions },
   words,
   index
 ) => {
@@ -228,18 +234,17 @@ const afterLauncher = (
     if (acceptsAssignments && ASSIGNMENT.test(option)) {
       sawAssignment = true
       next += 1
+      if (interspersedOptions) continue
       while (next < words.length && ASSIGNMENT.test(words[next])) next += 1
-      if (startsShell) {
-        while (next < words.length && startsShell.test(words[next])) next += 1
-      }
       break
     }
     if (isPositional(option)) break
     next += valueOptions.has(option) ? 2 : 1
   }
   return (
-    (!sawAssignment && words[next] === '--' ? next + 1 : next) +
-    leadingPositionals
+    ((interspersedOptions || !sawAssignment) && words[next] === '--'
+      ? next + 1
+      : next) + leadingPositionals
   )
 }
 
