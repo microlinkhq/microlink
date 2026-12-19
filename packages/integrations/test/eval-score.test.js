@@ -1063,6 +1063,10 @@ test('looking a program up with command -v is not an install, running it through
     'command -v npx',
     'command -V npx',
     'command -pv npx',
+    'command -pV npx',
+    'command -vp npx',
+    'command -Vp npx',
+    'command -p -v npx',
     'sudo command -v npx',
     'pwd; ls -a | head -50; command -v hermes; command -v npx'
   ]) {
