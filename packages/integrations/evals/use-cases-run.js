@@ -125,6 +125,11 @@ const main = async () => {
           timeoutMs
         })
         const scored = scoreUseCase(stream)
+        if (code && scored.error === 'ended without a result') {
+          throw new Error(
+            `claude exited ${code} without a result: ${stderr.trim()}`
+          )
+        }
         const result = {
           ...useCase,
           ...scored,

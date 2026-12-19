@@ -44,6 +44,15 @@ test('reads the prompts from either shape of the www list, never the links', () 
   assert.deepEqual(parseUseCases("  'it\\'s here',\n"), [
     { number: 1, prompt: "it's here" }
   ])
+  assert.deepEqual(parseUseCases("  'line\\nbreak',\n"), [
+    { number: 1, prompt: 'line\nbreak' }
+  ])
+  assert.deepEqual(parseUseCases("  'caf\\u00e9',\n"), [
+    { number: 1, prompt: 'café' }
+  ])
+  assert.deepEqual(parseUseCases("  'tab\\there',\n"), [
+    { number: 1, prompt: 'tab\there' }
+  ])
   assert.deepEqual(parseUseCases('\uFEFF' + strings), expected)
   assert.throws(() => parseUseCases('export default 1'), /no use case/)
 })
@@ -447,11 +456,9 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   rmSync(defaultReport, { force: true })
 
   const crashed = runEval(t, { CLAUDE_STUB_MODE: 'crash', EVAL_CASE: '1' })
-  assert.equal(crashed.status, 1, crashed.stderr)
-  assert.match(crashed.stdout, /FAIL 1/)
-  const reportName = crashed.stdout.match(/report: (.+)$/m)[1]
-  const report = JSON.parse(readFileSync(reportName, 'utf8'))
-  assert.match(report.results[0].error, /stub claude crashed/)
+  assert.equal(crashed.status, 2, crashed.stderr)
+  assert.match(crashed.stderr, /claude exited 1 without a result/)
+  assert.match(crashed.stderr, /stub claude crashed/)
 
   const missingClaude = runEval(t, {
     PATH: mkdtempSync(path.join(tmpdir(), 'use-cases-no-claude-')),

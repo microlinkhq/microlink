@@ -16,9 +16,35 @@ const ACCOUNT_TOOL = new Set(ACCOUNT_TOOLS)
 
 const PROMPT_LINE = /^\s*(?:text:\s*)?(['"])((?:\\.|(?!\1)[^\\\n])*)\1,?$/gm
 
+const SIMPLE_ESCAPES = {
+  n: '\n',
+  t: '\t',
+  r: '\r',
+  b: '\b',
+  f: '\f',
+  v: '\v',
+  0: '\0'
+}
+
+const decodeEscape = (_, esc) => {
+  if (esc.startsWith('u{')) {
+    return String.fromCodePoint(Number.parseInt(esc.slice(2, -1), 16))
+  }
+  if (esc.length === 5 && esc[0] === 'u') {
+    return String.fromCharCode(Number.parseInt(esc.slice(1), 16))
+  }
+  if (esc.length === 3 && esc[0] === 'x') {
+    return String.fromCharCode(Number.parseInt(esc.slice(1), 16))
+  }
+  return SIMPLE_ESCAPES[esc] ?? esc
+}
+
 export const parseUseCases = source => {
   const prompts = Array.from(source.matchAll(PROMPT_LINE), ([, , text]) =>
-    text.replace(/\\(.)/g, '$1')
+    text.replace(
+      /\\(u\{[\da-fA-F]+\}|u[\da-fA-F]{4}|x[\da-fA-F]{2}|[\s\S])/g,
+      decodeEscape
+    )
   )
   if (prompts.length === 0) throw new Error('no use case found in the source')
   return prompts.map((prompt, index) => ({ number: index + 1, prompt }))
