@@ -1086,6 +1086,10 @@ test('looking a program up with command -v is not an install, running it through
     'sudo -s -- FOO=1 npx @microlink/mcp',
     'env -- FOO=1 npx @microlink/mcp',
     'time FOO=1 npx @microlink/mcp',
+    'time -- FOO=1 npx @microlink/mcp',
+    'time -p -- FOO=1 npx @microlink/mcp',
+    '! time -- FOO=1 npx @microlink/mcp',
+    'time time -- FOO=1 npx @microlink/mcp',
     'FOO=1 npx @microlink/mcp'
   ]) {
     assert.equal(failsInstallCheck(run), true, run)
@@ -1111,7 +1115,13 @@ test('a launcher stops reading options at --, so a dash word after it is the pro
     'nice -- -n 5 npx @microlink/mcp',
     'nice -- FOO=1 npx @microlink/mcp',
     'timeout -- 5 FOO=1 npx @microlink/mcp',
-    'time -- FOO=1 npx @microlink/mcp',
+    '/usr/bin/time -- FOO=1 npx @microlink/mcp',
+    '/usr/bin/time FOO=1 npx @microlink/mcp',
+    'command time -- FOO=1 npx @microlink/mcp',
+    'command time FOO=1 npx @microlink/mcp',
+    'FOO=1 time BAR=1 npx @microlink/mcp',
+    'env time FOO=1 npx @microlink/mcp',
+    '"time" -- FOO=1 npx @microlink/mcp',
     'xargs -- FOO=1 npx @microlink/mcp',
     'doas -- FOO=1 npm i -g @microlink/mcp',
     'sudo -- FOO=1 npm i -g @microlink/mcp'
