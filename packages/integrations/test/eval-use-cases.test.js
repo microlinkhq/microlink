@@ -53,6 +53,21 @@ test('reads the prompts from either shape of the www list, never the links', () 
   assert.deepEqual(parseUseCases("  'tab\\there',\n"), [
     { number: 1, prompt: 'tab\there' }
   ])
+  assert.deepEqual(parseUseCases("  'cr\\rhere',\n"), [
+    { number: 1, prompt: 'cr\rhere' }
+  ])
+  assert.deepEqual(parseUseCases("  'bs\\bhere',\n"), [
+    { number: 1, prompt: 'bs\bhere' }
+  ])
+  assert.deepEqual(parseUseCases("  'ff\\fhere',\n"), [
+    { number: 1, prompt: 'ff\fhere' }
+  ])
+  assert.deepEqual(parseUseCases("  'caf\\xE9',\n"), [
+    { number: 1, prompt: 'café' }
+  ])
+  assert.deepEqual(parseUseCases("  'smile\\u{1F600}',\n"), [
+    { number: 1, prompt: 'smile😀' }
+  ])
   assert.deepEqual(parseUseCases('\uFEFF' + strings), expected)
   assert.throws(() => parseUseCases('export default 1'), /no use case/)
 })
