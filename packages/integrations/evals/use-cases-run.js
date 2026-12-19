@@ -1,5 +1,11 @@
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  renameSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -56,8 +62,10 @@ const runClaude = ({ prompt, model, mcpConfig, cwd, timeoutMs }) =>
       { cwd, stdio: ['ignore', 'pipe', 'pipe'] }
     )
     children.add(child)
-    const startedAt = Date.now()
-    const stopTimer = killAfter(child, timeoutMs, KILL_GRACE_MS)
+    let timedOut = false
+    const stopTimer = killAfter(child, timeoutMs, KILL_GRACE_MS, () => {
+      timedOut = true
+    })
     let stream = ''
     let stderr = ''
     child.stdout.setEncoding('utf8')
@@ -76,7 +84,6 @@ const runClaude = ({ prompt, model, mcpConfig, cwd, timeoutMs }) =>
     child.on('close', (code, signal) => {
       children.delete(child)
       stopTimer()
-      const timedOut = Date.now() - startedAt >= timeoutMs
       resolve({ stream, exit: signal ?? code, timedOut, stderr })
     })
   })
@@ -84,9 +91,6 @@ const runClaude = ({ prompt, model, mcpConfig, cwd, timeoutMs }) =>
 const main = async () => {
   const apiKey = process.env.MICROLINK_API_KEY
   const model = process.env.EVAL_MODEL || DEFAULT_MODEL
-  const outDir =
-    process.env.EVAL_OUT ||
-    path.join(tmpdir(), 'microlink-integrations-eval', 'use-cases')
   const concurrency = positiveInteger('EVAL_CONCURRENCY', DEFAULT_CONCURRENCY)
   const timeoutMs = positiveInteger('EVAL_TIMEOUT_MS', RUN_TIMEOUT_MS)
   const useCases = selectUseCases(
@@ -94,14 +98,19 @@ const main = async () => {
     process.env.EVAL_CASE
   )
 
+  const outDir =
+    process.env.EVAL_OUT ||
+    mkdtempSync(path.join(tmpdir(), 'microlink-use-cases-report-'))
   mkdirSync(outDir, { recursive: true, mode: 0o700 })
-  const report = path.join(outDir, `${Date.now()}.json`)
+  const report = path.join(outDir, `${Date.now()}-${process.pid}.json`)
   const finished = []
   const saveReport = () => {
     const results = finished.toSorted((a, b) => a.number - b.number)
-    writeFileSync(report, JSON.stringify({ model, results }, null, 2), {
+    const draft = `${report}.tmp`
+    writeFileSync(draft, JSON.stringify({ model, results }, null, 2), {
       mode: 0o600
     })
+    renameSync(draft, report)
   }
 
   sandbox = mkdtempSync(path.join(tmpdir(), 'microlink-use-cases-'))
@@ -146,10 +155,10 @@ const main = async () => {
       const result = {
         ...useCase,
         ...scored,
-        error:
-          unfinished && timedOut
-            ? `timed out after ${timeoutMs} ms`
-            : scored.error
+        ...(timedOut && {
+          pass: false,
+          error: `timed out after ${timeoutMs} ms`
+        })
       }
       finished.push(result)
       saveReport()

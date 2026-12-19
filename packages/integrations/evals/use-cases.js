@@ -19,6 +19,7 @@ const TOKEN =
 const COMMENT = /^\/[/*]/
 const STRING = /^['"`]/
 const TEXT_KEY = /^['"]?text['"]?$/
+const INTERPOLATION = /(?<!\\)(?:\\\\)*\$\{/
 const ESCAPE = /\\(\r\n|u\{[\da-fA-F]+\}|u[\da-fA-F]{4}|x[\da-fA-F]{2}|[\s\S])/g
 
 const SIMPLE_ESCAPES = {
@@ -49,31 +50,73 @@ const decodeEscape = (_, esc) => {
   return SIMPLE_ESCAPES[esc] ?? esc
 }
 
-const isComputed = (tokens, index) =>
-  tokens[index - 1] === '+' ||
-  tokens[index + 1] === '+' ||
-  (tokens[index].startsWith('`') && tokens[index].includes('${'))
+const OPENING = ['(', '[', '{']
+const CLOSING = [')', ']', '}']
 
-const isPrompt = (tokens, index) => {
-  const previous = tokens[index - 1]
-  const isText = previous === ':' && TEXT_KEY.test(tokens[index - 2])
-  const isString = STRING.test(tokens[index])
-  if (!isString && !isText) return false
-  const isElement =
-    ['[', ','].includes(previous) && [',', ']'].includes(tokens[index + 1])
-  if (!isString || isComputed(tokens, index)) {
+const listElements = tokens => {
+  const start = tokens.findIndex(
+    (token, at) =>
+      token === 'USE_CASES' && tokens[at + 1] === '=' && tokens[at + 2] === '['
+  )
+  if (start === -1) return []
+  let index = start + 3
+
+  const unreadable = () => {
     throw new Error(`the list takes plain strings only, got ${tokens[index]}`)
   }
-  return isText || isElement
+
+  const readString = () => {
+    const token = tokens[index] ?? ''
+    if (!STRING.test(token)) unreadable()
+    if (token.startsWith('`') && INTERPOLATION.test(token)) unreadable()
+    index++
+    return token.slice(1, -1).replace(ESCAPE, decodeEscape)
+  }
+
+  const skipValue = () => {
+    let depth = 0
+    while (index < tokens.length) {
+      if (depth === 0 && [',', '}'].includes(tokens[index])) return
+      if (OPENING.includes(tokens[index])) depth++
+      if (CLOSING.includes(tokens[index])) depth--
+      index++
+    }
+  }
+
+  const readSeparator = closing => {
+    if (tokens[index] === ',') index++
+    else if (tokens[index] !== closing) unreadable()
+  }
+
+  const readObject = () => {
+    let text
+    index++
+    while (tokens[index] !== '}') {
+      const key = tokens[index]
+      if (tokens[index + 1] !== ':') unreadable()
+      index += 2
+      if (TEXT_KEY.test(key)) text = readString()
+      else skipValue()
+      readSeparator('}')
+    }
+    if (text === undefined) unreadable()
+    index++
+    return text
+  }
+
+  const elements = []
+  while (tokens[index] !== ']') {
+    elements.push(tokens[index] === '{' ? readObject() : readString())
+    readSeparator(']')
+  }
+  return elements
 }
 
 export const parseUseCases = source => {
   const tokens = (source.match(TOKEN) ?? []).filter(
     token => !COMMENT.test(token)
   )
-  const prompts = tokens
-    .filter((_, index) => isPrompt(tokens, index))
-    .map(literal => literal.slice(1, -1).replace(ESCAPE, decodeEscape))
+  const prompts = listElements(tokens)
   if (prompts.length === 0) throw new Error('no use case found in the source')
   return prompts.map((prompt, index) => ({ number: index + 1, prompt }))
 }

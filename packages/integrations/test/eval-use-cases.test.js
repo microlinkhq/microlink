@@ -28,7 +28,9 @@ import { isolationFlags } from '../../mcp/evals/run.js'
 const TOOLS_DIR = fileURLToPath(new URL('../../mcp/src/tools', import.meta.url))
 const RUN = fileURLToPath(new URL('../evals/use-cases-run.js', import.meta.url))
 
-const fromElement = line => parseUseCases(`[\n${line}]`)
+const listOf = elements => `export const USE_CASES = [\n${elements}]`
+
+const fromElement = line => parseUseCases(listOf(line))
 
 const registeredTools = () =>
   readdirSync(TOOLS_DIR)
@@ -124,15 +126,37 @@ export const USE_CASES = [
       'quoted // not a comment'
     ]
   )
-  for (const computed of [
-    "[{ text: 'a' + 'b' }]",
-    "['a', x + 'b']",
-    "[{ text: 'a', href: '/' + page }]",
-    "[{ text: 'a' }, { text: PROMPT }]",
-    ['[`a $', '{b}`]'].join('')
+  for (const unreadable of [
+    "{ text: 'a' + 'b' }",
+    "'a', x + 'b'",
+    "'one', PROMPT, 'three'",
+    "'one', ...MORE",
+    "'one' 'two'",
+    "{ text: 'a' }, { text: PROMPT }",
+    "{ text: 'a' }, { href: '/b' }",
+    "{ text: 'a' }, { text }",
+    "{ text: 'a' }, { ...BASE, text: 'b' }",
+    "{ text: 'a' 'href': '/b' }",
+    ['`a $', '{b}`'].join(''),
+    ['`a \\\\$', '{b}`'].join('')
   ]) {
-    assert.throws(() => parseUseCases(computed), /plain strings only/, computed)
+    assert.throws(
+      () => fromElement(unreadable),
+      /plain strings only/,
+      unreadable
+    )
   }
+  assert.throws(
+    () => parseUseCases("export const USE_CASES = ['a'"),
+    /plain strings only/
+  )
+  assert.throws(() => fromElement(''), /no use case/)
+  assert.deepEqual(
+    fromElement("{ href: page('/a', [1, { b: 2 }]), text: 'a' }, 'b'").map(
+      ({ prompt }) => prompt
+    ),
+    ['a', 'b']
+  )
 })
 
 test('loads a local list, or the www master file, and refuses a failed fetch', async () => {
@@ -311,7 +335,15 @@ test('account tools lists every login, plans, and checkout tool the server regis
 })
 
 const STUB = `#!/usr/bin/env node
-import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  linkSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync
+} from 'node:fs'
 import path from 'node:path'
 
 const prompt = process.argv.at(-1)
@@ -328,7 +360,18 @@ appendFileSync(
 let mode = process.env.CLAUDE_STUB_MODE
 if (mode === 'abort') {
   if (prompt === 'first prompt') mode = 'sleep'
-  else writeFileSync(path.join(process.cwd(), '..', '3'), '')
+  else {
+    const pidFile = process.env.CLAUDE_STUB_PID
+    while (!existsSync(pidFile) || !statSync(pidFile).size) {
+      await new Promise(resolve => setTimeout(resolve, 20))
+    }
+    writeFileSync(path.join(process.cwd(), '..', '3'), '')
+  }
+}
+if (mode === 'keep-first' && prompt === 'second prompt') {
+  const out = process.env.EVAL_OUT
+  const report = readdirSync(out).find(file => file.endsWith('.json'))
+  linkSync(path.join(out, report), path.join(out, 'first.bak'))
 }
 if (mode === 'slow-first' && prompt === 'first prompt') {
   await new Promise(resolve => setTimeout(resolve, 500))
@@ -357,6 +400,7 @@ if (mode === 'crash') {
     message: { content: [{ type: 'tool_result', tool_use_id: '1', is_error: failed, content: '' }] }
   }))
   console.log(JSON.stringify({ type: 'result', subtype: 'success', result: 'done' }))
+  if (mode === 'result-then-hang') setInterval(() => {}, 1000)
 }
 `
 
@@ -559,8 +603,27 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   const defaultOut = runEval(t, { EVAL_OUT: '', EVAL_CASE: '1' })
   assert.equal(defaultOut.status, 0, defaultOut.stderr)
   const defaultReport = reportPath(defaultOut)
-  assert.match(defaultReport, /microlink-integrations-eval[/\\]use-cases[/\\]/)
-  rmSync(defaultReport, { force: true })
+  const defaultDir = path.dirname(defaultReport)
+  t.after(() => rmSync(defaultDir, { recursive: true, force: true }))
+  assert.match(path.basename(defaultDir), /^microlink-use-cases-report-/)
+  assert.equal(statSync(defaultDir).mode & 0o777, 0o700)
+  assert.match(path.basename(defaultReport), /^\d+-\d+\.json$/)
+
+  const kept = runEval(t, { CLAUDE_STUB_MODE: 'keep-first' })
+  assert.equal(kept.status, 0, kept.stderr)
+  assert.equal(readReport(path.join(kept.out, 'first.bak')).results.length, 1)
+  assert.equal(readReport(reportPath(kept)).results.length, 2)
+
+  const hung = runEval(t, {
+    CLAUDE_STUB_MODE: 'result-then-hang',
+    EVAL_CASE: '1',
+    EVAL_TIMEOUT_MS: '1000'
+  })
+  assert.equal(hung.status, 1, hung.stderr)
+  assert.equal(
+    readReport(reportPath(hung)).results[0].error,
+    'timed out after 1000 ms'
+  )
 
   const crashed = runEval(t, { CLAUDE_STUB_MODE: 'crash', EVAL_CASE: '1' })
   assert.equal(crashed.status, 2, crashed.stderr)
@@ -646,7 +709,7 @@ test('the evals README names every use-case variable and its default', () => {
     '| `EVAL_MODEL` | `claude-sonnet-5-5` | model Claude Code runs |',
     '| `EVAL_CONCURRENCY` | `4` | parallel `claude` processes |',
     '| `EVAL_TIMEOUT_MS` | `240000` | milliseconds before a `claude` process is killed |',
-    '| `EVAL_OUT` | `$TMPDIR/microlink-integrations-eval/use-cases` | report folder |',
+    '| `EVAL_OUT` | a new private `$TMPDIR/microlink-use-cases-report-*` | report folder |',
     '| `USE_CASES_FILE` | the list on `www` `master` | a local `use-cases-data.js` to test before merging |'
   ]) {
     assert.equal(readme.includes(row), true, row)
