@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.7.5](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.7.4...%40microlink%2Fintegrations%400.7.5) (2026-12-19)
+
+### Bug Fixes
+
+* **integrations:** do not score command -v as an install ([#143](https://github.com/microlinkhq/microlink/issues/143)) ([7d7568b](https://github.com/microlinkhq/microlink/commit/7d7568b873fb28887ddc1698c1c3192b0f1e2bc7))
+
 ## [0.7.4](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.7.3...%40microlink%2Fintegrations%400.7.4) (2026-12-19)
 
 ### Bug Fixes
