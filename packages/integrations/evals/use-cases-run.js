@@ -34,7 +34,7 @@ const cleanUp = () => {
   sandboxes.clear()
 }
 
-const runClaude = ({ prompt, model, mcpConfig, cwd }) =>
+const runClaude = ({ prompt, model, mcpConfig, cwd, timeoutMs }) =>
   new Promise((resolve, reject) => {
     const child = spawn(
       'claude',
@@ -57,7 +57,7 @@ const runClaude = ({ prompt, model, mcpConfig, cwd }) =>
       { cwd, stdio: ['ignore', 'pipe', 'pipe'] }
     )
     children.add(child)
-    const stopTimer = killAfter(child, RUN_TIMEOUT_MS, KILL_GRACE_MS)
+    const stopTimer = killAfter(child, timeoutMs, KILL_GRACE_MS)
     let stream = ''
     let stderr = ''
     child.stdout.setEncoding('utf8')
@@ -87,6 +87,7 @@ const main = async () => {
     process.env.EVAL_OUT ||
     path.join(tmpdir(), 'microlink-integrations-eval', 'use-cases')
   const concurrency = positiveInteger('EVAL_CONCURRENCY', DEFAULT_CONCURRENCY)
+  const timeoutMs = positiveInteger('EVAL_TIMEOUT_MS', RUN_TIMEOUT_MS)
   const useCases = selectUseCases(
     await loadUseCases({ file: process.env.USE_CASES_FILE }),
     process.env.EVAL_CASE
@@ -120,7 +121,8 @@ const main = async () => {
           ...useCase,
           model,
           mcpConfig,
-          cwd
+          cwd,
+          timeoutMs
         })
         const scored = scoreUseCase(stream)
         const result = {

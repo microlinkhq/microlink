@@ -140,6 +140,7 @@ That is a floor, not a verdict: an image can come back broken and the call still
 | `EVAL_CASE` | all | comma-separated line numbers. An unknown number stops the run |
 | `EVAL_MODEL` | `claude-sonnet-5-5` | model Claude Code runs |
 | `EVAL_CONCURRENCY` | `4` | parallel `claude` processes |
+| `EVAL_TIMEOUT_MS` | `240000` | milliseconds before a `claude` process is killed |
 | `EVAL_OUT` | `$TMPDIR/microlink-integrations-eval/use-cases` | report folder |
 | `USE_CASES_FILE` | the list on `www` `master` | a local `use-cases-data.js` to test before merging |
 

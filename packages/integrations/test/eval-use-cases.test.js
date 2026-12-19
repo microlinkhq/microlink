@@ -7,6 +7,7 @@ import {
   existsSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -232,15 +233,17 @@ test('account tools lists every login, plans, and checkout tool the server regis
 })
 
 const STUB = `#!/usr/bin/env node
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
+const mcpPath = path.join(process.cwd(), '..', '..', 'mcp.json')
 appendFileSync(
   process.env.CLAUDE_STUB_LOG,
   JSON.stringify({
     argv: process.argv,
     cwd: process.cwd(),
-    mcp: JSON.parse(readFileSync(path.join(process.cwd(), '..', '..', 'mcp.json'), 'utf8'))
+    mcp: JSON.parse(readFileSync(mcpPath, 'utf8')),
+    mcpMode: statSync(mcpPath).mode & 0o777
   }) + '\\n'
 )
 const mode = process.env.CLAUDE_STUB_MODE
@@ -345,6 +348,19 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
     log[0].argv[log[0].argv.indexOf('--model') + 1],
     'claude-sonnet-5-5'
   )
+  assert.equal(log[0].mcpMode, 0o600)
+  const passedReport = passed.stdout.match(/report: (.+)$/m)[1]
+  assert.equal(statSync(passedReport).mode & 0o777, 0o600)
+
+  const customModel = runEval(t, { EVAL_MODEL: 'custom-model', EVAL_CASE: '1' })
+  assert.equal(customModel.status, 0, customModel.stderr)
+  const customLog = JSON.parse(
+    readFileSync(customModel.log, 'utf8').trim().split('\n')[0]
+  )
+  assert.equal(
+    customLog.argv[customLog.argv.indexOf('--model') + 1],
+    'custom-model'
+  )
   assert.ok(log[0].argv.includes('--strict-mcp-config'))
   assert.equal(
     log[0].argv[log[0].argv.indexOf('--allowedTools') + 1],
@@ -394,6 +410,15 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   })
   assert.equal(missingClaude.status, 2)
   assert.match(missingClaude.stderr, /could not start `claude`/)
+
+  const timedOut = runEval(t, {
+    CLAUDE_STUB_MODE: 'sleep',
+    CLAUDE_STUB_PID: path.join(tmpdir(), 'use-cases-timeout.pid'),
+    EVAL_CASE: '1',
+    EVAL_TIMEOUT_MS: '200'
+  })
+  assert.equal(timedOut.status, 1, timedOut.stderr)
+  assert.match(timedOut.stdout, /FAIL 1/)
 })
 
 test('package.json runs the use-case eval from evals/use-cases-run.js', () => {
