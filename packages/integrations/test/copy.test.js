@@ -95,7 +95,7 @@ describe('agent copy', () => {
     )
     assert.ok(
       copy.includes(
-        'with your terminal tool: hermes mcp add microlink --url https://mcp.microlink.io --auth oauth It prints'
+        'the sign-in link they need: hermes mcp add microlink --url https://mcp.microlink.io --auth oauth Give'
       )
     )
     assert.ok(
