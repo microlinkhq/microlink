@@ -62,6 +62,12 @@ test('reads the prompts from either shape of the www list, never the links', () 
   assert.deepEqual(parseUseCases("  'ff\\fhere',\n"), [
     { number: 1, prompt: 'ff\fhere' }
   ])
+  assert.deepEqual(parseUseCases("  'vt\\vhere',\n"), [
+    { number: 1, prompt: 'vt\vhere' }
+  ])
+  assert.deepEqual(parseUseCases("  'nul\\0here',\n"), [
+    { number: 1, prompt: 'nul\0here' }
+  ])
   assert.deepEqual(parseUseCases("  'caf\\xE9',\n"), [
     { number: 1, prompt: 'café' }
   ])
