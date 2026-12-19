@@ -105,7 +105,7 @@ const main = async () => {
         microlink: {
           command: process.execPath,
           args: [SERVER],
-          env: apiKey ? { MICROLINK_API_KEY: apiKey } : {}
+          env: apiKey ? { MICROLINK_API_KEY: apiKey, XDG_CONFIG_HOME: dir } : {}
         }
       }
     }),
@@ -163,5 +163,5 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 
 main().catch(error => {
   console.error(error.message)
-  process.exitCode = 2
+  process.exit(2)
 })

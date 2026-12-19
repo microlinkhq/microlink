@@ -23,6 +23,7 @@ import {
   selectUseCases,
   USE_CASES_URL
 } from '../evals/use-cases.js'
+import { isolationFlags } from '../../mcp/evals/run.js'
 
 const TOOLS_DIR = fileURLToPath(new URL('../../mcp/src/tools', import.meta.url))
 const RUN = fileURLToPath(new URL('../evals/use-cases-run.js', import.meta.url))
@@ -236,7 +237,7 @@ const STUB = `#!/usr/bin/env node
 import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
-const mcpPath = path.join(process.cwd(), '..', '..', 'mcp.json')
+const mcpPath = process.argv[process.argv.indexOf('--mcp-config') + 1]
 appendFileSync(
   process.env.CLAUDE_STUB_LOG,
   JSON.stringify({
@@ -246,7 +247,12 @@ appendFileSync(
     mcpMode: statSync(mcpPath).mode & 0o777
   }) + '\\n'
 )
-const mode = process.env.CLAUDE_STUB_MODE
+let mode = process.env.CLAUDE_STUB_MODE
+if (mode === 'abort') {
+  const prompt = process.argv[process.argv.indexOf('-p') + 1]
+  if (prompt === 'first prompt') mode = 'sleep'
+  else writeFileSync(path.join(process.cwd(), '..', '3'), '')
+}
 if (mode === 'crash') {
   process.stderr.write('stub claude crashed')
   process.exit(1)
@@ -317,6 +323,22 @@ const fixture = t => {
   }
 }
 
+const isAlive = pid => {
+  try {
+    return process.kill(pid, 0)
+  } catch {
+    return false
+  }
+}
+
+const assertGone = async pid => {
+  const deadline = Date.now() + 5000
+  while (isAlive(pid) && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 20))
+  }
+  assert.equal(isAlive(pid), false, `process ${pid} is still running`)
+}
+
 const runEval = (t, overrides = {}) => {
   const { env, log, out } = fixture(t)
   const result = spawnSync(process.execPath, [RUN], {
@@ -340,14 +362,6 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
     log.map(entry => entry.argv[entry.argv.indexOf('-p') + 1]).sort(),
     ['first prompt', 'second prompt']
   )
-  const disallowed = log[0].argv[log[0].argv.indexOf('--disallowedTools') + 1]
-  for (const name of ACCOUNT_TOOLS) {
-    assert.match(disallowed, new RegExp(`mcp__microlink__${name}`))
-  }
-  assert.equal(
-    log[0].argv[log[0].argv.indexOf('--model') + 1],
-    'claude-sonnet-5-5'
-  )
   assert.equal(log[0].mcpMode, 0o600)
   const passedReport = passed.stdout.match(/report: (.+)$/m)[1]
   assert.equal(statSync(passedReport).mode & 0o777, 0o600)
@@ -361,14 +375,39 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
     customLog.argv[customLog.argv.indexOf('--model') + 1],
     'custom-model'
   )
-  assert.ok(log[0].argv.includes('--strict-mcp-config'))
-  assert.equal(
-    log[0].argv[log[0].argv.indexOf('--allowedTools') + 1],
-    'mcp__microlink__*'
-  )
+  const argv = log[0].argv.slice(2)
+  const valueOf = flag => argv[argv.indexOf(flag) + 1]
+  assert.deepEqual(argv, [
+    '-p',
+    valueOf('-p'),
+    '--model',
+    'claude-sonnet-5-5',
+    '--output-format',
+    'stream-json',
+    '--verbose',
+    '--mcp-config',
+    valueOf('--mcp-config'),
+    '--max-turns',
+    '20',
+    '--disallowedTools',
+    ACCOUNT_TOOLS.map(name => `mcp__microlink__${name}`).join(','),
+    '--setting-sources',
+    'project',
+    '--disable-slash-commands',
+    '--no-session-persistence',
+    '--strict-mcp-config',
+    '--allowedTools',
+    'mcp__microlink__*',
+    '--settings',
+    isolationFlags().at(-1)
+  ])
   assert.equal(
     log[0].mcp.mcpServers.microlink.env.MICROLINK_API_KEY,
     'ml_test_key'
+  )
+  assert.equal(
+    log[0].mcp.mcpServers.microlink.env.XDG_CONFIG_HOME,
+    path.dirname(log[0].argv[log[0].argv.indexOf('--mcp-config') + 1])
   )
   assert.equal(log[0].mcp.mcpServers.microlink.command, process.execPath)
   assert.equal(
@@ -421,6 +460,7 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   assert.equal(missingClaude.status, 2)
   assert.match(missingClaude.stderr, /could not start `claude`/)
 
+  const started = Date.now()
   const timedOut = runEval(t, {
     CLAUDE_STUB_MODE: 'sleep',
     CLAUDE_STUB_PID: path.join(tmpdir(), 'use-cases-timeout.pid'),
@@ -429,6 +469,31 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   })
   assert.equal(timedOut.status, 1, timedOut.stderr)
   assert.match(timedOut.stdout, /FAIL 1/)
+  const elapsed = Date.now() - started
+  assert.ok(elapsed >= 5000 && elapsed < 10000, `killed after ${elapsed} ms`)
+})
+
+test('a run that aborts kills the sessions still open and exits 2', async t => {
+  const { env, out } = fixture(t)
+  writeFileSync(
+    env.USE_CASES_FILE,
+    "export const USE_CASES = [\n  'first prompt',\n  'second prompt',\n  'third prompt'\n]\n"
+  )
+  const pidFile = path.join(out, '..', 'claude.pid')
+  const aborted = spawnSync(process.execPath, [RUN], {
+    encoding: 'utf8',
+    timeout: 15000,
+    env: {
+      ...env,
+      EVAL_CONCURRENCY: '2',
+      CLAUDE_STUB_MODE: 'abort',
+      CLAUDE_STUB_PID: pidFile
+    }
+  })
+  assert.equal(aborted.status, 2, aborted.stderr)
+  assert.match(aborted.stderr, /EEXIST/)
+  const pid = existsSync(pidFile) && Number(readFileSync(pidFile, 'utf8'))
+  if (pid) await assertGone(pid)
 })
 
 test('the evals README names every use-case variable and its default', () => {
@@ -564,7 +629,7 @@ test(
       })
       t.after(() => child.kill('SIGKILL'))
       const started = Date.now()
-      while (!existsSync(pidFile)) {
+      while (!existsSync(pidFile) || !readFileSync(pidFile, 'utf8')) {
         if (Date.now() - started > 5000) {
           child.kill('SIGKILL')
           throw new Error('sleeping stub did not start')
@@ -587,7 +652,7 @@ test(
         })
       })
       assert.equal(status, 2)
-      assert.throws(() => process.kill(stubPid, 0), /ESRCH/)
+      await assertGone(stubPid)
       assert.equal(existsSync(cwd), false)
     }
   }
