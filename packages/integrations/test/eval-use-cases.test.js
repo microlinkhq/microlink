@@ -427,18 +427,18 @@ const exitStatus = (child, signal) =>
     child.kill(signal)
   })
 
-const startedSessions = log =>
+const sessions = log =>
   existsSync(log)
-    ? readFileSync(log, 'utf8').split('\n').filter(Boolean).length
-    : 0
+    ? readFileSync(log, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map(line => JSON.parse(line))
+    : []
 
-const assertGone = async pid => {
-  const deadline = Date.now() + 5000
-  while (isAlive(pid) && Date.now() < deadline) {
-    await new Promise(resolve => setTimeout(resolve, 20))
-  }
-  assert.equal(isAlive(pid), false, `process ${pid} is still running`)
-}
+const assertGone = pid =>
+  waitFor(() => !isAlive(pid), `process ${pid} is still running`)
+
+const reportPath = ({ stdout }) => stdout.match(/report: (.+)$/m)[1]
 
 const readReport = file => JSON.parse(readFileSync(file, 'utf8'))
 
@@ -456,17 +456,14 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   const passed = runEval(t, { MICROLINK_API_KEY: 'ml_test_key' })
   assert.equal(passed.status, 0, passed.stderr)
   assert.match(passed.stdout, /2\/2 passed/)
-  const log = readFileSync(passed.log, 'utf8')
-    .trim()
-    .split('\n')
-    .map(line => JSON.parse(line))
+  const log = sessions(passed.log)
   assert.equal(log.length, 2)
   assert.deepEqual(log.map(entry => entry.argv.at(-1)).sort(), [
     'first prompt',
     'second prompt'
   ])
   assert.equal(log[0].mcpMode, 0o600)
-  const passedReport = passed.stdout.match(/report: (.+)$/m)[1]
+  const passedReport = reportPath(passed)
   assert.equal(statSync(passedReport).mode & 0o777, 0o600)
   assert.equal(statSync(passed.out).mode & 0o777, 0o700)
   assert.deepEqual(
@@ -480,9 +477,7 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   })
   assert.match(slowFirst.stdout, /PASS 2\nPASS 1\n/)
   assert.deepEqual(
-    readReport(slowFirst.stdout.match(/report: (.+)$/m)[1]).results.map(
-      ({ number }) => number
-    ),
+    readReport(reportPath(slowFirst)).results.map(({ number }) => number),
     [1, 2]
   )
 
@@ -492,9 +487,7 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
 
   const customModel = runEval(t, { EVAL_MODEL: 'custom-model', EVAL_CASE: '1' })
   assert.equal(customModel.status, 0, customModel.stderr)
-  const customLog = JSON.parse(
-    readFileSync(customModel.log, 'utf8').trim().split('\n')[0]
-  )
+  const [customLog] = sessions(customModel.log)
   assert.equal(
     customLog.argv[customLog.argv.indexOf('--model') + 1],
     'custom-model'
@@ -543,9 +536,7 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
 
   const noKey = runEval(t, { MICROLINK_API_KEY: '', EVAL_CASE: '1' })
   assert.equal(noKey.status, 0, noKey.stderr)
-  const noKeyLog = JSON.parse(
-    readFileSync(noKey.log, 'utf8').trim().split('\n')[0]
-  )
+  const [noKeyLog] = sessions(noKey.log)
   assert.deepEqual(noKeyLog.mcp.mcpServers.microlink.env, {})
 
   const failed = runEval(t, { CLAUDE_STUB_MODE: 'fail', EVAL_CASE: '1' })
@@ -567,7 +558,7 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
 
   const defaultOut = runEval(t, { EVAL_OUT: '', EVAL_CASE: '1' })
   assert.equal(defaultOut.status, 0, defaultOut.stderr)
-  const defaultReport = defaultOut.stdout.match(/report: (.+)$/m)[1]
+  const defaultReport = reportPath(defaultOut)
   assert.match(defaultReport, /microlink-integrations-eval[/\\]use-cases[/\\]/)
   rmSync(defaultReport, { force: true })
 
@@ -600,12 +591,12 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   const timedOut = runEval(t, {
     CLAUDE_STUB_MODE: 'sleep',
     EVAL_CASE: '1',
-    EVAL_TIMEOUT_MS: '200'
+    EVAL_TIMEOUT_MS: '1000'
   })
   assert.equal(timedOut.status, 1, timedOut.stderr)
   assert.match(timedOut.stdout, /FAIL 1/)
   const elapsed = Date.now() - started
-  assert.ok(elapsed >= 5000 && elapsed < 10000, `killed after ${elapsed} ms`)
+  assert.ok(elapsed >= 6000 && elapsed < 11000, `killed after ${elapsed} ms`)
 
   const exitsOnTerm = runEval(t, {
     CLAUDE_STUB_MODE: 'sleep',
@@ -614,9 +605,9 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
     EVAL_TIMEOUT_MS: '1000'
   })
   assert.equal(exitsOnTerm.status, 1, exitsOnTerm.stderr)
-  const timeoutReport = exitsOnTerm.stdout.match(/report: (.+)$/m)[1]
+  const timeoutReport = reportPath(exitsOnTerm)
   assert.equal(
-    JSON.parse(readFileSync(timeoutReport, 'utf8')).results[0].error,
+    readReport(timeoutReport).results[0].error,
     'timed out after 1000 ms'
   )
 })
@@ -692,11 +683,11 @@ test(
     })
     t.after(() => child.kill('SIGKILL'))
     await waitFor(
-      () => startedSessions(log) >= 4,
+      () => sessions(log).length >= 4,
       'fourth sleeping stub did not start'
     )
     await new Promise(resolve => setTimeout(resolve, 200))
-    assert.equal(startedSessions(log), 4)
+    assert.equal(sessions(log).length, 4)
     assert.equal(await exitStatus(child, 'SIGTERM'), 2)
   }
 )
@@ -715,7 +706,7 @@ test(
     })
     t.after(() => child.kill('SIGKILL'))
     await waitFor(
-      () => startedSessions(log) >= 2,
+      () => sessions(log).length >= 2,
       'second sleeping stub did not start'
     )
     assert.equal(await exitStatus(child, 'SIGTERM'), 2)
@@ -743,9 +734,7 @@ test(
         'sleeping stub did not start'
       )
       const stubPid = Number(readFileSync(env.CLAUDE_STUB_PID, 'utf8'))
-      const cwd = JSON.parse(
-        readFileSync(log, 'utf8').trim().split('\n')[0]
-      ).cwd
+      const [{ cwd }] = sessions(log)
       assert.equal(await exitStatus(child, signal), 2)
       await assertGone(stubPid)
       assert.equal(existsSync(cwd), false)
