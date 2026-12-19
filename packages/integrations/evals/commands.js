@@ -217,22 +217,30 @@ const unquote = word => word.replace(/^["'(]+|["')]+$/g, '')
 const wordsOf = text => text.trim().split(/\s+/).filter(Boolean)
 
 const afterLauncher = (
-  { valueOptions, leadingPositionals, acceptsAssignments },
+  { valueOptions, leadingPositionals, startsShell, acceptsAssignments },
   words,
   index
 ) => {
   let next = index
+  let sawAssignment = false
   while (next < words.length && words[next] !== '--') {
     const option = words[next]
-    if (
-      isPositional(option) &&
-      !(acceptsAssignments && ASSIGNMENT.test(option))
-    ) {
+    if (acceptsAssignments && ASSIGNMENT.test(option)) {
+      sawAssignment = true
+      next += 1
+      while (next < words.length && ASSIGNMENT.test(words[next])) next += 1
+      if (startsShell) {
+        while (next < words.length && startsShell.test(words[next])) next += 1
+      }
       break
     }
+    if (isPositional(option)) break
     next += valueOptions.has(option) ? 2 : 1
   }
-  return (words[next] === '--' ? next + 1 : next) + leadingPositionals
+  return (
+    (!sawAssignment && words[next] === '--' ? next + 1 : next) +
+    leadingPositionals
+  )
 }
 
 const redirectionsOf = (words, rawWords) => {
