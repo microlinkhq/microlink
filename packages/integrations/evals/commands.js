@@ -166,12 +166,20 @@ const SHELL_KEYWORDS = [
 
 const launcher = (
   valueOptions = [],
-  { leadingPositionals = 0, startsShell = null, looksUp = null } = {}
+  {
+    leadingPositionals = 0,
+    startsShell = null,
+    looksUp = null,
+    acceptsAssignments = false,
+    assignmentsAfterDashDash = false
+  } = {}
 ) => ({
   valueOptions: new Set(valueOptions),
   leadingPositionals,
   startsShell,
-  looksUp
+  looksUp,
+  acceptsAssignments,
+  assignmentsAfterDashDash
 })
 
 const LAUNCHERS = new Map([
@@ -179,16 +187,22 @@ const LAUNCHERS = new Map([
     'sudo',
     launcher(
       ['-u', '-g', '-U', '-C', '-D', '-h', '-p', '-r', '-t', '-T', '-R'],
-      { startsShell: /^-[a-zA-Z]*[is]/ }
+      { startsShell: /^-[a-zA-Z]*[is]/, acceptsAssignments: true }
     )
   ],
   ['doas', launcher(['-u', '-C'])],
-  ['env', launcher(['-u', '-C', '-P'])],
+  [
+    'env',
+    launcher(['-u', '-C', '-P'], {
+      acceptsAssignments: true,
+      assignmentsAfterDashDash: true
+    })
+  ],
   ['command', launcher([], { looksUp: /^-p*[vV]/ })],
   ['exec', launcher(['-a'])],
   ['nohup', launcher()],
   ['nice', launcher(['-n'])],
-  ['time', launcher(['-o', '-f'])],
+  ['time', launcher(['-o', '-f'], { acceptsAssignments: true })],
   [
     'timeout',
     launcher(['-s', '-k', '--signal', '--kill-after'], {
@@ -202,14 +216,19 @@ const unquote = word => word.replace(/^["'(]+|["')]+$/g, '')
 
 const wordsOf = text => text.trim().split(/\s+/).map(unquote).filter(Boolean)
 
-const afterLauncher = ({ valueOptions, leadingPositionals }, words, index) => {
+const afterLauncher = (
+  { valueOptions, leadingPositionals, acceptsAssignments },
+  words,
+  index
+) => {
   let next = index
-  while (
-    next < words.length &&
-    words[next] !== '--' &&
-    (!isPositional(words[next]) || ASSIGNMENT.test(words[next]))
-  ) {
-    next += valueOptions.has(words[next]) ? 2 : 1
+  while (next < words.length && words[next] !== '--') {
+    const option = words[next]
+    if (
+      isPositional(option) &&
+      !(acceptsAssignments && ASSIGNMENT.test(option))
+    ) { break }
+    next += valueOptions.has(option) ? 2 : 1
   }
   return (words[next] === '--' ? next + 1 : next) + leadingPositionals
 }
@@ -244,11 +263,11 @@ const commandOf = allWords => {
   const { words, stdin, stdout } = redirectionsOf(allWords)
   let index = 0
   let startedShell = false
+  let shellWords = true
   while (index < words.length) {
     const word = words[index]
     const name = path.basename(word)
-    if (ASSIGNMENT.test(word) || SHELL_KEYWORDS.includes(word)) index += 1
-    else if (LAUNCHERS.has(name)) {
+    if (shellWords && (ASSIGNMENT.test(word) || SHELL_KEYWORDS.includes(word))) { index += 1 } else if (LAUNCHERS.has(name)) {
       const spec = LAUNCHERS.get(name)
       const next = afterLauncher(spec, words, index + 1)
       const options = words.slice(index + 1, next)
@@ -256,6 +275,11 @@ const commandOf = allWords => {
         return { name, path: word, args: words.slice(index + 1), stdin, stdout }
       }
       startedShell = options.some(option => spec.startsShell?.test(option))
+      const afterDashDash = next > 0 && words[next - 1] === '--'
+      shellWords =
+        startedShell ||
+        (spec.acceptsAssignments &&
+          (spec.assignmentsAfterDashDash || !afterDashDash))
       index = next
     } else {
       return { name, path: word, args: words.slice(index + 1), stdin, stdout }
