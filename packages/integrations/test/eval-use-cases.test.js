@@ -101,7 +101,7 @@ test('reads the prompts from either shape of the www list, never the links', () 
 test('never drops a prompt, and never reads a link or a comment as one', () => {
   const source = `// 'not one',
 /* 'nor this', */
-import { USE_CASES } from './x.js'
+const extra = USE_CASES + ['not a prompt']
 const fallback = USE_CASES = OTHER
 export const TAGS = ['not a prompt']
 export const USE_CASES = [
@@ -346,7 +346,7 @@ test('a run passes only when it finished and a Microlink call worked', () => {
     ).pass,
     false
   )
-  assert.deepEqual(
+  assert.equal(
     scoreUseCase(
       stream(...call('1', false), {
         type: 'result',
@@ -361,7 +361,8 @@ test('a run passes only when it finished and a Microlink call worked', () => {
       stream(
         ...call('1', false),
         { type: 'result', subtype: 'success', result: 'ok', is_error: false },
-        { type: 'result', subtype: 'success', result: 'boom', is_error: true }
+        { type: 'result', subtype: 'success', result: 'boom', is_error: true },
+        { type: 'system', subtype: 'done' }
       )
     ).error,
     'claude reported an error: boom'

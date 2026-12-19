@@ -257,6 +257,10 @@ test('killAfter signals TERM then KILL, and cancel leaves the process running', 
   assert.equal(timedOut, true)
   assert.deepEqual(signals, ['SIGTERM', 'SIGKILL'])
 
+  const noCallback = sleeper()
+  killAfter(noCallback, 30, 30)
+  await new Promise(resolve => noCallback.on('close', resolve))
+
   const spared = sleeper()
   let sparedTimedOut = false
   const stop = killAfter(spared, 40, 40, () => {
