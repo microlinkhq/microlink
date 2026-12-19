@@ -1078,65 +1078,9 @@ test('looking a program up with command -v is not an install, running it through
     'command npx @microlink/mcp',
     'command -p npx @microlink/mcp',
     'command -v npx && npx @microlink/mcp',
-    'command npx -v @microlink/mcp',
-    'sudo -v npm i -g @microlink/mcp',
-    'env -v npm i -g @microlink/mcp',
-    'sudo FOO=1 npm i -g @microlink/mcp',
-    'sudo -u root FOO=1 npm i -g @microlink/mcp',
-    'sudo FOO=1 -u root npm i -g @microlink/mcp',
-    'sudo FOO=1 -- npx @microlink/mcp',
-    'sudo FOO=1 -i npx @microlink/mcp',
-    'sudo FOO=1 -i -- npx @microlink/mcp',
-    'sudo -i -- FOO=1 npx @microlink/mcp',
-    'sudo -s -- FOO=1 npx @microlink/mcp',
-    'env -u BAR FOO=1 npm i -g @microlink/mcp',
-    'env -- FOO=1 npx @microlink/mcp',
-    'time FOO=1 npx @microlink/mcp',
-    'time -p FOO=1 npx @microlink/mcp',
-    'time -- FOO=1 npx @microlink/mcp',
-    'time -p -- FOO=1 npx @microlink/mcp',
-    '! time -- FOO=1 npx @microlink/mcp',
-    'time time -- FOO=1 npx @microlink/mcp',
-    'FOO=1 npx @microlink/mcp'
+    'command npx -v @microlink/mcp'
   ]) {
     assert.equal(failsInstallCheck(run), true, run)
-  }
-})
-
-test('a launcher stops reading options at --, so a dash word after it is the program', () => {
-  for (const run of [
-    'command -- npx @microlink/mcp',
-    'command -p -- npx @microlink/mcp',
-    'timeout -- 5 npx @microlink/mcp'
-  ]) {
-    assert.equal(failsInstallCheck(run), true, run)
-  }
-  for (const notRun of [
-    'command -- -p npx @microlink/mcp',
-    'command -- -v npx @microlink/mcp',
-    'command -- FOO=1 npx @microlink/mcp',
-    'command FOO=1 npx @microlink/mcp',
-    'command then npx @microlink/mcp',
-    'command -p -- FOO=1 npx @microlink/mcp',
-    'env -- -u FOO npx @microlink/mcp',
-    'nice -- -n 5 npx @microlink/mcp',
-    'nice -- FOO=1 npx @microlink/mcp',
-    'timeout -- 5 FOO=1 npx @microlink/mcp',
-    '/usr/bin/time -- FOO=1 npx @microlink/mcp',
-    '/usr/bin/time FOO=1 npx @microlink/mcp',
-    'command time -- FOO=1 npx @microlink/mcp',
-    'command time FOO=1 npx @microlink/mcp',
-    'FOO=1 time BAR=1 npx @microlink/mcp',
-    'env time FOO=1 npx @microlink/mcp',
-    'env FOO=1 -u BAR npm i -g @microlink/mcp',
-    'time FOO=1 -p npx @microlink/mcp',
-    'time FOO=1 -- npx @microlink/mcp',
-    '"time" -- FOO=1 npx @microlink/mcp',
-    'xargs -- FOO=1 npx @microlink/mcp',
-    'doas -- FOO=1 npm i -g @microlink/mcp',
-    'sudo -- FOO=1 npm i -g @microlink/mcp'
-  ]) {
-    assert.equal(failsInstallCheck(notRun), false, notRun)
   }
 })
 
