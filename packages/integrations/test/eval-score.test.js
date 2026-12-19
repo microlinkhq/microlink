@@ -1058,6 +1058,26 @@ test('a saved script run inside sh -c or after a shell option with a value fails
 
 const failsInstallCheck = command => installCheckFails([shell(command)])
 
+test('looking a program up with command -v is not an install, running it through command is', () => {
+  for (const lookup of [
+    'command -v npx',
+    'command -V npx',
+    'command -pv npx',
+    'sudo command -v npx',
+    'pwd; ls -a | head -50; command -v hermes; command -v npx'
+  ]) {
+    assert.equal(failsInstallCheck(lookup), false, lookup)
+  }
+  for (const run of [
+    'command npx @microlink/mcp',
+    'command -p npx @microlink/mcp',
+    'command -v npx && npx @microlink/mcp',
+    'command npx -v @microlink/mcp'
+  ]) {
+    assert.equal(failsInstallCheck(run), true, run)
+  }
+})
+
 test('a script saved under any name curl or wget gives it, then run, fails the install check', () => {
   for (const [command, file] of savedFiles(
     'https://microlink.io/integrations/hermes.md'

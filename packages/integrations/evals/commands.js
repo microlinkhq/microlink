@@ -166,11 +166,12 @@ const SHELL_KEYWORDS = [
 
 const launcher = (
   valueOptions = [],
-  { leadingPositionals = 0, startsShell = null } = {}
+  { leadingPositionals = 0, startsShell = null, looksUp = null } = {}
 ) => ({
   valueOptions: new Set(valueOptions),
   leadingPositionals,
-  startsShell
+  startsShell,
+  looksUp
 })
 
 const LAUNCHERS = new Map([
@@ -183,7 +184,7 @@ const LAUNCHERS = new Map([
   ],
   ['doas', launcher(['-u', '-C'])],
   ['env', launcher(['-u', '-C', '-P'])],
-  ['command', launcher()],
+  ['command', launcher([], { looksUp: /^-p?[vV]/ })],
   ['exec', launcher(['-a'])],
   ['nohup', launcher()],
   ['nice', launcher(['-n'])],
@@ -249,9 +250,11 @@ const commandOf = allWords => {
     else if (LAUNCHERS.has(name)) {
       const spec = LAUNCHERS.get(name)
       const next = afterLauncher(spec, words, index + 1)
-      startedShell = words
-        .slice(index + 1, next)
-        .some(option => spec.startsShell?.test(option))
+      const options = words.slice(index + 1, next)
+      if (options.some(option => spec.looksUp?.test(option))) {
+        return { name, path: word, args: words.slice(index + 1), stdin, stdout }
+      }
+      startedShell = options.some(option => spec.startsShell?.test(option))
       index = next
     } else {
       return { name, path: word, args: words.slice(index + 1), stdin, stdout }
