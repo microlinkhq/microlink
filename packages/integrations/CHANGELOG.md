@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.8.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.7.5...%40microlink%2Fintegrations%400.8.0) (2026-12-19)
+
+### Features
+
+* **integrations:** eval the use case prompts listed on microlink.io/integrations ([#144](https://github.com/microlinkhq/microlink/issues/144)) ([6cb2c54](https://github.com/microlinkhq/microlink/commit/6cb2c54af58e601ba248a3ebebaaaa90ef328d0e))
+
 ## [0.7.5](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.7.4...%40microlink%2Fintegrations%400.7.5) (2026-12-19)
 
 ### Bug Fixes
