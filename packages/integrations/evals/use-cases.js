@@ -168,14 +168,11 @@ const parseEvent = line => {
   }
 }
 
-const lastResult = stream =>
-  stream
+const successResult = stream => {
+  const result = stream
     .split('\n')
     .map(parseEvent)
     .findLast(event => event?.type === 'result')
-
-const successResult = stream => {
-  const result = lastResult(stream)
   return result?.subtype === 'success' ? result : undefined
 }
 
@@ -184,18 +181,19 @@ export const reportedSuccess = stream => {
   return result !== undefined && result.is_error !== true
 }
 
+const apiErrorMessage = (stream, finalText) => {
+  if (successResult(stream)?.is_error !== true) return undefined
+  return finalText
+    ? `claude reported an error: ${finalText}`
+    : 'claude reported an error'
+}
+
 export const scoreUseCase = stream => {
   const run = parseRun(stream)
   const calls = run.calls.map(({ tool, isError }) => ({ tool, isError }))
-  const apiError =
-    successResult(stream)?.is_error === true
-      ? run.finalText
-        ? `claude reported an error: ${run.finalText}`
-        : 'claude reported an error'
-      : undefined
   const error = !run.finished
     ? 'ended without a result'
-    : run.executionError ?? apiError
+    : run.executionError ?? apiErrorMessage(stream, run.finalText)
   return {
     pass: !error && returnedData(run),
     error,
