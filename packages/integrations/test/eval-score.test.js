@@ -1064,6 +1064,8 @@ test('looking a program up with command -v is not an install, running it through
     'command -V npx',
     'command -pv npx',
     'command -pV npx',
+    'command -ppv npx',
+    'command -ppV npx',
     'command -vp npx',
     'command -Vp npx',
     'command -p -v npx',

@@ -184,7 +184,7 @@ const LAUNCHERS = new Map([
   ],
   ['doas', launcher(['-u', '-C'])],
   ['env', launcher(['-u', '-C', '-P'])],
-  ['command', launcher([], { looksUp: /^-p?[vV]/ })],
+  ['command', launcher([], { looksUp: /^-p*[vV]/ })],
   ['exec', launcher(['-a'])],
   ['nohup', launcher()],
   ['nice', launcher(['-n'])],
