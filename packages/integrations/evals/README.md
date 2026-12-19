@@ -137,7 +137,7 @@ That is a floor, not a verdict: an image can come back broken and the call still
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `EVAL_CASE` | all | comma-separated line numbers. An unknown number stops the run |
+| `EVAL_CASE` | all | comma-separated positions in the list, from 1. An unknown number stops the run |
 | `EVAL_MODEL` | `claude-sonnet-5-5` | model Claude Code runs |
 | `EVAL_CONCURRENCY` | `4` | parallel `claude` processes |
 | `EVAL_TIMEOUT_MS` | `240000` | milliseconds before a `claude` process is killed |
