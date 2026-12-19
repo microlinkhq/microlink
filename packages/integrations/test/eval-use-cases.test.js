@@ -371,4 +371,11 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   const reportName = crashed.stdout.match(/report: (.+)$/m)[1]
   const report = JSON.parse(readFileSync(reportName, 'utf8'))
   assert.match(report.results[0].error, /stub claude crashed/)
+
+  const missingClaude = runEval(t, {
+    PATH: mkdtempSync(path.join(tmpdir(), 'use-cases-no-claude-')),
+    EVAL_CASE: '1'
+  })
+  assert.equal(missingClaude.status, 2)
+  assert.match(missingClaude.stderr, /could not start `claude`/)
 })
