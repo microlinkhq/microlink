@@ -407,10 +407,12 @@ if (mode === 'crash') {
     message: { content: [{ type: 'tool_result', tool_use_id: '1', is_error: failed, content: '' }] }
   }))
   const subtype = mode === 'turn-limit' ? 'error_max_turns' : 'success'
-  console.log(JSON.stringify({ type: 'result', subtype, result: 'done' }))
+  const isError = mode === 'api-error' || mode === 'turn-limit'
+  console.log(JSON.stringify({ type: 'result', subtype, result: 'done', is_error: isError }))
   if (mode === 'result-then-hang') setInterval(() => {}, 1000)
   if (mode === 'result-then-crash') process.exitCode = 1
   if (mode === 'turn-limit') process.exitCode = 1
+  if (mode === 'api-error') process.exitCode = 1
   if (mode === 'orphan') {
     const orphan = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], {
       stdio: 'inherit',
@@ -678,6 +680,14 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
     EVAL_CASE: '1'
   })
   assert.equal(turnLimit.status, 0, turnLimit.stderr)
+
+  const apiError = runEval(t, { CLAUDE_STUB_MODE: 'api-error' })
+  assert.equal(apiError.status, 1, apiError.stderr)
+  assert.match(apiError.stdout, /0\/2 passed/)
+  assert.equal(
+    readReport(reportPath(apiError)).results[0].error,
+    'claude reported an error: done'
+  )
 
   const orphaned = fixture(t)
   const released = spawnSync(process.execPath, [RUN], {

@@ -158,10 +158,35 @@ const returnedData = run =>
     calls: run.calls.filter(call => !ACCOUNT_TOOL.has(call.tool))
   })
 
+const parseEvent = line => {
+  try {
+    return JSON.parse(line)
+  } catch {
+    return undefined
+  }
+}
+
+const successResult = stream =>
+  stream
+    .split('\n')
+    .map(parseEvent)
+    .find(event => event?.type === 'result' && event.subtype === 'success')
+
+export const reportedSuccess = stream => {
+  const result = successResult(stream)
+  return result !== undefined && result.is_error !== true
+}
+
 export const scoreUseCase = stream => {
   const run = parseRun(stream)
   const calls = run.calls.map(({ tool, isError }) => ({ tool, isError }))
-  const error = !run.finished ? 'ended without a result' : run.executionError
+  const apiError =
+    successResult(stream)?.is_error === true
+      ? `claude reported an error: ${run.finalText}`
+      : undefined
+  const error = !run.finished
+    ? 'ended without a result'
+    : run.executionError ?? apiError
   return {
     pass: !error && returnedData(run),
     error: error || undefined,
@@ -169,15 +194,3 @@ export const scoreUseCase = stream => {
     reply: run.finalText
   }
 }
-
-const isSuccessResult = line => {
-  try {
-    const event = JSON.parse(line)
-    return event.type === 'result' && event.subtype === 'success'
-  } catch {
-    return false
-  }
-}
-
-export const reportedSuccess = stream =>
-  stream.split('\n').some(isSuccessResult)
