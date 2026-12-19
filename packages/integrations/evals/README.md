@@ -125,6 +125,27 @@ The `eval` job runs model commands and uploads nothing. It packs its report into
 
 The output is compressed and capped at 127 KiB, because Linux limits one environment variable to 128 KiB. A report over the cap travels without its traces, marked `tracesOmitted`, and `eval:rescore` refuses it. A report that is still over that cap, or over 32 MiB, without its traces is refused: the report job fails and uploads nothing. Rerun with fewer cases (`EVAL_CASE`, the workflow's `cases` input) so a report can be packed. The `report` job also refuses data that is not a report or that unpacks to more than 32 MiB.
 
+## Use cases
+
+```bash
+pnpm eval:use-cases
+```
+
+[microlink.io/integrations](https://microlink.io/integrations) lists 100 prompts a person can copy. This eval sends each one to local Claude Code against this checkout's MCP server, isolated as in the [MCP evals](../../mcp/evals/README.md), with the account and checkout tools blocked. A prompt passes when the run ends before the timeout, by replying or by reaching its 20 turn limit, and at least one Microlink call other than docs, login, plans, or checkout returns without error.
+
+That is a floor, not a verdict: an image can come back broken and the call still succeed. Read the replies in the report and the files they link. A reply is the model's own text, so check where a link points before you open it.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `EVAL_CASE` | all | comma-separated positions in the list, from 1. An unknown number stops the run |
+| `EVAL_MODEL` | `claude-sonnet-5-5` | model Claude Code runs |
+| `EVAL_CONCURRENCY` | `4` | parallel `claude` processes |
+| `EVAL_TIMEOUT_MS` | `240000` | milliseconds before a `claude` process is killed |
+| `EVAL_OUT` | a new private `$TMPDIR/microlink-use-cases-report-*` | report folder |
+| `USE_CASES_FILE` | the list on `www` `master` | a local `use-cases-data.js` to test before merging |
+
+It uses `MICROLINK_API_KEY` when set, and your `microlink login` otherwise. A full pass is 100 agent sessions and at least 100 API requests. The report is saved after every prompt, so an interrupted pass keeps what finished. Exit codes: `0` every prompt passed, `1` a prompt failed, `2` the eval could not run (a bad variable, a list that does not load, `claude` missing, or a crash, which is also a `claude` that exits with an error after reporting success).
+
 ## What is next
 
-This is step one: it proves the copy drives each model to set up the connection. It does not sign in, so it cannot prove the connection itself works; the gateway's own tests cover OAuth. Step two will give models natural requests ("screenshot this page") and check that they reach for Microlink.
+This is step one: it proves the copy drives each model to set up the connection. It does not sign in, so it cannot prove the connection itself works; the gateway's own tests cover OAuth. Step two, giving models natural requests and checking that they reach for Microlink, is started by the use case eval above.

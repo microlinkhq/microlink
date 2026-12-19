@@ -248,15 +248,27 @@ test('killAfter signals TERM then KILL, and cancel leaves the process running', 
     signals.push(signal)
     return kill(signal)
   }
-  killAfter(child, 30, 30)
+  let timedOut = false
+  killAfter(child, 30, 30, () => {
+    timedOut = true
+  })
   await new Promise(resolve => child.on('close', resolve))
   await new Promise(resolve => setTimeout(resolve, 80))
+  assert.equal(timedOut, true)
   assert.deepEqual(signals, ['SIGTERM', 'SIGKILL'])
 
+  const noCallback = sleeper()
+  killAfter(noCallback, 30, 30)
+  await new Promise(resolve => noCallback.on('close', resolve))
+
   const spared = sleeper()
-  const stop = killAfter(spared, 40, 40)
+  let sparedTimedOut = false
+  const stop = killAfter(spared, 40, 40, () => {
+    sparedTimedOut = true
+  })
   stop()
   await new Promise(resolve => setTimeout(resolve, 80))
+  assert.equal(sparedTimedOut, false)
   assert.equal(spared.exitCode, null)
   spared.kill('SIGKILL')
   await new Promise(resolve => spared.on('close', resolve))
