@@ -397,6 +397,16 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   assert.equal(badConcurrency.status, 2)
   assert.match(badConcurrency.stderr, /EVAL_CONCURRENCY/)
 
+  const badTimeout = runEval(t, { EVAL_TIMEOUT_MS: '0' })
+  assert.equal(badTimeout.status, 2)
+  assert.match(badTimeout.stderr, /EVAL_TIMEOUT_MS/)
+
+  const defaultOut = runEval(t, { EVAL_OUT: '', EVAL_CASE: '1' })
+  assert.equal(defaultOut.status, 0, defaultOut.stderr)
+  const defaultReport = defaultOut.stdout.match(/report: (.+)$/m)[1]
+  assert.match(defaultReport, /microlink-integrations-eval[/\\]use-cases[/\\]/)
+  rmSync(defaultReport, { force: true })
+
   const crashed = runEval(t, { CLAUDE_STUB_MODE: 'crash', EVAL_CASE: '1' })
   assert.equal(crashed.status, 1, crashed.stderr)
   assert.match(crashed.stdout, /FAIL 1/)
@@ -444,6 +454,57 @@ test('package.json runs the use-case eval from evals/use-cases-run.js', () => {
   )
   assert.equal(pkg.scripts['eval:use-cases'], 'node evals/use-cases-run.js')
 })
+
+test(
+  'the default EVAL_CONCURRENCY starts four sleeping Claude Code children',
+  { timeout: 20000 },
+  async t => {
+    const { env, log } = fixture(t)
+    writeFileSync(
+      env.USE_CASES_FILE,
+      "export const USE_CASES = [\n  'one',\n  'two',\n  'three',\n  'four',\n  'five'\n]\n"
+    )
+    const pidFile = path.join(env.EVAL_OUT, '..', 'claude.pid')
+    const child = spawn(process.execPath, [RUN], {
+      env: {
+        ...env,
+        EVAL_CONCURRENCY: '',
+        CLAUDE_STUB_MODE: 'sleep',
+        CLAUDE_STUB_PID: pidFile
+      }
+    })
+    t.after(() => child.kill('SIGKILL'))
+    const started = Date.now()
+    while (
+      !existsSync(log) ||
+      readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).length < 4
+    ) {
+      if (Date.now() - started > 5000) {
+        child.kill('SIGKILL')
+        throw new Error('fourth sleeping stub did not start')
+      }
+      await new Promise(resolve => setTimeout(resolve, 20))
+    }
+    await new Promise(resolve => setTimeout(resolve, 200))
+    const startedCount = readFileSync(log, 'utf8')
+      .trim()
+      .split('\n')
+      .filter(Boolean).length
+    assert.equal(startedCount, 4)
+    child.kill('SIGTERM')
+    const status = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        child.kill('SIGKILL')
+        reject(new Error('runner did not exit after SIGTERM'))
+      }, 5000)
+      child.on('close', code => {
+        clearTimeout(timer)
+        resolve(code)
+      })
+    })
+    assert.equal(status, 2)
+  }
+)
 
 test(
   'EVAL_CONCURRENCY 2 starts both sleeping Claude Code children',
