@@ -2,7 +2,7 @@
   "name": "@microlink/integrations",
   "description": "The setup instructions agents follow to connect to Microlink, and the evals that prove they work",
   "homepage": "https://microlink.io/integrations",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
   "exports": {

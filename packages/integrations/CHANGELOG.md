@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.9.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.8.0...%40microlink%2Fintegrations%400.9.0) (2026-12-21)
+
+### Features
+
+* **integrations:** own the MCP use cases list in the manifest ([#145](https://github.com/microlinkhq/microlink/issues/145)) ([e3fa0e7](https://github.com/microlinkhq/microlink/commit/e3fa0e7327fd00cbd12e2511cae66ba3562456e1))
+
 ## [0.8.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.7.5...%40microlink%2Fintegrations%400.8.0) (2026-12-19)
 
 ### Features
