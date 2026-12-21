@@ -7,8 +7,7 @@ const test = ava.serial
 
 const TARGET_URL = 'https://edge-ping.vercel.app'
 
-const API_KEY = process.env.MICROLINK_API_KEY
-const WITH_KEY = { apiKey: API_KEY }
+const WITH_KEY = { apiKey: process.env.MICROLINK_API_KEY }
 
 test('the free endpoint refuses a function without an API key', async t => {
   const myFn = microlink(() => 40 + 2)
