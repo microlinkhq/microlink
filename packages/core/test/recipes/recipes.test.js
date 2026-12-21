@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { brotliDecompressSync } from 'node:zlib'
 
@@ -117,6 +118,21 @@ describe('runRecipe', () => {
     expect(urls.join()).not.toMatch(/aaa|bbb/)
   })
 
+  it('suggests a new session when a recipe fails with one', async () => {
+    const failed = {
+      function: {
+        isFulfilled: false,
+        value: { name: 'Error', message: 'Profile not found' }
+      }
+    }
+    const run = options =>
+      runRecipe(setup(failed).client, 'x', 'profile', '@a', options)
+    await expect(run({ authToken: 'aaa' })).rejects.toThrow(
+      /Profile not found. The X session may have expired/
+    )
+    await expect(run({})).rejects.toThrow(/Profile not found$/)
+  })
+
   it('refuses an X session it cannot send instead of answering logged out', async () => {
     const { client, requests } = setup()
     await expect(
@@ -175,5 +191,32 @@ it('names every site and action in its types', () => {
         Object.keys(actions)
       ])
     )
+  )
+})
+
+it('exports the same names to import and require', async () => {
+  const esm = await import('microlink.io/recipes')
+  const { default: cjs, ...named } = esm
+  const required = createRequire(import.meta.url)('microlink.io/recipes')
+  expect(Object.keys(named).sort()).toEqual(Object.keys(required).sort())
+  expect(Object.keys(cjs).sort()).toEqual(Object.keys(required).sort())
+})
+
+it('sends exactly these requests', async () => {
+  const codes = Object.fromEntries(
+    Object.entries(await import('../../src/recipes/index.js'))
+      .filter(([name]) => name.endsWith('_FUNCTION_CODE'))
+      .map(([name, code]) => [code, name])
+  )
+  const sent = {}
+  for (const [site, action] of EVERY_RECIPE) {
+    const { client, paramsAt } = answering(EMPTY_BATCH)
+    await runRecipe(client, site, action, RECIPES[site][action].input.example)
+    const params = Object.fromEntries(paramsAt(0))
+    if (params.function) params.function = codes[decode(params.function)]
+    sent[`${site}.${action}`] = params
+  }
+  await expect(JSON.stringify(sent, null, 2) + '\n').toMatchFileSnapshot(
+    'fixtures/requests.json'
   )
 })

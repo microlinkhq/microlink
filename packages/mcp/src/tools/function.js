@@ -1,6 +1,17 @@
 import { functionInputSchema } from '../schemas.js'
 import { NON_DESTRUCTIVE_WRITE_ANNOTATIONS, register } from './register.js'
 
+/**
+ * Sent as query parameters, arguments would share names with the options of the
+ * request, and the API renames and casts them.
+ */
+const withArgs = (code, args) =>
+  args === undefined
+    ? code
+    : `scope => (${code
+      .trim()
+      .replace(/;+$/, '')}\n)({ ...scope, ...${JSON.stringify(args)} })`
+
 export function fn (server, settings) {
   return register(
     server,
@@ -16,7 +27,7 @@ export function fn (server, settings) {
       },
       inputSchema: functionInputSchema,
       invoke: (client, { url, code, args, ...options }) =>
-        client.function(url, code, { ...args, ...options }),
+        client.function(url, withArgs(code, args), options),
       annotations: NON_DESTRUCTIVE_WRITE_ANNOTATIONS
     },
     settings

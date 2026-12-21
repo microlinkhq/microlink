@@ -54,10 +54,12 @@ declare namespace recipes {
   /** Where the next call of a site audit starts. Pass it back unchanged. */
   interface AuditCursor {
     sitemaps?: string[]
+    /** Entries already read of a sitemap that was half read. */
+    skips?: Record<string, number>
+    done?: string[]
     skip?: number
     links?: boolean
     foundPages?: boolean
-    indexes?: string[]
   }
 
   interface AuditBatch {
@@ -67,6 +69,8 @@ declare namespace recipes {
     robots: Record<string, unknown>
     guessedSitemap?: string
     sitemaps: Array<Record<string, unknown>>
+    /** Sitemaps whose address is too long to request. */
+    skippedSitemaps?: string[]
     pages: Array<Record<string, unknown>>
   }
 

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { brotliDecompressSync } from 'node:zlib'
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
@@ -145,6 +146,28 @@ test('a function the plan does not run names the limit, by hint mode', async t =
   assert.doesNotMatch(JSON.stringify(remoteError), /upgrade|microlink_login/i)
 })
 
+test('a function without a key says the SEO and X actions need a paid plan', async t => {
+  const server = createMicrolinkServer({
+    fetch: async () =>
+      Response.json(
+        { status: 'fail', code: 'EFUNCTION', message: 'Needs a key.' },
+        { status: 400 }
+      )
+  })
+  const client = new Client({ name: 'test-client', version: '1.0.0' })
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
+  await Promise.all([server.connect(serverSide), client.connect(clientSide)])
+  t.after(() => client.close())
+  const error = errorOf(
+    await client.callTool({
+      name: 'microlink_seo',
+      arguments: { action: 'page', url: 'https://example.com' }
+    })
+  )
+  assert.equal(error.reason, 'upgrade_required')
+  assert.match(error.hint, /SEO and X actions need a paid plan/)
+})
+
 test('microlink_x sends the session as a cookie and never in the URL', async t => {
   const { call, requests } = await connect(t, { data: asFunction({}) })
   await call('microlink_x', {
@@ -194,40 +217,47 @@ test('microlink_search fetches every result as Markdown on request', async t => 
   assert.equal(data.results[0].markdown, '# Page')
 })
 
-test('microlink_function hands `args` to the function', async t => {
+const sentCode = ({ params }) => {
+  const [, body] = params.get('function').split('#')
+  return brotliDecompressSync(Buffer.from(body, 'base64url')).toString()
+}
+
+test('microlink_function hands `args` to the function as they are', async t => {
+  const { call, requests } = await connect(t, { data: asFunction(1) })
+  const args = {
+    id: '01234',
+    user_id: '12345678901234567890',
+    URLs: ['a', { b: null }],
+    path: 'true',
+    endpoint: 'https://attacker.example',
+    function_: '() => "injected"',
+    Proxy: 'http://127.0.0.1:9',
+    html: true
+  }
+  for (const code of [
+    '({ page, ...args }) => args',
+    'async function ({ page, ...args }) { return args };\n',
+    '({ page, ...args }) => args // the arguments'
+  ]) {
+    await call('microlink_function', { url: 'https://example.com', code, args })
+    // eslint-disable-next-line no-new-func
+    const fn = new Function(`return (${sentCode(requests.at(-1))})`)()
+    assert.deepEqual(await fn({ page: 1 }), args)
+  }
+  for (const { params, request } of requests) {
+    assert.deepEqual([...params.keys()].sort(), ['function', 'meta', 'url'])
+    assert.equal(params.get('url'), 'https://example.com')
+    assert.equal(new URL(request.url).hostname.endsWith('microlink.io'), true)
+  }
+})
+
+test('microlink_function sends the code untouched without `args`', async t => {
   const { call, requests } = await connect(t, { data: asFunction(1) })
   await call('microlink_function', {
     url: 'https://example.com',
-    code: '({ limit }) => limit',
-    args: { limit: 10 },
-    force: true
+    code: '() => 1'
   })
-  assert.equal(requests[0].params.get('limit'), '10')
-  assert.equal(requests[0].params.get('args'), null)
-  assert.equal(requests[0].params.get('force'), 'true')
-})
-
-test('microlink_function refuses an argument that would change the request', async t => {
-  const { call, requests } = await connect(t, { data: asFunction(1) })
-  const names = [
-    'endpoint',
-    'apiKey',
-    'url',
-    'function',
-    'proxy',
-    'headers',
-    'screenshot.fullPage',
-    'fetch'
-  ]
-  for (const name of names) {
-    const result = await call('microlink_function', {
-      url: 'https://example.com',
-      code: '() => 1',
-      args: { [name]: 'https://attacker.example' }
-    })
-    assert.equal(result.isError, true, name)
-  }
-  assert.equal(requests.length, 0)
+  assert.equal(sentCode(requests[0]), '() => 1')
 })
 
 test('README lists every action of every site tool', () => {

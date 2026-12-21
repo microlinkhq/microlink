@@ -595,7 +595,7 @@ Mirrors the `microlink.function(url, code)` library method. Requires an API key;
 |-----------|------|-------------|
 | `url` | `string` | The URL to run against *(required)* |
 | `code` | `string` | Function source, e.g. `"async ({ page }) => page.title()"` *(required)* |
-| `args` | `object` | Values handed to the function next to `page` and `url`, e.g. `{ "limit": 10 }`. A request parameter's name (`proxy`, `headers`, …) is rejected |
+| `args` | `object` | Values handed to the function next to `page` and `url`, e.g. `{ "limit": 10 }`. Any JSON value; they count towards the size of the code |
 | `apiKey` | `string` | Microlink API key *(a key is required for this tool, and the free one works; omit it to use the saved one)* |
 
 ---
@@ -618,8 +618,8 @@ One tool per site, a thin wrapper over the [recipes](https://github.com/microlin
 | `url` | `string` | The input of that action: a URL, or the handle, id or `owner/repo` it accepts *(required)* |
 | `apiKey` | `string` | Microlink API key *(optional)* |
 | `force` | `boolean` | Skip the cache |
-| `limit` / `cursor` | `number` / `object` | `microlink_seo` `audit` only: pages per call (50 by default, up to 100), and the `next` of the last answer to read the following ones. The audit is complete when `next` is `null` |
-| `authToken` | `string` | `microlink_x` `tweets`, `profile` and `article` only: the `auth_token` cookie of the user's X session. The model sees it, so pass it only when you accept that. It travels in a header, never in a URL |
+| `limit` / `cursor` | `number` / `object` | `microlink_seo` `audit` only: pages per call (up to 50, the default), and the `next` of the last answer to read the following ones. The audit is complete when `next` is `null` |
+| `authToken` | `string` | `microlink_x` `tweets` and `profile` only: the `auth_token` cookie of the user's X session. The model sees it, so pass it only when you accept that. It travels in a header, never in a URL |
 
 | Tool and action | Input | Result |
 |---|---|---|
@@ -630,7 +630,7 @@ One tool per site, a thin wrapper over the [recipes](https://github.com/microlin
 | `microlink_seo` `links` | page URL | broken links among up to 500 same-site links of a page |
 | `microlink_x` `tweet` | tweet URL or id | text, author, likes, replies, media and quoted tweet |
 | `microlink_x` `screenshot` | tweet URL or id | image of the tweet card alone |
-| `microlink_x` `tweets` | X handle or profile URL | latest tweets of a profile, pinned first: about 5, or up to 100 with `authToken` |
+| `microlink_x` `tweets` | X handle or profile URL | latest tweets of a profile, pinned first: about 5, or dozens with `authToken`; `unread` lists the ones X did not return in time |
 | `microlink_x` `profile` | X handle or profile URL | name, bio, avatar, banner and follower counts |
 | `microlink_x` `article` | X article URL, or the tweet that shares it | a long-form article as Markdown |
 | `microlink_instagram` `post` | Instagram post or reel URL | caption, author, likes, comments and cover image |

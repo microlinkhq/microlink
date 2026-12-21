@@ -152,7 +152,7 @@ function withDepthGuard (fit) {
 }
 
 export const truncationNote = fullLength =>
-  `Truncated: the full result was ${fullLength} characters as JSON, cut to fit the ${MAX_TEXT_RESULT_LENGTH}-character tool result limit. Narrow the request, for example with \`selector\`, to get the part you need.`
+  `Truncated: the full result was ${fullLength} characters as JSON, cut to fit the ${MAX_TEXT_RESULT_LENGTH}-character tool result limit. Narrow the request, for example with \`selector\` or a lower \`limit\`, to get the part you need.`
 
 export function fitResult (value) {
   return withDepthGuard(() => {

@@ -76,6 +76,17 @@ const PAID_FUNCTION_GUIDANCE = {
 }
 
 const ERROR_GUIDANCE = {
+  EFUNCTION: {
+    reason: 'upgrade_required',
+    capability: 'function',
+    hint: {
+      local: context =>
+        `This call runs a function, which needs an API key. The free one runs microlink_load_metrics and small functions; the SEO and X actions need a paid plan. Get a key at ${UPGRADE_URL}, ${localRecovery(
+          context
+        )}`,
+      remote: `The plan of this account does not run functions. Tell the user. Plans are described at ${PRICING_URL}.`
+    }
+  },
   CodeSizeError: PAID_FUNCTION_GUIDANCE,
   OutgoingRequestError: PAID_FUNCTION_GUIDANCE,
   EPROXYNEEDED: {

@@ -179,7 +179,8 @@ const RECIPES = {
     },
     tweets: {
       takesSession: true,
-      description: `latest tweets of a profile, pinned first: about 5, or up to ${x.MAX_X_TWEETS} with \`authToken\``,
+      description:
+        'latest tweets of a profile, pinned first: about 5, or dozens with `authToken`; `unread` lists the ones X did not return in time',
       input: X_PROFILE,
       method: 'function',
       code: x.X_TWEETS_FUNCTION_CODE
@@ -192,7 +193,6 @@ const RECIPES = {
       code: x.X_PROFILE_FUNCTION_CODE
     },
     article: {
-      takesSession: true,
       description: 'a long-form article as Markdown',
       input: {
         label: 'X article URL, or the tweet that shares it',
@@ -442,12 +442,21 @@ const resolveInput = ({ input }, value) => {
   })
 }
 
+/** X shows an expired session a page without the profile. */
+const SESSION_HINT =
+  'The X session may have expired: try without `authToken`, or with a new one'
+
 /** A function that throws still answers HTTP 200, with the error as its value. */
-const functionValue = (result, url) => {
+const functionValue = (result, url, hint) => {
   if (result === undefined || result.isFulfilled) return result?.value
   const { name = 'Error', message = 'The function failed.' } =
     result.value ?? {}
-  throw new MicrolinkError({ status: 'fail', code: name, message, url })
+  throw new MicrolinkError({
+    status: 'fail',
+    code: name,
+    message: [message, hint].filter(Boolean).join('. '),
+    url
+  })
 }
 
 const sha256 = async text => {
@@ -486,7 +495,7 @@ const runAudit = async (client, { code }, url, options) => {
   const { args, waiting } = auditCall(url, { cursor, limit })
   const result = await client.function(url, code, { ...rest, ...args })
   const value = functionValue(result, url)
-  return value && auditBatch(value, { cursor, waiting })
+  return value && auditBatch(value, { url, cursor, waiting })
 }
 
 /**
@@ -510,7 +519,7 @@ const runRecipe = async (client, site, action, value, options = {}) => {
   }
   if (recipe.method === 'function') {
     const result = await client.function(url, recipe.code, callOptions)
-    return functionValue(result, url)
+    return functionValue(result, url, authToken && SESSION_HINT)
   }
   if (recipe.method === 'extract') {
     return client.extract(url, recipe.rules, callOptions)

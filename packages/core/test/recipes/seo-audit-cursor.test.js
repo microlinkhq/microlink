@@ -4,7 +4,7 @@ import { runRecipe } from '../../src/recipes/index.js'
 import { html, runSeoFunction, sitemapIndex, urlset, xml } from './test-site.js'
 
 const SITE = 'https://example.com'
-const MAX_CALLS = 40
+const MAX_CALLS = 80
 
 const clientFor = (site, calls) => ({
   function: async (url, code, args) => {
@@ -116,6 +116,73 @@ describe('a site audit continued with `next`', () => {
     expect(isDone).toBe(true)
     expect(fromSitemaps).toEqual([`${SITE}/page`])
     expect(batches.flatMap(({ sitemaps }) => sitemaps)).toHaveLength(61)
+  })
+
+  it('finishes a half read sitemap and the rest of a long index', async () => {
+    const first = paths('a', 12)
+    const last = paths('z', 3)
+    const children = Array.from(
+      { length: 1200 },
+      (_, index) => `${SITE}/${index}.xml`
+    )
+    const { isDone, fromSitemaps } = await crawl(
+      {
+        [`${SITE}/`]: html(),
+        ...pagesOf([...first, ...last]),
+        [`${SITE}/sitemap.xml`]: sitemapIndex(...children),
+        ...Object.fromEntries(
+          children.map(url => [url, xml('<urlset></urlset>')])
+        ),
+        [children[0]]: urlset(...first),
+        [children[1199]]: urlset(...last)
+      },
+      5
+    )
+    expect(isDone).toBe(true)
+    expect(fromSitemaps.toSorted()).toEqual([...first, ...last].toSorted())
+  })
+
+  it('does not read again a sitemap that a later index lists', async () => {
+    const urls = paths('p', 14)
+    const { isDone, fromSitemaps } = await crawl(
+      {
+        [`${SITE}/`]: html(),
+        ...pagesOf(urls),
+        [`${SITE}/robots.txt`]: {
+          body: `Sitemap: ${SITE}/a.xml\nSitemap: ${SITE}/index.xml`,
+          headers: { 'content-type': 'text/plain' }
+        },
+        [`${SITE}/a.xml`]: urlset(...urls),
+        [`${SITE}/index.xml`]: sitemapIndex(`${SITE}/a.xml`)
+      },
+      5
+    )
+    expect(isDone).toBe(true)
+    expect(fromSitemaps).toEqual(urls)
+  })
+
+  it('names a sitemap whose address is too long and reads the ones after it', async () => {
+    const first = paths('a', 7)
+    const tooLong = `${SITE}/${'x'.repeat(900)}.xml`
+    const { isDone, fromSitemaps, batches } = await crawl(
+      {
+        [`${SITE}/`]: html(),
+        ...pagesOf([...first, `${SITE}/last`]),
+        [`${SITE}/sitemap.xml`]: sitemapIndex(
+          `${SITE}/a.xml`,
+          tooLong,
+          `${SITE}/b.xml`
+        ),
+        [`${SITE}/a.xml`]: urlset(...first),
+        [`${SITE}/b.xml`]: urlset(`${SITE}/last`)
+      },
+      3
+    )
+    expect(isDone).toBe(true)
+    expect(fromSitemaps).toEqual([...first, `${SITE}/last`])
+    expect(
+      batches.flatMap(({ skippedSitemaps = [] }) => skippedSitemaps)
+    ).toEqual([tooLong.slice(SITE.length)])
   })
 
   it('follows the links of the start page when there is no sitemap', async () => {

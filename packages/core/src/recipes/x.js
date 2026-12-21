@@ -188,10 +188,9 @@ const toTweet = tweet => ({
   quoted: tweet.quoted_tweet?.user == null ? null : toTweet(tweet.quoted_tweet)
 })
 
-const readTweets = async ids => {
+const readTweets = async (ids, deadline) => {
   const EMBED_URL = '${X_TWEET_EMBED_URL}?id='
   const FRAMES = 25
-  const BUDGET_MS = 12000
   const POLL_MS = 50
   const REFUSED = [401, 403, 429]
   const answers = new Map()
@@ -213,7 +212,6 @@ const readTweets = async ids => {
     }))
   }, urls)
 
-  const deadline = Date.now() + BUDGET_MS
   const answered = async batch => {
     while (batch.some(id => !answers.has(id)) && Date.now() < deadline) {
       await new Promise(resolve => setTimeout(resolve, POLL_MS))
@@ -242,7 +240,7 @@ ${indent(X_TWEET_HELPERS)}
   const { pathname, searchParams } = new URL(url)
   const id = pathname.match(/\\/status\\/(\\d+)/)?.[1] ?? searchParams.get('id')
   if (id == null) throw new Error('Expected a tweet URL like https://x.com/user/status/123')
-  const tweet = (await readTweets([id])).get(id)
+  const tweet = (await readTweets([id], Date.now() + 12000)).get(id)
   if (tweet == null) throw new Error('Tweet not found: deleted, private, protected, age-restricted')
   return tweet
 }`
@@ -257,7 +255,10 @@ ${indent(X_TWEET_HELPERS)}
   const SESSION_NAV_SELECTOR = '[data-testid="SideNav_AccountSwitcher_Button"]'
   const TIMELINE_OPERATION = '/UserOriginalsTimeline'
   const TIMELINE_FIRST_PAGE_MS = 8000
-  const TIMELINE_BUDGET_MS = 15000
+  const TIMELINE_BUDGET_MS = 8000
+  const RELOAD_MS = 8000
+  const RUN_MS = 25000
+  const deadline = Date.now() + RUN_MS
   const TIMELINE_PAUSE_MS = 600
   const TIMELINE_IDLE_PASSES = 4
 
@@ -323,7 +324,7 @@ ${indent(X_TWEET_HELPERS)}
     }
     page.on('response', onResponse)
     try {
-      await page.reload({ waitUntil: 'domcontentloaded' })
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: RELOAD_MS }).catch(() => {})
       const started = Date.now()
       let idle = 0
       while (found.size < MAX_TWEETS && idle < TIMELINE_IDLE_PASSES) {
@@ -353,13 +354,15 @@ ${indent(X_TWEET_HELPERS)}
   const found = loggedIn ? await scrollLoggedIn() : await scrollLoggedOut()
 
   const listed = [...found.values()].slice(0, MAX_TWEETS)
-  const answers = listed.length === 0 ? new Map() : await readTweets(listed.map(tweet => tweet.id))
+  const answers = listed.length === 0 ? new Map() : await readTweets(listed.map(tweet => tweet.id), deadline)
   const tweets = listed.flatMap(({ id, pinned }) => {
     const tweet = answers.get(id)
     return tweet == null ? [] : [{ ...tweet, pinned }]
   })
+  const unread = listed.filter(({ id }) => answers.get(id) === undefined).map(({ id }) => 'https://x.com/i/status/' + id)
+  if (tweets.length === 0 && unread.length > 0) throw new Error('X did not return the tweets: try again later')
 
-  return { username: new URL(url).pathname.split('/')[1], loggedIn, count: tweets.length, tweets }
+  return { username: new URL(url).pathname.split('/')[1], loggedIn, count: tweets.length, tweets, unread }
 }`
 
 const X_PROFILE_FUNCTION_CODE = `async ({ page }) => {

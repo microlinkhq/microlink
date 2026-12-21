@@ -692,6 +692,36 @@ describe('Get Tweets recipe', () => {
     )
   })
 
+  it('lists the tweets X refused, and leaves out the deleted ones', async () => {
+    const screens = [
+      timelineScreen(['/a/status/1', '/a/status/2', '/a/status/404'])
+    ]
+    const { result } = await collect(screens, id =>
+      id === '2' ? 429 : anyTweet(id)
+    )
+    expect(result.tweets.map(({ id }) => id)).toEqual(['1'])
+    expect(result.unread).toEqual(['https://x.com/i/status/2'])
+  })
+
+  it('fails when nothing but refusals and deleted tweets came back', async () => {
+    const screens = [timelineScreen(['/a/status/2', '/a/status/404'])]
+    await expect(
+      collect(screens, id => (id === '2' ? 429 : anyTweet(id)))
+    ).rejects.toThrow('X did not return')
+  })
+
+  it('ends before the 30 seconds a function may run', async () => {
+    const started = Date.now()
+    const hrefs = Array.from(
+      { length: 100 },
+      (_, index) => `/a/status/${1000 + index}`
+    )
+    await collect([timelineScreen(hrefs)], id =>
+      id === '1000' ? anyTweet(id) : 'silence'
+    )
+    expect(Date.now() - started).toBeLessThan(28_000)
+  })
+
   it('returns the tweets X did send when others never answer', async () => {
     const screens = [
       timelineScreen(['/a/status/1', '/a/status/2', '/a/status/3'])
@@ -700,6 +730,7 @@ describe('Get Tweets recipe', () => {
       id === '2' ? 'silence' : anyTweet(id)
     )
     expect(result.tweets.map(({ id }) => id)).toEqual(['1', '3'])
+    expect(result.unread).toEqual(['https://x.com/i/status/2'])
     expect(page.listeners.size).toBe(0)
   })
 
@@ -750,7 +781,8 @@ describe('Get Tweets recipe', () => {
       username: 'microlinkhq',
       loggedIn: false,
       count: 0,
-      tweets: []
+      tweets: [],
+      unread: []
     })
   })
 })
@@ -973,7 +1005,8 @@ describe('Get Tweets recipe with an X session', () => {
       username: 'microlinkhq',
       loggedIn: true,
       count: 0,
-      tweets: []
+      tweets: [],
+      unread: []
     })
   })
 

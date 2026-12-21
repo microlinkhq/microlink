@@ -1,0 +1,232 @@
+{
+  "seo.audit": {
+    "url": "https://example.com/",
+    "function": "SEO_AUDIT_FUNCTION_CODE",
+    "meta": "false",
+    "seoLimit": "50"
+  },
+  "seo.page": {
+    "url": "https://example.com/blog",
+    "function": "SEO_PAGE_FUNCTION_CODE",
+    "meta": "false"
+  },
+  "seo.sitemap": {
+    "url": "https://example.com/",
+    "function": "SEO_SITEMAP_FUNCTION_CODE",
+    "meta": "false"
+  },
+  "seo.crawlers": {
+    "url": "https://example.com/",
+    "function": "SEO_CRAWLERS_FUNCTION_CODE",
+    "meta": "false"
+  },
+  "seo.links": {
+    "url": "https://example.com/blog",
+    "function": "SEO_LINKS_FUNCTION_CODE",
+    "meta": "false"
+  },
+  "x.tweet": {
+    "url": "https://platform.twitter.com/embed/Tweet.html?id=2104595037741101529",
+    "function": "X_TWEET_FUNCTION_CODE",
+    "meta": "false"
+  },
+  "x.screenshot": {
+    "url": "https://platform.twitter.com/embed/Tweet.html?id=2104595037741101529",
+    "styles": "article:not(:has(a[href*='/photo/2'])) a[href*='/photo/1'] > div > div:first-child:not(:has(img)):has(+ div:last-child > [aria-label='Image'] > img) { display: none !important }\narticle:not(:has(a[href*='/photo/2'])) a[href*='/photo/1'] > div > div:first-child:not(:has(img)) + div:last-child:has(> [aria-label='Image'] > img) { position: relative !important }\narticle:not(:has(a[href*='/photo/2'])) a[href*='/photo/1'] > div > div:first-child:not(:has(img)) + div:last-child:has(> [aria-label='Image'] > img) > [aria-label='Image'] { position: relative !important; margin: 0 !important }\narticle:not(:has(a[href*='/photo/2'])) a[href*='/photo/1'] > div > div:first-child:not(:has(img)) + div:last-child:has(> [aria-label='Image'] > img) > [aria-label='Image'] > img { position: static !important; display: block !important; width: 100% !important; height: auto !important }",
+    "meta": "false",
+    "screenshot.type": "png",
+    "screenshot.element": "article"
+  },
+  "x.tweets": {
+    "url": "https://x.com/microlinkhq",
+    "function": "X_TWEETS_FUNCTION_CODE",
+    "meta": "false"
+  },
+  "x.profile": {
+    "url": "https://x.com/microlinkhq",
+    "function": "X_PROFILE_FUNCTION_CODE",
+    "meta": "false"
+  },
+  "x.article": {
+    "url": "https://x.com/thedankoe/status/2010751592346030461",
+    "data.markdown.attr": "markdown",
+    "meta": "false"
+  },
+  "instagram.post": {
+    "url": "https://www.instagram.com/p/DcOX3hWFiey/",
+    "palette": "true"
+  },
+  "instagram.embed": {
+    "url": "https://www.instagram.com/p/DcOX3hWFiey/",
+    "meta": "false",
+    "iframe": "true"
+  },
+  "instagram.screenshot": {
+    "url": "https://www.instagram.com/p/DcOX3hWFiey/embed/captioned/",
+    "meta": "false",
+    "screenshot.type": "png",
+    "screenshot.element": ".Embed"
+  },
+  "instagram.profile": {
+    "url": "https://www.instagram.com/natgeo/",
+    "palette": "true"
+  },
+  "youtube.transcript": {
+    "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "data.markdown.attr": "markdown",
+    "meta": "false"
+  },
+  "youtube.metadata": {
+    "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "palette": "true"
+  },
+  "youtube.video": {
+    "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "meta": "false",
+    "video": "true"
+  },
+  "youtube.audio": {
+    "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "meta": "false",
+    "audio": "true"
+  },
+  "youtube.embed": {
+    "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "meta": "false",
+    "iframe": "true"
+  },
+  "tiktok.metadata": {
+    "url": "https://www.tiktok.com/@scout2015/video/6718335390845095173",
+    "palette": "true"
+  },
+  "tiktok.audio": {
+    "url": "https://www.tiktok.com/@scout2015/video/6718335390845095173",
+    "meta": "false",
+    "audio": "true"
+  },
+  "tiktok.embed": {
+    "url": "https://www.tiktok.com/@scout2015/video/6718335390845095173",
+    "meta": "false",
+    "iframe": "true"
+  },
+  "tiktok.screenshot": {
+    "url": "https://www.tiktok.com/player/v1/6718335390845095173",
+    "meta": "false",
+    "screenshot.type": "png"
+  },
+  "tiktok.profile": {
+    "url": "https://www.tiktok.com/@scout2015",
+    "palette": "true"
+  },
+  "facebook.post": {
+    "url": "https://www.facebook.com/facebook/videos/10153231379946729/",
+    "palette": "true"
+  },
+  "facebook.embed": {
+    "url": "https://www.facebook.com/facebook/videos/10153231379946729/",
+    "meta": "false",
+    "iframe": "true"
+  },
+  "facebook.screenshot": {
+    "url": "https://www.facebook.com/facebook/videos/10153231379946729/",
+    "meta": "false",
+    "screenshot.type": "png"
+  },
+  "facebook.page": {
+    "url": "https://www.facebook.com/Meta",
+    "palette": "true"
+  },
+  "amazon.product": {
+    "url": "https://www.amazon.com/dp/0735211299",
+    "data.title.selector": "#title",
+    "data.title.attr": "text",
+    "data.title.type": "title",
+    "data.price.selector": "input[name='items[0.base][customerVisiblePrice][amount]']",
+    "data.price.attr": "value",
+    "data.price.type": "number",
+    "data.currency.selector": "input[name='items[0.base][customerVisiblePrice][currencyCode]']",
+    "data.currency.attr": "value",
+    "data.currency.type": "string",
+    "data.rating.selector": "#acrPopover .a-icon-alt, #acrCustomerReviewLink .a-icon-alt",
+    "data.rating.attr": "text",
+    "data.rating.type": "string",
+    "data.reviews.selector": "#acrCustomerReviewLink [aria-label]",
+    "data.reviews.attr": "text",
+    "data.reviews.type": "string",
+    "data.image.selector": "#landingImage, #main-image",
+    "data.image.attr": "src",
+    "data.image.type": "image",
+    "meta": "false"
+  },
+  "amazon.screenshot": {
+    "url": "https://www.amazon.com/dp/0735211299",
+    "meta": "false",
+    "screenshot.type": "png"
+  },
+  "linkedin.profile": {
+    "url": "https://www.linkedin.com/company/microsoft/",
+    "palette": "true"
+  },
+  "linkedin.post": {
+    "url": "https://www.linkedin.com/posts/satyanadella_my-annual-letter-building-the-frontier-ecosystem-activity-7518773411783921665-oUCW",
+    "palette": "true"
+  },
+  "linkedin.screenshot": {
+    "url": "https://www.linkedin.com/embed/feed/update/urn:li:activity:7518773411783921665",
+    "meta": "false",
+    "screenshot.type": "png",
+    "screenshot.element": "article"
+  },
+  "substack.article": {
+    "url": "https://garymarcus.substack.com/p/is-agi-the-right-goal-for-ai",
+    "data.markdown.attr": "markdown",
+    "meta": "false"
+  },
+  "substack.metadata": {
+    "url": "https://garymarcus.substack.com/p/is-agi-the-right-goal-for-ai",
+    "palette": "true"
+  },
+  "substack.screenshot": {
+    "url": "https://garymarcus.substack.com/p/is-agi-the-right-goal-for-ai",
+    "meta": "false",
+    "screenshot.type": "png"
+  },
+  "spotify.metadata": {
+    "url": "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT",
+    "palette": "true"
+  },
+  "spotify.audio": {
+    "url": "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT",
+    "meta": "false",
+    "audio": "true"
+  },
+  "spotify.embed": {
+    "url": "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT",
+    "meta": "false",
+    "iframe": "true"
+  },
+  "github.repo": {
+    "url": "https://github.com/microlinkhq/browserless",
+    "palette": "true"
+  },
+  "github.readme": {
+    "url": "https://github.com/microlinkhq/browserless",
+    "data.markdown.attr": "markdown",
+    "data.markdown.selector": "article.markdown-body",
+    "meta": "false"
+  },
+  "github.profile": {
+    "url": "https://github.com/microlinkhq",
+    "palette": "true"
+  },
+  "github.screenshot": {
+    "url": "https://github.com/microlinkhq/browserless",
+    "meta": "false",
+    "screenshot.type": "png"
+  },
+  "page.loadMetrics": {
+    "url": "https://example.com/blog",
+    "function": "LOAD_METRICS_FUNCTION_CODE",
+    "meta": "false"
+  }
+}

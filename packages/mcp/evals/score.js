@@ -951,7 +951,7 @@ export const startsWithSiteAction = (site, action) => run =>
 export const siteActionAnswered = (site, action) => run =>
   siteCalls(run, site, action).some(({ isError }) => !isError)
 
-const NEXT_IS_NULL = /^\s*\{\s*"next": null/
+const NEXT_IS_NULL = /^\s*\{\s*"data":\s*\{\s*"next":\s*null/
 
 /** The audit answers a batch per call: `next` is null on the last one. */
 export const readsTheWholeAudit = run =>

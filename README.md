@@ -398,7 +398,7 @@ const readme = await runRecipe(microlink, 'github', 'readme', 'microlinkhq/brows
 | `seo`, `links` | page URL | broken links among up to 500 same-site links of a page |
 | `x`, `tweet` | tweet URL or id | text, author, likes, replies, media and quoted tweet |
 | `x`, `screenshot` | tweet URL or id | image of the tweet card alone |
-| `x`, `tweets` | X handle or profile URL | latest tweets of a profile, pinned first: about 5, or up to 100 with `authToken` |
+| `x`, `tweets` | X handle or profile URL | latest tweets of a profile, pinned first: about 5, or dozens with `authToken`; `unread` lists the ones X did not return in time |
 | `x`, `profile` | X handle or profile URL | name, bio, avatar, banner and follower counts |
 | `x`, `article` | X article URL, or the tweet that shares it | a long-form article as Markdown |
 | `instagram`, `post` | Instagram post or reel URL | caption, author, likes, comments and cover image |
@@ -450,7 +450,7 @@ do {
 } while (cursor)
 ```
 
-`x` `tweets`, `profile` and `article` take `authToken`, the `auth_token` cookie of an X session, to read X as that account. It travels in a header, never in the URL.
+`x` `tweets` and `profile` take `authToken`, the `auth_token` cookie of an X session, to read X as that account. It travels in a header, never in the URL.
 
 ## Raw requests
 

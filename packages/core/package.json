@@ -14,7 +14,8 @@
     },
     "./recipes": {
       "types": "./src/recipes/index.d.ts",
-      "default": "./src/recipes/index.js"
+      "require": "./src/recipes/index.js",
+      "default": "./src/recipes/index.mjs"
     },
     "./cli": {
       "import": "./bin/cli.mjs",

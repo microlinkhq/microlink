@@ -1498,7 +1498,9 @@ test('a served page that quotes the 403 sentence mid-text is not a block', () =>
 
 const siteCall = (id, site, input, result) => [
   toolUse(id, `mcp__microlink__microlink_${site}`, input),
-  toolResult(id, [{ type: 'text', text: JSON.stringify(result, null, 2) }])
+  toolResult(id, [
+    { type: 'text', text: JSON.stringify({ data: result }, null, 2) }
+  ])
 ]
 
 test('a site audit passes only when the agent reads it to the end', () => {

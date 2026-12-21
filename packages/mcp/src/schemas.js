@@ -707,30 +707,7 @@ export const searchInputSchema = z
 const FUNCTION_KEY =
   'Microlink API key. Required for this tool; the free one works. Omit it to use the key saved by `microlink_login` or MICROLINK_API_KEY.'
 
-const FUNCTION_ARGUMENT = /^[A-Za-z_$][\w$]*$/
-
-// Function arguments travel next to the request parameters, so one with the
-// name of a parameter would change the request: `endpoint` would even send the
-// API key to another host.
-const REQUEST_PARAMETERS = new Set([
-  ...Object.keys(baseSchema.shape),
-  ...Object.keys(fullShape),
-  ...Object.keys(visualSchema),
-  ...['audio', 'video', 'pdf', 'screenshot', 'insights', 'brand'],
-  ...['endpoint', 'fetch', 'signal', 'stream', '__proto__']
-])
-
-const functionArgsSchema = objectLikeSchema(
-  z.record(
-    z
-      .string()
-      .regex(FUNCTION_ARGUMENT)
-      .refine(name => !REQUEST_PARAMETERS.has(name), {
-        message: 'This name is a request parameter: rename the argument.'
-      }),
-    z.union([z.string(), z.number(), z.boolean()])
-  )
-)
+const functionArgsSchema = objectLikeSchema(z.record(z.string(), z.unknown()))
 
 export const functionInputSchema = baseSchema
   .extend(visualSchema)
@@ -739,7 +716,7 @@ export const functionInputSchema = baseSchema
     args: functionArgsSchema
       .optional()
       .describe(
-        'Values handed to the function next to `page` and `url`, for example { "limit": 10 } for "({ page, limit }) => …". They arrive as strings when they are not a number or a boolean.'
+        'Values handed to the function next to `page` and `url`, for example { "limit": 10 } for "({ page, limit }) => …". Any JSON value; they count towards the size of the code.'
       ),
     code: z
       .string()
@@ -755,16 +732,17 @@ export const loadMetricsInputSchema = baseSchema
   .extend({ apiKey: optionalApiKey(FUNCTION_KEY) })
   .strict()
 
-const MAX_AUDIT_PAGES = 100
+const MAX_AUDIT_PAGES = 50
 
 const auditCursorSchema = objectLikeSchema(
   z
     .object({
       sitemaps: z.array(z.string().min(1)).optional(),
+      skips: z.record(z.string(), z.number().int().nonnegative()).optional(),
+      done: z.array(z.string().min(1)).optional(),
       skip: z.number().int().nonnegative().optional(),
       links: booleanSchema.optional(),
-      foundPages: booleanSchema.optional(),
-      indexes: z.array(z.string().min(1)).optional()
+      foundPages: booleanSchema.optional()
     })
     .strict()
 )
@@ -774,7 +752,7 @@ const SITE_FIELDS = {
     limit: integerSchema(1, MAX_AUDIT_PAGES)
       .optional()
       .describe(
-        `\`audit\` only: pages to read in this call, up to ${MAX_AUDIT_PAGES} (default 50).`
+        `\`audit\` only: pages to read in this call, up to ${MAX_AUDIT_PAGES}, the default.`
       ),
     cursor: auditCursorSchema
       .optional()
@@ -788,7 +766,7 @@ const SITE_FIELDS = {
       .min(1)
       .optional()
       .describe(
-        '`tweets`, `profile` and `article` only: the `auth_token` cookie of the X session of the user, to read X as them. Use it only when the user gives it; never ask for it.'
+        '`tweets` and `profile` only: the `auth_token` cookie of the X session of the user, to read X as them. Use it only when the user gives it; never ask for it.'
       )
   }
 }
