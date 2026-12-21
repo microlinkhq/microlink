@@ -185,16 +185,16 @@ const readTweets = async (ids, deadline) => {
   const EMBED_URL = '${X_TWEET_EMBED_URL}?id='
   const FRAMES = 25
   const POLL_MS = 50
-  const REFUSED = [401, 403, 429]
+  const BATCH_MS = 5000
   const answers = new Map()
 
   const onResponse = async response => {
     const { hostname, pathname, searchParams } = new URL(response.url())
     if (hostname !== 'cdn.syndication.twimg.com' || pathname !== '/tweet-result') return
     const id = searchParams.get('id')
-    if (REFUSED.includes(response.status())) return answers.set(id, undefined)
-    const tweet = await response.json().catch(() => null)
-    answers.set(id, tweet?.__typename === 'Tweet' ? toTweet(tweet) : null)
+    if (response.status() === 404) return answers.set(id, null)
+    const tweet = response.status() === 200 ? await response.json().catch(() => undefined) : undefined
+    answers.set(id, tweet && (tweet.__typename === 'Tweet' ? toTweet(tweet) : null))
   }
 
   const showTweets = urls => page.evaluate(urls => {
@@ -205,21 +205,22 @@ const readTweets = async (ids, deadline) => {
     }))
   }, urls)
 
-  const answered = async batch => {
-    while (batch.some(id => !answers.has(id)) && Date.now() < deadline) {
+  const answered = async (batch, until) => {
+    while (batch.some(id => !answers.has(id)) && Date.now() < Math.min(until, deadline)) {
       await new Promise(resolve => setTimeout(resolve, POLL_MS))
     }
   }
 
   page.on('response', onResponse)
   try {
-    await page.goto(EMBED_URL + ids[0], { waitUntil: 'domcontentloaded' })
-    await answered(ids.slice(0, 1))
+    await page.goto(EMBED_URL + ids[0], { waitUntil: 'domcontentloaded', timeout: Math.max(1, deadline - Date.now()) }).catch(() => {})
+    await answered(ids.slice(0, 1), Date.now() + BATCH_MS)
     for (let index = 1; index < ids.length && Date.now() < deadline; index += FRAMES) {
       const batch = ids.slice(index, index + FRAMES)
       await showTweets(batch.map(id => EMBED_URL + id))
-      await answered(batch)
+      await answered(batch, Date.now() + BATCH_MS)
     }
+    await answered(ids, deadline)
   } finally {
     page.off('response', onResponse)
   }
@@ -338,7 +339,8 @@ ${indent(X_TWEET_HELPERS)}
   if (!loggedIn) {
     const profileExists = await page.evaluate(() => {
       const headings = [...document.querySelectorAll('h1')].map(node => node.textContent.trim())
-      return headings.length > 0 && !headings.some(heading => /^(page )?not found$/i.test(heading))
+      const hasFollowers = document.querySelector('a[href$="/followers"], a[href$="/verified_followers"]') != null
+      return hasFollowers || (headings.length > 0 && !headings.some(heading => /^(page )?not found$/i.test(heading)))
     })
     if (!profileExists) throw new Error('Profile not found: check the username')
   }
@@ -413,10 +415,11 @@ const X_PROFILE_FUNCTION_CODE = `async ({ page }) => {
     }
     const outsideTimeline = node => node.closest('li') == null
     const first = selector => [...document.querySelectorAll(selector)].find(outsideTimeline) ?? null
-    const countOf = selector => toNumber(first(selector)?.querySelector('span')?.textContent)
+    const countOf = link => toNumber(link?.querySelector('span')?.textContent)
 
     const name = first('h1')
-    if (name == null || /^(page )?not found$/i.test(name.textContent.trim())) return null
+    const followers = first('a[href$="/verified_followers"], a[href$="/followers"]')
+    if (name == null || (followers == null && /^(page )?not found$/i.test(name.textContent.trim()))) return null
     const website = first('a[href^="https://t.co/"][target="_blank"]')
     const postsLabel = [...document.querySelectorAll('div')]
       .map(node => node.textContent.trim().match(/^([\\d.,]+[KMB]?) posts?$/))
@@ -430,8 +433,8 @@ const X_PROFILE_FUNCTION_CODE = `async ({ page }) => {
       banner: first('a[href$="/header_photo"] img')?.src ?? null,
       website: website == null ? null : { label: website.textContent.trim(), url: website.href },
       joined: first('a[href$="/about"]')?.textContent.replace(/^Joined\\s*/, '').trim() ?? null,
-      following: countOf('a[href$="/following"]'),
-      followers: countOf('a[href$="/verified_followers"], a[href$="/followers"]'),
+      following: countOf(first('a[href$="/following"]')),
+      followers: countOf(followers),
       tweets: toNumber(postsLabel?.[1]),
       url: location.href
     }

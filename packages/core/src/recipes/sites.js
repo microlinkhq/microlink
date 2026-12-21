@@ -22,6 +22,7 @@ function pathSegments (url) {
 
 function looksLikeServiceUrl (input, domains) {
   const lowered = input.trim().toLowerCase()
+  if (lowered.startsWith('@')) return false
   const [host] = lowered.replace(/^\/+/, '').split('/')
   return (
     URL_PATTERN.test(lowered) || domains.some(domain => host.includes(domain))

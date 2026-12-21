@@ -393,13 +393,11 @@ const readSitemap = async (href, onEntry) => {
 
   const read = text => {
     if (!sitemap.format) {
-      pending += text
-      if (!pending.trim()) {
-        pending = ''
-        return
-      }
-      const isXml = pending.trimStart().startsWith('<')
-      ensure(isXml || /^\s*https?:/i.test(pending), 'not a sitemap')
+      pending = (pending + text).trimStart()
+      const start = pending.toLowerCase()
+      if ('https:'.startsWith(start)) return
+      const isXml = start.startsWith('<')
+      ensure(isXml || /^https?:/.test(start), 'not a sitemap')
       sitemap.format = isXml ? 'xml' : 'text'
       text = pending
       pending = ''
@@ -412,7 +410,7 @@ const readSitemap = async (href, onEntry) => {
   const isRead = status < 300 && !problem
   if (isRead && sitemap.format === 'text' && pending.trim()) add(pending)
   const isWhole = sitemap.format === 'text' || isClosed
-  const missing = !sitemap.format ? 'empty' : isWhole ? undefined : 'cut off before its end'
+  const missing = !sitemap.format ? (pending ? 'not a sitemap' : 'empty') : isWhole ? undefined : 'cut off before its end'
   return { ...sitemap, finalUrl: url, status, problem: problem ?? (isRead ? missing : 'HTTP ' + status) }
 }
 `

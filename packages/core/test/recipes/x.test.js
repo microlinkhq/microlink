@@ -591,10 +591,37 @@ describe('Get Tweet recipe', () => {
     expect(tweet.media[0].video).toBeNull()
   })
 
-  it('says the tweet is missing when X answers something that is not JSON', async () => {
+  it('says to try again when X answers something that is not JSON', async () => {
     await expect(
       run({ url: 'https://x.com/jack/status/20' }, () => 'not json')
-    ).rejects.toThrow('Tweet not found')
+    ).rejects.toThrow('try again later')
+  })
+
+  it('waits for a tweet that X sends late, but not forever', async () => {
+    vi.useFakeTimers()
+    try {
+      const page = withEmbeds({}, id => {
+        const wait = id === '20' ? 7000 : 60_000
+        return new Promise(resolve =>
+          setTimeout(() => resolve(anyTweet(id)), wait)
+        )
+      })
+      const read = compile(X_TWEET_FUNCTION_CODE)
+      const late = read({ page, url: 'https://x.com/jack/status/20' })
+      await vi.advanceTimersByTimeAsync(7100)
+      expect((await late).id).toBe('20')
+      const { timeout } = page.goto.mock.calls[0][1]
+      expect(timeout).toBeGreaterThan(5000)
+      expect(timeout).toBeLessThanOrEqual(12_000)
+
+      const never = expect(
+        read({ page, url: 'https://x.com/jack/status/21' })
+      ).rejects.toThrow('try again later')
+      await vi.advanceTimersByTimeAsync(12_100)
+      await never
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('drops a quoted tweet that was deleted instead of failing', async () => {
@@ -822,8 +849,62 @@ describe('Get Tweets recipe', () => {
     const { page } = await collect([timelineScreen(hrefs)], id =>
       id === '1000' ? anyTweet(id) : 'silence'
     )
-    expect(page.opened).toHaveLength(26)
+    expect(page.opened).toHaveLength(100)
     expect(Date.now() - started).toBeLessThan(28_000)
+  })
+
+  it('ends in time after a long scroll too', async () => {
+    const started = Date.now()
+    const screens = Array.from({ length: 11 }, (_, screen) =>
+      timelineScreen(
+        Array.from({ length: 9 }, (_, index) => `/a/status/${screen}${index}`)
+      )
+    )
+    await collect(screens, id => (id === '00' ? anyTweet(id) : 'silence'))
+    expect(Date.now() - started).toBeLessThan(25_200)
+  })
+
+  it('goes on when the first tweet never answers, or its page does not load', async () => {
+    const screens = [timelineScreen(['/a/status/1', '/a/status/2'])]
+    const silent = await collect(screens, id =>
+      id === '1' ? 'silence' : anyTweet(id)
+    )
+    const failed = await collect(screens, id => {
+      if (id === '1') throw new Error('net::ERR_ABORTED')
+      return anyTweet(id)
+    })
+    for (const { result } of [silent, failed]) {
+      expect(result.tweets.map(({ id }) => id)).toEqual(['2'])
+      expect(result.unread).toEqual(['https://x.com/i/status/1'])
+    }
+  })
+
+  it('tells a failed answer from a deleted tweet', async () => {
+    const screens = [
+      timelineScreen([
+        '/a/status/1',
+        '/a/status/2',
+        '/a/status/3',
+        '/a/status/4'
+      ])
+    ]
+    const answers = { 2: 500, 3: 404, 4: 'not json' }
+    const { result } = await collect(screens, id => answers[id] ?? anyTweet(id))
+    expect(result.tweets.map(({ id }) => id)).toEqual(['1'])
+    expect(result.unread).toEqual([
+      'https://x.com/i/status/2',
+      'https://x.com/i/status/4'
+    ])
+  })
+
+  it('reads a profile whose name is Not found', async () => {
+    const screen = timelineScreen(['/a/status/1']).replace(
+      '<h1>microlink.io</h1>',
+      '<h1>Not found</h1><a href="/a/verified_followers">1</a>'
+    )
+    expect((await collect([screen])).result.count).toBe(1)
+    const old = screen.replace('/verified_followers', '/followers')
+    expect((await collect([old])).result.count).toBe(1)
   })
 
   it('returns the tweets X did send when others never answer', async () => {
@@ -1470,6 +1551,13 @@ describe('Get Profile recipe', () => {
         ]).page
       })
     ).rejects.toThrow('Profile not found')
+  })
+
+  it('reads a profile whose name is Not found', async () => {
+    const result = await profile(document => {
+      document.querySelector('h1').textContent = 'Not found'
+    })
+    expect(result).toMatchObject({ name: 'Not found', followers: 594 })
   })
 
   it('fails when the only heading is Page not found', async () => {

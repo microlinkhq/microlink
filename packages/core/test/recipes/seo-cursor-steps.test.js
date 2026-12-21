@@ -115,6 +115,15 @@ describe('the cursor of the next call', () => {
   })
 })
 
+it('tells the site and its robots.txt on the first call only', () => {
+  const site = { robots: { status: 200 }, guessedSitemap: sitemap('sitemap') }
+  expect(batch(site)).toMatchObject({ ...site, url: URL_ENTERED })
+  const later = batch(site, { cursor: { links: true } })
+  for (const field of ['url', 'robots', 'guessedSitemap']) {
+    expect(later).not.toHaveProperty(field)
+  }
+})
+
 it('leaves out what a page or a batch does not have', () => {
   const answer = batch({
     pages: [

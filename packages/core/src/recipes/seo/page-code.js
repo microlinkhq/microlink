@@ -42,8 +42,8 @@ const collect = {
     if (name === 'link' && attribs.hreflang && attribs.href) keep(languages, [short(attribs.hreflang), attribs.href])
     if (name === 'img' && heading) heading.text += attribs.alt ?? ''
   },
-  text (text) {
-    if (heading) heading.text += text
+  text (text, isHidden) {
+    if (heading && !isHidden) heading.text += text
     if (!block) return
     if (block.text.length + text.length > ${SEO_LIMITS.jsonLdLength}) block.isTooLarge = true
     else block.text += text

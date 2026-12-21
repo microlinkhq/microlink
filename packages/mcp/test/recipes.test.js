@@ -215,7 +215,7 @@ for (const name of ['CodeSizeError', 'OutgoingRequestError']) {
   })
 }
 
-test('a function without a key says the SEO and X actions need a paid plan', async t => {
+test('a function without a key asks for one, and says the SEO and X actions need a paid plan', async t => {
   const server = createMicrolinkServer({
     fetch: async () =>
       Response.json(
@@ -233,7 +233,9 @@ test('a function without a key says the SEO and X actions need a paid plan', asy
       arguments: { action: 'page', url: 'https://example.com' }
     })
   )
-  assert.equal(error.reason, 'upgrade_required')
+  assert.equal(error.reason, 'api_key_required')
+  assert.equal(error.capability, undefined)
+  assert.equal(error.upgrade, undefined)
   assert.match(error.hint, /SEO and X actions need a paid plan/)
 })
 
@@ -301,7 +303,8 @@ test('microlink_function hands `args` to the function as they are', async t => {
     endpoint: 'https://attacker.example',
     function_: '() => "injected"',
     Proxy: 'http://127.0.0.1:9',
-    html: true
+    html: true,
+    payload: JSON.parse('{"__proto__":{"x":1},"quote":"\'`$\\n"}')
   }
   for (const code of [
     '({ page, ...args }) => args',

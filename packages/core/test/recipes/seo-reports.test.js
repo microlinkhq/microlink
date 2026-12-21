@@ -52,6 +52,11 @@ describe('page report', () => {
     expect(data.hreflang).toEqual([['es', `${SITE}/es`]])
   })
 
+  it('leaves hidden text out of a heading', async () => {
+    const { data } = await page({ body: '<h1>One<script>two</script></h1>' })
+    expect(data.headings).toEqual([['h1', 'One']])
+  })
+
   it('ignores JSON-LD in hidden markup', async () => {
     const { data } = await page({
       head: '<template><script type="application/ld+json">{</script></template>'
@@ -121,6 +126,48 @@ describe('sitemap report', () => {
     expect(data.pages).toEqual([[`${SITE}/a`, '12/22/2026', SITEMAP]])
   })
 
+  it.each(['2026-02-30', '2026-02-30T10:00:00+02:00', '2026-13-01'])(
+    'refuses the date %s, which is not in the calendar',
+    async date => {
+      const { issues } = await report({
+        [SITEMAP]: xml(
+          `<urlset><url><loc>${SITE}/a</loc><lastmod>${date}</lastmod></url></urlset>`
+        )
+      })
+      expect(issues).toMatchObject([
+        { items: [{ evidence: `invalid lastmod: ${date}` }] }
+      ])
+    }
+  )
+
+  it('refuses a date with a space before its time', async () => {
+    const { issues } = await report({
+      [SITEMAP]: xml(
+        `<urlset><url><loc>${SITE}/a</loc><lastmod>2026-01-01 10:00</lastmod></url></urlset>`
+      )
+    })
+    expect(issues).toMatchObject([{ id: 'sitemap-invalid', count: 1 }])
+  })
+
+  it('reads a text sitemap whose first bytes come apart', async () => {
+    const { data } = await report({
+      [SITEMAP]: {
+        type: 'text/plain',
+        body: chunks(' ', '\n h', 'TTP', 's', `://example.com/a\n${SITE}/b`)
+      }
+    })
+    expect(data.pages.map(([url]) => url)).toEqual([`${SITE}/a`, `${SITE}/b`])
+  })
+
+  it.each([
+    ['htt', 'not a sitemap'],
+    ['hello', 'not a sitemap'],
+    [' ', 'empty']
+  ])('says why it cannot read %j', async (body, evidence) => {
+    const result = await report({ [SITEMAP]: { type: 'text/plain', body } })
+    expect(issuesOf(result)).toEqual([['sitemap-not-read', SITEMAP, evidence]])
+  })
+
   it('keeps the first parent of a sitemap that two indexes list', async () => {
     const [first, second, child] = ['a', 'b', 'c'].map(
       name => `${SITE}/${name}.xml`
@@ -184,6 +231,17 @@ describe('crawlers report', () => {
   it('reports a blocked crawler once when the page is the home page', async () => {
     const { issues } = await report('User-agent: GPTBot\nDisallow: /')
     expect(issues).toMatchObject([{ id: 'crawler-blocked', count: 1 }])
+  })
+
+  it('stays on the site when the path starts with two slashes', async () => {
+    const { value } = await runSeoFunction(
+      SEO_CRAWLERS_FUNCTION_CODE,
+      'https://www.example.com//other.example/private?a=1',
+      {}
+    )
+    expect(value.data.entered).toBe(
+      'https://www.example.com//other.example/private?a=1'
+    )
   })
 
   it('says robots.txt is too large before it counts its wildcards', async () => {

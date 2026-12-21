@@ -10,6 +10,15 @@ expectType<Promise<unknown>>(runRecipe(client, 'x', 'tweet', '20'))
 expectType<Promise<AuditBatch>>(
   runRecipe(client, 'seo', 'audit', 'https://example.com', { limit: 10 })
 )
+expectType<Promise<AuditBatch | undefined>>(
+  runRecipe(client, 'seo', 'audit', 'https://example.com', {
+    detach: { webhook: 'https://example.com/hook' }
+  })
+)
+expectType<Promise<{ text: string }>>(
+  runRecipe<{ text: string }>(client, 'x', 'tweet', '20')
+)
+expectError(runRecipe<{ text: string }>(client, 'x', 'transcript', '20'))
 expectType<boolean | undefined>(SEO_CRAWLERS[0].controlOnly)
 runRecipe(client, 'x', 'profile', '@microlinkhq', { authToken: 'token' })
 runRecipe(client, 'github', 'screenshot', 'a/b', { force: true })

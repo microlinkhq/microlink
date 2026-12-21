@@ -31,6 +31,8 @@ describe('normalizeUrl', () => {
     ['foo_bar.example.com', 'https://foo_bar.example.com/'],
     ['//example.com', 'https://example.com/'],
     ['example.com.', 'https://example.com./'],
+    ['http://[::1]/a', 'http://[::1]/a'],
+    ['[2001:db8::1]:8080', 'https://[2001:db8::1]:8080/'],
     ['localhost', 'https://localhost/'],
     ['127.0.0.1', 'https://127.0.0.1/']
   ])('reads %s', (input, expected) => {
@@ -48,7 +50,9 @@ describe('normalizeUrl', () => {
     'javascript:alert(1)',
     'https://.',
     'https://-example.com',
-    'https://a..com'
+    'https://a..com',
+    'http://[::1',
+    'http://[zz]/'
   ])('rejects %j', input => {
     expect(normalizeUrl(input)).toBeNull()
   })
@@ -661,6 +665,9 @@ describe('resolver allows', () => {
       )
     ).toBeNull()
     expect(resolveInstagramProfileUrl('notinstagram.com')).toBeNull()
+    expect(resolveInstagramProfileUrl('@my.instagram.com')).toBe(
+      'https://www.instagram.com/my.instagram.com/'
+    )
     expect(resolveInstagramProfileUrl('instagram.com.example')).toBeNull()
     expect(
       resolveInstagramPostUrl('https://www.instagram.com/TV/DcOX3hWFiey')

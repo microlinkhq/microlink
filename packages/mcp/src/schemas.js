@@ -694,12 +694,12 @@ export const searchInputSchema = z
     html: booleanSchema
       .optional()
       .describe(
-        'Also fetch the HTML of the results page and of every result, one more request each: set `limit`.'
+        'Also fetch the HTML of the first Google results page of the query and of every result, one more request each: set `limit`.'
       ),
     markdown: booleanSchema
       .optional()
       .describe(
-        'Also fetch the results page and every result as Markdown, one more request each: set `limit`.'
+        'Also fetch the first Google results page of the query and every result as Markdown, one more request each: set `limit`.'
       )
   })
   .strict()
@@ -716,7 +716,7 @@ export const functionInputSchema = baseSchema
     args: functionArgsSchema
       .optional()
       .describe(
-        'Values handed to the function next to `page` and `url`, for example { "limit": 10 } for "({ page, limit }) => …". Any JSON value; they count towards the size of the code.'
+        'Values handed to the function next to `page` and `url`, for example { "limit": 10 } for "({ page, limit }) => …". A value with the name of one of those takes its place. Any JSON value; they count towards the size of the code.'
       ),
     code: z
       .string()
@@ -757,7 +757,7 @@ const SITE_FIELDS = {
     cursor: auditCursorSchema
       .optional()
       .describe(
-        '`audit` only: the `next` of the last answer, unchanged, to read the following pages. The audit is complete when `next` is null.'
+        '`audit` only: the `next` of the last answer, unchanged, to read the following pages. The audit is over when `next` is null; a sitemap with a `problem` was not read. When an answer is truncated, repeat that call with a lower `limit`.'
       )
   },
   x: {

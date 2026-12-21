@@ -77,14 +77,14 @@ const PAID_FUNCTION_GUIDANCE = {
 
 const ERROR_GUIDANCE = {
   EFUNCTION: {
-    reason: 'upgrade_required',
-    capability: 'function',
+    reason: 'api_key_required',
     hint: {
       local: context =>
         `This call runs a function, which needs an API key. The free one runs microlink_load_metrics and small functions; the SEO and X actions need a paid plan. Get a key at ${UPGRADE_URL}, ${localRecovery(
           context
         )}`,
-      remote: `The plan of this account does not run functions. Tell the user. Plans are described at ${PRICING_URL}.`
+      remote:
+        'This call runs a function, and it reached the API without the API key of the Microlink account. Retrying will not help: tell the user.'
     }
   },
   CodeSizeError: PAID_FUNCTION_GUIDANCE,

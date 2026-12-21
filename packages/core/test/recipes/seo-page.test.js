@@ -244,7 +244,7 @@ describe('images', () => {
 })
 
 it('keeps the report small when every value is hostile', async () => {
-  const long = 'x'.repeat(5000)
+  const long = 'x'.repeat(2100)
   const { report } = await audit(
     html({
       title: long,
@@ -258,5 +258,9 @@ it('keeps the report small when every value is hostile', async () => {
       body: `<h1>${long}</h1>`.repeat(600) + '<img src="x.png">'.repeat(5000)
     })
   )
-  expect(JSON.stringify(report).length).toBeLessThan(500_000)
+  expect(report.data.headings).toHaveLength(SEO_LIMITS.listedItems)
+  expect(report.data.social).toHaveLength(400)
+  expect(report.data.images.total).toBe(5000)
+  expect(JSON.stringify(report)).not.toContain('too large')
+  expect(JSON.stringify(report).length).toBeLessThan(1_500_000)
 })

@@ -379,9 +379,11 @@ When the code throws, the promise still resolves: `isFulfilled` is `false` and `
 
 Ready-made calls for popular sites, plus SEO checks. `microlink.io/recipes` finds the right URL from a link, a handle or an id, and holds the selectors and function code each one needs:
 
-```js
-const { runRecipe } = require('microlink.io/recipes')
-const microlink = require('microlink.io')({ apiKey: process.env.MICROLINK_API_KEY })
+```mjs
+import createClient from 'microlink.io'
+import { runRecipe } from 'microlink.io/recipes'
+
+const microlink = createClient({ apiKey: process.env.MICROLINK_API_KEY })
 
 const transcript = await runRecipe(microlink, 'youtube', 'transcript', 'dQw4w9WgXcQ')
 const readme = await runRecipe(microlink, 'github', 'readme', 'microlinkhq/browserless')
@@ -440,7 +442,7 @@ The `seo` recipes and the `tweet`, `tweets` and `profile` of `x` need a paid pla
 
 `seo.audit` reads a batch of pages per call (`limit`, 50 by default). Pass `next` back as `cursor` until it is `null`:
 
-```js
+```mjs
 const pages = []
 let cursor
 do {
@@ -450,7 +452,7 @@ do {
 } while (cursor)
 ```
 
-The first page is the site URL itself, with `source: 'start'`. It comes again when a sitemap lists it, so leave one of them out before you count.
+The first page is the site URL itself, with `source: 'start'`. It comes again when a sitemap lists it, so leave one of them out before you count. `url`, `robots` and `guessedSitemap` come with the first call only. A sitemap that could not be read has a `problem` and is not tried again, and one that changes between calls can repeat or miss pages.
 
 `x` `tweets` and `profile` take `authToken`, the `auth_token` cookie of an X session, to read X as that account. It travels in a header, never in the URL.
 

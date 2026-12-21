@@ -156,7 +156,9 @@ export async function runSeoFunction (code, url, site, options = {}) {
   }
   const startedAt = performance.now()
   const elapsed = () => Math.round((performance.now() - startedAt) * speed)
-  const FakeDate = { now: elapsed, parse: Date.parse }
+  class FakeDate extends Date {
+    static now = elapsed
+  }
   const FakeAbortSignal = {
     timeout: ms => AbortSignal.timeout(Math.ceil(ms / speed))
   }

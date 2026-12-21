@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util'
+
 const MCP_TOOL_PREFIX = 'mcp__microlink__'
 const SCORED_RESULT_SUBTYPES = new Set(['success', 'error_max_turns'])
 const CONNECT_URL_IN_RESULT = /"connectUrl"\s*:\s*"([^"]+)"/
@@ -944,17 +946,46 @@ const siteCalls = (run, site, action) =>
     ({ tool, input }) => tool === `microlink_${site}` && input.action === action
   )
 
+const answeredSiteCalls = (run, site, action) =>
+  siteCalls(run, site, action).filter(
+    ({ answeredAt, isError }) => answeredAt !== undefined && !isError
+  )
+
 export const startsWithSiteAction = (site, action) => run =>
   firstMicrolinkCall(run) !== undefined &&
   firstMicrolinkCall(run) === siteCalls(run, site, action)[0]
 
 export const siteActionAnswered = (site, action) => run =>
-  siteCalls(run, site, action).some(({ isError }) => !isError)
+  answeredSiteCalls(run, site, action).length > 0
 
-const NEXT_IS_NULL = /^\s*\{\s*"data":\s*\{\s*"next":\s*null/
+const NEXT_FIELD = /^\s*\{\s*(?:"data":\s*\{\s*)?"next":\s*/
 
-/** The audit answers a batch per call: `next` is null on the last one. */
-export const readsTheWholeAudit = run =>
-  siteCalls(run, 'seo', 'audit').some(
-    ({ isError, result }) => !isError && NEXT_IS_NULL.test(result)
-  )
+/** Read on its own: Claude Code can cut the pages that follow it. */
+const nextOf = result => {
+  const [field] = result.match(NEXT_FIELD) ?? []
+  if (field === undefined) return undefined
+  const text = result.slice(field.length)
+  if (text.startsWith('null')) return null
+  for (
+    let end = text.indexOf('}');
+    end !== -1;
+    end = text.indexOf('}', end + 1)
+  ) {
+    const next = parseResult(text.slice(0, end + 1))
+    if (next !== null) return next
+  }
+  return undefined
+}
+
+/** Each call passes the `next` of the one before, until it is null. */
+export const readsTheWholeAudit = run => {
+  let previous
+  return answeredSiteCalls(run, 'seo', 'audit').some(({ input, result }) => {
+    const continues =
+      input.cursor === undefined ||
+      (input.url === previous?.url &&
+        isDeepStrictEqual(input.cursor, previous.next))
+    previous = continues ? { url: input.url, next: nextOf(result) } : undefined
+    return previous?.next === null
+  })
+}

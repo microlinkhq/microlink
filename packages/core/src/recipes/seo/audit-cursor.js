@@ -131,9 +131,11 @@ const auditBatch = (result, call) => {
   const { next, skippedSitemaps } = nextCursor(result, call)
   return {
     next,
-    url: result.url,
-    robots: result.robots,
-    guessedSitemap: result.guessedSitemap,
+    ...(!call.cursor && {
+      url: result.url,
+      robots: result.robots,
+      guessedSitemap: result.guessedSitemap
+    }),
     sitemaps: result.sources.map(toSitemap),
     ...(skippedSitemaps.length > 0 && { skippedSitemaps }),
     pages: result.pages.map(toPage)

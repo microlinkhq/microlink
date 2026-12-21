@@ -48,7 +48,7 @@ const check = (name, address) => {
 
 const { pathname, search } = new URL(url)
 const root = new URL('/', site).href
-const entered = new URL(pathname + search, site).href
+const entered = Object.assign(new URL(root), { pathname, search }).href
 const rows = crawlers.map(name => {
   const page = check(name, entered)
   return { name, root: root === entered ? page : check(name, root), page }

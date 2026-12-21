@@ -63,10 +63,17 @@ declare namespace recipes {
   }
 
   interface AuditBatch {
-    /** The `cursor` of the next call, or `null` when every page was read. */
+    /**
+     * The `cursor` of the next call, or `null` when nothing is left to read. A
+     * sitemap that could not be read has a `problem` and is not tried again, and
+     * one that changes between calls can repeat or miss pages.
+     */
     next: AuditCursor | null
-    url: string
-    robots: Record<string, unknown>
+    /** Where the site URL redirects to. Only on the first call. */
+    url?: string
+    /** Only on the first call. */
+    robots?: Record<string, unknown>
+    /** Only on the first call. */
     guessedSitemap?: string
     sitemaps: Array<Record<string, unknown>>
     /** Sitemaps whose address is too long to request. */
@@ -87,6 +94,12 @@ declare namespace recipes {
     limit?: number
     cursor?: AuditCursor
   }
+
+  type RecipeCall = {
+    [S in RecipeSite]: [site: S, action: RecipeAction<S>]
+  }[RecipeSite]
+
+  type QueuedOptions = { detach: { webhook: unknown } }
 
   interface SessionOptions {
     /** The `auth_token` cookie of an X session, to read X as that account. */
@@ -114,14 +127,22 @@ declare namespace recipes {
     site: 'seo',
     action: 'audit',
     input: string,
+    options: RecipeOptions & AuditOptions & QueuedOptions
+  ): Promise<AuditBatch | undefined>
+  function runRecipe (
+    client: Client,
+    site: 'seo',
+    action: 'audit',
+    input: string,
     options?: RecipeOptions & AuditOptions
   ): Promise<AuditBatch>
-  function runRecipe<T = unknown, S extends RecipeSite = RecipeSite> (
+  function runRecipe<T = unknown> (
     client: Client,
-    site: S,
-    action: RecipeAction<S>,
-    input: string,
-    options?: RecipeOptions & SessionOptions
+    ...call: [
+      ...recipe: RecipeCall,
+      input: string,
+      options?: RecipeOptions & SessionOptions
+    ]
   ): Promise<T>
 
   const AMAZON_PRODUCT_RULES: Readonly<Record<string, Readonly<Record<string, unknown>>>>

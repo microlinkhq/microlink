@@ -5,7 +5,8 @@ const HOSTNAME =
 
 function isPlausibleHostname (hostname) {
   const host = hostname.replace(/\.$/, '')
-  return host === 'localhost' || HOSTNAME.test(host)
+  const isIPv6 = host.startsWith('[')
+  return isIPv6 || host === 'localhost' || HOSTNAME.test(host)
 }
 
 /** The digits after a colon are a port: `example.com:8080` has no protocol. */

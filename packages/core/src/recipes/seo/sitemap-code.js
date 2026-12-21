@@ -19,7 +19,11 @@ const { SEO_LIMITS } = require('./limits')
 
 const SITEMAP = String.raw`
 const W3C_DATE = /^\d{4}(-\d\d(-\d\d(T\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d))?)?)?$/
-const isDate = text => W3C_DATE.test(text) && !Number.isNaN(Date.parse(text))
+const isDate = text => {
+  if (!W3C_DATE.test(text) || Number.isNaN(Date.parse(text))) return false
+  const day = text.slice(0, 10)
+  return new Date(day).toISOString().startsWith(day)
+}
 
 const start = await load(url)
 flagFailure(start.url, start)

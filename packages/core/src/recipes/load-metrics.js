@@ -4,20 +4,20 @@ const LOAD_METRICS_FUNCTION_CODE = `({ page }) => page.evaluate(() => {
   const nav = performance.getEntriesByType('navigation')[0]
   const paint = performance.getEntriesByType('paint')
   const fcp = paint.find(entry => entry.name === 'first-contentful-paint')
-  const resources = performance.getEntriesByType('resource')
+  const loaded = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')]
 
   let transferSize = 0
   let resourcesSize = 0
-  for (const resource of resources) {
-    transferSize += resource.transferSize || 0
-    resourcesSize += resource.decodedBodySize || 0
+  for (const entry of loaded) {
+    transferSize += entry.transferSize || 0
+    resourcesSize += entry.decodedBodySize || 0
   }
 
   // Navigation Timing uses 0 for milestones that haven't been recorded.
   const timing = ms => (ms > 0 ? ms : null)
 
   return {
-    requests: resources.length,
+    requests: loaded.length,
     transferSize,
     resourcesSize,
     ttfb: timing(nav?.responseStart),
