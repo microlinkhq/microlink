@@ -9,7 +9,6 @@ const TARGET_URL = 'https://edge-ping.vercel.app'
 
 const API_KEY = process.env.MICROLINK_API_KEY
 const WITH_KEY = { apiKey: API_KEY }
-const keyTest = API_KEY ? test : test.skip
 
 test('the free endpoint refuses a function without an API key', async t => {
   const myFn = microlink(() => 40 + 2)
@@ -20,7 +19,7 @@ test('the free endpoint refuses a function without an API key', async t => {
   t.is(error.more, 'https://microlink.io/efunction')
 })
 
-keyTest('return a computed value', async t => {
+test('return a computed value', async t => {
   const fn = () => 40 + 2
 
   const myFn = microlink(fn, WITH_KEY)
@@ -32,7 +31,7 @@ keyTest('return a computed value', async t => {
   t.truthy(result.profiling)
 })
 
-keyTest('return a complex value', async t => {
+test('return a complex value', async t => {
   const fn = () => ({ title: 'hello', count: 42 })
 
   const myFn = microlink(fn, WITH_KEY)
@@ -44,7 +43,7 @@ keyTest('return a complex value', async t => {
   t.truthy(result.profiling)
 })
 
-keyTest('interact with user specific parameters', async t => {
+test('interact with user specific parameters', async t => {
   const getGreetings = ({ greetings }) => greetings
 
   const myFn = microlink(getGreetings, WITH_KEY)
@@ -59,7 +58,7 @@ keyTest('interact with user specific parameters', async t => {
   t.truthy(result.profiling)
 })
 
-keyTest('async function execution', async t => {
+test('async function execution', async t => {
   const fn = async () => {
     const value = await Promise.resolve(42)
     return value * 2
@@ -74,7 +73,7 @@ keyTest('async function execution', async t => {
   t.truthy(result.profiling)
 })
 
-keyTest('profiling includes phase timings', async t => {
+test('profiling includes phase timings', async t => {
   const fn = () => 420
 
   const myFn = microlink(fn, WITH_KEY)
@@ -87,7 +86,7 @@ keyTest('profiling includes phase timings', async t => {
   t.is(typeof result.profiling.phases.total, 'number')
 })
 
-keyTest('handle execution errors', async t => {
+test('handle execution errors', async t => {
   const fn = () => { throw new Error('test error') }
 
   const myFn = microlink(fn, WITH_KEY)
@@ -100,7 +99,7 @@ keyTest('handle execution errors', async t => {
   t.truthy(result.profiling)
 })
 
-keyTest('turn non-Error throws into errors', async t => {
+test('turn non-Error throws into errors', async t => {
   const fn = () => { throw 'oh no' } // eslint-disable-line
 
   const myFn = microlink(fn, WITH_KEY)
@@ -112,7 +111,7 @@ keyTest('turn non-Error throws into errors', async t => {
   t.truthy(result.profiling)
 })
 
-keyTest('interact with a page', async t => {
+test('interact with a page', async t => {
   const fn = ({ page }) => page.title()
 
   const myFn = microlink(fn, WITH_KEY)
@@ -124,7 +123,7 @@ keyTest('interact with a page', async t => {
   t.truthy(result.profiling)
 })
 
-keyTest('evaluate javascript on the page', async t => {
+test('evaluate javascript on the page', async t => {
   const fn = ({ page }) => page.evaluate("performance.getEntriesByType('resource').length")
 
   const myFn = microlink(fn, WITH_KEY)
@@ -136,7 +135,7 @@ keyTest('evaluate javascript on the page', async t => {
   t.truthy(result.profiling)
 })
 
-keyTest('require an external dependency', async t => {
+test('require an external dependency', async t => {
   const fn = () => {
     const cheerio = require('cheerio')
     const $ = cheerio.load('<h1>Hello</h1>')

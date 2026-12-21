@@ -696,6 +696,9 @@ export const searchInputSchema = z
 export const functionInputSchema = baseSchema
   .extend(visualSchema)
   .extend({
+    apiKey: optionalApiKey(
+      'Microlink API key. Required for this tool; the free one works. Omit it to use the key saved by `microlink_login` or MICROLINK_API_KEY.'
+    ),
     code: z
       .string()
       .min(1)
@@ -775,6 +778,14 @@ const EXPLICIT_API_KEY =
 const EXPLICIT_SEARCH_API_KEY =
   'Microlink API key. Required for this tool: Google search runs on the PRO endpoint. This server does not read a saved login or MICROLINK_API_KEY: pass the key here.'
 
+const EXPLICIT_FUNCTION_API_KEY =
+  'Microlink API key. Required for this tool; the free one works. This server does not read a saved login or MICROLINK_API_KEY: pass the key here.'
+
+const EXPLICIT_REQUIRED_API_KEYS = new Map([
+  [searchInputSchema, EXPLICIT_SEARCH_API_KEY],
+  [functionInputSchema, EXPLICIT_FUNCTION_API_KEY]
+])
+
 const KEYLESS_REFINED_SCHEMAS = new Map([
   [
     markdownInputSchema,
@@ -808,11 +819,9 @@ export function withExplicitApiKey (schema) {
   if (refined) return refined
   if (!('apiKey' in schema.shape)) return schema
   const description = schema.shape.apiKey.description ?? ''
-  const next = description.includes('Google search')
-    ? EXPLICIT_SEARCH_API_KEY
-    : description.includes('microlink_login')
-      ? EXPLICIT_API_KEY
-      : null
+  const next =
+    EXPLICIT_REQUIRED_API_KEYS.get(schema) ??
+    (description.includes('microlink_login') ? EXPLICIT_API_KEY : null)
   if (!next) return schema
   return schema.omit({ apiKey: true }).extend({
     apiKey: optionalApiKey(next)

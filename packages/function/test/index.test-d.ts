@@ -1,4 +1,4 @@
-import { expectType } from 'tsd'
+import { expectError, expectType } from 'tsd'
 import microlinkFn from '@microlink/function'
 
 /** response shape */
@@ -73,3 +73,7 @@ microlinkFn(({ name }) => `Greetings, ${name}`)
     await microlinkFn(() => 1)('https://example.com', { detach: false })
   )
 }
+
+/** the runner takes no per-call got options: they go to microlink(fn, mqlOpts, gotOpts) */
+
+expectError(microlinkFn(() => 1)('https://example.com', {}, { timeout: 1000 }))

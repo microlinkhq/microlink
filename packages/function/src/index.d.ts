@@ -19,23 +19,19 @@ declare namespace microlinkFunction {
     /** Resolves `undefined` once the run is queued: its result goes to the webhook. */
     (
       url: string,
-      mqlOpts: microlinkMql.MqlOptions & { detach: WebhookDetach },
-      gotOpts?: object
+      mqlOpts: microlinkMql.MqlOptions & { detach: WebhookDetach }
     ): Promise<FunctionResponse | undefined>
     (
       url: string,
-      mqlOpts: microlinkMql.MqlOptions & { detach: boolean },
-      gotOpts?: object
+      mqlOpts: microlinkMql.MqlOptions & { detach: boolean }
     ): Promise<FunctionResponse>
     (
       url: string,
-      mqlOpts?: microlinkMql.MqlOptions & { detach?: boolean },
-      gotOpts?: object
+      mqlOpts?: microlinkMql.MqlOptions & { detach?: boolean }
     ): Promise<FunctionResponse | QueuedBy<M>>
     (
       url: string,
-      mqlOpts: microlinkMql.MqlOptions,
-      gotOpts?: object
+      mqlOpts: microlinkMql.MqlOptions
     ): Promise<FunctionResponse | undefined>
   }
 

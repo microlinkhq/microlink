@@ -615,6 +615,7 @@ test('headerApiKey: false tells local callers to pass apiKey', async t => {
   for (const name of [
     'microlink_metadata',
     'microlink_search',
+    'microlink_function',
     'microlink_markdown'
   ]) {
     assert.match(
@@ -623,6 +624,15 @@ test('headerApiKey: false tells local callers to pass apiKey', async t => {
       name
     )
   }
+  for (const name of ['microlink_search', 'microlink_function']) {
+    const { description } = byName[name].inputSchema.properties.apiKey
+    assert.match(description, /Required for this tool/, name)
+    assert.doesNotMatch(description, /free endpoint/, name)
+  }
+  assert.match(
+    byName.microlink_login.description,
+    /feed `microlink_search` or `microlink_function`/
+  )
 
   const badOverlap = await client.callTool({
     name: 'microlink_markdown',

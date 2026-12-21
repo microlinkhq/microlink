@@ -73,6 +73,19 @@ test('every instructions variant asks for the hosted file url', () => {
   }
 })
 
+test('local instructions say function needs an API key; remote ones do not', () => {
+  for (const options of [{}, { headerApiKey: false }]) {
+    assert.match(
+      createMicrolinkServer(options).server._instructions,
+      /function requires one too, and the free one works/
+    )
+  }
+  assert.doesNotMatch(
+    createMicrolinkServer({ hints: 'remote' }).server._instructions,
+    /function requires/
+  )
+})
+
 test('startStdioServer connects provided server and transport', async () => {
   let receivedTransport
   const fakeServer = {
