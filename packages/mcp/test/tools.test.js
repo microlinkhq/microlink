@@ -667,6 +667,40 @@ test('errors are surfaced as MCP isError with code/message', async t => {
   )
 })
 
+test('microlink_function says it needs an API key, and how to get one', () => {
+  const describe = settings => {
+    let description
+    fn(
+      {
+        registerTool: (name, config) => {
+          description = config.description
+        }
+      },
+      settings
+    )
+    return description
+  }
+
+  const local = describe({ hints: 'local' })
+  assert.match(
+    local,
+    /Requires an API key from `apiKey`, a saved login, or MICROLINK_API_KEY; the free one works/
+  )
+  assert.match(local, /https:\/\/dashboard\.microlink\.io\/signup/)
+
+  const explicit = describe({ hints: 'local', headerApiKey: false })
+  assert.match(
+    explicit,
+    /Requires an API key passed as `apiKey`; the free one works/
+  )
+  assert.match(explicit, /does not read a saved login/)
+
+  assert.match(
+    describe({ hints: 'remote' }),
+    /Runs on the API keys of the signed-in Microlink account/
+  )
+})
+
 test('tools declare read-only annotations; microlink_function is the exception', () => {
   const configs = {}
   const capture = registerTool => {

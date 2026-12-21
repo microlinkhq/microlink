@@ -162,7 +162,7 @@ URL-processing tools are thin wrappers over a [`microlink.io`](https://github.co
 - `microlink_technologies`: technology-stack detection (Wappalyzer).
 - `microlink_lighthouse`: Google Lighthouse audit.
 - `microlink_search`: Google as structured data (requires an API key).
-- `microlink_function`: run a JavaScript function in Microlink's server-side browser sandbox.
+- `microlink_function`: run a JavaScript function in Microlink's server-side browser sandbox (requires an API key; the free one works).
 - `microlink_extract`: custom scraping rules (`data`), product data (`product`) + multi-capability composition in one call.
 - Cross-cutting request capabilities: device/viewport emulation, click/scroll actions, JS/CSS injection, modules, wait conditions, cache controls (`ttl`, `staleTtl`, `force`), background requests (`detach`, stopped when the client cancels the call), retries/timeouts, media mode, headers/proxy, and endpoint/auth routing.
 
@@ -581,7 +581,7 @@ Mirrors the `microlink.search(query)` library method. Google search operators (`
 
 Run a JavaScript function against any public URL inside Microlink's server-side browser sandbox. The function receives `{ page, response, ...args }` and its return value comes back in `value` (plus `isFulfilled`, `profiling`, `logging`).
 
-Mirrors the `microlink.function(url, code)` library method.
+Mirrors the `microlink.function(url, code)` library method. Requires an API key; the free one works ([sign up](https://dashboard.microlink.io/signup)). Without one, the API answers `EFUNCTION`.
 
 **Key parameters:**
 
@@ -589,7 +589,7 @@ Mirrors the `microlink.function(url, code)` library method.
 |-----------|------|-------------|
 | `url` | `string` | The URL to run against *(required)* |
 | `code` | `string` | Function source, e.g. `"async ({ page }) => page.title()"` *(required)* |
-| `apiKey` | `string` | Microlink API key *(optional)* |
+| `apiKey` | `string` | Microlink API key. Falls back to a saved login or `MICROLINK_API_KEY`; one of them is required |
 
 ---
 

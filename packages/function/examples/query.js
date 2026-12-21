@@ -1,9 +1,11 @@
 'use strict'
 
-const microlink = require('..')
+const microlink = require('@microlink/function')
 
-const ping = microlink(({ statusCode, response }) =>
-  statusCode ? response.status() : response.statusText()
+const ping = microlink(
+  ({ page, statusCode, response }) =>
+    statusCode ? response.status() : response.statusText(),
+  { apiKey: process.env.MICROLINK_API_KEY }
 )
 
 ping('https://example.com', { statusCode: true }).then(result =>

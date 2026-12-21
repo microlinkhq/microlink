@@ -85,9 +85,11 @@ const code = async ({ page }) => {
   return words(await page.title())
 }
 
-    console.debug(`const fn = microlink(${code.toString()})\n\nfn('${url}')`)
+    const apiKey = new URLSearchParams(location.search).get('apiKey')
 
-    microlink(code)('https://example.com').then(value => {
+    console.debug(`const fn = microlink(${code.toString()}, { apiKey })\n\nfn('${url}')`)
+
+    microlink(code, { apiKey })(url).then(value => {
       console.log(JSON.stringify(value, null, 2))
     })
 

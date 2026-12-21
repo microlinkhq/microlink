@@ -5,19 +5,25 @@ import ava from 'ava'
 
 const test = ava.serial
 
-const ENDPOINT = 'https://api.microlink.io'
-const PRO_ENDPOINT = 'https://pro.microlink.io'
 const TARGET_URL = 'https://edge-ping.vercel.app'
 
 const API_KEY = process.env.MICROLINK_API_KEY
-const PRO_GOT_OPTS = API_KEY ? { headers: { 'x-api-key': API_KEY } } : undefined
-const MQL_OPTS = API_KEY ? { apiKey: API_KEY } : { endpoint: ENDPOINT }
-const proTest = API_KEY ? test : test.skip
+const WITH_KEY = { apiKey: API_KEY }
+const keyTest = API_KEY ? test : test.skip
 
-test('return a computed value', async t => {
+test('the free endpoint refuses a function without an API key', async t => {
+  const myFn = microlink(() => 40 + 2)
+
+  const error = await t.throwsAsync(myFn(TARGET_URL, { force: true }))
+
+  t.is(error.code, 'EFUNCTION')
+  t.is(error.more, 'https://microlink.io/efunction')
+})
+
+keyTest('return a computed value', async t => {
   const fn = () => 40 + 2
 
-  const myFn = microlink(fn, MQL_OPTS)
+  const myFn = microlink(fn, WITH_KEY)
 
   const result = await myFn(TARGET_URL, { force: true })
 
@@ -26,10 +32,10 @@ test('return a computed value', async t => {
   t.truthy(result.profiling)
 })
 
-test('return a complex value', async t => {
+keyTest('return a complex value', async t => {
   const fn = () => ({ title: 'hello', count: 42 })
 
-  const myFn = microlink(fn, MQL_OPTS)
+  const myFn = microlink(fn, WITH_KEY)
 
   const result = await myFn(TARGET_URL, { force: true })
 
@@ -38,10 +44,10 @@ test('return a complex value', async t => {
   t.truthy(result.profiling)
 })
 
-test('interact with user specific parameters', async t => {
+keyTest('interact with user specific parameters', async t => {
   const getGreetings = ({ greetings }) => greetings
 
-  const myFn = microlink(getGreetings, MQL_OPTS)
+  const myFn = microlink(getGreetings, WITH_KEY)
 
   const result = await myFn(TARGET_URL, {
     greetings: 'hello world',
@@ -53,13 +59,13 @@ test('interact with user specific parameters', async t => {
   t.truthy(result.profiling)
 })
 
-test('async function execution', async t => {
+keyTest('async function execution', async t => {
   const fn = async () => {
     const value = await Promise.resolve(42)
     return value * 2
   }
 
-  const myFn = microlink(fn, MQL_OPTS)
+  const myFn = microlink(fn, WITH_KEY)
 
   const result = await myFn(TARGET_URL, { force: true })
 
@@ -68,10 +74,10 @@ test('async function execution', async t => {
   t.truthy(result.profiling)
 })
 
-test('profiling includes phase timings', async t => {
+keyTest('profiling includes phase timings', async t => {
   const fn = () => 420
 
-  const myFn = microlink(fn, MQL_OPTS)
+  const myFn = microlink(fn, WITH_KEY)
 
   const result = await myFn(TARGET_URL, { force: true })
 
@@ -81,10 +87,10 @@ test('profiling includes phase timings', async t => {
   t.is(typeof result.profiling.phases.total, 'number')
 })
 
-test('handle execution errors', async t => {
+keyTest('handle execution errors', async t => {
   const fn = () => { throw new Error('test error') }
 
-  const myFn = microlink(fn, MQL_OPTS)
+  const myFn = microlink(fn, WITH_KEY)
 
   const result = await myFn(TARGET_URL, { force: true })
 
@@ -94,10 +100,10 @@ test('handle execution errors', async t => {
   t.truthy(result.profiling)
 })
 
-test('turn non-Error throws into errors', async t => {
+keyTest('turn non-Error throws into errors', async t => {
   const fn = () => { throw 'oh no' } // eslint-disable-line
 
-  const myFn = microlink(fn, MQL_OPTS)
+  const myFn = microlink(fn, WITH_KEY)
 
   const result = await myFn(TARGET_URL, { force: true })
 
@@ -106,10 +112,10 @@ test('turn non-Error throws into errors', async t => {
   t.truthy(result.profiling)
 })
 
-proTest('interact with a page', async t => {
+keyTest('interact with a page', async t => {
   const fn = ({ page }) => page.title()
 
-  const myFn = microlink(fn, { endpoint: PRO_ENDPOINT }, PRO_GOT_OPTS)
+  const myFn = microlink(fn, WITH_KEY)
 
   const result = await myFn(TARGET_URL, { force: true })
 
@@ -118,10 +124,10 @@ proTest('interact with a page', async t => {
   t.truthy(result.profiling)
 })
 
-proTest('evaluate javascript on the page', async t => {
+keyTest('evaluate javascript on the page', async t => {
   const fn = ({ page }) => page.evaluate("performance.getEntriesByType('resource').length")
 
-  const myFn = microlink(fn, { endpoint: PRO_ENDPOINT }, PRO_GOT_OPTS)
+  const myFn = microlink(fn, WITH_KEY)
 
   const result = await myFn(TARGET_URL, { force: true })
 
@@ -130,14 +136,14 @@ proTest('evaluate javascript on the page', async t => {
   t.truthy(result.profiling)
 })
 
-proTest('require an external dependency', async t => {
+keyTest('require an external dependency', async t => {
   const fn = () => {
     const cheerio = require('cheerio')
     const $ = cheerio.load('<h1>Hello</h1>')
     return $('h1').text()
   }
 
-  const myFn = microlink(fn, { endpoint: PRO_ENDPOINT }, PRO_GOT_OPTS)
+  const myFn = microlink(fn, WITH_KEY)
 
   const result = await myFn(TARGET_URL, { force: true })
 

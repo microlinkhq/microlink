@@ -40,12 +40,14 @@ Load directly in the browser from a CDN:
 
 ## Your first function
 
+Functions run only with an API key. The free one works: [sign up](https://dashboard.microlink.io/signup), no credit card needed. Pass it as `apiKey` and every request goes to `pro.microlink.io` with the key; without one, the API answers [`EFUNCTION`](https://microlink.io/efunction).
+
 Pass a JavaScript function and a target URL. The library handles serialization, compression, and the API call:
 
 ```js
 const microlink = require('@microlink/function')
 
-const fn = microlink(() => 40 + 2)
+const fn = microlink(() => 40 + 2, { apiKey: process.env.MICROLINK_API_KEY })
 
 const result = await fn('https://example.com')
 
@@ -61,7 +63,7 @@ const microlink = require('@microlink/function')
 
 const getTitle = ({ page }) => page.title()
 
-const fn = microlink(getTitle)
+const fn = microlink(getTitle, { apiKey: process.env.MICROLINK_API_KEY })
 
 const result = await fn('https://example.com')
 
@@ -79,11 +81,14 @@ Functions can return strings, numbers, booleans, arrays, or plain objects:
 ```js
 const microlink = require('@microlink/function')
 
-const fn = microlink(() => ({
-  greeting: 'Hello',
-  items: [1, 2, 3],
-  nested: { works: true }
-}))
+const fn = microlink(
+  () => ({
+    greeting: 'Hello',
+    items: [1, 2, 3],
+    nested: { works: true }
+  }),
+  { apiKey: process.env.MICROLINK_API_KEY }
+)
 
 const result = await fn('https://example.com')
 
@@ -102,7 +107,7 @@ const microlink = require('@microlink/function')
 
 const greet = ({ name, greeting }) => `${greeting}, ${name}!`
 
-const fn = microlink(greet)
+const fn = microlink(greet, { apiKey: process.env.MICROLINK_API_KEY })
 
 const result = await fn('https://example.com', {
   name: 'Kiko',
@@ -122,7 +127,7 @@ const microlink = require('@microlink/function')
 const fn = microlink(() => {
   const { kebabCase } = require('lodash')
   return kebabCase('Hello World')
-})
+}, { apiKey: process.env.MICROLINK_API_KEY })
 
 const result = await fn('https://example.com')
 
@@ -161,9 +166,9 @@ When your function references `page`, you get the full Puppeteer `Page` object:
 const microlink = require('@microlink/function')
 
 const scrape = ({ page }) =>
-  page.$eval('h1', el => el.textContent.trim())
+  page.$eval('title', el => el.textContent.trim())
 
-const fn = microlink(scrape)
+const fn = microlink(scrape, { apiKey: process.env.MICROLINK_API_KEY })
 
 const result = await fn('https://example.com')
 
@@ -204,7 +209,7 @@ const scrapeAfterClick = ({ page }) =>
       items.map(el => el.textContent.trim())
     ))
 
-const fn = microlink(scrapeAfterClick)
+const fn = microlink(scrapeAfterClick, { apiKey: process.env.MICROLINK_API_KEY })
 
 const result = await fn('https://example.com')
 ```
@@ -220,7 +225,7 @@ const microlink = require('@microlink/function')
 
 const fn = microlink(
   ({ page }) => page.evaluate('jQuery.fn.jquery'),
-  { meta: false }
+  { apiKey: process.env.MICROLINK_API_KEY, meta: false }
 )
 
 const result = await fn('https://microlink.io', {
@@ -237,18 +242,17 @@ Pass `detach: true` to queue the run instead of holding the connection open. The
 ```js
 const microlink = require('@microlink/function')
 
-const fn = microlink(() => 40 + 2)
+const fn = microlink(() => 40 + 2, { apiKey: process.env.MICROLINK_API_KEY })
 
 const result = await fn('https://microlink.io', { detach: true })
 ```
 
 The request gets up to 5 minutes, which helps a slow page load. Your function code keeps its own limit, so it does not get more time to run.
 
-To have the result sent to you instead of waiting for it, pass `detach: { webhook }` with an `https` URL and an API key. The call resolves `undefined` once the run is queued, and the API posts its outcome to the webhook, signed with your API key. If the result is already cached, the call resolves with it and no webhook follows. See [detach](https://microlink.io/docs/api/parameters/detach#webhook) for the payload and how to verify it.
+To have the result sent to you instead of waiting for it, pass `detach: { webhook }` with an `https` URL. The call resolves `undefined` once the run is queued, and the API posts its outcome to the webhook, signed with your API key. If the result is already cached, the call resolves with it and no webhook follows. See [detach](https://microlink.io/docs/api/parameters/detach#webhook) for the payload and how to verify it.
 
 ```js
 const result = await fn('https://microlink.io', {
-  apiKey: process.env.MICROLINK_API_KEY,
   detach: { webhook: 'https://example.com/microlink' }
 })
 ```
@@ -285,21 +289,25 @@ console.log(result.profiling)
 
 ### Plan limits
 
-| | Keyless | Free API key | Paid plans |
-| --- | --- | --- | --- |
-| Timeout | 15 seconds | 15 seconds | Up to 60 seconds |
-| Memory | 64 MB | 64 MB | 128 MB |
-| Code size | 5120 bytes | 5120 bytes | Unlimited |
-| Concurrency | 2 per IP | 2 concurrent requests | Unlimited |
+| | Free API key | Paid plans |
+| --- | --- | --- |
+| Timeout | 15 seconds | Up to 60 seconds |
+| Memory | 64 MB | 128 MB |
+| Code size | 5120 bytes | Unlimited |
+| Concurrency | 2 concurrent requests | Unlimited |
+| Outgoing requests | Same-origin only | Unrestricted |
 
-The free plan is enough to prototype workflows. For production workloads that need more time, memory, or parameters such as `headers`, `proxy`, `ttl`, or `staleTtl`, use a [pro plan](https://microlink.io/#pricing).
+A free API key is enough to prototype workflows; `headers`, `proxy`, `ttl` and `staleTtl` are included. For production workloads that need more volume, use a [paid plan](https://microlink.io/#pricing).
 
 ### Skip metadata
 
 Most function-only workflows do not need normalized metadata. Set `meta: false` to skip it — this is usually the biggest speedup:
 
 ```js
-const fn = microlink(({ page }) => page.title(), { meta: false })
+const fn = microlink(({ page }) => page.title(), {
+  apiKey: process.env.MICROLINK_API_KEY,
+  meta: false
+})
 ```
 
 If you still need the rendered markup, call `page.content()` inside the function.
@@ -332,7 +340,7 @@ When a function throws, the result comes back with `isFulfilled: false` and the 
 ```js
 const failing = ({ name }) => name()
 
-const fn = microlink(failing)
+const fn = microlink(failing, { apiKey: process.env.MICROLINK_API_KEY })
 
 const result = await fn('https://example.com', { name: 'Kiko' })
 
@@ -353,11 +361,11 @@ When a function exceeds its plan limits, the API returns a descriptive error:
 | `CpuTimeError` | CPU time exceeded the plan limit. |
 | `MemoryError` | Memory usage exceeded the plan limit. |
 | `CodeSizeError` | Code exceeds the 5120 bytes free plan limit. |
-| `ConcurrencyError` | Too many concurrent executions without an API key (2 per IP). |
 | `OutgoingRequestError` | Cross-origin network request on the free plan. |
 
 ### Function-specific errors
 
+- **EFUNCTION** — the request has no API key. Pass `apiKey`; the free one works.
 - **EINVALFUNCTION** — invalid JavaScript syntax in the function string.
 - **EINVALEVAL** — the function executed but threw at runtime.
 
@@ -397,19 +405,17 @@ Use `function` when the built-in parameters stop being expressive enough, not as
 
 ## Authentication
 
-Pass your API key via the third argument (`gotOpts`):
+Pass your API key as `apiKey` in the second argument (`mqlOpts`). The free one works:
 
 ```js
 const microlink = require('@microlink/function')
 
-const fn = microlink(
-  ({ page }) => page.title(),
-  {},
-  { headers: { 'x-api-key': process.env.MICROLINK_API_KEY } }
-)
+const fn = microlink(({ page }) => page.title(), { apiKey: process.env.MICROLINK_API_KEY })
 
 const result = await fn('https://example.com')
 ```
+
+`apiKey` sends the request to `pro.microlink.io` with the `x-api-key` header. An `x-api-key` header set in `gotOpts` without `apiKey` still goes to `api.microlink.io`, which refuses it.
 
 See [authentication](https://microlink.io/docs/api/basics/authentication) for endpoint and quota details.
 
@@ -421,7 +427,7 @@ See [examples](/examples).
 
 ### `microlink(fn, [mqlOpts], [gotOpts])`
 
-Returns an async function `(url, [mqlOpts], [gotOpts]) => Promise<FunctionResponse>`.
+Returns an async function `(url, [opts]) => Promise<FunctionResponse>`. `opts` merge on top of `mqlOpts` and reach your function as parameters.
 
 #### `fn`
 
@@ -434,13 +440,13 @@ The function to execute remotely.
 
 Type: `object`
 
-Default options forwarded to [@microlink/mql](https://github.com/microlinkhq/mql). Per-call options merge on top.
+Default options forwarded to [@microlink/mql](https://github.com/microlinkhq/mql), `apiKey` included. Per-call options merge on top.
 
 #### `gotOpts`
 
 Type: `object`
 
-HTTP client options forwarded to `got` inside MQL — use this for authentication headers and other request settings.
+HTTP client options forwarded to `got` inside MQL, such as `timeout` or `retry`. Pass the API key as `apiKey` in `mqlOpts`, not as a header here.
 
 ### Response shape
 
