@@ -14,7 +14,7 @@ import { isolationFlags, killAfter, pool } from '../../mcp/evals/run.js'
 import { positiveInteger } from '../../mcp/evals/options.js'
 import {
   ACCOUNT_TOOLS,
-  loadUseCases,
+  listUseCases,
   reportedSuccess,
   scoreUseCase,
   selectUseCases
@@ -103,10 +103,7 @@ const main = async () => {
   const model = process.env.EVAL_MODEL || DEFAULT_MODEL
   const concurrency = positiveInteger('EVAL_CONCURRENCY', DEFAULT_CONCURRENCY)
   const timeoutMs = positiveInteger('EVAL_TIMEOUT_MS', RUN_TIMEOUT_MS)
-  const useCases = selectUseCases(
-    await loadUseCases({ file: process.env.USE_CASES_FILE }),
-    process.env.EVAL_CASE
-  )
+  const useCases = selectUseCases(listUseCases(), process.env.EVAL_CASE)
 
   const outDir =
     process.env.EVAL_OUT ||

@@ -1,9 +1,5 @@
-import { readFileSync } from 'node:fs'
-
 import { microlinkReturnedData, parseRun } from '../../mcp/evals/score.js'
-
-export const USE_CASES_URL =
-  'https://raw.githubusercontent.com/microlinkhq/www/master/src/components/pages/integrations/use-cases-data.js'
+import { USE_CASES } from '../src/use-cases.js'
 
 export const ACCOUNT_TOOLS = [
   'microlink_login',
@@ -14,123 +10,8 @@ export const ACCOUNT_TOOLS = [
 
 const ACCOUNT_TOOL = new Set(ACCOUNT_TOOLS)
 
-const TOKEN =
-  /\/\/.*|\/\*[\s\S]*?\*\/|(['"`])(?:\\[\s\S]|(?!\1)[^\\])*\1|[\w$]+|\S/g
-const COMMENT = /^\/[/*]/
-const STRING = /^(['"`])[\s\S]*\1$/
-const TEXT_KEY = /^['"]?text['"]?$/
-const INTERPOLATION = /(?<!\\)(?:\\\\)*\$\{/
-const ESCAPE = /\\(\r\n|u\{[\da-fA-F]+\}|u[\da-fA-F]{4}|x[\da-fA-F]{2}|[\s\S])/g
-
-const SIMPLE_ESCAPES = {
-  n: '\n',
-  t: '\t',
-  r: '\r',
-  b: '\b',
-  f: '\f',
-  v: '\v',
-  0: '\0',
-  '\n': '',
-  '\r': '',
-  '\r\n': '',
-  '\u2028': '',
-  '\u2029': ''
-}
-
-const decodeEscape = (_, esc) => {
-  if (esc.startsWith('u{')) {
-    return String.fromCodePoint(Number.parseInt(esc.slice(2, -1), 16))
-  }
-  if (esc.length === 5 && esc[0] === 'u') {
-    return String.fromCharCode(Number.parseInt(esc.slice(1), 16))
-  }
-  if (esc.length === 3 && esc[0] === 'x') {
-    return String.fromCharCode(Number.parseInt(esc.slice(1), 16))
-  }
-  return SIMPLE_ESCAPES[esc] ?? esc
-}
-
-const OPENING = ['(', '[', '{']
-const CLOSING = [')', ']', '}']
-
-const listElements = tokens => {
-  const start = tokens.findIndex(
-    (token, at) =>
-      token === 'USE_CASES' && tokens[at + 1] === '=' && tokens[at + 2] === '['
-  )
-  if (start === -1) return []
-  let index = start + 3
-
-  const unreadable = () => {
-    throw new Error(`the list takes plain strings only, got ${tokens[index]}`)
-  }
-
-  const readString = () => {
-    const token = tokens[index]
-    if (!STRING.test(token)) unreadable()
-    if (token.startsWith('`') && INTERPOLATION.test(token)) unreadable()
-    index++
-    return token.slice(1, -1).replace(ESCAPE, decodeEscape)
-  }
-
-  const skipValue = () => {
-    const valueStart = index
-    let depth = 0
-    while (index < tokens.length) {
-      if (depth === 0 && [',', '}'].includes(tokens[index])) break
-      if (OPENING.includes(tokens[index])) depth++
-      if (CLOSING.includes(tokens[index])) depth--
-      index++
-    }
-    if (index === valueStart) unreadable()
-  }
-
-  const readSeparator = closing => {
-    if (tokens[index] === ',') index++
-    else if (tokens[index] !== closing) unreadable()
-  }
-
-  const readObject = () => {
-    let text
-    index++
-    while (tokens[index] !== '}') {
-      const key = tokens[index]
-      if (tokens[index + 1] !== ':') unreadable()
-      index += 2
-      if (TEXT_KEY.test(key)) text = readString()
-      else skipValue()
-      readSeparator('}')
-    }
-    if (text === undefined) unreadable()
-    index++
-    return text
-  }
-
-  const elements = []
-  while (tokens[index] !== ']') {
-    elements.push(tokens[index] === '{' ? readObject() : readString())
-    readSeparator(']')
-  }
-  return elements
-}
-
-export const parseUseCases = source => {
-  const tokens = (source.match(TOKEN) ?? []).filter(
-    token => !COMMENT.test(token)
-  )
-  const prompts = listElements(tokens)
-  if (prompts.length === 0) throw new Error('no use case found in the source')
-  return prompts.map((prompt, index) => ({ number: index + 1, prompt }))
-}
-
-export const loadUseCases = async ({ file, fetchSource = fetch } = {}) => {
-  if (file) return parseUseCases(readFileSync(file, 'utf8'))
-  const response = await fetchSource(USE_CASES_URL)
-  if (!response.ok) {
-    throw new Error(`${USE_CASES_URL}: HTTP ${response.status}`)
-  }
-  return parseUseCases(await response.text())
-}
+export const listUseCases = () =>
+  USE_CASES.map(({ text }, index) => ({ number: index + 1, prompt: text }))
 
 export const selectUseCases = (useCases, only) => {
   if (only === undefined || only === '') return useCases

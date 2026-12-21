@@ -8,6 +8,7 @@ import {
   LISTING_ONE_LINER
 } from './listing.js'
 import { MCP_SERVER_URL, integrationPath } from './setup.js'
+import { USE_CASES } from './use-cases.js'
 
 export const MANIFEST_VERSION = 1
 
@@ -27,7 +28,8 @@ export const buildManifest = () => ({
     label,
     path: integrationPath(id),
     copy: copyFor(id)
-  }))
+  })),
+  useCases: USE_CASES
 })
 
 export const serializeManifest = () =>
