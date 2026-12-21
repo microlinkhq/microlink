@@ -1,5 +1,6 @@
 'use strict'
 
+const { indent } = require('./indent')
 const { normalizeUrl } = require('./normalize-url')
 
 const X_HOSTS = new Set([
@@ -136,14 +137,6 @@ function resolveXArticleUrl (input) {
   if (tweet != null) return tweet
   const match = parseXUrl(input.trim())?.pathname.match(X_ARTICLE_PATH)
   return match == null ? null : `https://x.com/${match[1]}/article/${match[2]}`
-}
-
-function indent (code, spaces = 2) {
-  const pad = ' '.repeat(spaces)
-  return code
-    .split('\n')
-    .map(line => (line === '' ? line : pad + line))
-    .join('\n')
 }
 
 const X_TWEET_HELPERS = `const expandText = tweet => {

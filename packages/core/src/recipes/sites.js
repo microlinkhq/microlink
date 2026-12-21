@@ -8,8 +8,10 @@ function serviceUrl (input, domains) {
   const normalized = normalizeUrl(input)
   if (normalized == null) return null
   const url = new URL(normalized)
-  const host = url.hostname.toLowerCase()
-  return domains.some(domain => host === domain || host.endsWith(`.${domain}`))
+  const { hostname } = url
+  return domains.some(
+    domain => hostname === domain || hostname.endsWith(`.${domain}`)
+  )
     ? url
     : null
 }
@@ -241,9 +243,9 @@ function resolveAmazonProductUrl (input) {
   const normalized = normalizeUrl(trimmed)
   if (normalized == null) return null
   const url = new URL(normalized)
-  if (!AMAZON_HOST.test(url.hostname.toLowerCase())) return null
+  if (!AMAZON_HOST.test(url.hostname)) return null
   const asin = url.pathname.match(
-    /\/(?:dp|gp\/product|gp\/aw\/d|exec\/obidos\/asin)\/([A-Z0-9]{10})(?:[/?]|$)/i
+    /\/(?:dp|gp\/product|gp\/aw\/d|exec\/obidos\/asin)\/([A-Z0-9]{10})(?:\/|$)/i
   )?.[1]
   if (asin == null) return null
   return `https://${url.hostname.replace(
@@ -289,8 +291,8 @@ function linkedInPostUrn (input) {
 
 function resolveLinkedInPostUrl (input) {
   if (linkedInPostUrn(input) == null) return null
-  const url = serviceUrl(input, LINKEDIN_DOMAINS)
-  return url == null ? null : `${url.origin}${url.pathname}`
+  const { origin, pathname } = new URL(normalizeUrl(input))
+  return `${origin}${pathname}`
 }
 
 function resolveLinkedInPostEmbedUrl (input) {
@@ -361,7 +363,7 @@ function resolveSpotifyUrl (input) {
     }`
 }
 
-const GITHUB_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/
+const GITHUB_NAME = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/
 const GITHUB_REPO_NAME = /^(?!\.{1,2}$)[\w.-]{1,100}$/
 const GITHUB_HOSTS = new Set(['github.com', 'www.github.com'])
 const GITHUB_RESERVED = new Set([

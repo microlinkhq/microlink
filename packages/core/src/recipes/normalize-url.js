@@ -9,7 +9,7 @@ function isPlausibleHostname (hostname) {
 }
 
 /** The digits after a colon are a port: `example.com:8080` has no protocol. */
-const PROTOCOL = /^[a-z][a-z\d+\-.]*:(?!\d)/i
+const PROTOCOL = /^[a-z][a-z\d+\-.]*:(?!\d+(?:[/?#]|$))/i
 
 function normalizeUrl (value) {
   const trimmed = value.trim()

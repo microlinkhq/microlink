@@ -1,18 +1,13 @@
 'use strict'
 
+const { indent } = require('../indent')
 const { HTMLPARSER_VERSION, SEO_LIMITS } = require('./limits')
 const { REDIRECT_LOOP } = require('./protocol')
 
-function indent (code) {
-  return code
-    .trim()
-    .split('\n')
-    .map(line => (line === '' ? line : `  ${line}`))
-    .join('\n')
-}
-
 function composeFunction (args, pieces) {
-  return `async (${args}) => {\n${pieces.map(indent).join('\n\n')}\n}`
+  return `async (${args}) => {\n${pieces
+    .map(piece => indent(piece.trim()))
+    .join('\n\n')}\n}`
 }
 
 const HTML_PARSER = `const { Parser } = require('htmlparser2@${HTMLPARSER_VERSION}')`
