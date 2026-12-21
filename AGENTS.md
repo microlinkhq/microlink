@@ -18,4 +18,5 @@ That includes product methods, options, return types (including nullability), CL
 
 - After any change under `packages/integrations/src`, run `pnpm build` there and commit `integrations.json`; `pnpm test` fails while they differ.
 - Run `pnpm eval` (needs `AI_GATEWAY_API_KEY`) before merging a change an agent reads.
-- The manifest's shape (`version`, `mcpServerUrl`, `listing`, `hub`, `clients[].{id,label,path,copy}`) is the contract microlinkhq/www will read: once that repo's fetcher exists, change the shape only together with it, and bump `version`.
+- The manifest's shape (`version`, `mcpServerUrl`, `listing`, `hub`, `clients[].{id,label,path,copy}`, `useCases[].{text,href}`) is the contract microlinkhq/www reads (`scripts/fetch-data/providers/fetch-integrations.js`, which refuses any `version` but the one it knows). A new field keeps `version`; renaming, removing or retyping one changes the shape only together with that repo, and bumps `version`.
+- `src/use-cases.js` is the use cases list (`useCases`). Until microlinkhq/www reads it from the manifest, `src/components/pages/integrations/use-cases-data.js` there holds a copy: change both together.

@@ -8,6 +8,8 @@ import { buildManifest } from '../src/manifest.js'
 const EXPECTED_COUNT = 100
 const EM_DASH = '\u2014'
 const COMMITTED = new URL('../integrations.json', import.meta.url)
+const LINE_BREAK = /[\n\v\f\r\u0085\u2028\u2029]/
+const SITE_PATH = /^\/(?![/\\])\S*$/
 
 test('the list holds exactly 100 use cases, each with only text and href', () => {
   assert.equal(USE_CASES.length, EXPECTED_COUNT)
@@ -23,16 +25,45 @@ test('every text is unique, trimmed, on one line and free of em dashes', () => {
     assert.equal(typeof text, 'string')
     assert.notEqual(text, '')
     assert.equal(text, text.trim(), text)
-    assert.doesNotMatch(text, /[\r\n]/, text)
+    assert.doesNotMatch(text, LINE_BREAK, text)
     assert.equal(text.includes(EM_DASH), false, text)
   }
 })
 
 test('every href is a path on microlink.io', () => {
-  for (const { href } of USE_CASES) {
-    assert.match(href, /^\/[^\s]*$/, href)
-    assert.equal(href.startsWith('//'), false, href)
+  for (const { href } of USE_CASES) assert.match(href, SITE_PATH, href)
+})
+
+test('a path check that refuses every href a browser reads as another site', () => {
+  for (const sitePath of ['/', '/metadata', '/tools/url-to-markdown?x=1']) {
+    assert.match(sitePath, SITE_PATH, sitePath)
   }
+  for (const offSite of [
+    '//evil.com',
+    '/\\evil.com',
+    'https://evil.com',
+    'evil.com',
+    '/a b',
+    '/a\tb',
+    ''
+  ]) {
+    assert.doesNotMatch(offSite, SITE_PATH, offSite)
+  }
+})
+
+test('the one-line check refuses every line break a browser renders', () => {
+  for (const lineBreak of [
+    '\n',
+    '\v',
+    '\f',
+    '\r',
+    '\u0085',
+    '\u2028',
+    '\u2029'
+  ]) {
+    assert.match(`a${lineBreak}b`, LINE_BREAK, JSON.stringify(lineBreak))
+  }
+  assert.doesNotMatch('a b\tc', LINE_BREAK)
 })
 
 test('the manifest and the committed integrations.json carry the list unchanged', () => {
