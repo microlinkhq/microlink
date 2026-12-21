@@ -589,7 +589,7 @@ Mirrors the `microlink.function(url, code)` library method. Requires an API key;
 |-----------|------|-------------|
 | `url` | `string` | The URL to run against *(required)* |
 | `code` | `string` | Function source, e.g. `"async ({ page }) => page.title()"` *(required)* |
-| `apiKey` | `string` | Microlink API key. Falls back to a saved login or `MICROLINK_API_KEY`; one of them is required |
+| `apiKey` | `string` | Microlink API key *(a key is required for this tool, and the free one works; omit it to use the saved one)* |
 
 ---
 
@@ -614,7 +614,7 @@ The saved login ranks above `MICROLINK_API_KEY` on purpose, here and in the `mic
 
 When a key is rejected (`EAUTH`), the error tells the assistant to run `microlink_login`, and, only when the rejected key came from an `Authorization` or `x-api-key` header, to remove that header first, since it overrides the saved key.
 
-If an API key is present, requests are sent to `https://pro.microlink.io`; otherwise they go to `https://api.microlink.io` (free endpoint).
+If an API key is present, requests are sent to `https://pro.microlink.io`; otherwise they go to `https://api.microlink.io` (free endpoint). `microlink_search` and `microlink_function` need a key: the free endpoint does not run them.
 
 When the free endpoint returns `429`, this MCP adds a clear hint in the tool error message: free daily quota reached, plus upgrade/API key guidance at [microlink.io/#pricing](https://microlink.io/#pricing). With an API key, the hint points at the quota on that key instead: wait a second and retry once (too many concurrent requests), and if it fails again, wait for the reset or upgrade.
 
