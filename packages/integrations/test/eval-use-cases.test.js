@@ -17,20 +17,15 @@ import { fileURLToPath } from 'node:url'
 
 import {
   ACCOUNT_TOOLS,
-  loadUseCases,
-  parseUseCases,
+  listUseCases,
   scoreUseCase,
-  selectUseCases,
-  USE_CASES_URL
+  selectUseCases
 } from '../evals/use-cases.js'
 import { isolationFlags } from '../../mcp/evals/run.js'
+import { USE_CASES } from '../src/use-cases.js'
 
 const TOOLS_DIR = fileURLToPath(new URL('../../mcp/src/tools', import.meta.url))
 const RUN = fileURLToPath(new URL('../evals/use-cases-run.js', import.meta.url))
-
-const listOf = elements => `export const USE_CASES = [\n${elements}]`
-
-const fromElement = line => parseUseCases(listOf(line))
 
 const registeredTools = () =>
   readdirSync(TOOLS_DIR)
@@ -44,177 +39,21 @@ const registeredTools = () =>
     })
     .filter(Boolean)
 
-test('reads the prompts from either shape of the www list, never the links', () => {
-  const strings = "export const USE_CASES = [\n  'one',\n  'two “quoted”'\n]\n"
-  const objects =
-    "export const USE_CASES = [\n  {\n    text: 'one',\n    href: '/pdf'\n  },\n  {\n    text: 'two “quoted”',\n    href: '/html'\n  }\n]\n"
-  const expected = [
-    { number: 1, prompt: 'one' },
-    { number: 2, prompt: 'two “quoted”' }
-  ]
-  assert.deepEqual(parseUseCases(strings), expected)
-  assert.deepEqual(parseUseCases(objects), expected)
-  assert.deepEqual(fromElement('  "it\'s here",\n'), [
-    { number: 1, prompt: "it's here" }
-  ])
-  assert.deepEqual(fromElement("  'it\\'s here',\n"), [
-    { number: 1, prompt: "it's here" }
-  ])
-  assert.deepEqual(fromElement("  'line\\nbreak',\n"), [
-    { number: 1, prompt: 'line\nbreak' }
-  ])
-  assert.deepEqual(fromElement("  'caf\\u00e9',\n"), [
-    { number: 1, prompt: 'café' }
-  ])
-  assert.deepEqual(fromElement("  'tab\\there',\n"), [
-    { number: 1, prompt: 'tab\there' }
-  ])
-  assert.deepEqual(fromElement("  'cr\\rhere',\n"), [
-    { number: 1, prompt: 'cr\rhere' }
-  ])
-  assert.deepEqual(fromElement("  'bs\\bhere',\n"), [
-    { number: 1, prompt: 'bs\bhere' }
-  ])
-  assert.deepEqual(fromElement("  'ff\\fhere',\n"), [
-    { number: 1, prompt: 'ff\fhere' }
-  ])
-  assert.deepEqual(fromElement("  'vt\\vhere',\n"), [
-    { number: 1, prompt: 'vt\vhere' }
-  ])
-  assert.deepEqual(fromElement("  'nul\\0here',\n"), [
-    { number: 1, prompt: 'nul\0here' }
-  ])
-  assert.deepEqual(fromElement("  'caf\\xE9',\n"), [
-    { number: 1, prompt: 'café' }
-  ])
-  assert.deepEqual(fromElement("  'smile\\u{1F600}',\n"), [
-    { number: 1, prompt: 'smile😀' }
-  ])
-  assert.deepEqual(fromElement("  'path\\\\new',\n"), [
-    { number: 1, prompt: 'path\\new' }
-  ])
-  assert.deepEqual(parseUseCases('\uFEFF' + strings), expected)
-  assert.throws(() => parseUseCases(''), /no use case/)
-  assert.throws(() => parseUseCases('export default 1'), /no use case/)
-})
-
-test('never drops a prompt, and never reads a link or a comment as one', () => {
-  const source = `// 'not one',
-/* 'nor this', */
-const extra = USE_CASES + ['not a prompt']
-const fallback = USE_CASES = OTHER
-export const TAGS = ['not a prompt']
-export const USE_CASES = [
-  /* 'inside block comment', */
-  { text: 'one line', href: '/a' },
-  {
-    href:
-      '/wrapped',
-    text:
-      'wrapped', // trailing
-  },
-  \`backticks\`,
-  { 'text': 'quoted key', 'href': '/quoted' },
-  { "text": 'double-quoted key', "href": '/dq' },
-  { href: ['/a', '/b'], text: 'array sibling' },
-  { href: { a: 1, b: 2 }, text: 'object sibling' },
-  'costs \${5}',
-  \`pays \\\${6}\`,
-  'two \\
-\\\r\nlines\\\rand\\\u2028one\\\u2029more',
-  "quoted // not a comment" // 'nor this'
-]
-`
-  assert.deepEqual(
-    parseUseCases(source).map(({ prompt }) => prompt),
-    [
-      'one line',
-      'wrapped',
-      'backticks',
-      'quoted key',
-      'double-quoted key',
-      'array sibling',
-      'object sibling',
-      ['costs $', '{5}'].join(''),
-      ['pays $', '{6}'].join(''),
-      'two linesandonemore',
-      'quoted // not a comment'
-    ]
-  )
-  for (const unreadable of [
-    "{ text: 'a' + 'b' }",
-    "'a', x + 'b'",
-    "'one', PROMPT, 'three'",
-    "'one', ...MORE",
-    "'one' 'two'",
-    "{ text: 'a' }, { text: PROMPT }",
-    "{ text: 'a' }, { href: '/b' }",
-    "{ text: 'a' }, { text }",
-    "{ text: 'a' }, { ...BASE, text: 'b' }",
-    "{ text: 'a' 'href': '/b' }",
-    "{ text: 'a', href: }",
-    "{ href:, text: 'a' }",
-    "'",
-    "{ text: ' }",
-    ['`a $', '{b}`'].join(''),
-    ['`a \\\\$', '{b}`'].join('')
-  ]) {
-    assert.throws(
-      () => fromElement(unreadable),
-      /plain strings only/,
-      unreadable
-    )
-  }
-  assert.throws(
-    () => parseUseCases("export const USE_CASES = ['a'"),
-    /plain strings only/
-  )
-  assert.throws(() => fromElement(''), /no use case/)
-  assert.equal(fromElement("''")[0].prompt, '')
-  assert.deepEqual(
-    fromElement("{ href: page('/a', [1, { b: 2 }]), text: 'a' }, 'b'").map(
-      ({ prompt }) => prompt
-    ),
-    ['a', 'b']
-  )
-})
-
-test('loads a local list, or the www master file, and refuses a failed fetch', async () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'use-cases-load-'))
-  const file = path.join(dir, 'use-cases-data.js')
-  writeFileSync(file, "export const USE_CASES = [\n  'from file'\n]\n")
-  try {
-    assert.deepEqual(await loadUseCases({ file }), [
-      { number: 1, prompt: 'from file' }
-    ])
-    assert.deepEqual(
-      await loadUseCases({
-        fetchSource: async url => {
-          assert.equal(url, USE_CASES_URL)
-          return {
-            ok: true,
-            text: async () => "export const USE_CASES = [\n  'from www'\n]\n"
-          }
-        }
-      }),
-      [{ number: 1, prompt: 'from www' }]
-    )
-    await assert.rejects(
-      () =>
-        loadUseCases({
-          fetchSource: async () => ({ ok: false, status: 404 })
-        }),
-      /HTTP 404/
-    )
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+test('the eval runs the package list, numbered from 1 in order', () => {
+  const listed = listUseCases()
+  assert.equal(listed.length, USE_CASES.length)
+  assert.deepEqual(listed[0], { number: 1, prompt: USE_CASES[0].text })
+  assert.deepEqual(listed.at(-1), {
+    number: USE_CASES.length,
+    prompt: USE_CASES.at(-1).text
+  })
 })
 
 test('a mistyped EVAL_CASE is an error, never an empty run that passes', () => {
-  const useCases = parseUseCases(
-    "export const USE_CASES = [\n  'one',\n  'two'\n]\n"
-  )
+  const useCases = [
+    { number: 1, prompt: 'one' },
+    { number: 2, prompt: 'two' }
+  ]
   assert.deepEqual(selectUseCases(useCases), useCases)
   assert.deepEqual(selectUseCases(useCases, ''), useCases)
   assert.deepEqual(selectUseCases(useCases, '2'), [
@@ -378,6 +217,8 @@ test('account tools lists every login, plans, and checkout tool the server regis
   assert.deepEqual([...ACCOUNT_TOOLS].sort(), names)
 })
 
+const [FIRST_PROMPT, SECOND_PROMPT] = USE_CASES.map(({ text }) => text)
+
 const STUB = `#!/usr/bin/env node
 import { spawn } from 'node:child_process'
 import {
@@ -404,7 +245,7 @@ appendFileSync(
 )
 let mode = process.env.CLAUDE_STUB_MODE
 if (mode === 'abort') {
-  if (prompt === 'first prompt') mode = 'sleep'
+  if (prompt === ${JSON.stringify(FIRST_PROMPT)}) mode = 'sleep'
   else {
     const pidFile = process.env.CLAUDE_STUB_PID
     while (!existsSync(pidFile) || !statSync(pidFile).size) {
@@ -413,15 +254,17 @@ if (mode === 'abort') {
     writeFileSync(path.join(process.cwd(), '..', '3'), '')
   }
 }
-if (mode === 'keep-first' && prompt === 'second prompt') {
+if (mode === 'keep-first' && prompt === ${JSON.stringify(SECOND_PROMPT)}) {
   const out = process.env.EVAL_OUT
   const report = readdirSync(out).find(file => file.endsWith('.json'))
   linkSync(path.join(out, report), path.join(out, 'first.bak'))
 }
-if (mode === 'slow-first' && prompt === 'first prompt') {
+if (mode === 'slow-first' && prompt === ${JSON.stringify(FIRST_PROMPT)}) {
   await new Promise(resolve => setTimeout(resolve, 500))
 }
-if (mode === 'crash-second') mode = prompt === 'second prompt' ? 'crash' : ''
+if (mode === 'crash-second') mode = prompt === ${JSON.stringify(
+  SECOND_PROMPT
+)} ? 'crash' : ''
 
 if (mode === 'crash') {
   process.stderr.write('HEADMARKER' + 'x'.repeat(500) + 'stub claude crashed')
@@ -476,21 +319,12 @@ const fixture = t => {
   const bin = path.join(root, 'bin')
   const log = path.join(root, 'claude.log')
   const out = path.join(root, 'out')
-  const file = path.join(root, 'use-cases-data.js')
   mkdirSync(bin)
   writeFileSync(path.join(bin, 'claude'), STUB, { mode: 0o755 })
-  writeFileSync(
-    file,
-    "export const USE_CASES = [\n  'first prompt',\n  'second prompt'\n]\n"
-  )
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const env = { ...process.env }
   for (const key of Object.keys(env)) {
-    if (
-      key.startsWith('EVAL_') ||
-      key.startsWith('CLAUDE_STUB_') ||
-      key === 'USE_CASES_FILE'
-    ) {
+    if (key.startsWith('EVAL_') || key.startsWith('CLAUDE_STUB_')) {
       delete env[key]
     }
   }
@@ -500,7 +334,7 @@ const fixture = t => {
     env: {
       ...env,
       PATH: `${bin}${path.delimiter}${env.PATH}`,
-      USE_CASES_FILE: file,
+      EVAL_CASE: '1,2',
       EVAL_OUT: out,
       EVAL_CONCURRENCY: '1',
       CLAUDE_STUB_LOG: log,
@@ -569,10 +403,10 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
   assert.match(passed.stdout, /2\/2 passed/)
   const log = sessions(passed.log)
   assert.equal(log.length, 2)
-  assert.deepEqual(log.map(entry => entry.argv.at(-1)).sort(), [
-    'first prompt',
-    'second prompt'
-  ])
+  assert.deepEqual(
+    log.map(entry => entry.argv.at(-1)).sort(),
+    [FIRST_PROMPT, SECOND_PROMPT].sort()
+  )
   assert.equal(log[0].mcpMode, 0o600)
   const passedReport = reportPath(passed)
   assert.equal(statSync(passedReport).mode & 0o777, 0o600)
@@ -796,15 +630,12 @@ test('the runner scores stubbed Claude Code sessions and writes a report', t => 
 
 test('a run that aborts kills the sessions still open and exits 2', async t => {
   const { env } = fixture(t)
-  writeFileSync(
-    env.USE_CASES_FILE,
-    "export const USE_CASES = [\n  'first prompt',\n  'second prompt',\n  'third prompt'\n]\n"
-  )
   const aborted = spawnSync(process.execPath, [RUN], {
     encoding: 'utf8',
     timeout: 15000,
     env: {
       ...env,
+      EVAL_CASE: '1,2,3',
       EVAL_CONCURRENCY: '2',
       CLAUDE_STUB_MODE: 'abort'
     }
@@ -828,8 +659,7 @@ test('the evals README names every use-case variable and its default', () => {
     '| `EVAL_MODEL` | `claude-sonnet-5-5` | model Claude Code runs |',
     '| `EVAL_CONCURRENCY` | `4` | parallel `claude` processes |',
     '| `EVAL_TIMEOUT_MS` | `240000` | milliseconds before a `claude` process is killed |',
-    '| `EVAL_OUT` | a new private `$TMPDIR/microlink-use-cases-report-*` | report folder |',
-    '| `USE_CASES_FILE` | the list on `www` `master` | a local `use-cases-data.js` to test before merging |'
+    '| `EVAL_OUT` | a new private `$TMPDIR/microlink-use-cases-report-*` | report folder |'
   ]) {
     assert.equal(readme.includes(row), true, row)
   }
@@ -852,13 +682,10 @@ test(
   { timeout: 20000 },
   async t => {
     const { env, log } = fixture(t)
-    writeFileSync(
-      env.USE_CASES_FILE,
-      "export const USE_CASES = [\n  'one',\n  'two',\n  'three',\n  'four',\n  'five'\n]\n"
-    )
     const child = spawn(process.execPath, [RUN], {
       env: {
         ...env,
+        EVAL_CASE: '1,2,3,4,5',
         EVAL_CONCURRENCY: '',
         CLAUDE_STUB_MODE: 'sleep'
       }
