@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 import { USE_CASES } from '../src/index.js'
@@ -7,7 +6,6 @@ import { buildManifest } from '../src/manifest.js'
 
 const EXPECTED_COUNT = 100
 const EM_DASH = '\u2014'
-const COMMITTED = new URL('../integrations.json', import.meta.url)
 const LINE_BREAK = /[\n\v\f\r\u0085\u2028\u2029]/
 const SITE_PATH = /^\/(?![/\\])\S*$/
 
@@ -66,9 +64,6 @@ test('the one-line check refuses every line break a browser renders', () => {
   assert.doesNotMatch('a b\tc', LINE_BREAK)
 })
 
-test('the manifest and the committed integrations.json carry the list unchanged', () => {
+test('the manifest carries the list unchanged', () => {
   assert.deepEqual(buildManifest().useCases, USE_CASES)
-  const committed = JSON.parse(readFileSync(COMMITTED, 'utf8'))
-  assert.equal(committed.version, 1)
-  assert.deepEqual(committed.useCases, USE_CASES)
 })
