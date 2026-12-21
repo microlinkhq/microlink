@@ -200,7 +200,7 @@ const readTweets = async (ids, deadline) => {
     if (hostname !== 'cdn.syndication.twimg.com' || pathname !== '/tweet-result') return
     const id = searchParams.get('id')
     if (REFUSED.includes(response.status())) return answers.set(id, undefined)
-    const tweet = response.ok() ? await response.json().catch(() => null) : null
+    const tweet = await response.json().catch(() => null)
     answers.set(id, tweet?.__typename === 'Tweet' ? toTweet(tweet) : null)
   }
 
@@ -254,7 +254,6 @@ ${indent(X_TWEET_HELPERS)}
   const TWEET_SELECTOR = 'li > [data-href*="/status/"]'
   const SESSION_NAV_SELECTOR = '[data-testid="SideNav_AccountSwitcher_Button"]'
   const TIMELINE_OPERATION = '/UserOriginalsTimeline'
-  const TIMELINE_FIRST_PAGE_MS = 8000
   const TIMELINE_BUDGET_MS = 8000
   const RELOAD_MS = 8000
   const RUN_MS = 25000
@@ -328,8 +327,7 @@ ${indent(X_TWEET_HELPERS)}
       const started = Date.now()
       let idle = 0
       while (found.size < MAX_TWEETS && idle < TIMELINE_IDLE_PASSES) {
-        const elapsed = Date.now() - started
-        if (elapsed > TIMELINE_BUDGET_MS || (pages === 0 && elapsed > TIMELINE_FIRST_PAGE_MS)) break
+        if (Date.now() - started > TIMELINE_BUDGET_MS) break
         const before = found.size
         await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
         await sleep(TIMELINE_PAUSE_MS)

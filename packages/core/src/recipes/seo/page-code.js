@@ -31,7 +31,7 @@ let block
 const collect = {
   open (name, depth, attribs, isHidden) {
     const isJsonLd = name === 'script' && /^application\/ld\+json$/i.test(clean(attribs.type))
-    if (isJsonLd && !isHidden) block = { depth, text: '', isTooLarge: false }
+    if (isJsonLd && !isHidden) block = { text: '', isTooLarge: false }
     if (isHidden) return
     if (name === 'html') lang = short(attribs.lang)
     if (/^h[1-6]$/.test(name)) heading = { name, depth, text: '' }
@@ -43,7 +43,7 @@ const collect = {
     if (name === 'img' && heading) heading.text += attribs.alt ?? ''
   },
   text (text) {
-    if (heading && heading.text.length < ${SEO_LIMITS.urlLength}) heading.text += text
+    if (heading) heading.text += text
     if (!block) return
     if (block.text.length + text.length > ${SEO_LIMITS.jsonLdLength}) block.isTooLarge = true
     else block.text += text
@@ -53,7 +53,7 @@ const collect = {
       keep(headings, [heading.name, short(heading.text)])
       heading = undefined
     }
-    if (depth === block?.depth) {
+    if (block) {
       keep(blocks, block)
       block = undefined
     }
@@ -66,7 +66,7 @@ const typesIn = json => {
   while (queue.length && types.size < ${SEO_LIMITS.jsonLdTypes}) {
     const value = queue.shift()
     if (!value || typeof value !== 'object') continue
-    if (!Array.isArray(value)) [value['@type']].flat().filter(type => typeof type === 'string').forEach(type => types.add(type))
+    ;[value['@type']].flat().filter(type => typeof type === 'string').forEach(type => types.add(type))
     queue.push(...Object.values(value).slice(0, ${SEO_LIMITS.listedItems}))
   }
   return short([...types].join(', '))
@@ -113,7 +113,6 @@ const jsonLd = blocks.map(({ text, isTooLarge }, index) => {
 })
 const { missing, ...images } = page.images
 missing.forEach(src => flag('image-alt-missing', src ? resolve(src) : address, src ? 'No alt attribute' : 'An image with no address'))
-if (missing.length) setCount('image-alt-missing', images.withoutAlt)
 
 return createReport('seopage', site, coverage, {
   status,

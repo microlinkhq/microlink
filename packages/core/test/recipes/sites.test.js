@@ -72,6 +72,7 @@ describe('resolveYouTubeVideoUrl', () => {
     'https://www.youtube.com/@microlinkhq',
     'https://www.youtube.com/playlist?list=PL123',
     'https://www.youtube.com/watch?v=short',
+    'https://www.youtube.com/clip/dQw4w9WgXcQ',
     'https://vimeo.com/76979871',
     'https://notyoutube.com/watch?v=dQw4w9WgXcQ',
     'never gonna give you up'
@@ -108,6 +109,7 @@ describe('Instagram resolvers', () => {
   })
 
   it('rejects profiles and other hosts as posts', () => {
+    expect(resolveInstagramPostUrl('https://www.instagram.com/p/ab')).toBeNull()
     expect(
       resolveInstagramPostUrl('https://www.instagram.com/nasa/')
     ).toBeNull()
@@ -192,7 +194,18 @@ describe('TikTok resolvers', () => {
     ).toBe('https://www.tiktok.com/player/v1/6718335390845095173')
   })
 
+  it('fills the author of the page m.tiktok.com sends a video to', () => {
+    expect(
+      resolveTikTokVideoUrl(
+        'https://www.tiktok.com/@/video/6718335390845095173'
+      )
+    ).toBe('https://www.tiktok.com/@_/video/6718335390845095173')
+  })
+
   it('rejects profiles and other hosts as videos', () => {
+    expect(
+      resolveTikTokVideoUrl('https://www.tiktok.com/music/6718335390845095173')
+    ).toBeNull()
     expect(
       resolveTikTokVideoUrl('https://www.tiktok.com/@scout2015')
     ).toBeNull()
@@ -316,6 +329,9 @@ describe('LinkedIn resolvers', () => {
 
   it('rejects feeds and jobs as profiles', () => {
     expect(
+      resolveLinkedInProfileUrl('https://www.linkedin.com/company/')
+    ).toBeNull()
+    expect(
       resolveLinkedInProfileUrl('https://www.linkedin.com/feed/')
     ).toBeNull()
     expect(
@@ -385,7 +401,16 @@ describe('resolveSubstackPostUrl', () => {
     ).toBeNull()
   })
 
+  it('takes the paths of the Substack app only on substack.com', () => {
+    expect(
+      resolveSubstackPostUrl('https://example.com/@garymarcus/p-160493849')
+    ).toBeNull()
+  })
+
   it('rejects publication home pages', () => {
+    expect(
+      resolveSubstackPostUrl('https://garymarcus.substack.com/p/')
+    ).toBeNull()
     expect(resolveSubstackPostUrl('https://garymarcus.substack.com')).toBeNull()
     expect(
       resolveSubstackPostUrl('https://garymarcus.substack.com/archive')
@@ -458,6 +483,7 @@ describe('GitHub resolvers', () => {
   })
 
   it.each([
+    '-microlinkhq/browserless',
     'https://github.com/microlinkhq',
     'https://github.com/orgs/microlinkhq/people',
     'https://gitlab.com/microlinkhq/browserless'
@@ -474,6 +500,7 @@ describe('GitHub resolvers', () => {
   })
 
   it('rejects repositories and reserved pages as profiles', () => {
+    expect(resolveGitHubProfileUrl('-microlinkhq')).toBeNull()
     expect(resolveGitHubProfileUrl('microlinkhq/browserless')).toBeNull()
     expect(resolveGitHubProfileUrl('https://github.com/explore')).toBeNull()
   })
@@ -630,6 +657,7 @@ describe('resolver allows', () => {
       )
     ).toBeNull()
     expect(resolveInstagramProfileUrl('notinstagram.com')).toBeNull()
+    expect(resolveInstagramProfileUrl('instagram.com.example')).toBeNull()
     expect(
       resolveInstagramPostUrl('https://www.instagram.com/TV/DcOX3hWFiey')
     ).toBe('https://www.instagram.com/p/DcOX3hWFiey/')

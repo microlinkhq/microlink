@@ -105,7 +105,7 @@ const readFacts = async (href, source) => {
   const { requested, url, status, redirects, hops, ms, problem } = page
   const result = { requested, url, status, redirects, ms, problem, source }
   if (redirects >= ${AUDIT_LIMITS.chainRedirects}) result.hops = hops
-  if (problem || status < 200 || status > 299) return result
+  if (problem || status > 299) return result
 
   const { hrefs, ...content } = collect.finish()
   const linked = new Set()
@@ -183,7 +183,7 @@ const readStartLinks = async (href, onEntry) => {
   const { links = [], status, problem } = await readFacts(href, '${START_SOURCE}')
   const addresses = [...urls.keys()]
   links.forEach((id, index) => onEntry({ index, loc: addresses[id] }))
-  const failure = problem ?? (status < 200 || status > 299 ? 'HTTP ' + status : undefined)
+  const failure = problem ?? (status > 299 ? 'HTTP ' + status : undefined)
   return { url: href, format: '${LINKS_SOURCE}', entries: links.length, problem: failure }
 }
 

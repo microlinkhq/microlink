@@ -95,7 +95,7 @@ describe('page content', () => {
     [
       'a relative canonical to itself, using the first base',
       html({
-        head: '<base href="/nested/"><base href="/wrong/"><link rel="canonical" href="../page#top">'
+        head: '<base href="/nested/"><base href="/wrong/deep/"><link rel="canonical" href="../page#top">'
       })
     ],
     [

@@ -133,7 +133,8 @@ const anyTweet = id =>
 
 /**
  * Makes `page` answer for the embed pages opened in it, as the page itself or as
- * frames, with what `answer` returns: a tweet, an HTTP status, or 'silence'.
+ * frames, with what `answer` returns: a tweet, an HTTP status, 'silence', or
+ * 'not json'. Other responses with the same id follow each one.
  */
 function withEmbeds (page, answer) {
   const listeners = new Set()
@@ -152,13 +153,22 @@ function withEmbeds (page, answer) {
       url: () =>
         `https://cdn.syndication.twimg.com/tweet-result?id=${id}&lang=en&token=signed`,
       status: () => status,
-      ok: () => status === 200,
-      json: async () => body
+      json: async () => {
+        if (body === 'not json') throw new Error('not json')
+        return body
+      }
     }
-    const noise = { ...response, url: () => 'https://pbs.twimg.com/media/a' }
+    const noise = [
+      'https://cdn.syndication.twimg.com/settings',
+      'https://example.com/tweet-result'
+    ].map(address => ({
+      ...response,
+      url: () => `${address}?id=${id}`,
+      status: () => 200,
+      json: async () => ({ __typename: 'TweetTombstone' })
+    }))
     for (const listener of listeners) {
-      listener(noise)
-      listener(response)
+      for (const item of [response, ...noise]) listener(item)
     }
   }
 
@@ -298,16 +308,36 @@ describe('X target resolution', () => {
     expect(resolveXProfileUrl('https://x.com/i/status/1')).toBeNull()
     expect(resolveXProfileUrl('https://github.com/microlinkhq')).toBeNull()
     expect(resolveXProfileUrl('search')).toBeNull()
-    for (const route of [
-      'about',
-      'jobs',
-      'premium',
-      'bookmarks',
-      'ABOUT',
-      '@Home'
-    ]) {
-      expect(resolveXProfileUrl(route)).toBeNull()
-    }
+  })
+
+  it.each([
+    'about',
+    'bookmarks',
+    'communities',
+    'compose',
+    'download',
+    'explore',
+    'hashtag',
+    'home',
+    'i',
+    'intent',
+    'jobs',
+    'lists',
+    'login',
+    'logout',
+    'messages',
+    'notifications',
+    'premium',
+    'privacy',
+    'search',
+    'settings',
+    'share',
+    'signup',
+    'tos',
+    'ABOUT',
+    '@Home'
+  ])('rejects the X page %s as a profile', route => {
+    expect(resolveXProfileUrl(route)).toBeNull()
   })
 
   it('turns tweet URLs and bare ids into the canonical tweet URL', () => {
@@ -534,6 +564,39 @@ describe('Get Tweet recipe', () => {
     expect(tweet.quoted.id).toBe('2104595037741101529')
   })
 
+  it('fills what a bare tweet leaves out', async () => {
+    const tweet = await run({ url: 'https://x.com/jack/status/20' }, () => ({
+      __typename: 'Tweet',
+      id_str: '20',
+      user: { name: 'Jack', screen_name: 'jack' },
+      article: { rest_id: '1', title: 'Title' }
+    }))
+    expect(tweet).toMatchObject({
+      text: '',
+      likes: 0,
+      replies: 0,
+      media: [],
+      author: { avatar: null, verified: false },
+      article: { cover: null }
+    })
+  })
+
+  it('has no video file when X only offers a playlist', async () => {
+    const [media] = videoTweet.mediaDetails
+    const variants = media.video_info.variants.slice(0, 1)
+    const tweet = await run({ url: 'https://x.com/jack/status/20' }, () => ({
+      ...videoTweet,
+      mediaDetails: [{ ...media, video_info: { variants } }]
+    }))
+    expect(tweet.media[0].video).toBeNull()
+  })
+
+  it('says the tweet is missing when X answers something that is not JSON', async () => {
+    await expect(
+      run({ url: 'https://x.com/jack/status/20' }, () => 'not json')
+    ).rejects.toThrow('Tweet not found')
+  })
+
   it('drops a quoted tweet that was deleted instead of failing', async () => {
     const tweet = await run({ url: 'https://x.com/jack/status/20' }, () => ({
       ...photoTweet,
@@ -665,6 +728,42 @@ describe('Get Tweets recipe', () => {
     expect(result.tweets.map(tweet => tweet.id)).toEqual(['1', '2'])
   })
 
+  it('keeps the pin of a tweet that the timeline lists again', async () => {
+    const pinned = timelineScreen(['/a/status/1']).replace('<li>', '<li>Pinned')
+    const { result } = await collect([
+      pinned,
+      timelineScreen(['/a/status/1', '/a/status/2'])
+    ])
+    expect(result.tweets.map(({ id, pinned }) => [id, pinned])).toEqual([
+      ['1', true],
+      ['2', false]
+    ])
+  })
+
+  it('skips a link with no tweet id', async () => {
+    const { result } = await collect([
+      timelineScreen(['/a/status/x', '/a/status/1'])
+    ])
+    expect(result.tweets.map(({ id }) => id)).toEqual(['1'])
+  })
+
+  it('scrolls once when the first screen has no tweets yet', async () => {
+    const { result } = await collect([
+      timelineScreen([]),
+      timelineScreen(['/a/status/1'])
+    ])
+    expect(result.count).toBe(1)
+  })
+
+  it('stops scrolling a timeline that never ends', async () => {
+    const screens = Array.from({ length: 40 }, (_, index) =>
+      timelineScreen([`/a/status/${index + 1}`])
+    )
+    const { result, scrolls } = await collect(screens)
+    expect(scrolls).toBe(11)
+    expect(result.count).toBe(11)
+  })
+
   it('keeps scrolling while new tweets appear', async () => {
     const { result, scrolls } = await collect([
       timelineScreen(['/a/status/1']),
@@ -680,7 +779,11 @@ describe('Get Tweets recipe', () => {
       { length: MAX_X_TWEETS + 30 },
       (_, index) => `/a/status/${1000 + index}`
     )
-    const { result, page } = await collect([timelineScreen(hrefs)])
+    const { result, page, scrolls } = await collect([
+      timelineScreen(hrefs),
+      timelineScreen(['/a/status/9999'])
+    ])
+    expect(scrolls).toBe(1)
     expect(result.count).toBe(MAX_X_TWEETS)
     expect(page.opened).toHaveLength(MAX_X_TWEETS)
   })
@@ -716,9 +819,10 @@ describe('Get Tweets recipe', () => {
       { length: 100 },
       (_, index) => `/a/status/${1000 + index}`
     )
-    await collect([timelineScreen(hrefs)], id =>
+    const { page } = await collect([timelineScreen(hrefs)], id =>
       id === '1000' ? anyTweet(id) : 'silence'
     )
+    expect(page.opened).toHaveLength(26)
     expect(Date.now() - started).toBeLessThan(28_000)
   })
 
@@ -776,7 +880,8 @@ describe('Get Tweets recipe', () => {
   })
 
   it('returns an empty list when X shows no tweets', async () => {
-    const { result } = await collect([timelineScreen([])])
+    const { result, page } = await collect([timelineScreen([])])
+    expect(page.opened).toEqual([])
     expect(result).toEqual({
       username: 'microlinkhq',
       loggedIn: false,
@@ -840,7 +945,7 @@ function sessionPage (pages) {
     }
     const noise = {
       url: () => 'https://x.com/i/api/graphql/abc/UserByScreenName',
-      json: async () => ({})
+      json: async () => timelineResponse({ entries: ['777'] })
     }
     for (const listener of listeners) {
       await Promise.all([listener(noise), listener(response)])
@@ -979,13 +1084,34 @@ describe('Get Tweets recipe with an X session', () => {
     expect(delivered).toBe(MAX_X_TWEETS / 20)
   })
 
+  it('waits for a first page that is slow to come', async () => {
+    const failed = { entries: [], brokenJson: true }
+    const { result } = await collect([
+      ...Array.from({ length: 6 }, () => failed),
+      { entries: ['1'] }
+    ])
+    expect(result.count).toBe(1)
+  })
+
+  it('lists no tweet from an instruction that is not a pin or a list', async () => {
+    const instructions = [
+      { type: 'TimelineReplaceEntry', entry: { entryId: 'tweet-5' } },
+      { type: 'TimelineAddEntries', entries: [{ entryId: 'tweet-6' }] }
+    ]
+    const body = { data: { user: { result: { timeline: { instructions } } } } }
+    const { result } = await collect([{ entries: [], body }])
+    expect(result.tweets.map(({ id }) => id)).toEqual(['6'])
+  })
+
   it('stops at the end of a short timeline', async () => {
+    const started = Date.now()
     const { result, delivered } = await collect([
       { entries: ids(1, 20) },
       { entries: ids(21, 3) }
     ])
     expect(result.count).toBe(23)
     expect(delivered).toBe(2)
+    expect(Date.now() - started).toBeLessThan(5000)
   })
 
   it('keeps scrolling through three timeline pages that add no tweets', async () => {
@@ -1212,7 +1338,7 @@ describe('Get Profile recipe', () => {
       tweet_counts: { media_tweets: 110, tweets: 279 }
     }
 
-    function loggedInProfilePage (result) {
+    function loggedInProfilePage (result, reload = async () => {}) {
       const listeners = new Set()
       const document = new DOMParser().parseFromString(
         '<button data-testid="SideNav_AccountSwitcher_Button"></button><h1>Se unió</h1>',
@@ -1230,6 +1356,13 @@ describe('Get Profile recipe', () => {
           const payloads = Array.isArray(result)
             ? result
             : [{ data: { user: result == null ? {} : { result } } }]
+          await reload()
+          const other = { ...user, core: { name: 'Someone else' } }
+          const noise = {
+            url: () => 'https://x.com/i/api/graphql/abc/Viewer',
+            json: async () => ({ data: { user: { result: other } } })
+          }
+          for (const listener of [...listeners]) await listener(noise)
           for (const json of payloads) {
             const response = {
               url: () =>
@@ -1276,6 +1409,41 @@ describe('Get Profile recipe', () => {
       await expect(run({ page: loggedInProfilePage(result) })).rejects.toThrow(
         'Profile not found'
       )
+    })
+
+    it('leaves empty what the account has not filled in', async () => {
+      const { core, __typename } = user
+      const bare = {
+        __typename,
+        core: { name: core.name, screen_name: core.screen_name },
+        profile_bio: { description: '' }
+      }
+      expect(await run({ page: loggedInProfilePage(bare) })).toMatchObject({
+        bio: null,
+        avatar: null,
+        banner: null,
+        website: null,
+        joined: null,
+        followers: null
+      })
+    })
+
+    it('fails at once when the page does not reload', async () => {
+      const page = loggedInProfilePage(user, async () => {
+        throw new Error('net::ERR_ABORTED')
+      })
+      await expect(run({ page })).rejects.toThrow('Profile not found')
+      expect(page.off).toHaveBeenCalledOnce()
+    })
+
+    it('stops waiting for a profile that never comes', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout'] })
+      const pending = expect(
+        run({ page: loggedInProfilePage([]) })
+      ).rejects.toThrow('Profile not found')
+      await vi.runAllTimersAsync()
+      await pending
+      vi.useRealTimers()
     })
 
     it('ignores a non-profile payload and reads the next response', async () => {

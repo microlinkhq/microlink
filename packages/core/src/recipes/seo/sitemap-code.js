@@ -35,7 +35,6 @@ const pages = []
 const sitemaps = []
 let pageCount = 0
 let otherSitePages = 0
-let isPartial = false
 
 const readEntry = (href, { loc, lastmod, isIndex }) => {
   const isLong = loc.length >= ${SEO_LIMITS.urlLength}
@@ -51,9 +50,10 @@ const readEntry = (href, { loc, lastmod, isIndex }) => {
     else if (++pageCount <= ${
       SEO_LIMITS.listedItems
     }) pages.push([address, lastmod.slice(0, 50), href])
-  } else if (!parents.has(address)) {
-    if (parents.size < ${SEO_LIMITS.sitemapEntries}) parents.set(address, href)
-    else isPartial = true
+  } else if (!parents.has(address) && parents.size < ${
+    SEO_LIMITS.sitemapEntries
+  }) {
+    parents.set(address, href)
   }
 }
 
@@ -89,7 +89,7 @@ for (const [href, parent] of parents) {
 
 const found = parents.size
 const notTried = found - checked - unchecked - otherSite
-const foundIsMinimum = Boolean(robotsFailure || isPartial || unchecked || notTried || otherSite || !checked)
+const foundIsMinimum = Boolean(robotsFailure || unchecked || notTried || otherSite || !checked)
 return createReport('seositemap', site, { found, foundIsMinimum, checked, unchecked, notTried, otherSite }, {
   pageCount,
   otherSitePages,

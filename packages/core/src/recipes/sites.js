@@ -252,7 +252,7 @@ function resolveAmazonProductUrl (input) {
   )}/dp/${asin.toUpperCase()}`
 }
 
-const LINKEDIN_DOMAINS = ['linkedin.com', 'lnkd.in']
+const LINKEDIN_DOMAINS = ['linkedin.com']
 const LINKEDIN_PROFILE_PATHS = new Set(['in', 'company', 'school', 'showcase'])
 
 function resolveLinkedInProfileUrl (input) {

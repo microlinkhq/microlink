@@ -49,7 +49,7 @@ const load = async (href, read) => {
       result.ms = Date.now() - startedAt
       result.type = headers.get('content-type')?.slice(0, ${SEO_LIMITS.textLength})
       const location = status > 299 && status < 400 && headers.get('location')
-      if (!location && status > 199 && status < 300 && read) result.problem = await read(response)
+      if (status < 300 && read) result.problem = await read(response)
       body?.cancel().catch(() => {})
       if (!location) return result
       const next = URL.parse(location, target)
@@ -82,7 +82,7 @@ const findFailure = ({ status, problem }) => {
   if (status === 404 || status === 410) return { id: 'not-found', evidence: 'HTTP ' + status }
   if (status > 499) return { id: 'server-error', evidence: 'HTTP ' + status }
   if (problem) return { id: 'not-checked', evidence: problem }
-  if (status < 200 || status > 299) return { id: 'not-checked', evidence: 'HTTP ' + status }
+  if (status > 299) return { id: 'not-checked', evidence: 'HTTP ' + status }
 }
 `
 
@@ -100,9 +100,6 @@ const flagFailure = (address, result) => {
   const failure = findFailure(result)
   if (failure) flag(failure.id, address, failure.evidence)
   return failure
-}
-const setCount = (id, count) => {
-  issues.get(id).count = count
 }
 const createReport = (tool, site, coverage, data) =>
   ({ version: 1, tool, url: site, coverage, issues: [...issues.values()], data })
@@ -181,7 +178,7 @@ const createParser = (on, options) => {
     onopentag: (name, attribs) => on.open?.(name, depth, attribs),
     ontext (text) {
       quiet = 0
-      on.text?.(text, depth)
+      on.text?.(text)
     },
     onclosetag (name) {
       quiet = 0
@@ -219,9 +216,9 @@ const readPage = async (href, collect = {}) => {
 
   const parser = createParser({
     open (name, depth, attribs) {
-      if (!HEAD_TAGS.test(name)) isHead = false
       collect.open?.(name, depth, attribs, hiddenAt > 0)
       if (hiddenAt) return
+      if (!HEAD_TAGS.test(name)) isHead = false
       if (HIDDEN_TAGS.test(name)) {
         hiddenAt = depth
         return
@@ -236,7 +233,7 @@ const readPage = async (href, collect = {}) => {
         if (alt?.trim() === '') page.images.emptyAlt++
         if (alt === undefined && !title.trim() && !figures) {
           page.images.withoutAlt++
-          if (page.images.missing.length < ${SEO_LIMITS.issueItems}) page.images.missing.push(src.slice(0, ${SEO_LIMITS.urlLength}))
+          page.images.missing.push(src.slice(0, ${SEO_LIMITS.urlLength}))
         }
       }
       if (name === 'base' && attribs.href) base ??= attribs.href
@@ -383,9 +380,8 @@ const readSitemap = async (href, onEntry) => {
       if (depth === 2) entry = { loc: '', lastmod: '' }
       field = depth === 3 && name.startsWith(prefix) ? name.slice(prefix.length) : ''
     },
-    text (text, depth) {
-      const isField = depth === 3 && Object.hasOwn(entry, field)
-      if (isField && entry[field].length <= ${SEO_LIMITS.urlLength}) entry[field] = (entry[field] + text).trimStart()
+    text (text) {
+      if (Object.hasOwn(entry, field) && entry[field].length <= ${SEO_LIMITS.urlLength}) entry[field] = (entry[field] + text).trimStart()
     },
     close (name, depth) {
       if (depth === 1) isClosed = true
@@ -418,7 +414,7 @@ const readSitemap = async (href, onEntry) => {
   }
 
   const { url, status, problem } = await load(href, response => readText(response, ${SEO_LIMITS.sitemapBytes}, read))
-  const isRead = status > 199 && status < 300 && !problem
+  const isRead = status < 300 && !problem
   if (isRead && sitemap.format === 'text' && pending.trim()) add(pending)
   const isWhole = sitemap.format === 'text' || isClosed
   const missing = !sitemap.format ? 'empty' : isWhole ? undefined : 'cut off before its end'

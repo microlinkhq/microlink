@@ -43,7 +43,7 @@ const auditCall = (url, { cursor = {}, limit }) => {
     ...(skip > 0 && { [AUDIT_ARGS.skip]: String(skip) }),
     ...(links && { [AUDIT_ARGS.links]: 'true' })
   }
-  if (links || sitemaps.length === 0) return { args: base, waiting: [] }
+  if (sitemaps.length === 0) return { args: base, waiting: [] }
 
   let sent = 1
   while (
@@ -113,9 +113,8 @@ const nextCursor = ({ sources, found, pages }, { url, cursor, waiting }) => {
       skippedSitemaps
     }
   }
-  const canFollowLinks = !foundPages && cursor?.links !== true
   return {
-    next: canFollowLinks ? { links: true, skip: 0, foundPages } : null,
+    next: foundPages ? null : { links: true, skip: 0, foundPages },
     skippedSitemaps
   }
 }

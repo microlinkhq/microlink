@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest'
+
+import { auditBatch, auditCall } from '../../src/recipes/seo/audit-cursor.js'
+
+const URL_ENTERED = 'https://example.com/'
+const sitemap = name => `https://example.com/${name}.xml`
+const source = (name, entries, next) => ({
+  url: sitemap(name),
+  format: 'urlset',
+  entries,
+  next
+})
+
+const call = cursor => auditCall(URL_ENTERED, { cursor, limit: 50 })
+
+const batch = (result, { cursor, waiting = [] } = {}) =>
+  auditBatch(
+    { url: URL_ENTERED, pages: [], sources: [], found: [], ...result },
+    { url: URL_ENTERED, cursor, waiting }
+  )
+
+describe('the arguments of a call', () => {
+  it('sends no sitemaps on the first call', () => {
+    expect(call(undefined)).toEqual({ args: { seoLimit: '50' }, waiting: [] })
+  })
+
+  it('shortens a sitemap address only when the function can resolve it back', () => {
+    const { args } = call({
+      sitemaps: [
+        sitemap('a'),
+        'https://www.example.com/b.xml',
+        'https://example.com//c.xml',
+        'not-a-url'
+      ]
+    })
+    expect(args.seoSitemaps).toBe(
+      '/a.xml https://www.example.com/b.xml https://example.com//c.xml not-a-url'
+    )
+  })
+
+  it('sends up to 50 sitemaps', () => {
+    const sitemaps = Array.from({ length: 60 }, (_, index) => `/${index}`)
+    const { args, waiting } = call({ sitemaps })
+    expect(args.seoSitemaps.split(' ')).toHaveLength(50)
+    expect(waiting).toEqual(sitemaps.slice(50))
+  })
+
+  it('keeps a half read sitemap for the call where it goes first', () => {
+    const cursor = { sitemaps: ['/a.xml', '/b.xml'], skips: { '/b.xml': 3 } }
+    expect(call(cursor)).toEqual({
+      args: { seoLimit: '50', seoSitemaps: '/a.xml' },
+      waiting: ['/b.xml']
+    })
+    expect(call({ ...cursor, sitemaps: ['/b.xml', '/a.xml'] }).args).toEqual({
+      seoLimit: '50',
+      seoSitemaps: '/b.xml /a.xml',
+      seoSkip: '3'
+    })
+  })
+
+  it('refuses a sitemap that does not fit in a request', () => {
+    expect(() => call({ sitemaps: [`/${'x'.repeat(900)}`] })).toThrow(
+      RangeError
+    )
+  })
+})
+
+describe('the cursor of the next call', () => {
+  it('goes on with the sitemap in progress, then the new ones, then the unfinished index', () => {
+    const { next } = batch({
+      sources: [source('index', 1200, 1000), source('a', 9, 3)],
+      found: ['index', 'a', 'b', 'c'].map(sitemap)
+    })
+    expect(next).toEqual({
+      sitemaps: ['/a.xml', '/b.xml', '/c.xml', '/index.xml'],
+      skips: { '/index.xml': 1000, '/a.xml': 3 },
+      done: [],
+      foundPages: false
+    })
+  })
+
+  it('remembers where a waiting sitemap stopped, and forgets a finished one', () => {
+    const { next } = batch(
+      { sources: [source('a', 9, 9)], found: [sitemap('a')] },
+      {
+        cursor: { skips: { '/a.xml': 3, '/b.xml': 5 }, done: ['/z.xml'] },
+        waiting: ['/b.xml']
+      }
+    )
+    expect(next).toEqual({
+      sitemaps: ['/b.xml'],
+      skips: { '/b.xml': 5 },
+      done: ['/z.xml', '/a.xml'],
+      foundPages: false
+    })
+  })
+
+  it('skips nothing of a sitemap it did not start', () => {
+    const { next } = batch({
+      sources: [source('a', 9, 0)],
+      found: [sitemap('a')]
+    })
+    expect(next).toEqual({
+      sitemaps: ['/a.xml'],
+      skips: {},
+      done: [],
+      foundPages: false
+    })
+  })
+
+  it('follows links only when no call found a page', () => {
+    const finished = { sources: [source('a', 0, 0)], found: [sitemap('a')] }
+    expect(batch(finished).next).toMatchObject({ links: true, skip: 0 })
+    expect(batch(finished, { cursor: { foundPages: true } }).next).toBeNull()
+  })
+})
+
+it('leaves out what a page or a batch does not have', () => {
+  const answer = batch({
+    pages: [
+      { requested: 'a', problem: 'timed out' },
+      { requested: 'b', links: [1], textHash: '0123456789abcdef' }
+    ]
+  })
+  expect(answer.pages).toEqual([
+    { requested: 'a', problem: 'timed out' },
+    { requested: 'b', textHash: '0123456789ab' }
+  ])
+  expect(answer).not.toHaveProperty('skippedSitemaps')
+})

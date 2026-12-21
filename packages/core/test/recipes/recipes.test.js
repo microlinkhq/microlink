@@ -81,6 +81,34 @@ describe('runRecipe', () => {
     })
   })
 
+  it.each([
+    [{}, { code: 'Error', description: 'The function failed.' }],
+    [null, { code: 'Error', description: 'The function failed.' }]
+  ])('rejects when a function fails with %j', async (value, error) => {
+    const { client } = setup({ function: { isFulfilled: false, value } })
+    await expect(runRecipe(client, 'x', 'tweet', '20')).rejects.toMatchObject(
+      error
+    )
+  })
+
+  it.each([
+    ['x', 'tweet', '20'],
+    ['seo', 'audit', 'example.com']
+  ])(
+    'answers nothing when the API sends no function result for %s.%s',
+    async (site, action, input) => {
+      expect(
+        await runRecipe(setup().client, site, action, input)
+      ).toBeUndefined()
+    }
+  )
+
+  it('lets the caller override the options of a recipe', async () => {
+    const { client, paramsAt } = setup({ screenshot: {} })
+    await runRecipe(client, 'github', 'screenshot', 'a/b', { type: 'jpeg' })
+    expect(paramsAt(0).get('screenshot.type')).toBe('jpeg')
+  })
+
   it('refuses an input of another kind before any request, and says what it expects', async () => {
     const { client, requests } = setup()
     await expect(
@@ -105,9 +133,12 @@ describe('runRecipe', () => {
 
   it('sends an X session as a cookie, with a URL of its own', async () => {
     const { client, requests, paramsAt } = answering({})
+    const headers = { 'accept-language': 'es' }
     for (const authToken of ['aaa', 'bbb', 'aaa', undefined]) {
-      await runRecipe(client, 'x', 'profile', '@microlinkhq', { authToken })
+      const options = { authToken, headers }
+      await runRecipe(client, 'x', 'profile', '@microlinkhq', options)
     }
+    expect(requests[0].headers.get('accept-language')).toBe('es')
     expect(
       requests.map(({ headers }) => headers.get('x-api-header-cookie'))
     ).toEqual(['auth_token=aaa', 'auth_token=bbb', 'auth_token=aaa', null])
@@ -137,7 +168,10 @@ describe('runRecipe', () => {
     const { client, requests } = setup()
     await expect(
       runRecipe(client, 'x', 'profile', '@microlinkhq', { authToken: 'a b;' })
-    ).rejects.toMatchObject({ code: 'EINVALINPUT' })
+    ).rejects.toMatchObject({
+      code: 'EINVALINPUT',
+      description: expect.stringContaining('auth_token cookie')
+    })
     expect(requests).toHaveLength(0)
   })
 
@@ -147,7 +181,10 @@ describe('runRecipe', () => {
       const { client, requests } = setup()
       await expect(
         runRecipe(client, 'x', action, '20', { authToken: 'aaa' })
-      ).rejects.toMatchObject({ code: 'EINVALINPUT' })
+      ).rejects.toMatchObject({
+        code: 'EINVALINPUT',
+        description: 'This action does not take `authToken`'
+      })
       expect(requests).toHaveLength(0)
     }
   )

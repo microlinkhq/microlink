@@ -60,6 +60,76 @@ test('every recipe of the SDK is an action of its site tool', async t => {
   assert.ok(tools.some(({ name }) => name === 'microlink_load_metrics'))
 })
 
+test('a site tool names the action of each kind of input, only when they differ', async t => {
+  const { client } = await connect(t)
+  const { tools } = await client.listTools()
+  const find = site => tools.find(({ name }) => name === `microlink_${site}`)
+  const urlOf = site => find(site).inputSchema.properties.url.description
+  assert.match(urlOf('instagram'), /`profile`: /)
+  assert.doesNotMatch(urlOf('youtube'), /`/)
+  for (const site of Object.keys(SITE_RECIPES)) {
+    assert.equal(find(site).description, find(site).description.trim())
+  }
+})
+
+test('a site tool answers with text, or null when there is none', async t => {
+  for (const markdown of ['# Post', null]) {
+    const { call } = await connect(t, { data: { markdown } })
+    const result = await call('microlink_substack', {
+      action: 'article',
+      url: 'https://garymarcus.substack.com/p/a'
+    })
+    assert.ok(!result.isError, result.content[0].text)
+    assert.equal(result.structuredContent.data, markdown)
+  }
+})
+
+test('a site tool can skip the cache', async t => {
+  const { call, requests } = await connect(t, { data: { title: 'NatGeo' } })
+  await call('microlink_instagram', {
+    action: 'profile',
+    url: '@natgeo',
+    force: true
+  })
+  assert.equal(requests[0].params.get('force'), 'true')
+})
+
+test('microlink_load_metrics says it needs `apiKey` where nothing else is read', async t => {
+  const { client } = await connect(t, { headerApiKey: false })
+  const { tools } = await client.listTools()
+  const { inputSchema } = tools.find(
+    ({ name }) => name === 'microlink_load_metrics'
+  )
+  assert.match(
+    inputSchema.properties.apiKey.description,
+    /Required for this tool; the free one works/
+  )
+})
+
+test('microlink_seo audit goes on with links, and reads up to 50 pages a call', async t => {
+  const data = asFunction({
+    url: 'https://example.com/',
+    pages: [],
+    sources: [],
+    found: []
+  })
+  const { call, requests } = await connect(t, { data })
+  const audit = limit =>
+    call('microlink_seo', {
+      action: 'audit',
+      url: 'example.com',
+      limit,
+      cursor: { links: true, skip: 7, foundPages: false }
+    })
+  assert.ok(!(await audit(50)).isError)
+  const [{ params }] = requests
+  assert.equal(params.get('seoLinks'), 'true')
+  assert.equal(params.get('seoSkip'), '7')
+  assert.equal(params.get('seoLimit'), '50')
+  assert.equal((await audit(51)).isError, true)
+  assert.equal(requests.length, 1)
+})
+
 test('a site tool takes a handle and returns the direct result', async t => {
   const { call, requests } = await connect(t, { data: { title: 'NatGeo' } })
   const result = await call('microlink_instagram', {
@@ -122,29 +192,28 @@ test('microlink_seo audit hands over a cursor the next call takes', async t => {
   assert.equal(params.get('seoLimit'), '3')
 })
 
-test('a function the plan does not run names the limit, by hint mode', async t => {
-  const data = {
-    function: {
-      isFulfilled: false,
-      value: {
-        name: 'CodeSizeError',
-        message: 'Code is over 5120 bytes. Upgrade to pro.'
+for (const name of ['CodeSizeError', 'OutgoingRequestError']) {
+  test(`a function the plan does not run names the limit, by hint mode: ${name}`, async t => {
+    const data = {
+      function: {
+        isFulfilled: false,
+        value: { name, message: 'Not in this plan. Upgrade to pro.' }
       }
     }
-  }
-  const args = { action: 'page', url: 'https://example.com' }
+    const args = { action: 'page', url: 'https://example.com' }
 
-  const local = await connect(t, { data })
-  const localError = errorOf(await local.call('microlink_seo', args))
-  assert.equal(localError.code, 'CodeSizeError')
-  assert.equal(localError.reason, 'upgrade_required')
-  assert.match(localError.hint, /microlink_login/)
+    const local = await connect(t, { data })
+    const localError = errorOf(await local.call('microlink_seo', args))
+    assert.equal(localError.code, name)
+    assert.equal(localError.reason, 'upgrade_required')
+    assert.match(localError.hint, /microlink_login/)
 
-  const remote = await connect(t, { ...REMOTE, data })
-  const remoteError = errorOf(await remote.call('microlink_seo', args))
-  assert.equal(remoteError.reason, 'not_in_plan')
-  assert.doesNotMatch(JSON.stringify(remoteError), /upgrade|microlink_login/i)
-})
+    const remote = await connect(t, { ...REMOTE, data })
+    const remoteError = errorOf(await remote.call('microlink_seo', args))
+    assert.equal(remoteError.reason, 'not_in_plan')
+    assert.doesNotMatch(JSON.stringify(remoteError), /upgrade|microlink_login/i)
+  })
+}
 
 test('a function without a key says the SEO and X actions need a paid plan', async t => {
   const server = createMicrolinkServer({
@@ -243,7 +312,10 @@ test('microlink_function hands `args` to the function as they are', async t => {
     await call('microlink_function', { url: 'https://example.com', code, args })
     // eslint-disable-next-line no-new-func
     const fn = new Function(`return (${sentCode(requests.at(-1))})`)()
-    assert.deepEqual(await fn({ page: 1 }), args)
+    assert.deepEqual(await fn({ page: 1, device: 'x' }), {
+      device: 'x',
+      ...args
+    })
   }
   for (const { params, request } of requests) {
     assert.deepEqual([...params.keys()].sort(), ['function', 'meta', 'url'])
