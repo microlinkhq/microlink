@@ -1,10 +1,11 @@
 'use strict'
 
 const LOAD_METRICS_FUNCTION_CODE = `({ page }) => page.evaluate(() => {
-  const nav = performance.getEntriesByType('navigation')[0]
+  const navigation = performance.getEntriesByType('navigation')
+  const [nav] = navigation
   const paint = performance.getEntriesByType('paint')
   const fcp = paint.find(entry => entry.name === 'first-contentful-paint')
-  const loaded = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')]
+  const loaded = [...navigation, ...performance.getEntriesByType('resource')]
 
   let transferSize = 0
   let resourcesSize = 0

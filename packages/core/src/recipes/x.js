@@ -339,7 +339,7 @@ ${indent(X_TWEET_HELPERS)}
   if (!loggedIn) {
     const profileExists = await page.evaluate(() => {
       const headings = [...document.querySelectorAll('h1')].map(node => node.textContent.trim())
-      const hasFollowers = document.querySelector('a[href$="/followers"], a[href$="/verified_followers"]') != null
+      const hasFollowers = [...document.querySelectorAll('a[href]')].some(link => /\\/(verified_)?followers(\\?|$)/.test(link.getAttribute('href')))
       return hasFollowers || (headings.length > 0 && !headings.some(heading => /^(page )?not found$/i.test(heading)))
     })
     if (!profileExists) throw new Error('Profile not found: check the username')
@@ -415,11 +415,15 @@ const X_PROFILE_FUNCTION_CODE = `async ({ page }) => {
     }
     const outsideTimeline = node => node.closest('li') == null
     const first = selector => [...document.querySelectorAll(selector)].find(outsideTimeline) ?? null
+    const linkTo = path => [...document.querySelectorAll('a[href]')]
+      .find(link => outsideTimeline(link) && path.test(link.getAttribute('href').split('?')[0]))
     const countOf = link => toNumber(link?.querySelector('span')?.textContent)
 
     const name = first('h1')
-    const followers = first('a[href$="/verified_followers"], a[href$="/followers"]')
+    const followers = linkTo(/\\/(verified_)?followers$/)
     if (name == null || (followers == null && /^(page )?not found$/i.test(name.textContent.trim()))) return null
+    const bio = [...document.querySelectorAll('[dir="auto"]')]
+      .find(node => outsideTimeline(node) && name.compareDocumentPosition(node) === Node.DOCUMENT_POSITION_FOLLOWING)
     const website = first('a[href^="https://t.co/"][target="_blank"]')
     const postsLabel = [...document.querySelectorAll('div')]
       .map(node => node.textContent.trim().match(/^([\\d.,]+[KMB]?) posts?$/))
@@ -428,12 +432,12 @@ const X_PROFILE_FUNCTION_CODE = `async ({ page }) => {
     return {
       username: location.pathname.split('/')[1],
       name: name.textContent.trim(),
-      bio: first('[dir="auto"]')?.textContent.trim() ?? null,
-      avatar: first('a[href$="/photo"] img')?.src ?? null,
-      banner: first('a[href$="/header_photo"] img')?.src ?? null,
+      bio: bio?.textContent.trim() ?? null,
+      avatar: linkTo(/\\/photo$/)?.querySelector('img')?.src ?? null,
+      banner: linkTo(/\\/header_photo$/)?.querySelector('img')?.src ?? null,
       website: website == null ? null : { label: website.textContent.trim(), url: website.href },
-      joined: first('a[href$="/about"]')?.textContent.replace(/^Joined\\s*/, '').trim() ?? null,
-      following: countOf(first('a[href$="/following"]')),
+      joined: linkTo(/\\/about$/)?.textContent.replace(/^Joined\\s*/, '').trim() ?? null,
+      following: countOf(linkTo(/\\/following$/)),
       followers: countOf(followers),
       tweets: toNumber(postsLabel?.[1]),
       url: location.href

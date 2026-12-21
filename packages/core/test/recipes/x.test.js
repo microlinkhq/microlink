@@ -903,7 +903,7 @@ describe('Get Tweets recipe', () => {
       '<h1>Not found</h1><a href="/a/verified_followers">1</a>'
     )
     expect((await collect([screen])).result.count).toBe(1)
-    const old = screen.replace('/verified_followers', '/followers')
+    const old = screen.replace('/verified_followers', '/followers?ct=app')
     expect((await collect([old])).result.count).toBe(1)
   })
 
@@ -1377,6 +1377,17 @@ describe('Get Profile recipe', () => {
     expect(result.name).toBe('microlink.io')
   })
 
+  it('leaves the join date empty instead of borrowing a link from a tweet', async () => {
+    const result = await profile(document => {
+      document.querySelector('a[href$="/about"]').remove()
+      const link = document.createElement('a')
+      link.setAttribute('href', 'https://example.com/about')
+      link.textContent = 'Joined May 2020'
+      document.querySelector('li').append(link)
+    })
+    expect(result.joined).toBeNull()
+  })
+
   it('fails with a readable error when the profile does not exist', async () => {
     await expect(
       run({
@@ -1551,6 +1562,39 @@ describe('Get Profile recipe', () => {
         ]).page
       })
     ).rejects.toThrow('Profile not found')
+  })
+
+  it('reads the links that X points at its app', async () => {
+    const plain = await profile()
+    const toApp = await profile(document => {
+      for (const link of document.querySelectorAll('a[href^="/"]')) {
+        const path = link.getAttribute('href')
+        link.setAttribute(
+          'href',
+          `https://m.x.com${path}?launch_app_store=true&ct=engagement_generic`
+        )
+      }
+    })
+    expect(toApp).toEqual(plain)
+  })
+
+  it('does not take the name for the bio', async () => {
+    const nameAround = document => {
+      const heading = document.querySelector('h1')
+      heading.setAttribute('dir', 'auto')
+      const bar = document.createElement('div')
+      bar.setAttribute('dir', 'auto')
+      bar.textContent = heading.textContent
+      document.querySelector('main').prepend(bar)
+    }
+    expect((await profile(nameAround)).bio).toMatch(/^Microlink turns/)
+    const withoutBio = await profile(document => {
+      nameAround(document)
+      const isBio = node =>
+        node.closest('li') == null && node.textContent.startsWith('Microlink')
+      ;[...document.querySelectorAll('[dir="auto"]')].find(isBio).remove()
+    })
+    expect(withoutBio.bio).toBeNull()
   })
 
   it('reads a profile whose name is Not found', async () => {
