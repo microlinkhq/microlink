@@ -427,7 +427,7 @@ See [examples](/examples).
 
 ### `microlink(fn, [mqlOpts], [gotOpts])`
 
-Returns an async function `(url, [opts]) => Promise<FunctionResponse>`. `opts` merge on top of `mqlOpts` and reach your function as parameters.
+Returns an async function `(url, [opts]) => Promise<FunctionResponse>`. `opts` merge on top of `mqlOpts` and reach your function as parameters, except `apiKey`, `endpoint` and `data`, which MQL uses for the request itself.
 
 #### `fn`
 
