@@ -43,7 +43,7 @@ const FAILURE_INSTRUCTIONS =
 
 const DEFAULT_INSTRUCTIONS = [
   ...PRODUCT_INSTRUCTIONS,
-  'search takes a query and requires an API key.',
+  'search takes a query and requires an API key; function requires one too, and the free one works.',
   'API keys come from the Microlink dashboard: microlink_login signs the human in and saves their key for every later call; checkout tools buy a plan and save its key. On EAUTH (invalid key) or a missing key, run microlink_login.',
   `Without an API key, requests use the free endpoint (${KEYLESS_REQUESTS_PER_DAY} requests/day); a free API key gives ${FREE_PLAN_REQUESTS_PER_DAY} requests/day.`,
   FAILURE_INSTRUCTIONS
@@ -51,7 +51,7 @@ const DEFAULT_INSTRUCTIONS = [
 
 const HEADERLESS_INSTRUCTIONS = [
   ...PRODUCT_INSTRUCTIONS,
-  'search takes a query and requires an API key passed as `apiKey`.',
+  'search takes a query and requires an API key passed as `apiKey`; function requires one too, and the free one works.',
   `${NO_STORED_KEY} Pass \`apiKey\` on the call.`,
   `Without an API key, requests use the free endpoint (${KEYLESS_REQUESTS_PER_DAY} requests/day); a free API key gives ${FREE_PLAN_REQUESTS_PER_DAY} requests/day.`,
   FAILURE_INSTRUCTIONS

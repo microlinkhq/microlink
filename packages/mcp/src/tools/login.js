@@ -12,11 +12,11 @@ export function signIn (server, settings) {
           ? [
               'Sign in to the Microlink dashboard and save an API key for the `microlink` CLI.',
               'This server does not read a saved login or MICROLINK_API_KEY, and the secret is never returned, so this tool cannot supply `apiKey` for a later call.',
-              'Pass `apiKey` the human already has. Do not use this tool to recover from `EAUTH` or to feed `microlink_search`.'
+              'Pass `apiKey` the human already has. Do not use this tool to recover from `EAUTH` or to feed `microlink_search` or `microlink_function`.'
             ]
           : [
               'Sign in to the Microlink dashboard and save an API key for this server, so no MICROLINK_API_KEY is needed.',
-              'Use it when a tool fails with `EAUTH` (invalid API key), when `microlink_search` needs a key, or when the human already has a Microlink account.'
+              'Use it when a tool fails with `EAUTH` (invalid API key), when `microlink_search` or `microlink_function` needs a key, or when the human already has a Microlink account.'
             ]),
         'Call it without arguments: it returns `sessionId` and `connectUrl`. Give `connectUrl` to the human on the machine running this server; do not open it.',
         'They sign in, and the dashboard calls back to this machine (the same Connect handshake as `microlink login`).',

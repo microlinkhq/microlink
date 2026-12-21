@@ -162,7 +162,7 @@ URL-processing tools are thin wrappers over a [`microlink.io`](https://github.co
 - `microlink_technologies`: technology-stack detection (Wappalyzer).
 - `microlink_lighthouse`: Google Lighthouse audit.
 - `microlink_search`: Google as structured data (requires an API key).
-- `microlink_function`: run a JavaScript function in Microlink's server-side browser sandbox.
+- `microlink_function`: run a JavaScript function in Microlink's server-side browser sandbox (requires an API key; the free one works).
 - `microlink_extract`: custom scraping rules (`data`), product data (`product`) + multi-capability composition in one call.
 - Cross-cutting request capabilities: device/viewport emulation, click/scroll actions, JS/CSS injection, modules, wait conditions, cache controls (`ttl`, `staleTtl`, `force`), background requests (`detach`, stopped when the client cancels the call), retries/timeouts, media mode, headers/proxy, and endpoint/auth routing.
 
@@ -581,7 +581,7 @@ Mirrors the `microlink.search(query)` library method. Google search operators (`
 
 Run a JavaScript function against any public URL inside Microlink's server-side browser sandbox. The function receives `{ page, response, ...args }` and its return value comes back in `value` (plus `isFulfilled`, `profiling`, `logging`).
 
-Mirrors the `microlink.function(url, code)` library method.
+Mirrors the `microlink.function(url, code)` library method. Requires an API key; the free one works ([sign up](https://dashboard.microlink.io/signup)). Without one, the API answers `EFUNCTION`.
 
 **Key parameters:**
 
@@ -589,7 +589,7 @@ Mirrors the `microlink.function(url, code)` library method.
 |-----------|------|-------------|
 | `url` | `string` | The URL to run against *(required)* |
 | `code` | `string` | Function source, e.g. `"async ({ page }) => page.title()"` *(required)* |
-| `apiKey` | `string` | Microlink API key *(optional)* |
+| `apiKey` | `string` | Microlink API key *(a key is required for this tool, and the free one works; omit it to use the saved one)* |
 
 ---
 
@@ -614,7 +614,7 @@ The saved login ranks above `MICROLINK_API_KEY` on purpose, here and in the `mic
 
 When a key is rejected (`EAUTH`), the error tells the assistant to run `microlink_login`, and, only when the rejected key came from an `Authorization` or `x-api-key` header, to remove that header first, since it overrides the saved key.
 
-If an API key is present, requests are sent to `https://pro.microlink.io`; otherwise they go to `https://api.microlink.io` (free endpoint).
+If an API key is present, requests are sent to `https://pro.microlink.io`; otherwise they go to `https://api.microlink.io` (free endpoint). `microlink_search` and `microlink_function` need a key: the free endpoint does not run them.
 
 When the free endpoint returns `429`, this MCP adds a clear hint in the tool error message: free daily quota reached, plus upgrade/API key guidance at [microlink.io/#pricing](https://microlink.io/#pricing). With an API key, the hint points at the quota on that key instead: wait a second and retry once (too many concurrent requests), and if it fails again, wait for the reset or upgrade.
 

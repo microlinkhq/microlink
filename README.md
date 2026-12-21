@@ -315,9 +315,13 @@ while (page) {
 
 ### function(url, code, options)
 
-Run any JavaScript remotely in a sandboxed runtime — no Lambda bundle, no browser fleet, no server ([guide](https://microlink.io/docs/guides/function)). You write a plain function; the library handles serialization, compression and the API call for you. When the code doesn't reference `page`, no browser is started, making execution faster and cheaper:
+Run any JavaScript remotely in a sandboxed runtime — no Lambda bundle, no browser fleet, no server ([guide](https://microlink.io/docs/guides/function)). You write a plain function; the library handles serialization, compression and the API call for you. Requires an `apiKey`; the free one works ([sign up](https://dashboard.microlink.io/signup)). Without one, the call rejects with [`EFUNCTION`](https://microlink.io/efunction). When the code doesn't reference `page`, no browser is started, making execution faster and cheaper:
 
 ```mjs
+import createClient from 'microlink.io'
+
+const microlink = createClient({ apiKey: process.env.MICROLINK_API_KEY })
+
 const { value } = await microlink.function('https://example.com', () => 40 + 2)
 console.log(value) // → 42
 ```
@@ -326,8 +330,8 @@ When it references `page`, Microlink starts a headless browser and navigates to 
 
 ```mjs
 const { value } = await microlink.function('https://example.com', async ({ page }) => {
-  await page.waitForSelector('h1')
-  return page.$eval('h1', el => el.textContent)
+  await page.waitForSelector('title')
+  return page.$eval('title', el => el.textContent)
 })
 console.log(value) // → 'Example Domain'
 ```
@@ -340,7 +344,7 @@ Any extra option you pass is forwarded into the function scope — the simplest 
 const { value } = await microlink.function(
   'https://example.com',
   ({ page, selector }) => page.$eval(selector, el => el.textContent),
-  { selector: 'h1' }
+  { selector: 'title' }
 )
 console.log(value)
 ```
@@ -369,7 +373,7 @@ console.log(logging.log) // → [['visiting page']]
 console.log(profiling.phases) // → { install: 0, build: 7.8, spawn: 68.5, run: 0.02, total: 73.7 }
 ```
 
-When the code throws, the promise still resolves: `isFulfilled` is `false` and `value` carries the error as `{ name, message }`. Resource limits surface the same way with plan-aware errors (`TimeoutError`, `MemoryError`, `CodeSizeError`, ...) — see [troubleshooting](https://microlink.io/docs/guides/function/troubleshooting). From the CLI, put the code in a file and pass extra scope variables as flags: `npx microlink.io function https://example.com --file ./fn.js --selector h1`.
+When the code throws, the promise still resolves: `isFulfilled` is `false` and `value` carries the error as `{ name, message }`. Resource limits surface the same way with plan-aware errors (`TimeoutError`, `MemoryError`, `CodeSizeError`, ...) — see [troubleshooting](https://microlink.io/docs/guides/function/troubleshooting). From the CLI, put the code in a file and pass extra scope variables as flags: `npx microlink.io function https://example.com --file ./fn.js --selector title`. The CLI reads the key from `--api-key`, else `microlink login`, else `MICROLINK_API_KEY`.
 
 ## Raw requests
 

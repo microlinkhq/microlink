@@ -47,6 +47,19 @@ function serial (name, fn) {
 
 const handler = captureTool(signIn).microlink_login
 
+test('the login description names every tool that needs a key', () => {
+  let description
+  signIn({
+    registerTool: (_name, config) => {
+      description = config.description
+    }
+  })
+  assert.match(
+    description,
+    /when `microlink_search` or `microlink_function` needs a key/
+  )
+})
+
 function captureTool (registerTool) {
   const handlers = {}
   registerTool({

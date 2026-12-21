@@ -842,6 +842,14 @@ test('search schema documents the required API key', () => {
   assert.match(properties.apiKey.description, /saved by `microlink_login`/)
 })
 
+test('function schema documents the required API key', () => {
+  const { properties } = z.toJSONSchema(functionInputSchema)
+
+  assert.match(properties.apiKey.description, /Required for this tool/)
+  assert.match(properties.apiKey.description, /saved by `microlink_login`/)
+  assert.doesNotMatch(properties.apiKey.description, /free endpoint/)
+})
+
 test('proxy names its shapes and makes no CAPTCHA claim', () => {
   const { properties } = z.toJSONSchema(screenshotInputSchema)
 
