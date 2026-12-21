@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { RECIPES } from 'microlink.io/recipes'
 
 import { createMicrolinkServer } from '../src/index.js'
 import { tools } from '../src/tools/index.js'
@@ -14,27 +15,39 @@ const require = createRequire(import.meta.url)
 const { version } = require('../package.json')
 
 const API_TOOLS = [
+  'amazon',
   'audio',
   'audios',
   'brand',
   'emails',
   'embed',
   'extract',
+  'facebook',
   'function',
+  'github',
   'html',
   'images',
+  'instagram',
   'lighthouse',
+  'linkedin',
   'links',
+  'load_metrics',
   'logo',
   'markdown',
   'metadata',
   'pdf',
   'screenshot',
   'search',
+  'seo',
+  'spotify',
+  'substack',
   'technologies',
   'text',
+  'tiktok',
   'video',
-  'videos'
+  'videos',
+  'x',
+  'youtube'
 ]
 
 function stubFetch (t, data = {}) {
@@ -142,7 +155,13 @@ test('a tool call tags its API request with user agent, tool and agent', async t
   assert.equal(headers.get('x-microlink-agent'), 'claude-code')
 })
 
+const exampleArguments = ([site, actions]) => {
+  const [[action, { input }]] = Object.entries(actions)
+  return [site, { action, url: input.example }]
+}
+
 const API_TOOL_ARGUMENTS = {
+  ...Object.fromEntries(Object.entries(RECIPES).map(exampleArguments)),
   search: { query: 'lotus elise' },
   function: { url: 'https://example.com', code: '() => 1' },
   extract: {

@@ -88,7 +88,19 @@ const TITLES = {
   lighthouse: 'Lighthouse',
   search: 'Google search',
   function: 'Function',
-  extract: 'Extract'
+  extract: 'Extract',
+  load_metrics: 'Load metrics',
+  seo: 'SEO',
+  x: 'X (Twitter)',
+  instagram: 'Instagram',
+  youtube: 'YouTube',
+  tiktok: 'TikTok',
+  facebook: 'Facebook',
+  amazon: 'Amazon',
+  linkedin: 'LinkedIn',
+  substack: 'Substack',
+  spotify: 'Spotify',
+  github: 'GitHub'
 }
 
 const withDocsLink = (description, key) =>

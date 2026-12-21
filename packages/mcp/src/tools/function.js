@@ -15,8 +15,8 @@ export function fn (server, settings) {
           "Run JavaScript against a URL in Microlink's browser sandbox. Pass `code`; returns `{ isFulfilled, value }`. Runs on the API keys of the signed-in Microlink account."
       },
       inputSchema: functionInputSchema,
-      invoke: (client, { url, code, ...options }) =>
-        client.function(url, code, options),
+      invoke: (client, { url, code, args, ...options }) =>
+        client.function(url, code, { ...args, ...options }),
       annotations: NON_DESTRUCTIVE_WRITE_ANNOTATIONS
     },
     settings

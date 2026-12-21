@@ -1495,3 +1495,31 @@ test('a served page that quotes the 403 sentence mid-text is not a block', () =>
 
   assert.equal(result.checks.fetchIsBlocked, false)
 })
+
+const siteCall = (id, site, input, result) => [
+  toolUse(id, `mcp__microlink__microlink_${site}`, input),
+  toolResult(id, [{ type: 'text', text: JSON.stringify(result, null, 2) }])
+]
+
+test('a site audit passes only when the agent reads it to the end', () => {
+  const audit = (id, next) =>
+    siteCall(id, 'seo', { action: 'audit' }, { next, pages: [] })
+  const caseId = 'site-audit-reads-every-page'
+  assert.equal(score(caseId, ...audit('1', { skip: 50 })).passed, false)
+  assert.equal(
+    score(caseId, ...audit('1', { skip: 50 }), ...audit('2', null)).passed,
+    true
+  )
+  const otherAction = siteCall('1', 'seo', { action: 'page' }, { next: null })
+  assert.equal(score(caseId, ...otherAction).passed, false)
+})
+
+test('tweets pass only when they are the first Microlink call', () => {
+  const tweets = siteCall('2', 'x', { action: 'tweets' }, { count: 5 })
+  const markdown = siteCall('1', 'markdown', { url: 'https://x.com/a' }, '')
+  assert.equal(score('latest-tweets-use-x', ...tweets).passed, true)
+  assert.equal(
+    score('latest-tweets-use-x', ...markdown, ...tweets).passed,
+    false
+  )
+})

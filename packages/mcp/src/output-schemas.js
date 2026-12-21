@@ -107,6 +107,23 @@ const unknownArraySchema = z.array(z.unknown())
 // Default Lighthouse JSON is an object; `output: 'html' | 'csv'` returns a string.
 const lighthouseSchema = z.union([z.string(), recordSchema])
 
+// The LOAD_METRICS_FUNCTION_CODE recipe (packages/core/src/recipes): null is a
+// milestone the page never reached.
+const millisecondsSchema = z.number().nullable()
+const loadMetricsSchema = z.object({
+  requests: z.number(),
+  transferSize: z.number(),
+  resourcesSize: z.number(),
+  ttfb: millisecondsSchema,
+  fcp: millisecondsSchema,
+  domContentLoaded: millisecondsSchema,
+  loadEventEnd: millisecondsSchema
+})
+
+// A site tool answers with what its action returns: Markdown, an asset, a
+// report, or null when the page has none.
+const siteSchema = z.union([z.string(), recordSchema]).nullable()
+
 const planSchema = z
   .object({
     id: z.string(),
@@ -183,5 +200,17 @@ export const outputSchemas = {
   lighthouse: lighthouseSchema,
   search: searchPageSchema,
   function: functionResultSchema,
-  extract: recordSchema
+  extract: recordSchema,
+  load_metrics: loadMetricsSchema,
+  seo: recordSchema,
+  x: siteSchema,
+  instagram: siteSchema,
+  youtube: siteSchema,
+  tiktok: siteSchema,
+  facebook: siteSchema,
+  amazon: siteSchema,
+  linkedin: siteSchema,
+  substack: siteSchema,
+  spotify: siteSchema,
+  github: siteSchema
 }

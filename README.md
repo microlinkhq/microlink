@@ -375,6 +375,83 @@ console.log(profiling.phases) // → { install: 0, build: 7.8, spawn: 68.5, run:
 
 When the code throws, the promise still resolves: `isFulfilled` is `false` and `value` carries the error as `{ name, message }`. Resource limits surface the same way with plan-aware errors (`TimeoutError`, `MemoryError`, `CodeSizeError`, ...) — see [troubleshooting](https://microlink.io/docs/guides/function/troubleshooting). From the CLI, put the code in a file and pass extra scope variables as flags: `npx microlink.io function https://example.com --file ./fn.js --selector title`. The CLI reads the key from `--api-key`, else `microlink login`, else `MICROLINK_API_KEY`.
 
+## Recipes
+
+Ready-made calls for popular sites, plus SEO checks. `microlink.io/recipes` finds the right URL from a link, a handle or an id, and holds the selectors and function code each one needs:
+
+```js
+const { runRecipe } = require('microlink.io/recipes')
+const microlink = require('microlink.io')({ apiKey: process.env.MICROLINK_API_KEY })
+
+const transcript = await runRecipe(microlink, 'youtube', 'transcript', 'dQw4w9WgXcQ')
+const readme = await runRecipe(microlink, 'github', 'readme', 'microlinkhq/browserless')
+```
+
+`runRecipe(client, site, action, input, options)` takes the options of the client method behind it. It rejects with a `MicrolinkError`: `EINVALINPUT` for an input of another kind, before any request, or the error a function threw. `RECIPES[site][action]` holds the request itself (`method`, `options`, `rules`, `code`).
+
+| Site, action | Input | Result |
+|---|---|---|
+| `seo`, `audit` | site URL | facts of every page in the sitemaps (status, title, description, headings, noindex, canonicals, words), a batch per call |
+| `seo`, `page` | page URL | search tags, headings, structured data, social tags and image alt text of one page, with its issues |
+| `seo`, `sitemap` | site URL | the sitemaps of a site, the URLs they list and their errors |
+| `seo`, `crawlers` | site URL | which search and AI crawlers robots.txt allows (Googlebot, GPTBot, ClaudeBot…) |
+| `seo`, `links` | page URL | broken links among up to 500 same-site links of a page |
+| `x`, `tweet` | tweet URL or id | text, author, likes, replies, media and quoted tweet |
+| `x`, `screenshot` | tweet URL or id | image of the tweet card alone |
+| `x`, `tweets` | X handle or profile URL | latest tweets of a profile, pinned first: about 5, or up to 100 with `authToken` |
+| `x`, `profile` | X handle or profile URL | name, bio, avatar, banner and follower counts |
+| `x`, `article` | X article URL, or the tweet that shares it | a long-form article as Markdown |
+| `instagram`, `post` | Instagram post or reel URL | caption, author, likes, comments and cover image |
+| `instagram`, `embed` | Instagram post or reel URL | official embed HTML |
+| `instagram`, `screenshot` | Instagram post or reel URL | image of the post card alone |
+| `instagram`, `profile` | Instagram handle or profile URL | name, bio, avatar, follower, following and post counts |
+| `youtube`, `transcript` | YouTube video URL or id | what is said in the video, as Markdown |
+| `youtube`, `metadata` | YouTube video URL or id | title, channel, description, publish date and thumbnail |
+| `youtube`, `video` | YouTube video URL or id | direct video file URL |
+| `youtube`, `audio` | YouTube video URL or id | direct audio file URL |
+| `youtube`, `embed` | YouTube video URL or id | official player HTML |
+| `tiktok`, `metadata` | TikTok video URL | caption, author, date and cover image of a video |
+| `tiktok`, `audio` | TikTok video URL | the sound of a video as an audio file URL |
+| `tiktok`, `embed` | TikTok video URL | official embed HTML |
+| `tiktok`, `screenshot` | TikTok video URL | image of the video in its player; needs the full video URL |
+| `tiktok`, `profile` | TikTok handle or profile URL | name, bio and avatar |
+| `facebook`, `post` | Facebook post, reel or video URL | text, views, reactions and image of a public post, reel or video |
+| `facebook`, `embed` | Facebook post, reel or video URL | official player HTML |
+| `facebook`, `screenshot` | Facebook post, reel or video URL | image of a public post, reel or page |
+| `facebook`, `page` | Facebook page URL | name, description, followers and avatar of a public page |
+| `amazon`, `product` | Amazon product URL or ASIN | title, price, currency, rating, review count and image |
+| `amazon`, `screenshot` | Amazon product URL or ASIN | image of the product page |
+| `linkedin`, `profile` | LinkedIn profile, company, school or showcase URL | name, headline and avatar of a person, or a company page with followers |
+| `linkedin`, `post` | LinkedIn post URL | text, author and image of a public post |
+| `linkedin`, `screenshot` | LinkedIn post URL | image of the post card alone |
+| `substack`, `article` | Substack post URL, custom domains included | full text of a post as Markdown |
+| `substack`, `metadata` | Substack post URL, custom domains included | title, subtitle, author, date and cover image |
+| `substack`, `screenshot` | Substack post URL, custom domains included | image of the post |
+| `spotify`, `metadata` | Spotify link or URI | title, artist and cover art of a track, album, playlist or episode |
+| `spotify`, `audio` | Spotify link or URI | 30 second preview as an MP3 URL |
+| `spotify`, `embed` | Spotify link or URI | official player HTML |
+| `github`, `repo` | GitHub repository URL or owner/repo | description, owner and social image of a repository |
+| `github`, `readme` | GitHub repository URL or owner/repo | README of a repository as Markdown |
+| `github`, `profile` | GitHub user or organization | name, bio and avatar of a user or organization |
+| `github`, `screenshot` | GitHub repository URL or owner/repo | image of the repository page |
+| `page`, `loadMetrics` | page URL | requests, transfer size, TTFB, FCP, DOMContentLoaded and load time |
+
+The `seo` recipes and the `tweet`, `tweets` and `profile` of `x` need a paid plan. `loadMetrics` needs an API key; the free one works.
+
+`seo.audit` reads a batch of pages per call (`limit`, 50 by default). Pass `next` back as `cursor` until it is `null`:
+
+```js
+const pages = []
+let cursor
+do {
+  const batch = await runRecipe(microlink, 'seo', 'audit', 'https://example.com', { cursor })
+  pages.push(...batch.pages)
+  cursor = batch.next
+} while (cursor)
+```
+
+`x` `tweets`, `profile` and `article` take `authToken`, the `auth_token` cookie of an X session, to read X as that account. It travels in a header, never in the URL.
+
 ## Raw requests
 
 When a product method is not enough, `request` sends the options verbatim as API query params, routes `headers` as HTTP request headers, and resolves the full payload: `status`, `data`, `statusCode`, `redirects`, `headers` and the HTTP `response`. `apiUrl` returns the URL that same call would hit, without sending it:

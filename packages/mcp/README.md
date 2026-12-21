@@ -124,6 +124,9 @@ Once the server is configured, talk to your assistant in plain language. It pick
 - *"Get the colors, fonts and button styles of https://stripe.com."* → `microlink_brand`
 - *"Scrape every article title from this page using the `.title` selector."* → `microlink_extract` with `data`
 - *"How much does this cost, and is it in stock?"* → `microlink_extract` with `product`
+- *"What do the last tweets of @vercel say?"* → `microlink_x` with `action: tweets`
+- *"Summarize this YouTube video."* → `microlink_youtube` with `action: transcript`
+- *"Which pages of https://example.com have no meta description?"* → `microlink_seo` with `action: audit`
 - *"What parameters does screenshot take?"* → `microlink_docs`
 
 Tools can also be invoked directly. URL-processing tools take a `url`; onboarding tools use the inputs listed below; `microlink_docs` takes a `product`. Every tool returns `structuredContent` (see [Response shape](#response-shape)):
@@ -163,6 +166,8 @@ URL-processing tools are thin wrappers over a [`microlink.io`](https://github.co
 - `microlink_lighthouse`: Google Lighthouse audit.
 - `microlink_search`: Google as structured data (requires an API key).
 - `microlink_function`: run a JavaScript function in Microlink's server-side browser sandbox (requires an API key; the free one works).
+- `microlink_load_metrics`: how a page loads in a real browser: requests, bytes, TTFB, FCP and load time (requires an API key; the free one works).
+- `microlink_seo`, `microlink_x`, `microlink_instagram`, `microlink_youtube`, `microlink_tiktok`, `microlink_facebook`, `microlink_amazon`, `microlink_linkedin`, `microlink_substack`, `microlink_spotify`, `microlink_github`: one tool per site, with an `action`. See [Site tools](#site-tools).
 - `microlink_extract`: custom scraping rules (`data`), product data (`product`) + multi-capability composition in one call.
 - Cross-cutting request capabilities: device/viewport emulation, click/scroll actions, JS/CSS injection, modules, wait conditions, cache controls (`ttl`, `staleTtl`, `force`), background requests (`detach`, stopped when the client cancels the call), retries/timeouts, media mode, headers/proxy, and endpoint/auth routing.
 
@@ -574,6 +579,7 @@ Mirrors the `microlink.search(query)` library method. Google search operators (`
 | `limit` | `number` | Max results |
 | `location` | `string` | Two-letter country code (e.g. `es`) |
 | `period` | `string` | Recency filter: `hour`, `day`, `week`, `month`, `year` |
+| `html` / `markdown` | `boolean` | Also fetch the results page and every result in that format, one more request each: set `limit` |
 
 ---
 
@@ -589,7 +595,79 @@ Mirrors the `microlink.function(url, code)` library method. Requires an API key;
 |-----------|------|-------------|
 | `url` | `string` | The URL to run against *(required)* |
 | `code` | `string` | Function source, e.g. `"async ({ page }) => page.title()"` *(required)* |
+| `args` | `object` | Values handed to the function next to `page` and `url`, e.g. `{ "limit": 10 }`. A request parameter's name (`proxy`, `headers`, …) is rejected |
 | `apiKey` | `string` | Microlink API key *(a key is required for this tool, and the free one works; omit it to use the saved one)* |
+
+---
+
+### `microlink_load_metrics`
+
+How a page loads in a real browser. Returns `requests`, `transferSize` and `resourcesSize` in bytes, and `ttfb`, `fcp`, `domContentLoaded` and `loadEventEnd` in milliseconds, `null` for a milestone the page never reached. Requires an API key; the free one works. It takes the browser options, such as `device`.
+
+---
+
+### Site tools
+
+One tool per site, a thin wrapper over the [recipes](https://github.com/microlinkhq/microlink/tree/master/packages/core#recipes) of the library.
+
+**Key parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `action` | `string` | What to get, from the table below *(required)* |
+| `url` | `string` | The input of that action: a URL, or the handle, id or `owner/repo` it accepts *(required)* |
+| `apiKey` | `string` | Microlink API key *(optional)* |
+| `force` | `boolean` | Skip the cache |
+| `limit` / `cursor` | `number` / `object` | `microlink_seo` `audit` only: pages per call (50 by default, up to 100), and the `next` of the last answer to read the following ones. The audit is complete when `next` is `null` |
+| `authToken` | `string` | `microlink_x` `tweets`, `profile` and `article` only: the `auth_token` cookie of the user's X session. The model sees it, so pass it only when you accept that. It travels in a header, never in a URL |
+
+| Tool and action | Input | Result |
+|---|---|---|
+| `microlink_seo` `audit` | site URL | facts of every page in the sitemaps (status, title, description, headings, noindex, canonicals, words), a batch per call |
+| `microlink_seo` `page` | page URL | search tags, headings, structured data, social tags and image alt text of one page, with its issues |
+| `microlink_seo` `sitemap` | site URL | the sitemaps of a site, the URLs they list and their errors |
+| `microlink_seo` `crawlers` | site URL | which search and AI crawlers robots.txt allows (Googlebot, GPTBot, ClaudeBot…) |
+| `microlink_seo` `links` | page URL | broken links among up to 500 same-site links of a page |
+| `microlink_x` `tweet` | tweet URL or id | text, author, likes, replies, media and quoted tweet |
+| `microlink_x` `screenshot` | tweet URL or id | image of the tweet card alone |
+| `microlink_x` `tweets` | X handle or profile URL | latest tweets of a profile, pinned first: about 5, or up to 100 with `authToken` |
+| `microlink_x` `profile` | X handle or profile URL | name, bio, avatar, banner and follower counts |
+| `microlink_x` `article` | X article URL, or the tweet that shares it | a long-form article as Markdown |
+| `microlink_instagram` `post` | Instagram post or reel URL | caption, author, likes, comments and cover image |
+| `microlink_instagram` `embed` | Instagram post or reel URL | official embed HTML |
+| `microlink_instagram` `screenshot` | Instagram post or reel URL | image of the post card alone |
+| `microlink_instagram` `profile` | Instagram handle or profile URL | name, bio, avatar, follower, following and post counts |
+| `microlink_youtube` `transcript` | YouTube video URL or id | what is said in the video, as Markdown |
+| `microlink_youtube` `metadata` | YouTube video URL or id | title, channel, description, publish date and thumbnail |
+| `microlink_youtube` `video` | YouTube video URL or id | direct video file URL |
+| `microlink_youtube` `audio` | YouTube video URL or id | direct audio file URL |
+| `microlink_youtube` `embed` | YouTube video URL or id | official player HTML |
+| `microlink_tiktok` `metadata` | TikTok video URL | caption, author, date and cover image of a video |
+| `microlink_tiktok` `audio` | TikTok video URL | the sound of a video as an audio file URL |
+| `microlink_tiktok` `embed` | TikTok video URL | official embed HTML |
+| `microlink_tiktok` `screenshot` | TikTok video URL | image of the video in its player; needs the full video URL |
+| `microlink_tiktok` `profile` | TikTok handle or profile URL | name, bio and avatar |
+| `microlink_facebook` `post` | Facebook post, reel or video URL | text, views, reactions and image of a public post, reel or video |
+| `microlink_facebook` `embed` | Facebook post, reel or video URL | official player HTML |
+| `microlink_facebook` `screenshot` | Facebook post, reel or video URL | image of a public post, reel or page |
+| `microlink_facebook` `page` | Facebook page URL | name, description, followers and avatar of a public page |
+| `microlink_amazon` `product` | Amazon product URL or ASIN | title, price, currency, rating, review count and image |
+| `microlink_amazon` `screenshot` | Amazon product URL or ASIN | image of the product page |
+| `microlink_linkedin` `profile` | LinkedIn profile, company, school or showcase URL | name, headline and avatar of a person, or a company page with followers |
+| `microlink_linkedin` `post` | LinkedIn post URL | text, author and image of a public post |
+| `microlink_linkedin` `screenshot` | LinkedIn post URL | image of the post card alone |
+| `microlink_substack` `article` | Substack post URL, custom domains included | full text of a post as Markdown |
+| `microlink_substack` `metadata` | Substack post URL, custom domains included | title, subtitle, author, date and cover image |
+| `microlink_substack` `screenshot` | Substack post URL, custom domains included | image of the post |
+| `microlink_spotify` `metadata` | Spotify link or URI | title, artist and cover art of a track, album, playlist or episode |
+| `microlink_spotify` `audio` | Spotify link or URI | 30 second preview as an MP3 URL |
+| `microlink_spotify` `embed` | Spotify link or URI | official player HTML |
+| `microlink_github` `repo` | GitHub repository URL or owner/repo | description, owner and social image of a repository |
+| `microlink_github` `readme` | GitHub repository URL or owner/repo | README of a repository as Markdown |
+| `microlink_github` `profile` | GitHub user or organization | name, bio and avatar of a user or organization |
+| `microlink_github` `screenshot` | GitHub repository URL or owner/repo | image of the repository page |
+
+Every `microlink_seo` action, and `tweet`, `tweets` and `profile` of `microlink_x`, need a paid plan. Without one the tool fails with `reason: "upgrade_required"`.
 
 ---
 
@@ -614,7 +692,7 @@ The saved login ranks above `MICROLINK_API_KEY` on purpose, here and in the `mic
 
 When a key is rejected (`EAUTH`), the error tells the assistant to run `microlink_login`, and, only when the rejected key came from an `Authorization` or `x-api-key` header, to remove that header first, since it overrides the saved key.
 
-If an API key is present, requests are sent to `https://pro.microlink.io`; otherwise they go to `https://api.microlink.io` (free endpoint). `microlink_search` and `microlink_function` need a key: the free endpoint does not run them.
+If an API key is present, requests are sent to `https://pro.microlink.io`; otherwise they go to `https://api.microlink.io` (free endpoint). `microlink_search`, `microlink_function`, `microlink_load_metrics` and the site actions that run a function (all of `microlink_seo`, and `tweet`, `tweets` and `profile` of `microlink_x`) need a key: the free endpoint does not run them.
 
 When the free endpoint returns `429`, this MCP adds a clear hint in the tool error message: free daily quota reached, plus upgrade/API key guidance at [microlink.io/#pricing](https://microlink.io/#pricing). With an API key, the hint points at the quota on that key instead: wait a second and retry once (too many concurrent requests), and if it fails again, wait for the reset or upgrade.
 

@@ -1,0 +1,51 @@
+import { RECIPES, runRecipe } from 'microlink.io/recipes'
+
+import { recipeInputSchemas } from '../schemas.js'
+import { register } from './register.js'
+
+const SITES = {
+  seo: {
+    subject: 'SEO checks of a site, read from the server response',
+    note: 'Needs a paid plan.'
+  },
+  x: {
+    subject: 'X (Twitter) without its API',
+    note: '`tweet`, `tweets` and `profile` need a paid plan.'
+  },
+  instagram: { subject: 'Public Instagram posts, reels and profiles' },
+  youtube: { subject: 'YouTube videos' },
+  tiktok: { subject: 'Public TikTok videos and profiles' },
+  facebook: { subject: 'Public Facebook posts, reels and pages' },
+  amazon: { subject: 'Amazon products, from any of its stores' },
+  linkedin: { subject: 'Public LinkedIn profiles, companies and posts' },
+  substack: { subject: 'Substack posts' },
+  spotify: { subject: 'Spotify tracks, albums, playlists and episodes' },
+  github: { subject: 'Public GitHub repositories and profiles' }
+}
+
+const describeActions = actions =>
+  Object.entries(actions)
+    .map(([action, { description }]) => `\`${action}\`: ${description}`)
+    .join('; ')
+
+const describeSite = (site, { subject, note }) =>
+  [`${subject}. By \`action\`, ${describeActions(RECIPES[site])}.`, note]
+    .filter(Boolean)
+    .join(' ')
+
+const siteTool = (site, about) => (server, settings) =>
+  register(
+    server,
+    {
+      name: `microlink_${site}`,
+      description: describeSite(site, about),
+      inputSchema: recipeInputSchemas[site],
+      invoke: (client, { action, url, ...options }) =>
+        runRecipe(client, site, action, url, options)
+    },
+    settings
+  )
+
+export const siteTools = Object.entries(SITES).map(([site, about]) =>
+  siteTool(site, about)
+)

@@ -938,3 +938,23 @@ export const quotesAPriceMicrolinkReturned = page => run => {
     returned.has(cents)
   )
 }
+
+const siteCalls = (run, site, action) =>
+  run.calls.filter(
+    ({ tool, input }) => tool === `microlink_${site}` && input.action === action
+  )
+
+export const startsWithSiteAction = (site, action) => run =>
+  firstMicrolinkCall(run) !== undefined &&
+  firstMicrolinkCall(run) === siteCalls(run, site, action)[0]
+
+export const siteActionAnswered = (site, action) => run =>
+  siteCalls(run, site, action).some(({ isError }) => !isError)
+
+const NEXT_IS_NULL = /^\s*\{\s*"next": null/
+
+/** The audit answers a batch per call: `next` is null on the last one. */
+export const readsTheWholeAudit = run =>
+  siteCalls(run, 'seo', 'audit').some(
+    ({ isError, result }) => !isError && NEXT_IS_NULL.test(result)
+  )

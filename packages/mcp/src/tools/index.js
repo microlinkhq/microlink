@@ -12,12 +12,14 @@ import { html } from './html.js'
 import { images } from './images.js'
 import { lighthouse } from './lighthouse.js'
 import { links } from './links.js'
+import { loadMetrics } from './load-metrics.js'
 import { signIn } from './login.js'
 import { logo } from './logo.js'
 import { markdown } from './markdown.js'
 import { plans } from './list-plans.js'
 import { metadata } from './metadata.js'
 import { pdf } from './pdf.js'
+import { siteTools } from './recipes.js'
 import { screenshot } from './screenshot.js'
 import { search } from './search.js'
 import { technologies } from './technologies.js'
@@ -49,9 +51,11 @@ const TOOLS = [
   emails,
   technologies,
   lighthouse,
+  loadMetrics,
   search,
   fn,
-  extract
+  extract,
+  ...siteTools
 ]
 
 export function tools (server, settings = {}) {

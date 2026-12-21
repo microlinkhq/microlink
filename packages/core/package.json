@@ -12,6 +12,10 @@
       "import": "./src/main.mjs",
       "default": "./src/main.mjs"
     },
+    "./recipes": {
+      "types": "./src/recipes/index.d.ts",
+      "default": "./src/recipes/index.js"
+    },
     "./cli": {
       "import": "./bin/cli.mjs",
       "require": "./bin/run.js",
@@ -61,13 +65,17 @@
     "mri": "~1.2.0"
   },
   "devDependencies": {
+    "@trybyte/robotstxt-parser": "2.0.0",
     "@types/node": "latest",
     "ava": "latest",
+    "htmlparser2": "12.0.0",
+    "jsdom": "latest",
     "proxyquire": "latest",
     "puppeteer-core": "25",
     "tinyspawn": "latest",
     "tsd": "latest",
-    "typescript": "latest"
+    "typescript": "latest",
+    "vitest": "latest"
   },
   "peerDependencies": {
     "puppeteer-core": "*"
@@ -86,12 +94,15 @@
   ],
   "scripts": {
     "prepack": "node scripts/copy-puppeteer-dts.js",
-    "test": "node scripts/copy-puppeteer-dts.js && ava && tsd"
+    "test": "node scripts/copy-puppeteer-dts.js && ava && vitest run && tsd"
   },
   "preferGlobal": true,
   "license": "MIT",
   "ava": {
-    "timeout": "2m"
+    "timeout": "2m",
+    "files": [
+      "test/*.mjs"
+    ]
   },
   "tsd": {
     "compilerOptions": {

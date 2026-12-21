@@ -1,0 +1,179 @@
+import { describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { brotliDecompressSync } from 'node:zlib'
+
+import create from '../../src/index.js'
+import { RECIPES, runRecipe } from '../../src/recipes/index.js'
+
+const EVERY_RECIPE = Object.entries(RECIPES).flatMap(([site, actions]) =>
+  Object.keys(actions).map(action => [site, action])
+)
+
+const EMPTY_BATCH = {
+  url: 'https://example.com/',
+  pages: [],
+  sources: [],
+  found: []
+}
+
+const setup = (data = {}) => {
+  const requests = []
+  const client = create({
+    fetch: async (input, init) => {
+      requests.push(new Request(input, init))
+      return Response.json({ status: 'success', data })
+    }
+  })
+  const paramsAt = index => new URL(requests[index].url).searchParams
+  return { client, requests, paramsAt }
+}
+
+const answering = value => setup({ function: { isFulfilled: true, value } })
+
+const decode = code => {
+  const [, body] = code.split('#')
+  return brotliDecompressSync(Buffer.from(body, 'base64url')).toString()
+}
+
+describe('every recipe', () => {
+  it.each(EVERY_RECIPE)('%s.%s resolves its own example', (site, action) => {
+    const { input } = RECIPES[site][action]
+    expect(URL.canParse(input.resolve(input.example))).toBe(true)
+  })
+
+  it.each(EVERY_RECIPE)(
+    '%s.%s sends one request and its own code',
+    async (site, action) => {
+      const { client, requests, paramsAt } = answering(EMPTY_BATCH)
+      const { input, code } = RECIPES[site][action]
+      await runRecipe(client, site, action, input.example)
+      expect(requests).toHaveLength(1)
+      expect(paramsAt(0).get('url')).toMatch(/^https:/)
+      const sent = paramsAt(0).get('function')
+      expect(sent && decode(sent)).toBe(code ?? null)
+    }
+  )
+})
+
+describe('runRecipe', () => {
+  it('returns the value of a function, not its envelope', async () => {
+    const { client } = answering({ text: 'hello' })
+    expect(await runRecipe(client, 'x', 'tweet', '20')).toEqual({
+      text: 'hello'
+    })
+  })
+
+  it('rejects when the function throws, although the API answers 200', async () => {
+    const { client } = setup({
+      function: {
+        isFulfilled: false,
+        value: { name: 'CodeSizeError', message: 'Too large' }
+      }
+    })
+    await expect(
+      runRecipe(client, 'x', 'tweets', '@microlinkhq')
+    ).rejects.toMatchObject({
+      name: 'MicrolinkError',
+      code: 'CodeSizeError',
+      description: 'Too large'
+    })
+  })
+
+  it('refuses an input of another kind before any request, and says what it expects', async () => {
+    const { client, requests } = setup()
+    await expect(
+      runRecipe(client, 'youtube', 'video', 'https://vimeo.com/76979871')
+    ).rejects.toMatchObject({
+      code: 'EINVALINPUT',
+      description: expect.stringContaining('YouTube video URL')
+    })
+    expect(requests).toHaveLength(0)
+  })
+
+  it.each([
+    ['nope', 'tweet'],
+    ['x', 'nope'],
+    ['x', 'constructor'],
+    ['__proto__', 'toString']
+  ])('refuses the unknown recipe %s.%s', async (site, action) => {
+    await expect(runRecipe(setup().client, site, action, '20')).rejects.toThrow(
+      'Unknown recipe'
+    )
+  })
+
+  it('sends an X session as a cookie, with a URL of its own', async () => {
+    const { client, requests, paramsAt } = answering({})
+    for (const authToken of ['aaa', 'bbb', 'aaa', undefined]) {
+      await runRecipe(client, 'x', 'profile', '@microlinkhq', { authToken })
+    }
+    expect(
+      requests.map(({ headers }) => headers.get('x-api-header-cookie'))
+    ).toEqual(['auth_token=aaa', 'auth_token=bbb', 'auth_token=aaa', null])
+    const urls = requests.map(({ url }) => url)
+    expect(urls[0]).toBe(urls[2])
+    expect(new Set(urls).size).toBe(3)
+    expect(paramsAt(0).has('authToken')).toBe(false)
+    expect(urls.join()).not.toMatch(/aaa|bbb/)
+  })
+
+  it('refuses an X session it cannot send instead of answering logged out', async () => {
+    const { client, requests } = setup()
+    await expect(
+      runRecipe(client, 'x', 'profile', '@microlinkhq', { authToken: 'a b;' })
+    ).rejects.toMatchObject({ code: 'EINVALINPUT' })
+    expect(requests).toHaveLength(0)
+  })
+
+  it.each(['tweet', 'screenshot'])(
+    'refuses an X session for %s, which has no use for it',
+    async action => {
+      const { client, requests } = setup()
+      await expect(
+        runRecipe(client, 'x', action, '20', { authToken: 'aaa' })
+      ).rejects.toMatchObject({ code: 'EINVALINPUT' })
+      expect(requests).toHaveLength(0)
+    }
+  )
+
+  it('passes client options on', async () => {
+    const { client, paramsAt } = setup({ screenshot: {} })
+    await runRecipe(client, 'github', 'screenshot', 'microlinkhq/browserless', {
+      force: true
+    })
+    expect(paramsAt(0).get('force')).toBe('true')
+    expect(paramsAt(0).get('screenshot.type')).toBe('png')
+  })
+})
+
+it('runs without node:crypto, so a browser bundle can import it', async () => {
+  const digest = vi.spyOn(globalThis.crypto.subtle, 'digest')
+  await runRecipe(answering({}).client, 'x', 'profile', '@microlinkhq', {
+    authToken: 'aaa'
+  })
+  expect(digest).toHaveBeenCalledOnce()
+  digest.mockRestore()
+})
+
+it('names every site and action in its types', () => {
+  const types = readFileSync(
+    join(import.meta.dirname, '../../src/recipes/index.d.ts'),
+    'utf8'
+  )
+  const declared = Object.fromEntries(
+    [...types.matchAll(/^ {4}(\w+): Site<([^>]+)>/gm)].map(
+      ([, site, actions]) => [
+        site,
+        actions.split('|').map(action => action.trim().replaceAll("'", ''))
+      ]
+    )
+  )
+  expect(declared).toEqual(
+    Object.fromEntries(
+      Object.entries(RECIPES).map(([site, actions]) => [
+        site,
+        Object.keys(actions)
+      ])
+    )
+  )
+})

@@ -63,7 +63,21 @@ const detailsWithoutUpgradePrompt = details =>
 // what happened, why, and how to continue. `reason` and `capability` are
 // machine-readable so clients can react programmatically; `hint` is the
 // agent-facing next step.
+const PAID_FUNCTION_GUIDANCE = {
+  reason: 'upgrade_required',
+  capability: 'function',
+  hint: {
+    local: context =>
+      `The free plan does not run this function: its code is over the size limit, or it requests other websites. Get an API key with a paid plan at ${UPGRADE_URL}, ${localRecovery(
+        context
+      )}`,
+    remote: `The plan of this account does not run this function: its code is over the size limit, or it requests other websites. Tell the user. Plans are described at ${PRICING_URL}.`
+  }
+}
+
 const ERROR_GUIDANCE = {
+  CodeSizeError: PAID_FUNCTION_GUIDANCE,
+  OutgoingRequestError: PAID_FUNCTION_GUIDANCE,
   EPROXYNEEDED: {
     reason: 'upgrade_required',
     capability: 'proxy',
