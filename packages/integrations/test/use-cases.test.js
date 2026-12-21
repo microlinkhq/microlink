@@ -7,7 +7,7 @@ import { buildManifest } from '../src/manifest.js'
 const EXPECTED_COUNT = 100
 const EM_DASH = '\u2014'
 const LINE_BREAK = /[\n\v\f\r\u0085\u2028\u2029]/
-const SITE_PATH = /^\/(?![/\\])\S*$/
+const SITE_PATH = /^\/(?![/\\])[!-~]*$/
 
 test('the list holds exactly 100 use cases, each with only text and href', () => {
   assert.equal(USE_CASES.length, EXPECTED_COUNT)
@@ -32,8 +32,13 @@ test('every href is a path on microlink.io', () => {
   for (const { href } of USE_CASES) assert.match(href, SITE_PATH, href)
 })
 
-test('a path check that refuses every href a browser reads as another site', () => {
-  for (const sitePath of ['/', '/metadata', '/tools/url-to-markdown?x=1']) {
+test('a path check that refuses off-site hrefs and control characters', () => {
+  for (const sitePath of [
+    '/',
+    '/metadata',
+    '/tools/url-to-markdown?x=1',
+    '/a{b}~c'
+  ]) {
     assert.match(sitePath, SITE_PATH, sitePath)
   }
   for (const offSite of [
@@ -43,6 +48,10 @@ test('a path check that refuses every href a browser reads as another site', () 
     'evil.com',
     '/a b',
     '/a\tb',
+    '/a\u0085b',
+    '/a\u0000b',
+    '/a\u007fb',
+    '/caf\u00e9',
     ''
   ]) {
     assert.doesNotMatch(offSite, SITE_PATH, offSite)
