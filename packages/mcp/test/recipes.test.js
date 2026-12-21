@@ -237,7 +237,8 @@ test('microlink_function hands `args` to the function as they are', async t => {
   for (const code of [
     '({ page, ...args }) => args',
     'async function ({ page, ...args }) { return args };\n',
-    '({ page, ...args }) => args // the arguments'
+    '({ page, ...args }) => args // the arguments',
+    '({ page, ...args }) => args; // the arguments'
   ]) {
     await call('microlink_function', { url: 'https://example.com', code, args })
     // eslint-disable-next-line no-new-func

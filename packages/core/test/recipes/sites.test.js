@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  normalizeUrl,
   resolveAmazonProductUrl,
   resolveFacebookUrl,
   resolveGitHubProfileUrl,
@@ -17,6 +18,37 @@ import {
   resolveTikTokVideoUrl,
   resolveYouTubeVideoUrl
 } from '../../src/recipes/index.js'
+
+describe('normalizeUrl', () => {
+  it.each([
+    ['example.com', 'https://example.com/'],
+    ['HTTP://Example.com/A', 'http://example.com/A'],
+    ['example.com:8080/a', 'https://example.com:8080/a'],
+    ['http://example.com:8080', 'http://example.com:8080/'],
+    ['foo_bar.example.com', 'https://foo_bar.example.com/'],
+    ['//example.com', 'https://example.com/'],
+    ['example.com.', 'https://example.com./'],
+    ['localhost', 'https://localhost/'],
+    ['127.0.0.1', 'https://127.0.0.1/']
+  ])('reads %s', (input, expected) => {
+    expect(normalizeUrl(input)).toBe(expected)
+  })
+
+  it.each([
+    '',
+    ' ',
+    'example',
+    'mailto:a@example.com',
+    'mailto:1',
+    'ftp://example.com',
+    'javascript:alert(1)',
+    'https://.',
+    'https://-example.com',
+    'https://a..com'
+  ])('rejects %j', input => {
+    expect(normalizeUrl(input)).toBeNull()
+  })
+})
 
 describe('resolveYouTubeVideoUrl', () => {
   it.each([
@@ -63,6 +95,16 @@ describe('Instagram resolvers', () => {
     expect(resolveInstagramEmbedUrl(input)).toBe(
       'https://www.instagram.com/p/DcOX3hWFiey/embed/captioned/'
     )
+  })
+
+  it.each([
+    'https://www.instagram.com/share/reel/BADa1bC2d3',
+    'https://www.instagram.com/Share/p/BADa1bC2d3',
+    'https://www.instagram.com/share/BADa1bC2d3'
+  ])('does not take the code of the share link %s for a post', input => {
+    expect(resolveInstagramPostUrl(input)).toBeNull()
+    expect(resolveInstagramEmbedUrl(input)).toBeNull()
+    expect(resolveInstagramProfileUrl(input)).toBeNull()
   })
 
   it('rejects profiles and other hosts as posts', () => {
@@ -123,6 +165,18 @@ describe('TikTok resolvers', () => {
       'https://www.tiktok.com/t/ZPNSAspNT/'
     )
     expect(resolveTikTokPlayerUrl('https://vm.tiktok.com/ZMabc123/')).toBeNull()
+  })
+
+  it.each([
+    'https://m.tiktok.com/v/6718335390845095173.html',
+    'https://www.tiktok.com/embed/6718335390845095173',
+    'https://www.tiktok.com/embed/v2/6718335390845095173',
+    'https://www.tiktok.com/embed/v3/6718335390845095173',
+    'https://www.tiktok.com/player/v1/6718335390845095173'
+  ])('reads the video of %s', input => {
+    expect(resolveTikTokVideoUrl(input)).toBe(
+      'https://www.tiktok.com/@_/video/6718335390845095173'
+    )
   })
 
   it('reads the id from embed and player pages', () => {
@@ -317,6 +371,20 @@ describe('resolveSubstackPostUrl', () => {
     )
   })
 
+  it('turns a share link of the Substack app into the post of its publication', () => {
+    expect(
+      resolveSubstackPostUrl(
+        'https://open.substack.com/pub/GaryMarcus/p/is-agi-the-right-goal-for-ai?r=1&utm_medium=ios'
+      )
+    ).toBe('https://garymarcus.substack.com/p/is-agi-the-right-goal-for-ai')
+    expect(
+      resolveSubstackPostUrl('https://open.substack.com/pub/garymarcus')
+    ).toBeNull()
+    expect(
+      resolveSubstackPostUrl('https://example.com/pub/garymarcus/p/a')
+    ).toBeNull()
+  })
+
   it('rejects publication home pages', () => {
     expect(resolveSubstackPostUrl('https://garymarcus.substack.com')).toBeNull()
     expect(
@@ -369,6 +437,14 @@ describe('GitHub resolvers', () => {
       'https://github.com/microlinkhq/browserless'
     ],
     ['https://github.com/vercel/next.js', 'https://github.com/vercel/next.js'],
+    [
+      'github/training.github.com',
+      'https://github.com/github/training.github.com'
+    ],
+    [
+      '//github.com/microlinkhq/browserless',
+      'https://github.com/microlinkhq/browserless'
+    ],
     [
       '  microlinkhq/browserless  ',
       'https://github.com/microlinkhq/browserless'
@@ -538,7 +614,8 @@ describe('resolver allows', () => {
     'stories',
     'explore',
     'accounts',
-    'direct'
+    'direct',
+    'share'
   ])('rejects Instagram reserved path %s', path => {
     expect(
       resolveInstagramProfileUrl(`https://www.instagram.com/${path}/`)
@@ -633,7 +710,8 @@ describe('resolver allows', () => {
     'sg',
     'com.au',
     'eg',
-    'com.be'
+    'com.be',
+    'co.za'
   ])('resolves an amazon.%s product', tld => {
     expect(
       resolveAmazonProductUrl(`https://www.amazon.${tld}/dp/B0CHWRXH8B`)

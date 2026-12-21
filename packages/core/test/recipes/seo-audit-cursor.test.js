@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { runRecipe } from '../../src/recipes/index.js'
+import { gzipSync } from 'node:zlib'
+
+import {
+  SEO_AUDIT_FUNCTION_CODE,
+  SEO_LIMITS,
+  runRecipe
+} from '../../src/recipes/index.js'
 import { html, runSeoFunction, sitemapIndex, urlset, xml } from './test-site.js'
 
 const SITE = 'https://example.com'
@@ -41,6 +47,13 @@ const crawl = async (site, limit) => {
 const paths = (prefix, count) =>
   Array.from({ length: count }, (_, index) => `${SITE}/${prefix}${index}`)
 const pagesOf = urls => Object.fromEntries(urls.map(url => [url, html()]))
+
+it('leaves room in the request for the code, whichever way it is compressed', () => {
+  const sent = new URLSearchParams({
+    function: `gz#${gzipSync(SEO_AUDIT_FUNCTION_CODE).toString('base64url')}`
+  })
+  expect(sent.toString().length).toBeLessThanOrEqual(SEO_LIMITS.auditCodeInUrl)
+})
 
 describe('a site audit continued with `next`', () => {
   it('reads every page of a sitemap once, a batch per call', async () => {

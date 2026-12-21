@@ -8,9 +8,9 @@ import { NON_DESTRUCTIVE_WRITE_ANNOTATIONS, register } from './register.js'
 const withArgs = (code, args) =>
   args === undefined
     ? code
-    : `scope => (${code
-      .trim()
-      .replace(/;+$/, '')}\n)({ ...scope, ...${JSON.stringify(args)} })`
+    : `scope => { const run = ${code}\n; return run({ ...scope, ...${JSON.stringify(
+      args
+    )} }) }`
 
 export function fn (server, settings) {
   return register(

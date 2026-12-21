@@ -354,7 +354,7 @@ const findSitemaps = robots => {
     .filter(Boolean)
     .map(href => URL.parse(href, robots.url)?.href ?? href)
   const isUsable = listed.some(href => isSameSite(URL.parse(href)))
-  return { listed, guess: isUsable ? undefined : new URL('/sitemap.xml', robots.url).href }
+  return { listed, guess: isUsable ? undefined : new URL('/sitemap.xml', robots.hops.at(-1) ?? robots.url).href }
 }
 `
 

@@ -168,6 +168,36 @@ describe('finding sitemaps', () => {
     ])
   })
 
+  it('tries /sitemap.xml on the entered site when robots.txt redirects to another one', async () => {
+    const run = await call({
+      [ROBOTS]: redirect('https://cdn.other.example/robots.txt'),
+      [SITEMAP]: urlset(`${SITE}/a`)
+    })
+    expect(run.value.sources).toMatchObject([{ url: SITEMAP, next: 1 }])
+  })
+
+  it('tries /sitemap.xml where a same-site redirect of robots.txt ends', async () => {
+    const www = 'https://www.example.com'
+    const run = await call({
+      [ROBOTS]: redirect(`${www}/robots.txt`),
+      [`${www}/sitemap.xml`]: urlset(`${SITE}/a`)
+    })
+    expect(run.value.sources).toMatchObject([
+      { url: `${www}/sitemap.xml`, next: 1 }
+    ])
+  })
+
+  it('reports an address with credentials instead of failing', async () => {
+    const { value } = await runSeoFunction(
+      SEO_AUDIT_FUNCTION_CODE,
+      'https://user:pass@example.com/',
+      {}
+    )
+    expect(value.pages).toMatchObject([
+      { problem: 'this address cannot be requested' }
+    ])
+  })
+
   it('never requests a sitemap, or a page, that is not on the entered site', async () => {
     const bad = [
       'ftp://example.com/x',

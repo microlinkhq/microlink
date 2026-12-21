@@ -5,6 +5,8 @@ import { chmodSync, mkdirSync, rmSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { RECIPES } from 'microlink.io/recipes'
+
 import { login, resetLogins } from '../src/dashboard-login.js'
 import { resolveApiKey } from '../src/microlink-client.js'
 import { outputSchemas } from '../src/output-schemas.js'
@@ -54,10 +56,14 @@ test('the login description names every tool that needs a key', () => {
       description = config.description
     }
   })
-  assert.match(
-    description,
-    /when `microlink_search` or `microlink_function` needs a key/
-  )
+  const runsFunction = Object.entries(RECIPES)
+    .filter(([, actions]) =>
+      Object.values(actions).some(({ method }) => method === 'function')
+    )
+    .map(([site]) => (site === 'page' ? 'load_metrics' : site))
+  for (const tool of ['search', 'function', ...runsFunction]) {
+    assert.ok(description.includes(`\`microlink_${tool}\``), tool)
+  }
 })
 
 function captureTool (registerTool) {

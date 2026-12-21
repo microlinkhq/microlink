@@ -20,9 +20,9 @@ function pathSegments (url) {
 
 function looksLikeServiceUrl (input, domains) {
   const lowered = input.trim().toLowerCase()
+  const [host] = lowered.replace(/^\/+/, '').split('/')
   return (
-    URL_PATTERN.test(lowered) ||
-    domains.some(domain => lowered.includes(domain))
+    URL_PATTERN.test(lowered) || domains.some(domain => host.includes(domain))
   )
 }
 
@@ -72,6 +72,8 @@ function resolveYouTubeVideoUrl (input) {
 
 const INSTAGRAM_DOMAINS = ['instagram.com', 'instagr.am']
 const INSTAGRAM_POST_PATHS = new Set(['p', 'reel', 'reels', 'tv'])
+/** Its codes are not shortcodes: only Instagram can tell which post they open. */
+const INSTAGRAM_SHARE_PATH = 'share'
 const INSTAGRAM_SHORTCODE = /^[\w-]{5,}$/
 const INSTAGRAM_HANDLE = /^(?=.*[A-Za-z\d])[\w.]{1,30}$/
 const INSTAGRAM_RESERVED_PATHS = new Set([
@@ -79,13 +81,15 @@ const INSTAGRAM_RESERVED_PATHS = new Set([
   'stories',
   'explore',
   'accounts',
-  'direct'
+  'direct',
+  INSTAGRAM_SHARE_PATH
 ])
 
 function instagramShortcode (input) {
   const url = serviceUrl(input, INSTAGRAM_DOMAINS)
   if (url == null) return null
   const segments = pathSegments(url)
+  if (segments[0]?.toLowerCase() === INSTAGRAM_SHARE_PATH) return null
   const index = segments.findIndex(segment =>
     INSTAGRAM_POST_PATHS.has(segment.toLowerCase())
   )
@@ -121,24 +125,32 @@ function resolveInstagramProfileUrl (input) {
 }
 
 const TIKTOK_DOMAINS = ['tiktok.com']
+const TIKTOK_CONTENT_PATHS = new Set([
+  'video',
+  'photo',
+  'embed',
+  'v',
+  'v1',
+  'v2',
+  'v3'
+])
 const TIKTOK_VIDEO_ID = /^\d{15,25}$/
 const TIKTOK_HANDLE = /^[\w.]{2,24}$/
 const TIKTOK_UNKNOWN_AUTHOR = '@_'
 
 function tiktokContent (url) {
-  const segments = pathSegments(url)
-  const index = segments.findIndex(segment => {
-    const name = segment.toLowerCase()
-    return (
-      name === 'video' || name === 'photo' || name === 'v1' || name === 'v2'
-    )
-  })
-  const id =
-    index === -1 ? undefined : segments[index + 1]?.replace(/\.html$/, '')
-  if (id == null || !TIKTOK_VIDEO_ID.test(id)) return null
+  const segments = pathSegments(url).map(segment =>
+    segment.toLowerCase().replace(/\.html$/, '')
+  )
+  const index = segments.findIndex(
+    (segment, position) =>
+      TIKTOK_CONTENT_PATHS.has(segment) &&
+      TIKTOK_VIDEO_ID.test(segments[position + 1] ?? '')
+  )
+  if (index === -1) return null
   return {
-    id,
-    kind: segments[index].toLowerCase() === 'photo' ? 'photo' : 'video'
+    id: segments[index + 1],
+    kind: segments[index] === 'photo' ? 'photo' : 'video'
   }
 }
 
@@ -213,7 +225,7 @@ function resolveFacebookUrl (input) {
 }
 
 const AMAZON_HOST =
-  /^(?:www\.|smile\.|m\.)?amazon\.(?:com|ca|com\.mx|com\.br|co\.uk|ie|de|fr|es|it|nl|se|pl|com\.tr|ae|sa|in|co\.jp|sg|com\.au|eg|com\.be)$/
+  /^(?:www\.|smile\.|m\.)?amazon\.(?:com|ca|com\.mx|com\.br|co\.uk|ie|de|fr|es|it|nl|se|pl|com\.tr|ae|sa|in|co\.jp|sg|com\.au|eg|com\.be|co\.za)$/
 const AMAZON_SHORT_DOMAINS = ['amzn.to', 'amzn.eu', 'a.co']
 const AMAZON_ASIN = /^(?:B0[A-Z0-9]{8}|\d{9}[\dX])$/
 
@@ -289,6 +301,7 @@ function resolveLinkedInPostEmbedUrl (input) {
 }
 
 const SUBSTACK_APP_POST = /^\/(?:@[\w.-]+|home\/post)\/p-\d+$/i
+const SUBSTACK_APP_SHARE = /^\/pub\/([\w-]+)\/p\/([^/]+)/i
 
 function resolveSubstackPostUrl (input) {
   const normalized = normalizeUrl(input)
@@ -298,6 +311,13 @@ function resolveSubstackPostUrl (input) {
     /(?:^|\.)substack\.com$/.test(url.hostname) &&
     SUBSTACK_APP_POST.test(url.pathname.replace(/\/$/, ''))
   if (isAppPost) return `${url.origin}${url.pathname.replace(/\/$/, '')}`
+  const appShare =
+    url.hostname === 'open.substack.com' &&
+    url.pathname.match(SUBSTACK_APP_SHARE)
+  if (appShare) {
+    const [, publication, post] = appShare
+    return `https://${publication.toLowerCase()}.substack.com/p/${post}`
+  }
   const [first, slug] = pathSegments(url)
   if (first?.toLowerCase() !== 'p' || slug == null) return null
   return `${url.origin}/p/${slug}`
@@ -401,6 +421,7 @@ function resolveGitHubProfileUrl (input) {
     ? `https://github.com/${owner}`
     : null
 }
+
 const INSTAGRAM_EMBED_ELEMENT = '.Embed'
 const LINKEDIN_EMBED_ELEMENT = 'article'
 const GITHUB_README_ELEMENT = 'article.markdown-body'

@@ -6,7 +6,7 @@ import { register } from './register.js'
 const SITES = {
   seo: {
     subject: 'SEO checks of a site, read from the server response',
-    note: 'Needs a paid plan.'
+    note: '`audit` starts with the site URL itself, `source: "start"`: do not count it twice when a sitemap lists it too. Needs a paid plan.'
   },
   x: {
     subject: 'X (Twitter) without its API',

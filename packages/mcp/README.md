@@ -667,6 +667,8 @@ One tool per site, a thin wrapper over the [recipes](https://github.com/microlin
 | `microlink_github` `profile` | GitHub user or organization | name, bio and avatar of a user or organization |
 | `microlink_github` `screenshot` | GitHub repository URL or owner/repo | image of the repository page |
 
+The first page of an `audit` is the site URL itself, with `source: "start"`. It comes again when a sitemap lists it.
+
 Every `microlink_seo` action, and `tweet`, `tweets` and `profile` of `microlink_x`, need a paid plan. Without one the tool fails with `reason: "upgrade_required"`.
 
 ---

@@ -71,6 +71,10 @@ declare namespace recipes {
     sitemaps: Array<Record<string, unknown>>
     /** Sitemaps whose address is too long to request. */
     skippedSitemaps?: string[]
+    /**
+     * The first call starts with the site URL itself, `source: 'start'`. It comes
+     * again when a sitemap lists it.
+     */
     pages: Array<Record<string, unknown>>
   }
 
@@ -94,6 +98,8 @@ declare namespace recipes {
     readonly operator: string
     readonly purpose: string
     readonly docsUrl: string
+    /** A robots.txt name that controls use of the content: no crawler sends it. */
+    readonly controlOnly?: boolean
   }
 
   const RECIPES: Recipes

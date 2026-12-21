@@ -450,6 +450,8 @@ do {
 } while (cursor)
 ```
 
+The first page is the site URL itself, with `source: 'start'`. It comes again when a sitemap lists it, so leave one of them out before you count.
+
 `x` `tweets` and `profile` take `authToken`, the `auth_token` cookie of an X session, to read X as that account. It travels in a header, never in the URL.
 
 ## Raw requests
