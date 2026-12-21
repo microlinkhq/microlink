@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.6.5](https://github.com/microlinkhq/microlink/compare/%40microlink%2Ffunction%400.6.4...%40microlink%2Ffunction%400.6.5) (2026-12-21)
+
+### Bug Fixes
+
+* **function:** functions need an API key ([#146](https://github.com/microlinkhq/microlink/issues/146)) ([cf0818d](https://github.com/microlinkhq/microlink/commit/cf0818d8807c16dc5268d3849aaca4001c884b4a))
+
 ## [0.6.4](https://github.com/microlinkhq/microlink/compare/%40microlink%2Ffunction%400.6.3...%40microlink%2Ffunction%400.6.4) (2026-12-17)
 
 **Note:** Version bump only for package @microlink/function
