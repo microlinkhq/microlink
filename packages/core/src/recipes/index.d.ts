@@ -106,6 +106,44 @@ declare namespace recipes {
     authToken?: string
   }
 
+  type SeoLimit =
+    | 'runMs'
+    | 'requestMs'
+    | 'concurrency'
+    | 'redirects'
+    | 'pageBytes'
+    | 'sitemapBytes'
+    | 'sitemapEntries'
+    | 'urlLength'
+    | 'robotsBytes'
+    | 'robotsMatchWork'
+    | 'depth'
+    | 'attributes'
+    | 'charsWithoutParserEvent'
+    | 'parserChunk'
+    | 'textLength'
+    | 'valuesPerTag'
+    | 'jsonLdTypes'
+    | 'robotsTags'
+    | 'headings'
+    | 'sniffBytes'
+    | 'links'
+    | 'checkedLinks'
+    | 'sitemapFiles'
+    | 'issueItems'
+    | 'listedItems'
+    | 'jsonLdLength'
+    | 'pageLinks'
+    | 'pageLinksLength'
+    | 'textBuffer'
+    | 'countedWords'
+    | 'auditPages'
+    | 'auditChildren'
+    | 'auditSitemapsPerCall'
+    | 'auditResultLength'
+    | 'requestUrlLength'
+    | 'auditCodeInUrl'
+
   interface SeoCrawler {
     readonly name: string
     readonly operator: string
@@ -152,7 +190,7 @@ declare namespace recipes {
 
   const AMAZON_PRODUCT_RULES: Readonly<Record<string, Readonly<Record<string, unknown>>>>
   const SEO_CRAWLERS: readonly SeoCrawler[]
-  const SEO_LIMITS: Readonly<Record<string, number>>
+  const SEO_LIMITS: Readonly<Record<SeoLimit, number>>
   const AUDIT_LIMITS: Readonly<{ chainRedirects: number }>
   const AUDIT_ARGS: Readonly<Record<'sitemaps' | 'skip' | 'limit' | 'links', string>>
   const NOINDEX_ANSWERS: readonly string[]

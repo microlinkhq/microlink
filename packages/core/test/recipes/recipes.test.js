@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { brotliDecompressSync } from 'node:zlib'
 
 import create from '../../src/index.js'
-import { RECIPES, runRecipe } from '../../src/recipes/index.js'
+import { RECIPES, SEO_LIMITS, runRecipe } from '../../src/recipes/index.js'
 
 const EVERY_RECIPE = Object.entries(RECIPES).flatMap(([site, actions]) =>
   Object.keys(actions).map(action => [site, action])
@@ -234,11 +234,18 @@ it('runs without node:crypto, so a browser bundle can import it', async () => {
   digest.mockRestore()
 })
 
+const types = readFileSync(
+  join(import.meta.dirname, '../../src/recipes/index.d.ts'),
+  'utf8'
+)
+
+it('names every SEO limit in its types', () => {
+  const [, union] = types.match(/type SeoLimit =((?:\s+\| '\w+')+)/)
+  const declared = [...union.matchAll(/'(\w+)'/g)].map(([, key]) => key)
+  expect(declared.sort()).toEqual(Object.keys(SEO_LIMITS).sort())
+})
+
 it('names every site and action in its types', () => {
-  const types = readFileSync(
-    join(import.meta.dirname, '../../src/recipes/index.d.ts'),
-    'utf8'
-  )
   const declared = Object.fromEntries(
     [...types.matchAll(/^ {4}(\w+): Site<([^>]+)>/gm)].map(
       ([, site, actions]) => [

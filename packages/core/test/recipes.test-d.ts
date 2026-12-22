@@ -1,6 +1,11 @@
 import { expectError, expectType } from 'tsd'
 import create from '../src/index.js'
-import { RECIPES, SEO_CRAWLERS, runRecipe } from '../src/recipes/index.js'
+import {
+  RECIPES,
+  SEO_CRAWLERS,
+  SEO_LIMITS,
+  runRecipe
+} from '../src/recipes/index.js'
 import type { AuditBatch } from '../src/recipes/index.js'
 
 const client = create({ apiKey: 'MyApiToken' })
@@ -54,6 +59,9 @@ expectType<Promise<{ text: string }>>(
 )
 expectError(runRecipe<{ text: string }>(client, 'x', 'transcript', '20'))
 expectType<boolean | undefined>(SEO_CRAWLERS[0].controlOnly)
+expectType<number>(SEO_LIMITS.auditPages)
+expectType<number>({ ...SEO_LIMITS }.runMs)
+expectError(SEO_LIMITS.auditPage)
 runRecipe(client, 'x', 'profile', '@microlinkhq', { authToken: 'token' })
 runRecipe(client, 'github', 'screenshot', 'a/b', { force: true })
 expectError(runRecipe(client, 'x', 'transcript', '20'))
