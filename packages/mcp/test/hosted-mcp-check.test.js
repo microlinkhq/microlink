@@ -137,25 +137,62 @@ test('bumps a patch release, since the gateway lockfile holds the old one', asyn
   assert.deepEqual(output, ['version=2.0.1', 'bump=true'])
 })
 
-test('waits for the pinned packages of the release too, since npm serves each on its own time', async t => {
-  const SDK_URL = 'https://registry.npmjs.org/microlink.io/1.5.0'
+const SDK_URL = 'https://registry.npmjs.org/microlink.io/1.5.0'
+const FUNCTION_URL = 'https://registry.npmjs.org/@microlink/function/0.6.0'
+const pins = dependencies => ({ status: 200, body: { dependencies } })
+const PINS_SDK = pins({ 'microlink.io': '1.5.0', zod: '~4.6.7' })
+const PINS_FUNCTION = pins({ '@microlink/function': '0.6.0' })
+
+test('waits for every pinned package under the release, since npm serves each on its own time', async t => {
   const { status, output, fetched } = await runCheck(t, {
-    manifest: { ...pkg, dependencies: { 'microlink.io': 'workspace:*' } },
     routes: {
       [GATEWAY_URL]: [gatewayPins('~1.0.0')],
-      [NPM_URL]: [
-        {
-          status: 200,
-          body: { dependencies: { 'microlink.io': '1.5.0', zod: '~4.6.7' } }
-        }
-      ],
-      [SDK_URL]: [{ status: 404 }, { status: 404 }, ON_NPM]
+      [NPM_URL]: [PINS_SDK],
+      [SDK_URL]: [{ status: 404 }, PINS_FUNCTION],
+      [FUNCTION_URL]: [{ status: 404 }, ON_NPM]
     }
   })
 
   assert.equal(status, 0)
   assert.deepEqual(output, ['version=2.0.0', 'bump=true'])
-  assert.deepEqual(fetched, [GATEWAY_FETCH, NPM_URL, SDK_URL, SDK_URL, SDK_URL])
+  assert.deepEqual(fetched, [
+    GATEWAY_FETCH,
+    NPM_URL,
+    SDK_URL,
+    SDK_URL,
+    FUNCTION_URL,
+    FUNCTION_URL
+  ])
+})
+
+test('shares one poll budget with the pinned packages, so the job does not time out', async t => {
+  const { status, output, sleeps, stderr } = await runCheck(t, {
+    routes: {
+      [GATEWAY_URL]: [gatewayPins('~1.0.0')],
+      [NPM_URL]: [PINS_SDK],
+      [SDK_URL]: [{ status: 404 }, { status: 404 }, PINS_FUNCTION],
+      [FUNCTION_URL]: [{ status: 404 }, ON_NPM]
+    }
+  })
+
+  assert.equal(status, 1)
+  assert.deepEqual(output, [])
+  assert.equal(sleeps.length, NPM_POLL_ATTEMPTS - 1)
+  assert.match(stderr, /::error::@microlink\/function@0\.6\.0 did not appear/)
+})
+
+test('does not bump when npm fails on a pinned package', async t => {
+  const { status, output, stderr } = await runCheck(t, {
+    routes: {
+      [GATEWAY_URL]: [gatewayPins('~1.0.0')],
+      [NPM_URL]: [PINS_SDK],
+      [SDK_URL]: [{ status: 500 }]
+    }
+  })
+
+  assert.equal(status, 1)
+  assert.deepEqual(output, [])
+  assert.match(stderr, /::error::\S+microlink\.io\/1\.5\.0 returned 500/)
 })
 
 test('waits for npm when the release commit lands before the npm publish', async t => {
