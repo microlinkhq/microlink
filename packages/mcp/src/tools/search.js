@@ -1,11 +1,12 @@
 import { searchInputSchema } from '../schemas.js'
 import { register } from './register.js'
 
-const addPage = async (item, format) => {
+const addPage = async (item, format, signal) => {
   if (typeof item[format] !== 'function') return
   try {
     item[format] = await item[format]()
   } catch (error) {
+    if (signal?.aborted) throw error
     item[format] = null
     item[`${format}Error`] = error.code
   }
@@ -16,11 +17,13 @@ const searchWithPages = async (
   { query, html, markdown, ...options }
 ) => {
   const result = await client.search(query, options)
-  const items = [result, ...result.results]
-  await Promise.all([
-    ...(html ? items.map(item => addPage(item, 'html')) : []),
-    ...(markdown ? items.map(item => addPage(item, 'markdown')) : [])
-  ])
+  const formats = [html && 'html', markdown && 'markdown'].filter(Boolean)
+  for (const format of formats) {
+    await addPage(result, format, options.signal)
+    await Promise.all(
+      result.results.map(item => addPage(item, format, options.signal))
+    )
+  }
   return result
 }
 

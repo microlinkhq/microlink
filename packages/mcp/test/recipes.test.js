@@ -8,6 +8,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { RECIPES } from 'microlink.io/recipes'
 
 import { createMicrolinkServer } from '../src/index.js'
+import { search as registerSearch } from '../src/tools/search.js'
 
 const { page: pageRecipes, ...SITE_RECIPES } = RECIPES
 
@@ -392,6 +393,91 @@ test('microlink_search keeps its results when some pages fail', async t => {
   requests.length = 0
   await search({})
   assert.equal(requests.length, 1)
+})
+
+const SEARCH_DATA = {
+  content: '<h1>Page</h1>',
+  markdown: '# Page',
+  results: ['a', 'b', 'c'].map(name => ({ url: `https://${name}.example` }))
+}
+
+test('microlink_search reads the results page first, then one format at a time', async t => {
+  let running = 0
+  const steps = []
+  const { call } = await connect(t, {
+    answer: async params => {
+      const format = ['content', 'markdown'].find(field =>
+        params.has(`data.${field}.attr`)
+      )
+      running++
+      await new Promise(resolve => setTimeout(resolve, 5))
+      steps.push(`${format ?? 'search'} ${running}`)
+      await new Promise(resolve => setTimeout(resolve, 5))
+      running--
+      return Response.json({ status: 'success', data: SEARCH_DATA })
+    }
+  })
+  await call('microlink_search', {
+    query: 'example',
+    apiKey: 'key',
+    html: true,
+    markdown: true
+  })
+  assert.deepEqual(steps, [
+    'search 1',
+    'content 1',
+    ...Array(3).fill('content 3'),
+    'markdown 1',
+    ...Array(3).fill('markdown 3')
+  ])
+})
+
+const searchHandler = fetch => {
+  let handler
+  const registerTool = (name, config, callback) => {
+    handler = callback
+  }
+  registerSearch({ registerTool }, { fetch })
+  return handler
+}
+
+const SEARCH_BOTH = {
+  query: 'example',
+  apiKey: 'key',
+  html: true,
+  markdown: true
+}
+
+for (const [step, cancelledAt, sent] of [
+  ['the results page', 2, 2],
+  ['the results', 3, 5]
+]) {
+  test(`microlink_search stops when it is cancelled while it reads ${step}`, async () => {
+    const controller = new AbortController()
+    let requests = 0
+    const handler = searchHandler(async () => {
+      if (++requests < cancelledAt) {
+        return Response.json({ status: 'success', data: SEARCH_DATA })
+      }
+      controller.abort()
+      throw controller.signal.reason
+    })
+    const result = await handler(SEARCH_BOTH, { signal: controller.signal })
+    assert.equal(result.isError, true)
+    assert.equal(requests, sent)
+  })
+}
+
+test('microlink_search keeps its results when a page fails in a call that cannot be cancelled', async () => {
+  let requests = 0
+  const handler = searchHandler(async () => {
+    if (++requests > 1) throw new TypeError('fetch failed')
+    return Response.json({ status: 'success', data: SEARCH_DATA })
+  })
+  const { isError, structuredContent } = await handler(SEARCH_BOTH)
+  assert.notEqual(isError, true)
+  assert.equal(structuredContent.data.results.length, 3)
+  assert.equal(structuredContent.data.htmlError, 'EFATALCLIENT')
 })
 
 const sentCode = ({ params }) => {
