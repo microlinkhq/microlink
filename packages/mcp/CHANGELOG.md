@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.23.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.22.1...%40microlink%2Fmcp%402.23.0) (2026-12-22)
+
+### Features
+
+* site recipes in the SDK and a tool per site in the MCP server ([#147](https://github.com/microlinkhq/microlink/issues/147)) ([7ae20b6](https://github.com/microlinkhq/microlink/commit/7ae20b678da4388f704aa655983415471e6a6594))
+
 ## [2.22.1](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.22.0...%40microlink%2Fmcp%402.22.1) (2026-12-21)
 
 ### Bug Fixes
