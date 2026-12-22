@@ -71,10 +71,20 @@ describe('page content', () => {
       }
     ],
     [
+      'canonical-elsewhere',
+      'a canonical among other relations of a Link header',
+      {
+        headers: {
+          link: '<https://example.com/a>; title="x"; rel="shortlink canonical"'
+        },
+        body: html()
+      }
+    ],
+    [
       'canonical-conflict',
       'an HTML and a header canonical that differ',
       {
-        headers: { link: '<https://example.com/a>; rel=canonical' },
+        headers: { link: '<https://example.com/a>; REL=Canonical' },
         body: html({ head: '<link rel="Canonical" href="/b">' })
       }
     ]
@@ -84,6 +94,15 @@ describe('page content', () => {
 
   it.each([
     ['no canonical, which is optional', html()],
+    [
+      'a Link header that says canonical outside its rel',
+      {
+        headers: {
+          link: '</a>; rel=next; title=canonical, </b>; title="x; rel=canonical", </c>; rel="not-canonical", </d>; rev=canonical'
+        },
+        body: html()
+      }
+    ],
     [
       'a canonical in the body',
       html({ body: '<h1>x</h1><link rel="canonical" href="/other">' })

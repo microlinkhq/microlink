@@ -192,6 +192,43 @@ test('microlink_seo audit hands over a cursor the next call takes', async t => {
   assert.equal(params.get('seoLimit'), '3')
 })
 
+test('microlink_seo audit cuts pages, but never the cursor', async t => {
+  const audit = async batch => {
+    const { call } = await connect(t, {
+      data: asFunction({
+        url: 'https://example.com/',
+        pages: [],
+        sources: [],
+        found: [],
+        ...batch
+      })
+    })
+    return call('microlink_seo', { action: 'audit', url: 'example.com' })
+  }
+  const paths = (count, prefix) =>
+    Array.from({ length: count }, (_, index) => `/${prefix}-${index}.xml`)
+
+  const manyPages = await audit({
+    pages: Array.from({ length: 50 }, (_, index) => ({
+      requested: `https://example.com/${index}`,
+      title: 'x'.repeat(5000)
+    })),
+    found: paths(20, 'sitemap')
+  })
+  assert.ok(!manyPages.isError)
+  assert.equal(manyPages.structuredContent.truncated, true)
+  assert.deepEqual(
+    manyPages.structuredContent.data.next.sitemaps,
+    paths(20, 'sitemap')
+  )
+
+  const manySitemaps = await audit({ found: paths(8000, 'sitemap') })
+  assert.equal(manySitemaps.isError, true)
+  const error = errorOf(manySitemaps)
+  assert.equal(error.reason, 'result_too_large')
+  assert.match(error.hint, /microlink\.io\/recipes/)
+})
+
 for (const name of ['CodeSizeError', 'OutgoingRequestError']) {
   test(`a function the plan does not run names the limit, by hint mode: ${name}`, async t => {
     const data = {

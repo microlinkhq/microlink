@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util'
+
 import createClient, { MicrolinkError } from 'microlink.io'
 import { storedApiKey } from './credentials.js'
 import {
@@ -187,17 +189,22 @@ const RESULT_TOO_LARGE_PAYLOAD = {
   truncated: true
 }
 
-function asResultTooLarge () {
+const NARROW_HINT =
+  'Narrow the request, for example with `selector` or `filter`, and repeat it.'
+
+function asResultTooLarge (hint = NARROW_HINT) {
   return asErrorResult({
     message: `The result is over the ${MAX_TEXT_RESULT_LENGTH} characters a tool result can carry, and could not be cut to fit.`,
     reason: 'result_too_large',
-    hint: 'Narrow the request, for example with `selector` or `filter`, and repeat it.'
+    hint
   })
 }
 
 // Every tool returns the library's direct result (a string, array, or object).
 // MCP `structuredContent` must be an object, so wrap the value under `data`.
-export function asToolResult (value, dataSchema) {
+// `whole` names a field that is of no use cut, such as a cursor, and the hint
+// for when it does not fit.
+export function asToolResult (value, dataSchema, whole) {
   const fitted = fitResult(value ?? null)
   if (!fitted) return asResultTooLarge()
 
@@ -210,6 +217,12 @@ export function asToolResult (value, dataSchema) {
 
   if (dataSchema && !dataSchema.safeParse(fitted.data).success) {
     return asResultTooLarge()
+  }
+  if (
+    whole &&
+    !isDeepStrictEqual(value[whole.field], fitted.data[whole.field])
+  ) {
+    return asResultTooLarge(whole.hint)
   }
   result.structuredContent.truncated = true
   result.content.push({ type: 'text', text: fitted.note })

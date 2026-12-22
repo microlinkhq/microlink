@@ -6,7 +6,11 @@ import { register } from './register.js'
 const SITES = {
   seo: {
     subject: 'SEO checks of a site, read from the server response',
-    note: '`audit` starts with the site URL itself, `source: "start"`: do not count it twice when a sitemap lists it too. Needs a paid plan.'
+    note: '`audit` starts with the site URL itself, `source: "start"`: do not count it twice when a sitemap lists it too. Needs a paid plan.',
+    whole: {
+      field: 'next',
+      hint: 'The site has too many sitemaps for the cursor of `audit` to fit a tool result, and a lower `limit` does not help. Read one page with `page`, or run the audit from code with `runRecipe` of `microlink.io/recipes`, which has no such limit.'
+    }
   },
   x: {
     subject: 'X (Twitter) without its API',
@@ -40,6 +44,7 @@ const siteTool = (site, about) => (server, settings) =>
       name: `microlink_${site}`,
       description: describeSite(site, about),
       inputSchema: recipeInputSchemas[site],
+      whole: about.whole,
       invoke: (client, { action, url, ...options }) =>
         runRecipe(client, site, action, url, options)
     },

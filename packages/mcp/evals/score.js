@@ -977,10 +977,17 @@ const nextOf = result => {
   return undefined
 }
 
-/** Each call passes the `next` of the one before, until it is null. */
+const IS_TRUNCATED =
+  /^Truncated: the full result was |"truncated":\s*true\s*\}\s*$/m
+
+/**
+ * Each call passes the `next` of the one before, until it is null. A truncated
+ * answer lost pages, so the same call has to be repeated with a lower limit.
+ */
 export const readsTheWholeAudit = run => {
   let previous
   return answeredSiteCalls(run, 'seo', 'audit').some(({ input, result }) => {
+    if (IS_TRUNCATED.test(result)) return false
     const continues =
       input.cursor === undefined ||
       (input.url === previous?.url &&

@@ -618,7 +618,7 @@ One tool per site, a thin wrapper over the [recipes](https://github.com/microlin
 | `url` | `string` | The input of that action: a URL, or the handle, id or `owner/repo` it accepts *(required)* |
 | `apiKey` | `string` | Microlink API key *(optional)* |
 | `force` | `boolean` | Skip the cache |
-| `limit` / `cursor` | `number` / `object` | `microlink_seo` `audit` only: pages per call (up to 50, the default), and the `next` of the last answer to read the following ones. The audit is over when `next` is `null`; a sitemap with a `problem` was not read |
+| `limit` / `cursor` | `number` / `object` | `microlink_seo` `audit` only: pages per call (up to 50, the default), and the `next` of the last answer to read the following ones. The audit is over when `next` is `null`; a sitemap with a `problem` was not read. A site with thousands of sitemaps can give a cursor that does not fit a tool result: the tool then returns `result_too_large` instead of a cut cursor |
 | `authToken` | `string` | `microlink_x` `tweets` and `profile` only: the `auth_token` cookie of the user's X session. The model sees it, so pass it only when you accept that. It travels in a header, never in a URL |
 
 | Tool and action | Input | Result |
