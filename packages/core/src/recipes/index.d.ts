@@ -120,7 +120,8 @@ declare namespace recipes {
   /**
    * Run a recipe with a `microlink.io` client. It rejects with a
    * `MicrolinkError`: `EINVALINPUT` when the input is of another kind or an
-   * option is not valid, or the name of the error a function threw.
+   * option is not valid, or the name of the error a function threw. A site or
+   * action that does not exist is a `TypeError`.
    */
   function runRecipe<
     C extends ClientOptions,

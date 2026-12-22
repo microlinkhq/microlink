@@ -694,12 +694,12 @@ export const searchInputSchema = z
     html: booleanSchema
       .optional()
       .describe(
-        'Also fetch the HTML of the first Google results page of the query and of every result, one more request each: set `limit`.'
+        'Also fetch the HTML of the first Google results page of the query and of every result, one more request each: set `limit`. A page that fails is `null`, with the error code in `htmlError`.'
       ),
     markdown: booleanSchema
       .optional()
       .describe(
-        'Also fetch the first Google results page of the query and every result as Markdown, one more request each: set `limit`.'
+        'Also fetch the first Google results page of the query and every result as Markdown, one more request each: set `limit`. A page that fails is `null`, with the error code in `markdownError`.'
       )
   })
   .strict()

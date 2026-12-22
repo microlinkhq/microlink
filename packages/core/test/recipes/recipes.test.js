@@ -165,6 +165,17 @@ describe('runRecipe', () => {
     await expect(run({})).rejects.toThrow(/Profile not found$/)
   })
 
+  it('refuses the cursor of an audit that is over instead of starting again', async () => {
+    const { client, requests } = setup()
+    await expect(
+      runRecipe(client, 'seo', 'audit', 'example.com', { cursor: null })
+    ).rejects.toMatchObject({
+      code: 'EINVALINPUT',
+      description: 'This audit is over: its `cursor` is null'
+    })
+    expect(requests).toHaveLength(0)
+  })
+
   it.each([NaN, 'all', {}])(
     'refuses an audit limit that is not a number: %s',
     async limit => {

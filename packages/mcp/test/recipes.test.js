@@ -23,14 +23,22 @@ const REMOTE = {
 
 const asFunction = value => ({ function: { isFulfilled: true, value } })
 
-async function connect (t, { data = {}, ...options } = {}) {
+async function connect (
+  t,
+  {
+    data = {},
+    answer = () => Response.json({ status: 'success', data }),
+    ...options
+  } = {}
+) {
   const requests = []
   const server = createMicrolinkServer({
     ...options,
     fetch: async (input, init) => {
       const request = new Request(input, init)
-      requests.push({ request, params: new URL(request.url).searchParams })
-      return Response.json({ status: 'success', data })
+      const { searchParams: params } = new URL(request.url)
+      requests.push({ request, params })
+      return answer(params)
     }
   })
   const client = new Client({ name: 'test-client', version: '1.0.0' })
@@ -323,6 +331,67 @@ test('microlink_search fetches every result as Markdown on request', async t => 
   const { data } = result.structuredContent
   assert.equal(data.markdown, '# Page')
   assert.equal(data.results[0].markdown, '# Page')
+})
+
+test('microlink_search keeps its results when some pages fail', async t => {
+  const data = {
+    content: '<h1>Page</h1>',
+    markdown: '# Page',
+    results: [
+      { title: 'Blocked', url: 'https://blocked.example' },
+      { title: 'Example', url: 'https://example.com' },
+      { title: 'No address' }
+    ]
+  }
+  const { call, requests } = await connect(t, {
+    answer: params => {
+      const isPage = [...params.keys()].some(key => key.startsWith('data.'))
+      return isPage && params.get('url') !== 'https://example.com'
+        ? Response.json(
+          { status: 'fail', code: 'EPROXYNEEDED', message: 'Blocked' },
+          { status: 403 }
+        )
+        : Response.json({ status: 'success', data })
+    }
+  })
+  const search = options =>
+    call('microlink_search', { query: 'example', apiKey: 'key', ...options })
+
+  const both = await search({ html: true, markdown: true })
+  const failed = {
+    html: null,
+    htmlError: 'EPROXYNEEDED',
+    markdown: null,
+    markdownError: 'EPROXYNEEDED'
+  }
+  const { results, ...page } = both.structuredContent.data
+  assert.deepEqual(
+    Object.fromEntries(Object.keys(failed).map(key => [key, page[key]])),
+    failed
+  )
+  assert.deepEqual(results, [
+    { title: 'Blocked', url: 'https://blocked.example', ...failed },
+    {
+      title: 'Example',
+      url: 'https://example.com',
+      html: '<h1>Page</h1>',
+      markdown: '# Page'
+    },
+    { title: 'No address' }
+  ])
+
+  requests.length = 0
+  const html = await search({ html: true })
+  assert.deepEqual(Object.keys(JSON.parse(html.content[0].text).results[1]), [
+    'title',
+    'url',
+    'html'
+  ])
+  assert.equal(requests.length, 4)
+
+  requests.length = 0
+  await search({})
+  assert.equal(requests.length, 1)
 })
 
 const sentCode = ({ params }) => {

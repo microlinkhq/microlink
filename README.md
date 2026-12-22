@@ -389,7 +389,7 @@ const transcript = await runRecipe(microlink, 'youtube', 'transcript', 'dQw4w9Wg
 const readme = await runRecipe(microlink, 'github', 'readme', 'microlinkhq/browserless')
 ```
 
-`runRecipe(client, site, action, input, options)` takes the options of the client method behind it. It rejects with a `MicrolinkError`: `EINVALINPUT` for an input of another kind or an option that is not valid, before any request, or the error a function threw. `RECIPES[site][action]` holds the request itself (`method`, `options`, `rules`, `code`).
+`runRecipe(client, site, action, input, options)` takes the options of the client method behind it. It rejects with a `MicrolinkError`: `EINVALINPUT`, before any request, for an input of another kind, an `authToken` the recipe cannot use, or an audit `limit` or `cursor` that is not valid; or the error a function threw. A site or action that does not exist is a `TypeError`. `RECIPES[site][action]` holds the request itself (`method`, `options`, `rules`, `code`).
 
 | Site, action | Input | Result |
 |---|---|---|
@@ -444,15 +444,17 @@ The `seo` recipes and the `tweet`, `tweets` and `profile` of `x` need a paid pla
 
 ```mjs
 const pages = []
+const skippedSitemaps = []
 let cursor
 do {
   const batch = await runRecipe(microlink, 'seo', 'audit', 'https://example.com', { cursor })
   pages.push(...batch.pages)
+  skippedSitemaps.push(...(batch.skippedSitemaps ?? []))
   cursor = batch.next
 } while (cursor)
 ```
 
-The first page is the site URL itself, with `source: 'start'`. It comes again when a sitemap lists it, so leave one of them out before you count. `url`, `robots` and `guessedSitemap` come with the first call only. A sitemap that could not be read has a `problem` and is not tried again, and one that changes between calls can repeat or miss pages.
+The first page is the site URL itself, with `source: 'start'`. It comes again when a sitemap lists it, so leave one of them out before you count. `url`, `robots` and `guessedSitemap` come with the first call only. A sitemap that could not be read has a `problem` and is not tried again, and one that changes between calls can repeat or miss pages. `skippedSitemaps` lists the sitemaps whose address is too long to ask for in a later call: the pages they still had are not in the audit.
 
 `x` `tweets` and `profile` take `authToken`, the `auth_token` cookie of an X session, to read X as that account. It travels in a header, never in the URL.
 

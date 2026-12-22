@@ -496,6 +496,9 @@ const sessionOptions = async ({ takesSession }, authToken, headers) => {
 
 const runAudit = async (client, { code }, url, options) => {
   const { cursor, limit = AUDIT_DEFAULT_PAGES, ...rest } = options
+  if (cursor === null) {
+    throw invalidInput('This audit is over: its `cursor` is null')
+  }
   if (Number.isNaN(Number(limit))) {
     throw invalidInput('Expected `limit` to be a number of pages')
   }

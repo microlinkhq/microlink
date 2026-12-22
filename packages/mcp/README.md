@@ -579,7 +579,7 @@ Mirrors the `microlink.search(query)` library method. Google search operators (`
 | `limit` | `number` | Max results |
 | `location` | `string` | Two-letter country code (e.g. `es`) |
 | `period` | `string` | Recency filter: `hour`, `day`, `week`, `month`, `year` |
-| `html` / `markdown` | `boolean` | Also fetch the results page and every result in that format, one more request each: set `limit` |
+| `html` / `markdown` | `boolean` | Also fetch the results page and every result in that format, one more request each: set `limit`. A page that fails is `null`, with the error code in `htmlError` or `markdownError` |
 
 ---
 
