@@ -103,9 +103,9 @@ const TITLES = {
   github: 'GitHub'
 }
 
-const withDocsLink = (description, key) =>
-  docsProducts.includes(key)
-    ? `${description} Docs: ${docsPage(key)}`
+const withDocsLink = (description, product) =>
+  docsProducts.includes(product)
+    ? `${description} Docs: ${docsPage(product)}`
     : description
 
 // Common shape: a tool that maps to `client.<method>(url, options)`.
@@ -156,6 +156,7 @@ export function register (
     inputSchema,
     invoke,
     whole,
+    docs,
     annotations = READ_ONLY_ANNOTATIONS
   },
   {
@@ -184,7 +185,7 @@ export function register (
       title,
       description: withDocsLink(
         typeof description === 'string' ? description : description[hints],
-        key
+        docs ?? key
       ),
       inputSchema: schema,
       outputSchema,

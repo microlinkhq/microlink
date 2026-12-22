@@ -5,6 +5,7 @@ import { register } from './register.js'
 
 const SITES = {
   seo: {
+    docs: 'function',
     subject: 'SEO checks of a site, read from the server response',
     note: '`audit` starts with the site URL itself, `source: "start"`: do not count it twice when a sitemap lists it too. Needs a paid plan.',
     whole: {
@@ -13,6 +14,7 @@ const SITES = {
     }
   },
   x: {
+    docs: 'function',
     subject: 'X (Twitter) without its API',
     note: '`tweet`, `tweets` and `profile` need a paid plan.'
   },
@@ -20,7 +22,10 @@ const SITES = {
   youtube: { subject: 'YouTube videos' },
   tiktok: { subject: 'Public TikTok videos and profiles' },
   facebook: { subject: 'Public Facebook posts, reels and pages' },
-  amazon: { subject: 'Amazon products, from any of its stores' },
+  amazon: {
+    docs: 'extract',
+    subject: 'Amazon products, from any of its stores'
+  },
   linkedin: { subject: 'Public LinkedIn profiles, companies and posts' },
   substack: { subject: 'Substack posts' },
   spotify: { subject: 'Spotify tracks, albums, playlists and episodes' },
@@ -42,6 +47,7 @@ const siteTool = (site, about) => (server, settings) =>
     server,
     {
       name: `microlink_${site}`,
+      docs: about.docs ?? 'metadata',
       description: describeSite(site, about),
       inputSchema: recipeInputSchemas[site],
       whole: about.whole,
