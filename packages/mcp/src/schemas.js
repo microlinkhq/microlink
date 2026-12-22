@@ -8,7 +8,7 @@ const stringOrStringArraySchema = z.union([
 ])
 const stringOrNumberSchema = z.union([z.string(), z.number()])
 
-function coerceJsonObjectString (value) {
+export function coerceJsonObjectString (value) {
   if (typeof value !== 'string') {
     return value
   }
@@ -694,12 +694,12 @@ export const searchInputSchema = z
     html: booleanSchema
       .optional()
       .describe(
-        'Also fetch the HTML of the first Google results page of the query and of every result, one more request each: set `limit`. A page that fails is `null`, with the error code in `htmlError`. When the answer is too long only the pages are cut, and each cut one has `htmlTruncated`.'
+        'Also fetch the HTML of the first Google results page of the query and of every result, one more request each: set `limit`. A page that fails is `null`, with the error code in `htmlError`. When the answer is too long the pages are cut first, and each cut one has `htmlTruncated`.'
       ),
     markdown: booleanSchema
       .optional()
       .describe(
-        'Also fetch the first Google results page of the query and every result as Markdown, one more request each: set `limit`. A page that fails is `null`, with the error code in `markdownError`. When the answer is too long only the pages are cut, and each cut one has `markdownTruncated`.'
+        'Also fetch the first Google results page of the query and every result as Markdown, one more request each: set `limit`. A page that fails is `null`, with the error code in `markdownError`. When the answer is too long the pages are cut first, and each cut one has `markdownTruncated`.'
       )
   })
   .strict()

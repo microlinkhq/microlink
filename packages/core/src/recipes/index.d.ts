@@ -140,7 +140,7 @@ declare namespace recipes {
     action: 'audit',
     input: string,
     options?: RecipeOptions & AuditOptions
-  ): Promise<AuditBatch>
+  ): Promise<AuditBatch | undefined>
   function runRecipe<T = unknown> (
     client: Client,
     ...call: [

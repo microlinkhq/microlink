@@ -1512,6 +1512,8 @@ test('a site audit passes only when the agent reads it to the end', () => {
 
   assert.equal(passes(first), false)
   assert.equal(passes(first, audit('2', null, next)), true)
+  assert.equal(passes(first, audit('2', null, JSON.stringify(next))), true)
+  assert.equal(passes(first, audit('2', null, '{"sitemaps":[]}')), false)
   assert.equal(passes(audit('1', null)), true)
   assert.equal(passes(first, audit('2', null, { sitemaps: [] })), false)
   assert.equal(passes(first, audit('2', null, next, 'b.com')), false)

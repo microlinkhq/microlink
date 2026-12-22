@@ -579,7 +579,7 @@ Mirrors the `microlink.search(query)` library method. Google search operators (`
 | `limit` | `number` | Max results |
 | `location` | `string` | Two-letter country code (e.g. `es`) |
 | `period` | `string` | Recency filter: `hour`, `day`, `week`, `month`, `year` |
-| `html` / `markdown` | `boolean` | Also fetch the results page and every result in that format, one more request each: set `limit`. A page that fails is `null`, with the error code in `htmlError` or `markdownError`. When the answer is too long only the pages are cut, sharing the space, and each cut one has `htmlTruncated` or `markdownTruncated` |
+| `html` / `markdown` | `boolean` | Also fetch the results page and every result in that format, one more request each: set `limit`. A page that fails is `null`, with the error code in `htmlError` or `markdownError`. When the answer is too long the pages are cut first, sharing the space, and each cut one has `htmlTruncated` or `markdownTruncated`; results that do not fit without them are cut like any other |
 
 ---
 

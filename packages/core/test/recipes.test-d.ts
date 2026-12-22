@@ -35,6 +35,20 @@ expectType<Promise<AuditBatch>>(
 expectType<Promise<AuditBatch>>(
   runRecipe(create(), 'seo', 'audit', 'https://example.com')
 )
+declare const methods: Pick<
+  typeof client,
+  | 'function'
+  | 'extract'
+  | 'metadata'
+  | 'markdown'
+  | 'screenshot'
+  | 'embed'
+  | 'video'
+  | 'audio'
+>
+expectType<Promise<AuditBatch | undefined>>(
+  runRecipe(methods, 'seo', 'audit', 'https://example.com')
+)
 expectType<Promise<{ text: string }>>(
   runRecipe<{ text: string }>(client, 'x', 'tweet', '20')
 )

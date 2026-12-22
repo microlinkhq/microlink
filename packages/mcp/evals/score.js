@@ -1,5 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 
+import { coerceJsonObjectString } from '../src/schemas.js'
+
 const MCP_TOOL_PREFIX = 'mcp__microlink__'
 const SCORED_RESULT_SUBTYPES = new Set(['success', 'error_max_turns'])
 const CONNECT_URL_IN_RESULT = /"connectUrl"\s*:\s*"([^"]+)"/
@@ -990,8 +992,9 @@ export const readsTheWholeAudit = run => {
   let expected
   return answeredSiteCalls(run, 'seo', 'audit').some(({ input, result }) => {
     site ??= input.url
+    const cursor = coerceJsonObjectString(input.cursor)
     const continues =
-      input.cursor === undefined || isDeepStrictEqual(input.cursor, expected)
+      cursor === undefined || isDeepStrictEqual(cursor, expected)
     if (input.url !== site || !continues || IS_TRUNCATED.test(result)) {
       return false
     }
