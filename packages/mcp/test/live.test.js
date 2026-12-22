@@ -82,8 +82,6 @@ test('live: extract matches its output schema', run, async () => {
   })
 })
 
-const UPSTREAM_GAPS = new Set(['tiktok.audio'])
-
 test('live: every site action answers its own example', run, async t => {
   const { page, ...sites } = RECIPES
   const recipes = Object.entries(sites).flatMap(([site, actions]) =>
@@ -97,7 +95,6 @@ test('live: every site action answers its own example', run, async t => {
     recipes.map(({ site, action, url }) =>
       t.test(`${site}.${action}`, async () => {
         const data = await invoke(`microlink_${site}`, { action, url })
-        if (UPSTREAM_GAPS.has(`${site}.${action}`)) return
         assert.notEqual(data, null)
         if (action === 'tweets') assert.ok(data.count > 0)
       })
