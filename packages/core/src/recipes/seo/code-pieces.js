@@ -203,7 +203,7 @@ const clean = (text = '') => text.replace(/\s+/g, ' ').trim()
 const readPage = async (href, collect = {}) => {
   const page = { titles: [], descriptions: [], h1: [], h1Count: 0, headings: '', canonicals: [], robots: [], images: { total: 0, withoutAlt: 0, emptyAlt: 0, missing: [] } }
   const keep = (list, value) => list.length < ${SEO_LIMITS.valuesPerTag} && list.push(value.slice(0, ${SEO_LIMITS.urlLength}))
-  let base
+  let base = ''
   let isHead = true
   let hiddenAt = 0
   let figures = 0
@@ -231,7 +231,7 @@ const readPage = async (href, collect = {}) => {
           page.images.missing.push(src.slice(0, ${SEO_LIMITS.urlLength}))
         }
       }
-      if (name === 'base' && attribs.href) base ??= attribs.href
+      if (name === 'base') base ||= attribs.href ?? ''
       const metaName = name === 'meta' && clean(attribs.name)
       if (/^description$/i.test(metaName)) keep(page.descriptions, clean(attribs.content))
       const isRobots = ROBOTS_NAMES.test(metaName) && page.robots.length < ${SEO_LIMITS.robotsTags}

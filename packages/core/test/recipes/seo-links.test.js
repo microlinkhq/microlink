@@ -143,6 +143,31 @@ describe('broken links', () => {
     expect(run.requests).toContain(`${SITE}/docs/a`)
   })
 
+  it.each([
+    ['no base', ''],
+    ['a base without an address', '<base target="_blank">'],
+    ['a base with a broken address', '<base href="https://[">']
+  ])('resolves links against the page itself with %s', async (_, head) => {
+    const run = await runSeoFunction(SEO_LINKS_FUNCTION_CODE, START, {
+      [START]: html({ head, body: link('#top', '', '?page=2') }),
+      [`${START}?page=2`]: 'ok'
+    })
+    expect(run.value.data.links.map(({ url }) => url)).toEqual([
+      START,
+      `${START}?page=2`
+    ])
+    expect(run.value.issues).toEqual([])
+  })
+
+  it('takes the first base that has an address', async () => {
+    const head = '<base target="_blank"><base href="/docs/"><base href="/b/">'
+    const run = await runSeoFunction(SEO_LINKS_FUNCTION_CODE, START, {
+      [START]: html({ head, body: link('a') }),
+      [`${SITE}/docs/a`]: 'ok'
+    })
+    expect(run.requests).toContain(`${SITE}/docs/a`)
+  })
+
   it('stops at its limit, counts the rest as not tried, and lists every link it checked', async () => {
     const hrefs = Array.from(
       { length: SEO_LIMITS.checkedLinks + 10 },
