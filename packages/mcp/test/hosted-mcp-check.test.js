@@ -81,7 +81,8 @@ const runCheck = async (
     {
       cwd,
       encoding: 'utf8',
-      env
+      env,
+      timeout: 30_000
     }
   )
   const read = async name =>
@@ -163,6 +164,23 @@ test('waits for every pinned package under the release, since npm serves each on
     FUNCTION_URL,
     FUNCTION_URL
   ])
+})
+
+test('asks npm once for a pin that several packages share, a cycle included', async t => {
+  const { status, output, fetched } = await runCheck(t, {
+    routes: {
+      [GATEWAY_URL]: [gatewayPins('~1.0.0')],
+      [NPM_URL]: [
+        pins({ 'microlink.io': '1.5.0', '@microlink/function': '0.6.0' })
+      ],
+      [SDK_URL]: [PINS_FUNCTION],
+      [FUNCTION_URL]: [PINS_SDK]
+    }
+  })
+
+  assert.equal(status, 0)
+  assert.deepEqual(output, ['version=2.0.0', 'bump=true'])
+  assert.deepEqual(fetched, [GATEWAY_FETCH, NPM_URL, SDK_URL, FUNCTION_URL])
 })
 
 test('shares one poll budget with the pinned packages, so the job does not time out', async t => {

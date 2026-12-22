@@ -44,14 +44,22 @@ const exactDependencies = ({ dependencies = {} }) =>
     .filter(([, version]) => VERSION.test(version))
     .map(([name, version]) => ({ name, version }))
 
-const waitForNpmRelease = async ({ name, version }, firstAttempt = 1) => {
+const waitForNpmRelease = async (
+  { name, version },
+  firstAttempt = 1,
+  visited = new Set()
+) => {
   const url = `${NPM_REGISTRY_URL}/${name}/${version}`
+  if (visited.has(url)) return
+  visited.add(url)
   for (let attempt = firstAttempt; attempt <= NPM_POLL_ATTEMPTS; attempt++) {
     const response = await fetch(url)
     if (response.status === 200) {
       const dependencies = exactDependencies(await response.json())
       return Promise.all(
-        dependencies.map(dependency => waitForNpmRelease(dependency, attempt))
+        dependencies.map(dependency =>
+          waitForNpmRelease(dependency, attempt, visited)
+        )
       )
     }
     if (response.status !== 404) {
