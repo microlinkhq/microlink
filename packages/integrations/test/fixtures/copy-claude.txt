@@ -32,6 +32,9 @@ What it can do:
 - Technologies: The tech stack a site runs on.
 - Lighthouse: A performance, accessibility and SEO audit.
 - Search: Google results as structured data.
+- Popular sites: Posts, profiles, transcripts, products and READMEs from X, Instagram, YouTube, TikTok, Facebook, Amazon, LinkedIn, Substack, Spotify and GitHub, from a link, and often from a handle or an id. Reading tweets and profiles on X needs a paid plan.
+- SEO: The pages of a site, its sitemaps, the crawlers its robots.txt allows, and broken links, checked for issues. Needs a paid plan.
+- Load metrics: Requests, bytes and load times of a page.
 
 What it can access:
 
