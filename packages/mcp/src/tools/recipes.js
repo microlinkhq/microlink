@@ -9,7 +9,7 @@ const SITES = {
     note: '`audit` starts with the site URL itself, `source: "start"`: do not count it twice when a sitemap lists it too. Needs a paid plan.',
     whole: {
       field: 'next',
-      hint: 'The site has too many sitemaps for the cursor of `audit` to fit a tool result, and a lower `limit` does not help. Read one page with `page`, or run the audit from code with `runRecipe` of `microlink.io/recipes`, which has no such limit.'
+      hint: 'The cursor of this `audit` does not fit a tool result. Repeat the call with a lower `limit`. If it still does not fit, the site has too many sitemaps: read one page with `page`, or run the audit from code with `runRecipe` of `microlink.io/recipes`, which has no such limit.'
     }
   },
   x: {

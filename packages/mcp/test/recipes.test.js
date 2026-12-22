@@ -226,7 +226,7 @@ test('microlink_seo audit cuts pages, but never the cursor', async t => {
   assert.equal(manySitemaps.isError, true)
   const error = errorOf(manySitemaps)
   assert.equal(error.reason, 'result_too_large')
-  assert.match(error.hint, /microlink\.io\/recipes/)
+  assert.match(error.hint, /lower `limit`.*microlink\.io\/recipes/)
 })
 
 for (const name of ['CodeSizeError', 'OutgoingRequestError']) {
