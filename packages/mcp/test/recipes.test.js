@@ -8,6 +8,11 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { RECIPES } from 'microlink.io/recipes'
 
 import { createMicrolinkServer } from '../src/index.js'
+import {
+  MAX_TEXT_RESULT_LENGTH,
+  shareSpace,
+  toResultText
+} from '../src/fit-result.js'
 import { search as registerSearch } from '../src/tools/search.js'
 
 const { page: pageRecipes, ...SITE_RECIPES } = RECIPES
@@ -430,6 +435,107 @@ test('microlink_search reads the results page first, then one format at a time',
     'markdown 1',
     ...Array(3).fill('markdown 3')
   ])
+})
+
+test('microlink_search cuts the pages of a long answer and never its results', async t => {
+  const lengths = { 'https://a.example': 400_000, 'https://b.example': 90_000 }
+  const page = url => '"é\n<p>'.repeat(20_000).slice(0, lengths[url] ?? 500)
+  const { call } = await connect(t, {
+    answer: params => {
+      const text = page(params.get('url'))
+      return Response.json({
+        status: 'success',
+        data: {
+          content: text,
+          markdown: text,
+          results: SEARCH_DATA.results,
+          relatedSearches: [{ query: 'last' }]
+        }
+      })
+    }
+  })
+  const { content, structuredContent } = await call('microlink_search', {
+    query: 'example',
+    apiKey: 'key',
+    html: true,
+    markdown: true
+  })
+  const data = JSON.parse(content[0].text)
+  assert.equal(structuredContent.truncated, undefined)
+  assert.ok(content[0].text.length <= MAX_TEXT_RESULT_LENGTH)
+  assert.ok(content[0].text.length > MAX_TEXT_RESULT_LENGTH - 1000)
+  assert.deepEqual(data.relatedSearches, [{ query: 'last' }])
+  assert.deepEqual(
+    data.results.map(({ url }) => url),
+    SEARCH_DATA.results.map(({ url }) => url)
+  )
+  const [a, b, c] = data.results
+  for (const format of ['html', 'markdown']) {
+    const flag = `${format}Truncated`
+    assert.deepEqual(
+      [data, a, b, c].map(item => item[flag]),
+      [undefined, true, true, undefined]
+    )
+    assert.equal(c[format], page('https://c.example'))
+    assert.ok(a[format].length > 20_000)
+    assert.ok(Math.abs(a[format].length - b[format].length) < 10)
+  }
+})
+
+test('microlink_search cuts a long results page next to pages that failed or have no address', async t => {
+  const { call } = await connect(t, {
+    answer: params =>
+      params.get('url') === 'https://a.example/'
+        ? Response.json(
+          { status: 'fail', code: 'EPROXYNEEDED' },
+          { status: 403 }
+        )
+        : Response.json({
+          status: 'success',
+          data: {
+            markdown: 'x'.repeat(MAX_TEXT_RESULT_LENGTH * 2),
+            results: [{ url: 'https://a.example/' }, { value: 'no address' }]
+          }
+        })
+  })
+  const { content } = await call('microlink_search', {
+    query: 'example',
+    apiKey: 'key',
+    markdown: true
+  })
+  const { markdown, ...rest } = JSON.parse(content[0].text)
+  assert.ok(markdown.length > MAX_TEXT_RESULT_LENGTH - 1000)
+  assert.deepEqual(rest, {
+    results: [
+      {
+        url: 'https://a.example/',
+        markdown: null,
+        markdownError: 'EPROXYNEEDED'
+      },
+      { value: 'no address' }
+    ],
+    markdownTruncated: true
+  })
+})
+
+test('shareSpace fits when every text is cut, and leaves an answer that fits alone', () => {
+  const build = length => {
+    const results = Array.from({ length: 50 }, () => ({
+      html: 'x'.repeat(length)
+    }))
+    return { value: { results }, texts: results.map(item => [item, 'html']) }
+  }
+  const long = build(MAX_TEXT_RESULT_LENGTH)
+  shareSpace(long.value, long.texts)
+  assert.ok(toResultText(long.value).length <= MAX_TEXT_RESULT_LENGTH)
+  assert.ok(long.value.results.every(({ htmlTruncated }) => htmlTruncated))
+
+  const empty = build(0)
+  const room = MAX_TEXT_RESULT_LENGTH - toResultText(empty.value).length
+  const full = build(Math.floor(room / 50))
+  const before = structuredClone(full.value)
+  shareSpace(full.value, full.texts)
+  assert.deepEqual(full.value, before)
 })
 
 const searchHandler = fetch => {

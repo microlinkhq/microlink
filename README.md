@@ -389,7 +389,7 @@ const transcript = await runRecipe(microlink, 'youtube', 'transcript', 'dQw4w9Wg
 const readme = await runRecipe(microlink, 'github', 'readme', 'microlinkhq/browserless')
 ```
 
-`runRecipe(client, site, action, input, options)` takes the options of the client method behind it. It rejects with a `MicrolinkError`: `EINVALINPUT`, before any request, for an input of another kind, an `authToken` the recipe cannot use, or an audit `limit` or `cursor` that is not valid; or the error a function threw. A site or action that does not exist is a `TypeError`. `RECIPES[site][action]` holds the request itself (`method`, `options`, `rules`, `code`).
+`runRecipe(client, site, action, input, options)` takes the options of the client method behind it. It rejects with a `MicrolinkError`: `EINVALINPUT`, before any request, for an input of another kind, an `authToken` the recipe cannot use, an audit `limit` that is not a number, or a `cursor` that is `null`; or the error a function threw. A site or action that does not exist is a `TypeError`. `RECIPES[site][action]` holds the request itself (`method`, `options`, `rules`, `code`).
 
 | Site, action | Input | Result |
 |---|---|---|

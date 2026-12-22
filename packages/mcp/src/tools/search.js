@@ -1,3 +1,4 @@
+import { shareSpace } from '../fit-result.js'
 import { searchInputSchema } from '../schemas.js'
 import { register } from './register.js'
 
@@ -24,6 +25,13 @@ const searchWithPages = async (
       result.results.map(item => addPage(item, format, options.signal))
     )
   }
+  const pages = [result, ...result.results].flatMap(item =>
+    formats.map(format => [item, format])
+  )
+  shareSpace(
+    result,
+    pages.filter(([item, format]) => typeof item[format] === 'string')
+  )
   return result
 }
 
