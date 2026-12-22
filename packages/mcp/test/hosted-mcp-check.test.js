@@ -137,6 +137,27 @@ test('bumps a patch release, since the gateway lockfile holds the old one', asyn
   assert.deepEqual(output, ['version=2.0.1', 'bump=true'])
 })
 
+test('waits for the pinned packages of the release too, since npm serves each on its own time', async t => {
+  const SDK_URL = 'https://registry.npmjs.org/microlink.io/1.5.0'
+  const { status, output, fetched } = await runCheck(t, {
+    manifest: { ...pkg, dependencies: { 'microlink.io': 'workspace:*' } },
+    routes: {
+      [GATEWAY_URL]: [gatewayPins('~1.0.0')],
+      [NPM_URL]: [
+        {
+          status: 200,
+          body: { dependencies: { 'microlink.io': '1.5.0', zod: '~4.6.7' } }
+        }
+      ],
+      [SDK_URL]: [{ status: 404 }, { status: 404 }, ON_NPM]
+    }
+  })
+
+  assert.equal(status, 0)
+  assert.deepEqual(output, ['version=2.0.0', 'bump=true'])
+  assert.deepEqual(fetched, [GATEWAY_FETCH, NPM_URL, SDK_URL, SDK_URL, SDK_URL])
+})
+
 test('waits for npm when the release commit lands before the npm publish', async t => {
   const { status, output, fetched, sleeps } = await runCheck(t, {
     routes: {

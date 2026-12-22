@@ -11,6 +11,7 @@ export function loadMetrics (server, settings) {
     server,
     {
       name: 'microlink_load_metrics',
+      docs: 'function',
       description: {
         local: `${DESCRIPTION} Requires an API key; the free one works.`,
         remote: DESCRIPTION

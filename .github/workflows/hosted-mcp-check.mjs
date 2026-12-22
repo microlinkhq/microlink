@@ -39,11 +39,17 @@ const fetchGatewayRange = async name => {
   return manifest.dependencies?.[name]
 }
 
+/** The release pins only the packages of this repository to one exact version. */
+const exactDependencies = ({ dependencies = {} }) =>
+  Object.entries(dependencies)
+    .filter(([, version]) => VERSION.test(version))
+    .map(([name, version]) => ({ name, version }))
+
 const waitForNpmRelease = async ({ name, version }) => {
   const url = `${NPM_REGISTRY_URL}/${name}/${version}`
   for (let attempt = 1; attempt <= NPM_POLL_ATTEMPTS; attempt++) {
     const response = await fetch(url)
-    if (response.status === 200) return
+    if (response.status === 200) return response.json()
     if (response.status !== 404) {
       throw new Error(`${url} returned ${response.status}.`)
     }
@@ -75,7 +81,8 @@ const main = async () => {
     return setOutput('bump', 'false')
   }
 
-  await waitForNpmRelease(pkg)
+  const release = await waitForNpmRelease(pkg)
+  await Promise.all(exactDependencies(release).map(waitForNpmRelease))
   await setOutput('version', pkg.version)
   await setOutput('bump', 'true')
 }

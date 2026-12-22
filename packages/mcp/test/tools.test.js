@@ -593,35 +593,42 @@ test('every product tool links its API docs; account and site tools have none', 
       },
       { hints }
     )
-    for (const product of productTools) {
+    const docsOf = {
+      ...Object.fromEntries(productTools.map(product => [product, product])),
+      load_metrics: 'function',
+      seo: 'function',
+      x: 'function',
+      amazon: 'extract',
+      ...Object.fromEntries(
+        [
+          'facebook',
+          'github',
+          'instagram',
+          'linkedin',
+          'spotify',
+          'substack',
+          'tiktok',
+          'youtube'
+        ].map(site => [site, 'metadata'])
+      )
+    }
+    for (const [tool, product] of Object.entries(docsOf)) {
       assert.ok(
-        configs[`microlink_${product}`].description.endsWith(
+        configs[`microlink_${tool}`].description.endsWith(
           ` Docs: https://microlink.io/docs/sdk/methods/${product}`
         ),
-        `microlink_${product} links its docs with ${hints} hints`
+        `microlink_${tool} links its docs with ${hints} hints`
       )
     }
     const toolsWithoutDocs = Object.keys(configs).filter(
-      name => !productTools.includes(name.replace(/^microlink_/, ''))
+      name => !Object.hasOwn(docsOf, name.replace(/^microlink_/, ''))
     )
     assert.deepEqual(toolsWithoutDocs.sort(), [
-      'microlink_amazon',
       'microlink_create_checkout_session',
       'microlink_docs',
-      'microlink_facebook',
       'microlink_get_checkout_session',
-      'microlink_github',
-      'microlink_instagram',
-      'microlink_linkedin',
       'microlink_list_plans',
-      'microlink_load_metrics',
-      'microlink_login',
-      'microlink_seo',
-      'microlink_spotify',
-      'microlink_substack',
-      'microlink_tiktok',
-      'microlink_x',
-      'microlink_youtube'
+      'microlink_login'
     ])
     for (const name of toolsWithoutDocs) {
       assert.doesNotMatch(
