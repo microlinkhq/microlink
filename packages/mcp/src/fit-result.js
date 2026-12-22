@@ -4,6 +4,7 @@ const INDENT = 2
 const ESCAPED_LENGTH = 2
 const UNICODE_ESCAPE_LENGTH = 6
 const EMPTY_CONTAINER_LENGTH = 2
+const FLAG_NESTING_LENGTH = 3 * INDENT
 const SHORT_ESCAPES = new Set([0x08, 0x09, 0x0a, 0x0c, 0x0d])
 
 export const toResultText = value => JSON.stringify(value, null, INDENT)
@@ -151,8 +152,36 @@ function withDepthGuard (fit) {
   }
 }
 
+/**
+ * Cut the long `texts` of a value, each a `[object, key]` in it, until its JSON
+ * fits: they share the space the rest leaves, and one that needs less than its
+ * share leaves it to the others. A cut one gets `<key>Truncated`.
+ */
+export function shareSpace (value, texts) {
+  const length = toResultText(value).length
+  if (length <= MAX_TEXT_RESULT_LENGTH) return
+  const entries = texts
+    .map(([object, key]) => {
+      const { width } = prefixWithin(object[key], Infinity)
+      const flag = `${key}Truncated`
+      return { object, key, flag, width }
+    })
+    .sort((a, b) => a.width - b.width)
+  let left = MAX_TEXT_RESULT_LENGTH - length
+  for (const { flag, width } of entries) {
+    left += width - toResultText({ [flag]: true }).length - FLAG_NESTING_LENGTH
+  }
+  entries.forEach(({ object, key, flag, width }, index) => {
+    const share = Math.floor(left / (entries.length - index))
+    left -= Math.min(width, share)
+    if (width <= share) return
+    object[key] = prefixWithin(object[key], share).text
+    object[flag] = true
+  })
+}
+
 export const truncationNote = fullLength =>
-  `Truncated: the full result was ${fullLength} characters as JSON, cut to fit the ${MAX_TEXT_RESULT_LENGTH}-character tool result limit. Narrow the request, for example with \`selector\`, to get the part you need.`
+  `Truncated: the full result was ${fullLength} characters as JSON, cut to fit the ${MAX_TEXT_RESULT_LENGTH}-character tool result limit. Narrow the request, for example with \`selector\` or a lower \`limit\`, to get the part you need.`
 
 export function fitResult (value) {
   return withDepthGuard(() => {

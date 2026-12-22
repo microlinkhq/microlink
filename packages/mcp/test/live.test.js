@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
+import { RECIPES } from 'microlink.io/recipes'
 import { z } from 'zod'
 
 import { tools } from '../src/tools/index.js'
@@ -10,7 +11,8 @@ import { tools } from '../src/tools/index.js'
 // outputSchema. They catch contract drift between the schemas and the real
 // API that unit tests with stubbed responses cannot.
 //
-// Run with: LIVE=1 pnpm test  (or: pnpm test:live)
+// Run with: LIVE=1 pnpm test  (or: pnpm test:live). The site tools and load
+// metrics need MICROLINK_API_KEY, from an account on a paid plan.
 // Without LIVE=1 every test in this file is skipped, so CI is unaffected.
 const LIVE = process.env.LIVE === '1'
 const run = { skip: !LIVE, timeout: 120000 }
@@ -78,4 +80,34 @@ test('live: extract matches its output schema', run, async () => {
     url: 'https://example.com',
     data: { title: { selector: 'h1' } }
   })
+})
+
+const UPSTREAM_GAPS = new Set(['tiktok.audio'])
+
+test('live: every site action answers its own example', run, async t => {
+  const { page, ...sites } = RECIPES
+  const recipes = Object.entries(sites).flatMap(([site, actions]) =>
+    Object.entries(actions).map(([action, { input }]) => ({
+      site,
+      action,
+      url: input.example
+    }))
+  )
+  await Promise.all(
+    recipes.map(({ site, action, url }) =>
+      t.test(`${site}.${action}`, async () => {
+        const data = await invoke(`microlink_${site}`, { action, url })
+        if (UPSTREAM_GAPS.has(`${site}.${action}`)) return
+        assert.notEqual(data, null)
+        if (action === 'tweets') assert.ok(data.count > 0)
+      })
+    )
+  )
+})
+
+test('live: load metrics matches its output schema', run, async () => {
+  const data = await invoke('microlink_load_metrics', {
+    url: 'https://example.com'
+  })
+  assert.ok(data.requests > 0)
 })

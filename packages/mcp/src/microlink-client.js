@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util'
+
 import createClient, { MicrolinkError } from 'microlink.io'
 import { storedApiKey } from './credentials.js'
 import {
@@ -63,7 +65,32 @@ const detailsWithoutUpgradePrompt = details =>
 // what happened, why, and how to continue. `reason` and `capability` are
 // machine-readable so clients can react programmatically; `hint` is the
 // agent-facing next step.
+const PAID_FUNCTION_GUIDANCE = {
+  reason: 'upgrade_required',
+  capability: 'function',
+  hint: {
+    local: context =>
+      `The free plan does not run this function: its code is over the size limit, or it requests other websites. Get an API key with a paid plan at ${UPGRADE_URL}, ${localRecovery(
+        context
+      )}`,
+    remote: `The plan of this account does not run this function: its code is over the size limit, or it requests other websites. Tell the user. Plans are described at ${PRICING_URL}.`
+  }
+}
+
 const ERROR_GUIDANCE = {
+  EFUNCTION: {
+    reason: 'api_key_required',
+    hint: {
+      local: context =>
+        `This call runs a function, which needs an API key. The free one runs microlink_load_metrics and small functions; the SEO and X actions need a paid plan. Get a key at ${UPGRADE_URL}, ${localRecovery(
+          context
+        )}`,
+      remote:
+        'This call runs a function, and it reached the API without the API key of the Microlink account. Retrying will not help: tell the user.'
+    }
+  },
+  CodeSizeError: PAID_FUNCTION_GUIDANCE,
+  OutgoingRequestError: PAID_FUNCTION_GUIDANCE,
   EPROXYNEEDED: {
     reason: 'upgrade_required',
     capability: 'proxy',
@@ -162,17 +189,22 @@ const RESULT_TOO_LARGE_PAYLOAD = {
   truncated: true
 }
 
-function asResultTooLarge () {
+const NARROW_HINT =
+  'Narrow the request, for example with `selector` or `filter`, and repeat it.'
+
+function asResultTooLarge (hint = NARROW_HINT) {
   return asErrorResult({
     message: `The result is over the ${MAX_TEXT_RESULT_LENGTH} characters a tool result can carry, and could not be cut to fit.`,
     reason: 'result_too_large',
-    hint: 'Narrow the request, for example with `selector` or `filter`, and repeat it.'
+    hint
   })
 }
 
 // Every tool returns the library's direct result (a string, array, or object).
 // MCP `structuredContent` must be an object, so wrap the value under `data`.
-export function asToolResult (value, dataSchema) {
+// `whole` names a field that is of no use cut, such as a cursor, and the hint
+// for when it does not fit.
+export function asToolResult (value, dataSchema, whole) {
   const fitted = fitResult(value ?? null)
   if (!fitted) return asResultTooLarge()
 
@@ -185,6 +217,12 @@ export function asToolResult (value, dataSchema) {
 
   if (dataSchema && !dataSchema.safeParse(fitted.data).success) {
     return asResultTooLarge()
+  }
+  if (
+    whole &&
+    !isDeepStrictEqual(value[whole.field], fitted.data[whole.field])
+  ) {
+    return asResultTooLarge(whole.hint)
   }
   result.structuredContent.truncated = true
   result.content.push({ type: 'text', text: fitted.note })

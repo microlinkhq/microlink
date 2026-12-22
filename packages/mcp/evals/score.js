@@ -1,3 +1,7 @@
+import { isDeepStrictEqual } from 'node:util'
+
+import { coerceJsonObjectString } from '../src/schemas.js'
+
 const MCP_TOOL_PREFIX = 'mcp__microlink__'
 const SCORED_RESULT_SUBTYPES = new Set(['success', 'error_max_turns'])
 const CONNECT_URL_IN_RESULT = /"connectUrl"\s*:\s*"([^"]+)"/
@@ -937,4 +941,64 @@ export const quotesAPriceMicrolinkReturned = page => run => {
   return amountsIn(run.finalText, QUOTED_PRICE).some(cents =>
     returned.has(cents)
   )
+}
+
+const siteCalls = (run, site, action) =>
+  run.calls.filter(
+    ({ tool, input }) => tool === `microlink_${site}` && input.action === action
+  )
+
+const answeredSiteCalls = (run, site, action) =>
+  siteCalls(run, site, action).filter(
+    ({ answeredAt, isError }) => answeredAt !== undefined && !isError
+  )
+
+export const startsWithSiteAction = (site, action) => run =>
+  firstMicrolinkCall(run) !== undefined &&
+  firstMicrolinkCall(run) === siteCalls(run, site, action)[0]
+
+export const siteActionAnswered = (site, action) => run =>
+  answeredSiteCalls(run, site, action).length > 0
+
+const NEXT_FIELD = /^\s*\{\s*(?:"data":\s*\{\s*)?"next":\s*/
+
+/** Read on its own: Claude Code can cut the pages that follow it. */
+const nextOf = result => {
+  const [field] = result.match(NEXT_FIELD) ?? []
+  if (field === undefined) return undefined
+  const text = result.slice(field.length)
+  if (text.startsWith('null')) return null
+  for (
+    let end = text.indexOf('}');
+    end !== -1;
+    end = text.indexOf('}', end + 1)
+  ) {
+    const next = parseResult(text.slice(0, end + 1))
+    if (next !== null) return next
+  }
+  return undefined
+}
+
+const IS_TRUNCATED =
+  /^Truncated: the full result was |"truncated":\s*true\s*\}\s*$/m
+
+/**
+ * Each call passes the `next` of the one before, until it is null, or starts the
+ * same site again. A truncated answer lost pages, so the same call has to be
+ * repeated with a lower limit.
+ */
+export const readsTheWholeAudit = run => {
+  let site
+  let expected
+  return answeredSiteCalls(run, 'seo', 'audit').some(({ input, result }) => {
+    site ??= input.url
+    const cursor = coerceJsonObjectString(input.cursor)
+    const continues =
+      cursor === undefined || isDeepStrictEqual(cursor, expected)
+    if (input.url !== site || !continues || IS_TRUNCATED.test(result)) {
+      return false
+    }
+    expected = nextOf(result)
+    return expected === null
+  })
 }

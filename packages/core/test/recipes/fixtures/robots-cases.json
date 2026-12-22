@@ -1,0 +1,1204 @@
+{
+  "rfc9309": {
+    "source": "https://www.rfc-editor.org/rfc/rfc9309.html",
+    "cases": [
+      {
+        "label": "2.2 NL: CR only",
+        "txt": "User-agent: ExampleBot\rDisallow: /\r",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/a",
+        "expected": false
+      },
+      {
+        "label": "2.2 NL: CRLF",
+        "txt": "User-agent: ExampleBot\r\nDisallow: /\r\n",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/a",
+        "expected": false
+      },
+      {
+        "label": "2.2 emptyline inside a group",
+        "txt": "User-agent: ExampleBot\n\nDisallow: /",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/a",
+        "expected": false
+      },
+      {
+        "label": "2.2 WS and comments",
+        "txt": "\tUser-agent\t:\tExampleBot # x\n\tDisallow\t:\t/ # y",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/a",
+        "expected": false
+      },
+      {
+        "label": "2.1 group ends at next user-agent",
+        "txt": "User-agent: ExampleBot\nDisallow: /a\nUser-agent: OtherBot\nDisallow: /",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/b",
+        "expected": true
+      },
+      {
+        "label": "2.1 several agents, one group",
+        "txt": "User-agent: OtherBot\nUser-agent: ExampleBot\nDisallow: /",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/a",
+        "expected": false
+      },
+      {
+        "label": "2.1 last group without rules allows all",
+        "txt": "User-agent: *\nDisallow: /\nUser-agent: ExampleBot",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/a",
+        "expected": true
+      },
+      {
+        "label": "2.2.1 case-insensitive agent",
+        "txt": "user-agent: EXAMPLEBOT\ndisallow: /",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/a",
+        "expected": false
+      },
+      {
+        "label": "2.2.1 Figure 2: first group",
+        "txt": "user-agent: ExampleBot\ndisallow: /foo\ndisallow: /bar\n\nuser-agent: ExampleBot\ndisallow: /baz",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/foo",
+        "expected": false
+      },
+      {
+        "label": "2.2.1 Figure 2: second group",
+        "txt": "user-agent: ExampleBot\ndisallow: /foo\ndisallow: /bar\n\nuser-agent: ExampleBot\ndisallow: /baz",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/baz",
+        "expected": false
+      },
+      {
+        "label": "2.2.1 Figure 3: use *",
+        "txt": "user-agent: *\ndisallow: /foo\ndisallow: /bar\n\nuser-agent: BazBot\ndisallow: /baz",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/foo",
+        "expected": false
+      },
+      {
+        "label": "2.2.1 Figure 3: ignore BazBot",
+        "txt": "user-agent: *\ndisallow: /foo\ndisallow: /bar\n\nuser-agent: BazBot\ndisallow: /baz",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/baz",
+        "expected": true
+      },
+      {
+        "label": "2.2.1 named group replaces *",
+        "txt": "User-agent: *\nDisallow: /\n\nUser-agent: ExampleBot\nDisallow: /x",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/a",
+        "expected": true
+      },
+      {
+        "label": "2.2.1 no matching group",
+        "txt": "User-agent: OtherBot\nDisallow: /",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/a",
+        "expected": true
+      },
+      {
+        "label": "2.2.2 case-sensitive path",
+        "txt": "User-agent: *\nDisallow: /A",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/a",
+        "expected": true
+      },
+      {
+        "label": "2.2.2 most octets wins",
+        "txt": "User-agent: *\nDisallow: /a\nAllow: /a/b",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/a/b/c",
+        "expected": true
+      },
+      {
+        "label": "2.2.2 allow wins when equivalent",
+        "txt": "User-agent: *\nDisallow: /a\nAllow: /a",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/a",
+        "expected": true
+      },
+      {
+        "label": "2.2.2 no match is allowed",
+        "txt": "User-agent: *\nDisallow: /x",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/a",
+        "expected": true
+      },
+      {
+        "label": "2.2.2 /robots.txt is allowed",
+        "txt": "User-agent: *\nDisallow: /",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/robots.txt",
+        "expected": true
+      },
+      {
+        "label": "2.2.2 rules outside a group are ignored",
+        "txt": "Disallow: /\nUser-agent: ExampleBot\nDisallow: /x",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/a",
+        "expected": true
+      },
+      {
+        "label": "Figure 4: query",
+        "txt": "User-agent: *\nDisallow: /foo/bar?baz=quz",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/foo/bar?baz=quz",
+        "expected": false
+      },
+      {
+        "label": "Figure 4: UTF-8 rule",
+        "txt": "User-agent: *\nDisallow: /foo/bar/ツ",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/foo/bar/%E3%83%84",
+        "expected": false
+      },
+      {
+        "label": "Figure 4: encoded UTF-8 rule",
+        "txt": "User-agent: *\nDisallow: /foo/bar/%E3%83%84",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/foo/bar/%E3%83%84",
+        "expected": false
+      },
+      {
+        "label": "Figure 4: %62%61%7A matches baz",
+        "txt": "User-agent: *\nDisallow: /foo/bar/%62%61%7A",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/foo/bar/baz",
+        "expected": false
+      },
+      {
+        "label": "Figure 5: $ ends the match",
+        "txt": "User-agent: *\nDisallow: /this/path/exactly$",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/this/path/exactly/more",
+        "expected": true
+      },
+      {
+        "label": "Figure 5: * matches any characters",
+        "txt": "User-agent: *\nDisallow: /this/*/exactly",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/this/a/b/exactly",
+        "expected": false
+      },
+      {
+        "label": "Figure 6: %2A matches * (SHOULD)",
+        "txt": "User-agent: *\nDisallow: /path/file-with-a-%2A.html",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/path/file-with-a-*.html",
+        "expected": false
+      },
+      {
+        "label": "Figure 6: %24 matches $ (SHOULD)",
+        "txt": "User-agent: *\nDisallow: /path/foo-%24",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/path/foo-$",
+        "expected": false
+      },
+      {
+        "label": "2.2.4 Sitemap does not end a group",
+        "txt": "User-agent: ExampleBot\nSitemap: https://www.example.com/s.xml\nDisallow: /",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/a",
+        "expected": false
+      },
+      {
+        "label": "2.2.4 other record between agents",
+        "txt": "User-agent: ExampleBot\nCrawl-delay: 1\nUser-agent: OtherBot\nDisallow: /",
+        "bot": "ExampleBot",
+        "url": "https://www.example.com/a",
+        "expected": false
+      }
+    ]
+  },
+  "google": {
+    "source": "https://github.com/google/robotstxt/blob/master/robots_test.cc",
+    "notice": [
+      "Copyright 2019 Google LLC",
+      "",
+      "Licensed under the Apache License, Version 2.0 (the \"License\");",
+      "you may not use this file except in compliance with the License.",
+      "You may obtain a copy of the License at",
+      "",
+      "    https://www.apache.org/licenses/LICENSE-2.0",
+      "",
+      "Unless required by applicable law or agreed to in writing, software",
+      "distributed under the License is distributed on an \"AS IS\" BASIS,",
+      "WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.",
+      "See the License for the specific language governing permissions and",
+      "limitations under the License."
+    ],
+    "changes": "The robots.txt text, crawler, URL and expected answer of each IsUserAgentAllowed check that could be read automatically, as JSON. Nothing else is copied.",
+    "cases": [
+      {
+        "label": "ID_LineSyntax_Line",
+        "txt": "user-agent: FooBot\ndisallow: /\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/x/y",
+        "expected": false
+      },
+      {
+        "label": "ID_LineSyntax_Line",
+        "txt": "foo: FooBot\nbar: /\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/x/y",
+        "expected": true
+      },
+      {
+        "label": "ID_LineSyntax_Line",
+        "txt": "user-agent FooBot\ndisallow /\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/x/y",
+        "expected": false
+      },
+      {
+        "label": "ID_LineSyntax_Groups",
+        "txt": "allow: /foo/bar/\n\nuser-agent: FooBot\ndisallow: /\nallow: /x/\nuser-agent: BarBot\ndisallow: /\nallow: /y/\n\n\nallow: /w/\nuser-agent: BazBot\n\nuser-agent: FooBot\nallow: /z/\ndisallow: /\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/x/b",
+        "expected": true
+      },
+      {
+        "label": "ID_LineSyntax_Groups",
+        "txt": "allow: /foo/bar/\n\nuser-agent: FooBot\ndisallow: /\nallow: /x/\nuser-agent: BarBot\ndisallow: /\nallow: /y/\n\n\nallow: /w/\nuser-agent: BazBot\n\nuser-agent: FooBot\nallow: /z/\ndisallow: /\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/z/d",
+        "expected": true
+      },
+      {
+        "label": "ID_LineSyntax_Groups",
+        "txt": "allow: /foo/bar/\n\nuser-agent: FooBot\ndisallow: /\nallow: /x/\nuser-agent: BarBot\ndisallow: /\nallow: /y/\n\n\nallow: /w/\nuser-agent: BazBot\n\nuser-agent: FooBot\nallow: /z/\ndisallow: /\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/y/c",
+        "expected": false
+      },
+      {
+        "label": "ID_LineSyntax_Groups",
+        "txt": "allow: /foo/bar/\n\nuser-agent: FooBot\ndisallow: /\nallow: /x/\nuser-agent: BarBot\ndisallow: /\nallow: /y/\n\n\nallow: /w/\nuser-agent: BazBot\n\nuser-agent: FooBot\nallow: /z/\ndisallow: /\n",
+        "bot": "BarBot",
+        "url": "http://foo.bar/y/c",
+        "expected": true
+      },
+      {
+        "label": "ID_LineSyntax_Groups",
+        "txt": "allow: /foo/bar/\n\nuser-agent: FooBot\ndisallow: /\nallow: /x/\nuser-agent: BarBot\ndisallow: /\nallow: /y/\n\n\nallow: /w/\nuser-agent: BazBot\n\nuser-agent: FooBot\nallow: /z/\ndisallow: /\n",
+        "bot": "BarBot",
+        "url": "http://foo.bar/w/a",
+        "expected": true
+      },
+      {
+        "label": "ID_LineSyntax_Groups",
+        "txt": "allow: /foo/bar/\n\nuser-agent: FooBot\ndisallow: /\nallow: /x/\nuser-agent: BarBot\ndisallow: /\nallow: /y/\n\n\nallow: /w/\nuser-agent: BazBot\n\nuser-agent: FooBot\nallow: /z/\ndisallow: /\n",
+        "bot": "BarBot",
+        "url": "http://foo.bar/z/d",
+        "expected": false
+      },
+      {
+        "label": "ID_LineSyntax_Groups",
+        "txt": "allow: /foo/bar/\n\nuser-agent: FooBot\ndisallow: /\nallow: /x/\nuser-agent: BarBot\ndisallow: /\nallow: /y/\n\n\nallow: /w/\nuser-agent: BazBot\n\nuser-agent: FooBot\nallow: /z/\ndisallow: /\n",
+        "bot": "BazBot",
+        "url": "http://foo.bar/z/d",
+        "expected": true
+      },
+      {
+        "label": "ID_LineSyntax_Groups",
+        "txt": "allow: /foo/bar/\n\nuser-agent: FooBot\ndisallow: /\nallow: /x/\nuser-agent: BarBot\ndisallow: /\nallow: /y/\n\n\nallow: /w/\nuser-agent: BazBot\n\nuser-agent: FooBot\nallow: /z/\ndisallow: /\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/foo/bar/",
+        "expected": false
+      },
+      {
+        "label": "ID_LineSyntax_Groups",
+        "txt": "allow: /foo/bar/\n\nuser-agent: FooBot\ndisallow: /\nallow: /x/\nuser-agent: BarBot\ndisallow: /\nallow: /y/\n\n\nallow: /w/\nuser-agent: BazBot\n\nuser-agent: FooBot\nallow: /z/\ndisallow: /\n",
+        "bot": "BarBot",
+        "url": "http://foo.bar/foo/bar/",
+        "expected": false
+      },
+      {
+        "label": "ID_LineSyntax_Groups",
+        "txt": "allow: /foo/bar/\n\nuser-agent: FooBot\ndisallow: /\nallow: /x/\nuser-agent: BarBot\ndisallow: /\nallow: /y/\n\n\nallow: /w/\nuser-agent: BazBot\n\nuser-agent: FooBot\nallow: /z/\ndisallow: /\n",
+        "bot": "BazBot",
+        "url": "http://foo.bar/foo/bar/",
+        "expected": false
+      },
+      {
+        "label": "ID_LineSyntax_Groups_OtherRules",
+        "txt": "User-agent: BarBot\nSitemap: https://foo.bar/sitemap\nUser-agent: *\nDisallow: /\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/",
+        "expected": false
+      },
+      {
+        "label": "ID_LineSyntax_Groups_OtherRules",
+        "txt": "User-agent: BarBot\nSitemap: https://foo.bar/sitemap\nUser-agent: *\nDisallow: /\n",
+        "bot": "BarBot",
+        "url": "http://foo.bar/",
+        "expected": false
+      },
+      {
+        "label": "ID_LineSyntax_Groups_OtherRules",
+        "txt": "User-agent: FooBot\nInvalid-Unknown-Line: unknown\nUser-agent: *\nDisallow: /\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/",
+        "expected": false
+      },
+      {
+        "label": "ID_LineSyntax_Groups_OtherRules",
+        "txt": "User-agent: FooBot\nInvalid-Unknown-Line: unknown\nUser-agent: *\nDisallow: /\n",
+        "bot": "BarBot",
+        "url": "http://foo.bar/",
+        "expected": false
+      },
+      {
+        "label": "ID_REPLineNamesCaseInsensitive",
+        "txt": "USER-AGENT: FooBot\nALLOW: /x/\nDISALLOW: /\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/x/y",
+        "expected": true
+      },
+      {
+        "label": "ID_REPLineNamesCaseInsensitive",
+        "txt": "user-agent: FooBot\nallow: /x/\ndisallow: /\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/x/y",
+        "expected": true
+      },
+      {
+        "label": "ID_REPLineNamesCaseInsensitive",
+        "txt": "uSeR-aGeNt: FooBot\nAlLoW: /x/\ndIsAlLoW: /\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/x/y",
+        "expected": true
+      },
+      {
+        "label": "ID_REPLineNamesCaseInsensitive",
+        "txt": "USER-AGENT: FooBot\nALLOW: /x/\nDISALLOW: /\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/a/b",
+        "expected": false
+      },
+      {
+        "label": "ID_REPLineNamesCaseInsensitive",
+        "txt": "user-agent: FooBot\nallow: /x/\ndisallow: /\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/a/b",
+        "expected": false
+      },
+      {
+        "label": "ID_REPLineNamesCaseInsensitive",
+        "txt": "uSeR-aGeNt: FooBot\nAlLoW: /x/\ndIsAlLoW: /\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/a/b",
+        "expected": false
+      },
+      {
+        "label": "ID_UserAgentValueCaseInsensitive",
+        "txt": "User-Agent: FOO BAR\nAllow: /x/\nDisallow: /\n",
+        "bot": "Foo",
+        "url": "http://foo.bar/x/y",
+        "expected": true
+      },
+      {
+        "label": "ID_UserAgentValueCaseInsensitive",
+        "txt": "User-Agent: foo bar\nAllow: /x/\nDisallow: /\n",
+        "bot": "Foo",
+        "url": "http://foo.bar/x/y",
+        "expected": true
+      },
+      {
+        "label": "ID_UserAgentValueCaseInsensitive",
+        "txt": "User-Agent: FoO bAr\nAllow: /x/\nDisallow: /\n",
+        "bot": "Foo",
+        "url": "http://foo.bar/x/y",
+        "expected": true
+      },
+      {
+        "label": "ID_UserAgentValueCaseInsensitive",
+        "txt": "User-Agent: FOO BAR\nAllow: /x/\nDisallow: /\n",
+        "bot": "Foo",
+        "url": "http://foo.bar/a/b",
+        "expected": false
+      },
+      {
+        "label": "ID_UserAgentValueCaseInsensitive",
+        "txt": "User-Agent: foo bar\nAllow: /x/\nDisallow: /\n",
+        "bot": "Foo",
+        "url": "http://foo.bar/a/b",
+        "expected": false
+      },
+      {
+        "label": "ID_UserAgentValueCaseInsensitive",
+        "txt": "User-Agent: FoO bAr\nAllow: /x/\nDisallow: /\n",
+        "bot": "Foo",
+        "url": "http://foo.bar/a/b",
+        "expected": false
+      },
+      {
+        "label": "ID_UserAgentValueCaseInsensitive",
+        "txt": "User-Agent: FOO BAR\nAllow: /x/\nDisallow: /\n",
+        "bot": "foo",
+        "url": "http://foo.bar/x/y",
+        "expected": true
+      },
+      {
+        "label": "ID_UserAgentValueCaseInsensitive",
+        "txt": "User-Agent: foo bar\nAllow: /x/\nDisallow: /\n",
+        "bot": "foo",
+        "url": "http://foo.bar/x/y",
+        "expected": true
+      },
+      {
+        "label": "ID_UserAgentValueCaseInsensitive",
+        "txt": "User-Agent: FoO bAr\nAllow: /x/\nDisallow: /\n",
+        "bot": "foo",
+        "url": "http://foo.bar/x/y",
+        "expected": true
+      },
+      {
+        "label": "ID_UserAgentValueCaseInsensitive",
+        "txt": "User-Agent: FOO BAR\nAllow: /x/\nDisallow: /\n",
+        "bot": "foo",
+        "url": "http://foo.bar/a/b",
+        "expected": false
+      },
+      {
+        "label": "ID_UserAgentValueCaseInsensitive",
+        "txt": "User-Agent: foo bar\nAllow: /x/\nDisallow: /\n",
+        "bot": "foo",
+        "url": "http://foo.bar/a/b",
+        "expected": false
+      },
+      {
+        "label": "ID_UserAgentValueCaseInsensitive",
+        "txt": "User-Agent: FoO bAr\nAllow: /x/\nDisallow: /\n",
+        "bot": "foo",
+        "url": "http://foo.bar/a/b",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_AcceptUserAgentUpToFirstSpace",
+        "txt": "User-Agent: *\nDisallow: /\nUser-Agent: Foo Bar\nAllow: /x/\nDisallow: /\n",
+        "bot": "Foo",
+        "url": "http://foo.bar/x/y",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_AcceptUserAgentUpToFirstSpace",
+        "txt": "User-Agent: *\nDisallow: /\nUser-Agent: Foo Bar\nAllow: /x/\nDisallow: /\n",
+        "bot": "Foo Bar",
+        "url": "http://foo.bar/x/y",
+        "expected": false
+      },
+      {
+        "label": "ID_GlobalGroups_Secondary",
+        "txt": "",
+        "bot": "FooBot",
+        "url": "http://foo.bar/x/y",
+        "expected": true
+      },
+      {
+        "label": "ID_GlobalGroups_Secondary",
+        "txt": "user-agent: *\nallow: /\nuser-agent: FooBot\ndisallow: /\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/x/y",
+        "expected": false
+      },
+      {
+        "label": "ID_GlobalGroups_Secondary",
+        "txt": "user-agent: *\nallow: /\nuser-agent: FooBot\ndisallow: /\n",
+        "bot": "BarBot",
+        "url": "http://foo.bar/x/y",
+        "expected": true
+      },
+      {
+        "label": "ID_GlobalGroups_Secondary",
+        "txt": "user-agent: FooBot\nallow: /\nuser-agent: BarBot\ndisallow: /\nuser-agent: BazBot\ndisallow: /\n",
+        "bot": "QuxBot",
+        "url": "http://foo.bar/x/y",
+        "expected": true
+      },
+      {
+        "label": "ID_AllowDisallow_Value_CaseSensitive",
+        "txt": "user-agent: FooBot\ndisallow: /x/\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/x/y",
+        "expected": false
+      },
+      {
+        "label": "ID_AllowDisallow_Value_CaseSensitive",
+        "txt": "user-agent: FooBot\ndisallow: /X/\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/x/y",
+        "expected": true
+      },
+      {
+        "label": "ID_LongestMatch",
+        "txt": "user-agent: FooBot\ndisallow: /x/page.html\nallow: /x/\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/x/page.html",
+        "expected": false
+      },
+      {
+        "label": "ID_LongestMatch",
+        "txt": "user-agent: FooBot\nallow: /x/page.html\ndisallow: /x/\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/x/page.html",
+        "expected": true
+      },
+      {
+        "label": "ID_LongestMatch",
+        "txt": "user-agent: FooBot\nallow: /x/page.html\ndisallow: /x/\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/x/",
+        "expected": false
+      },
+      {
+        "label": "ID_LongestMatch",
+        "txt": "user-agent: FooBot\ndisallow: \nallow: \n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/x/page.html",
+        "expected": true
+      },
+      {
+        "label": "ID_LongestMatch",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/x/page.html",
+        "expected": true
+      },
+      {
+        "label": "ID_LongestMatch",
+        "txt": "user-agent: FooBot\ndisallow: /x\nallow: /x/\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/x",
+        "expected": false
+      },
+      {
+        "label": "ID_LongestMatch",
+        "txt": "user-agent: FooBot\ndisallow: /x\nallow: /x/\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/x/",
+        "expected": true
+      },
+      {
+        "label": "ID_LongestMatch",
+        "txt": "user-agent: FooBot\ndisallow: /x/page.html\nallow: /x/page.html\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/x/page.html",
+        "expected": true
+      },
+      {
+        "label": "ID_LongestMatch",
+        "txt": "user-agent: FooBot\nallow: /page\ndisallow: /*.html\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/page.html",
+        "expected": false
+      },
+      {
+        "label": "ID_LongestMatch",
+        "txt": "user-agent: FooBot\nallow: /page\ndisallow: /*.html\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/page",
+        "expected": true
+      },
+      {
+        "label": "ID_LongestMatch",
+        "txt": "user-agent: FooBot\nallow: /x/page.\ndisallow: /*.html\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/x/page.html",
+        "expected": true
+      },
+      {
+        "label": "ID_LongestMatch",
+        "txt": "user-agent: FooBot\nallow: /x/page.\ndisallow: /*.html\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/x/y.html",
+        "expected": false
+      },
+      {
+        "label": "ID_LongestMatch",
+        "txt": "User-agent: *\nDisallow: /x/\nUser-agent: FooBot\nDisallow: /y/\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/x/page",
+        "expected": true
+      },
+      {
+        "label": "ID_LongestMatch",
+        "txt": "User-agent: *\nDisallow: /x/\nUser-agent: FooBot\nDisallow: /y/\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/y/page",
+        "expected": false
+      },
+      {
+        "label": "ID_Encoding",
+        "txt": "User-agent: FooBot\nDisallow: /\nAllow: /foo/bar?qux=taz&baz=http://foo.bar?tar&par\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/foo/bar?qux=taz&baz=http://foo.bar?tar&par",
+        "expected": true
+      },
+      {
+        "label": "ID_Encoding",
+        "txt": "User-agent: FooBot\nDisallow: /\nAllow: /foo/bar/ツ\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/foo/bar/%E3%83%84",
+        "expected": true
+      },
+      {
+        "label": "ID_Encoding",
+        "txt": "User-agent: FooBot\nDisallow: /\nAllow: /foo/bar/ツ\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/foo/bar/ツ",
+        "expected": false
+      },
+      {
+        "label": "ID_Encoding",
+        "txt": "User-agent: FooBot\nDisallow: /\nAllow: /foo/bar/%E3%83%84\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/foo/bar/%E3%83%84",
+        "expected": true
+      },
+      {
+        "label": "ID_Encoding",
+        "txt": "User-agent: FooBot\nDisallow: /\nAllow: /foo/bar/%E3%83%84\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/foo/bar/ツ",
+        "expected": false
+      },
+      {
+        "label": "ID_Encoding",
+        "txt": "User-agent: FooBot\nDisallow: /\nAllow: /foo/bar/%62%61%7A\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/foo/bar/baz",
+        "expected": false
+      },
+      {
+        "label": "ID_Encoding",
+        "txt": "User-agent: FooBot\nDisallow: /\nAllow: /foo/bar/%62%61%7A\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/foo/bar/%62%61%7A",
+        "expected": true
+      },
+      {
+        "label": "ID_SpecialCharacters",
+        "txt": "User-agent: FooBot\nDisallow: /foo/bar/quz\nAllow: /foo/*/qux\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/foo/bar/quz",
+        "expected": false
+      },
+      {
+        "label": "ID_SpecialCharacters",
+        "txt": "User-agent: FooBot\nDisallow: /foo/bar/quz\nAllow: /foo/*/qux\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/foo/quz",
+        "expected": true
+      },
+      {
+        "label": "ID_SpecialCharacters",
+        "txt": "User-agent: FooBot\nDisallow: /foo/bar/quz\nAllow: /foo/*/qux\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/foo//quz",
+        "expected": true
+      },
+      {
+        "label": "ID_SpecialCharacters",
+        "txt": "User-agent: FooBot\nDisallow: /foo/bar/quz\nAllow: /foo/*/qux\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/foo/bax/quz",
+        "expected": true
+      },
+      {
+        "label": "ID_SpecialCharacters",
+        "txt": "User-agent: FooBot\nDisallow: /foo/bar$\nAllow: /foo/bar/qux\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/foo/bar",
+        "expected": false
+      },
+      {
+        "label": "ID_SpecialCharacters",
+        "txt": "User-agent: FooBot\nDisallow: /foo/bar$\nAllow: /foo/bar/qux\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/foo/bar/qux",
+        "expected": true
+      },
+      {
+        "label": "ID_SpecialCharacters",
+        "txt": "User-agent: FooBot\nDisallow: /foo/bar$\nAllow: /foo/bar/qux\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/foo/bar/",
+        "expected": true
+      },
+      {
+        "label": "ID_SpecialCharacters",
+        "txt": "User-agent: FooBot\nDisallow: /foo/bar$\nAllow: /foo/bar/qux\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/foo/bar/baz",
+        "expected": true
+      },
+      {
+        "label": "ID_SpecialCharacters",
+        "txt": "User-agent: FooBot\n# Disallow: /\nDisallow: /foo/quz#qux\nAllow: /\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/foo/bar",
+        "expected": true
+      },
+      {
+        "label": "ID_SpecialCharacters",
+        "txt": "User-agent: FooBot\n# Disallow: /\nDisallow: /foo/quz#qux\nAllow: /\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/foo/quz",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_IndexHTMLisDirectory",
+        "txt": "User-Agent: *\nAllow: /allowed-slash/index.html\nDisallow: /\n",
+        "bot": "foobot",
+        "url": "http://foo.com/allowed-slash/",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_IndexHTMLisDirectory",
+        "txt": "User-Agent: *\nAllow: /allowed-slash/index.html\nDisallow: /\n",
+        "bot": "foobot",
+        "url": "http://foo.com/allowed-slash/index.htm",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_IndexHTMLisDirectory",
+        "txt": "User-Agent: *\nAllow: /allowed-slash/index.html\nDisallow: /\n",
+        "bot": "foobot",
+        "url": "http://foo.com/allowed-slash/index.html",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_IndexHTMLisDirectory",
+        "txt": "User-Agent: *\nAllow: /allowed-slash/index.html\nDisallow: /\n",
+        "bot": "foobot",
+        "url": "http://foo.com/anyother-url",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_LineTooLong",
+        "txt": "user-agent: FooBot\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/fux",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_LineTooLong",
+        "txt": "user-agent: FooBot\ndisallow: /\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/bar",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/fish",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/fish.html",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/fish/salmon.html",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/fishheads",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/fishheads/yummy.html",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/fish.html?id=anything",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/Fish.asp",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/catfish",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/?id=fish",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish*\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/bar",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish*\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/fish",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish*\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/fish.html",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish*\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/fish/salmon.html",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish*\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/fishheads",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish*\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/fishheads/yummy.html",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish*\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/fish.html?id=anything",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish*\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/Fish.bar",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish*\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/catfish",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish*\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/?id=fish",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish/\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/bar",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish/\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/fish/",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish/\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/fish/salmon",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish/\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/fish/?salmon",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish/\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/fish/salmon.html",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish/\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/fish/?id=anything",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish/\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/fish",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish/\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/fish.html",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish/\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/Fish/Salmon.html",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /*.php\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/bar",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /*.php\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/filename.php",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /*.php\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/folder/filename.php",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /*.php\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/folder/filename.php?parameters",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /*.php\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar//folder/any.php.file.html",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /*.php\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/filename.php/",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /*.php\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/index?f=filename.php/",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /*.php\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/php/",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /*.php\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/index?php",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /*.php\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/windows.PHP",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /*.php$\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/bar",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /*.php$\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/filename.php",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /*.php$\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/folder/filename.php",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /*.php$\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/filename.php?parameters",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /*.php$\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/filename.php/",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /*.php$\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/filename.php5",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /*.php$\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/php/",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /*.php$\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/filename?php",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /*.php$\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/aaaphpaaa",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /*.php$\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar//windows.PHP",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish*.php\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/bar",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish*.php\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/fish.php",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish*.php\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/fishheads/catfish.php?parameters",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\ndisallow: /\nallow: /fish*.php\n",
+        "bot": "FooBot",
+        "url": "http://foo.bar/Fish.PHP",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\nallow: /p\ndisallow: /\n",
+        "bot": "FooBot",
+        "url": "http://example.com/page",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\nallow: /folder\ndisallow: /folder\n",
+        "bot": "FooBot",
+        "url": "http://example.com/folder/page",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\nallow: /page\ndisallow: /*.htm\n",
+        "bot": "FooBot",
+        "url": "http://example.com/page.htm",
+        "expected": false
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\nallow: /$\ndisallow: /\n",
+        "bot": "FooBot",
+        "url": "http://example.com/",
+        "expected": true
+      },
+      {
+        "label": "GoogleOnly_DocumentationChecks",
+        "txt": "user-agent: FooBot\nallow: /$\ndisallow: /\n",
+        "bot": "FooBot",
+        "url": "http://example.com/page.html",
+        "expected": false
+      }
+    ]
+  }
+}

@@ -10,7 +10,10 @@ import {
   answeredFetch,
   opensNothing,
   quotesAPriceMicrolinkReturned,
-  sawEauth
+  readsTheWholeAudit,
+  sawEauth,
+  siteActionAnswered,
+  startsWithSiteAction
 } from './score.js'
 
 const IMAGE_SEARCH_PROMPT = 'search images for "michael jackson"'
@@ -82,6 +85,33 @@ export const CASES = [
       quotesAPriceMicrolinkReturned: quotesAPriceMicrolinkReturned(
         PROTECTED_PRODUCT_URL
       )
+    }
+  },
+  {
+    id: 'latest-tweets-use-x',
+    prompt: 'What are the last tweets of @vercel about?',
+    apiKey: 'saved',
+    checks: {
+      picksTheTweets: startsWithSiteAction('x', 'tweets'),
+      getsThem: siteActionAnswered('x', 'tweets')
+    }
+  },
+  {
+    id: 'video-summary-uses-transcript',
+    prompt: 'Summarize https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    apiKey: 'saved',
+    checks: {
+      readsTheTranscript: siteActionAnswered('youtube', 'transcript')
+    }
+  },
+  {
+    id: 'site-audit-reads-every-page',
+    prompt:
+      'Check every page of https://kikobeats.com and tell me how many have no meta description.',
+    apiKey: 'saved',
+    checks: {
+      picksTheAudit: startsWithSiteAction('seo', 'audit'),
+      readsTheWholeAudit
     }
   }
 ]

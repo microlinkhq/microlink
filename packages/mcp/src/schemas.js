@@ -1,4 +1,5 @@
 import { products as DOC_PRODUCTS } from 'microlink.io/docs'
+import { RECIPES } from 'microlink.io/recipes'
 import { z } from 'zod'
 
 const stringOrStringArraySchema = z.union([
@@ -7,7 +8,7 @@ const stringOrStringArraySchema = z.union([
 ])
 const stringOrNumberSchema = z.union([z.string(), z.number()])
 
-function coerceJsonObjectString (value) {
+export function coerceJsonObjectString (value) {
   if (typeof value !== 'string') {
     return value
   }
@@ -689,16 +690,34 @@ export const searchInputSchema = z
     period: z
       .enum(['hour', 'day', 'week', 'month', 'year'])
       .optional()
-      .describe('Recency filter.')
+      .describe('Recency filter.'),
+    html: booleanSchema
+      .optional()
+      .describe(
+        'Also fetch the HTML of the first Google results page of the query and of every result, one more request each: set `limit`. A page that fails is `null`, with the error code in `htmlError`. When the answer is too long the pages are cut first, and each cut one has `htmlTruncated`.'
+      ),
+    markdown: booleanSchema
+      .optional()
+      .describe(
+        'Also fetch the first Google results page of the query and every result as Markdown, one more request each: set `limit`. A page that fails is `null`, with the error code in `markdownError`. When the answer is too long the pages are cut first, and each cut one has `markdownTruncated`.'
+      )
   })
   .strict()
+
+const FUNCTION_KEY =
+  'Microlink API key. Required for this tool; the free one works. Omit it to use the key saved by `microlink_login` or MICROLINK_API_KEY.'
+
+const functionArgsSchema = objectLikeSchema(z.record(z.string(), z.unknown()))
 
 export const functionInputSchema = baseSchema
   .extend(visualSchema)
   .extend({
-    apiKey: optionalApiKey(
-      'Microlink API key. Required for this tool; the free one works. Omit it to use the key saved by `microlink_login` or MICROLINK_API_KEY.'
-    ),
+    apiKey: optionalApiKey(FUNCTION_KEY),
+    args: functionArgsSchema
+      .optional()
+      .describe(
+        'Values handed to the function next to `page` and `url`, for example { "limit": 10 } for "({ page, limit }) => …". A value with the name of one of those takes its place. Any JSON value; they count towards the size of the code.'
+      ),
     code: z
       .string()
       .min(1)
@@ -707,6 +726,88 @@ export const functionInputSchema = baseSchema
       )
   })
   .strict()
+
+export const loadMetricsInputSchema = baseSchema
+  .extend(browserSchema)
+  .extend({ apiKey: optionalApiKey(FUNCTION_KEY) })
+  .strict()
+
+const MAX_AUDIT_PAGES = 50
+
+const auditCursorSchema = objectLikeSchema(
+  z
+    .object({
+      sitemaps: z.array(z.string().min(1)).optional(),
+      skips: z.record(z.string(), z.number().int().nonnegative()).optional(),
+      done: z.array(z.string().min(1)).optional(),
+      skip: z.number().int().nonnegative().optional(),
+      links: booleanSchema.optional(),
+      foundPages: booleanSchema.optional()
+    })
+    .strict()
+)
+
+const SITE_FIELDS = {
+  seo: {
+    limit: integerSchema(1, MAX_AUDIT_PAGES)
+      .optional()
+      .describe(
+        `\`audit\` only: pages to read in this call, up to ${MAX_AUDIT_PAGES}, the default.`
+      ),
+    cursor: auditCursorSchema
+      .optional()
+      .describe(
+        '`audit` only: the `next` of the last answer, unchanged, to read the following pages. The audit is over when `next` is null; a sitemap with a `problem` was not read. When an answer is truncated, repeat that call with a lower `limit`.'
+      )
+  },
+  x: {
+    authToken: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        '`tweets` and `profile` only: the `auth_token` cookie of the X session of the user, to read X as them. Use it only when the user gives it; never ask for it.'
+      )
+  }
+}
+
+function describeInputs (actions) {
+  const inputs = Map.groupBy(
+    Object.entries(actions),
+    ([, { input }]) => input.label
+  )
+  return [...inputs]
+    .map(([label, recipes]) => {
+      const names = recipes.map(([action]) => `\`${action}\``).join(', ')
+      const [[, { input }]] = recipes
+      const scope = inputs.size > 1 ? `${names}: ` : ''
+      return `${scope}${label}, for example ${input.example}`
+    })
+    .join('; ')
+}
+
+const siteInputSchema = (site, fields) =>
+  z
+    .object({
+      action: z.enum(Object.keys(RECIPES[site])).describe('What to get.'),
+      url: z
+        .string()
+        .min(1)
+        .describe(`${describeInputs(RECIPES[site])}.`),
+      apiKey: baseSchema.shape.apiKey,
+      force: browserSchema.force,
+      ...fields
+    })
+    .strict()
+
+const { page: _, ...SITE_RECIPES } = RECIPES
+
+export const recipeInputSchemas = Object.fromEntries(
+  Object.keys(SITE_RECIPES).map(site => [
+    site,
+    siteInputSchema(site, SITE_FIELDS[site])
+  ])
+)
 
 export const docsInputSchema = z
   .object({
@@ -783,7 +884,8 @@ const EXPLICIT_FUNCTION_API_KEY =
 
 const EXPLICIT_REQUIRED_API_KEYS = new Map([
   [searchInputSchema, EXPLICIT_SEARCH_API_KEY],
-  [functionInputSchema, EXPLICIT_FUNCTION_API_KEY]
+  [functionInputSchema, EXPLICIT_FUNCTION_API_KEY],
+  [loadMetricsInputSchema, EXPLICIT_FUNCTION_API_KEY]
 ])
 
 const KEYLESS_REFINED_SCHEMAS = new Map([

@@ -88,7 +88,19 @@ const TITLES = {
   lighthouse: 'Lighthouse',
   search: 'Google search',
   function: 'Function',
-  extract: 'Extract'
+  extract: 'Extract',
+  load_metrics: 'Load metrics',
+  seo: 'SEO',
+  x: 'X (Twitter)',
+  instagram: 'Instagram',
+  youtube: 'YouTube',
+  tiktok: 'TikTok',
+  facebook: 'Facebook',
+  amazon: 'Amazon',
+  linkedin: 'LinkedIn',
+  substack: 'Substack',
+  spotify: 'Spotify',
+  github: 'GitHub'
 }
 
 const withDocsLink = (description, key) =>
@@ -143,6 +155,7 @@ export function register (
     description,
     inputSchema,
     invoke,
+    whole,
     annotations = READ_ONLY_ANNOTATIONS
   },
   {
@@ -211,7 +224,7 @@ export function register (
         }
 
         const value = await invoke(client, params)
-        return asToolResult(value, outputSchema?.data)
+        return asToolResult(value, outputSchema?.data, whole)
       } catch (error) {
         return asErrorResult(error, {
           hints,

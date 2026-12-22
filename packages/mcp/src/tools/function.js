@@ -1,6 +1,17 @@
 import { functionInputSchema } from '../schemas.js'
 import { NON_DESTRUCTIVE_WRITE_ANNOTATIONS, register } from './register.js'
 
+/**
+ * Sent as query parameters, arguments would share names with the options of the
+ * request, and the API renames and casts them.
+ */
+const withArgs = (code, args) =>
+  args === undefined
+    ? code
+    : `scope => { const run = ${code}\n; return run({ ...scope, ...JSON.parse(${JSON.stringify(
+      JSON.stringify(args)
+    )}) }) }`
+
 export function fn (server, settings) {
   return register(
     server,
@@ -15,8 +26,8 @@ export function fn (server, settings) {
           "Run JavaScript against a URL in Microlink's browser sandbox. Pass `code`; returns `{ isFulfilled, value }`. Runs on the API keys of the signed-in Microlink account."
       },
       inputSchema: functionInputSchema,
-      invoke: (client, { url, code, ...options }) =>
-        client.function(url, code, options),
+      invoke: (client, { url, code, args, ...options }) =>
+        client.function(url, withArgs(code, args), options),
       annotations: NON_DESTRUCTIVE_WRITE_ANNOTATIONS
     },
     settings

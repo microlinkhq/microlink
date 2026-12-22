@@ -77,7 +77,7 @@ test('local instructions say function needs an API key; remote ones do not', () 
   for (const options of [{}, { headerApiKey: false }]) {
     assert.match(
       createMicrolinkServer(options).server._instructions,
-      /function requires one too, and the free one works/
+      /function and load_metrics require one too, and the free one works/
     )
   }
   assert.doesNotMatch(

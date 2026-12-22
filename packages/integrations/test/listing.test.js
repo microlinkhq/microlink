@@ -25,7 +25,19 @@ const CAPABILITY_OF_TOOL = {
   microlink_technologies: 'Technologies',
   microlink_text: 'Markdown, text and HTML',
   microlink_video: 'Video and audio',
-  microlink_videos: 'Links, images, videos, audios and emails'
+  microlink_videos: 'Links, images, videos, audios and emails',
+  microlink_load_metrics: 'Load metrics',
+  microlink_seo: 'SEO',
+  microlink_amazon: 'Popular sites',
+  microlink_facebook: 'Popular sites',
+  microlink_github: 'Popular sites',
+  microlink_instagram: 'Popular sites',
+  microlink_linkedin: 'Popular sites',
+  microlink_spotify: 'Popular sites',
+  microlink_substack: 'Popular sites',
+  microlink_tiktok: 'Popular sites',
+  microlink_x: 'Popular sites',
+  microlink_youtube: 'Popular sites'
 }
 
 const ACCOUNT_AND_DOCS_TOOLS = [

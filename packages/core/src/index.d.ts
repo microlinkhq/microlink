@@ -379,6 +379,9 @@ declare function create (): MicrolinkClient<{}>
 declare function create<C extends ClientOptions | undefined> (options: C & ClientTocOptions<C>): MicrolinkClient<C>
 
 declare namespace create {
+  type Client<C extends Options | undefined = {}> = MicrolinkClient<C>
+  /** What a call gives: `undefined` too when `detach` can queue it. */
+  type ClientAnswer<C, O, T> = Answer<C, O, T>
   type MarkdownChunk = mql.MarkdownChunk
   type MarkdownChunkOptions = mql.MarkdownChunkOptions
   type HTTPResponse = PuppeteerHTTPResponse

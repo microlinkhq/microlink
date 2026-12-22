@@ -559,7 +559,7 @@ test('every tool declares a human-friendly title', () => {
   }
 })
 
-test('every product tool links its API docs; account tools do not', () => {
+test('every product tool links its API docs; account and site tools have none', () => {
   const productTools = [
     'metadata',
     'logo',
@@ -601,17 +601,29 @@ test('every product tool links its API docs; account tools do not', () => {
         `microlink_${product} links its docs with ${hints} hints`
       )
     }
-    const accountTools = Object.keys(configs).filter(
+    const toolsWithoutDocs = Object.keys(configs).filter(
       name => !productTools.includes(name.replace(/^microlink_/, ''))
     )
-    assert.deepEqual(accountTools.sort(), [
+    assert.deepEqual(toolsWithoutDocs.sort(), [
+      'microlink_amazon',
       'microlink_create_checkout_session',
       'microlink_docs',
+      'microlink_facebook',
       'microlink_get_checkout_session',
+      'microlink_github',
+      'microlink_instagram',
+      'microlink_linkedin',
       'microlink_list_plans',
-      'microlink_login'
+      'microlink_load_metrics',
+      'microlink_login',
+      'microlink_seo',
+      'microlink_spotify',
+      'microlink_substack',
+      'microlink_tiktok',
+      'microlink_x',
+      'microlink_youtube'
     ])
-    for (const name of accountTools) {
+    for (const name of toolsWithoutDocs) {
       assert.doesNotMatch(
         configs[name].description,
         /Docs: https:/,
@@ -774,7 +786,7 @@ function withDetachedApi (t, answers) {
 
 const PENDING = [202, { status: 'pending' }]
 
-test('every API tool accepts detach', () => {
+test('every API tool accepts detach, except the site tools', () => {
   const schemas = {}
   tools({
     registerTool: (name, config) => {
@@ -800,6 +812,7 @@ test('every API tool accepts detach', () => {
     'microlink_images',
     'microlink_lighthouse',
     'microlink_links',
+    'microlink_load_metrics',
     'microlink_logo',
     'microlink_markdown',
     'microlink_metadata',

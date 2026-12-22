@@ -8,6 +8,7 @@ import {
   scoreRun,
   takeScriptScans
 } from '../evals/score.js'
+import { truncationNote } from '../src/fit-result.js'
 import { asErrorResult, MicrolinkError } from '../src/microlink-client.js'
 
 const CONNECT = 'https://dashboard.microlink.io/connect?port=61541&state=abc'
@@ -1494,4 +1495,86 @@ test('a served page that quotes the 403 sentence mid-text is not a block', () =>
   )
 
   assert.equal(result.checks.fetchIsBlocked, false)
+})
+
+const siteCall = (id, site, input, result) => [
+  toolUse(id, `mcp__microlink__microlink_${site}`, input),
+  toolResult(id, [{ type: 'text', text: JSON.stringify(result, null, 2) }])
+]
+
+test('a site audit passes only when the agent reads it to the end', () => {
+  const audit = (id, next, cursor, url = 'a.com') =>
+    siteCall(id, 'seo', { action: 'audit', url, cursor }, { next, pages: [] })
+  const caseId = 'site-audit-reads-every-page'
+  const passes = (...calls) => score(caseId, ...calls.flat()).passed
+  const next = { sitemaps: ['/a{}.xml'], skips: { '/a{}.xml': 50 } }
+  const first = audit('1', next)
+
+  assert.equal(passes(first), false)
+  assert.equal(passes(first, audit('2', null, next)), true)
+  assert.equal(passes(first, audit('2', null, JSON.stringify(next))), true)
+  assert.equal(passes(first, audit('2', null, '{"sitemaps":[]}')), false)
+  assert.equal(passes(audit('1', null)), true)
+  assert.equal(passes(first, audit('2', null, { sitemaps: [] })), false)
+  assert.equal(passes(first, audit('2', null, next, 'b.com')), false)
+  assert.equal(passes(audit('1', null, next)), false)
+  const otherSite = audit('2', null, undefined, 'b.com')
+  assert.equal(passes(first, otherSite), false)
+  assert.equal(passes(first, otherSite, audit('3', null, next)), true)
+  assert.equal(
+    passes(first, audit('2', next, { sitemaps: [] }), otherSite),
+    false
+  )
+  assert.equal(passes(first, audit('2', null)), true)
+  assert.equal(passes(first, audit('2', null, next).slice(0, 1)), false)
+
+  const cut = (id, next, cursor) => [
+    toolUse(id, 'mcp__microlink__microlink_seo', {
+      action: 'audit',
+      url: 'a.com',
+      cursor
+    }),
+    toolResult(id, [
+      { type: 'text', text: JSON.stringify({ next, pages: [] }, null, 2) },
+      { type: 'text', text: truncationNote(200_000) }
+    ])
+  ]
+  assert.equal(passes(first, cut('2', null, next)), false)
+  assert.equal(passes(cut('1', next), otherSite), false)
+  assert.equal(passes(cut('1', next), audit('2', null)), true)
+  assert.equal(
+    passes(first, cut('2', null, next), audit('3', null, next)),
+    true
+  )
+  assert.equal(passes(cut('1', next), audit('2', null, next)), false)
+  const cutStructured = siteCall(
+    '1',
+    'seo',
+    { action: 'audit' },
+    { data: { next: null, pages: [] }, truncated: true }
+  )
+  assert.equal(passes(cutStructured), false)
+
+  const wrapped = siteCall(
+    '1',
+    'seo',
+    { action: 'audit' },
+    { data: { next: null } }
+  )
+  assert.equal(passes(wrapped), true)
+  const unread = siteCall('1', 'seo', { action: 'audit' }, 'Cut before next')
+  assert.equal(passes(unread), false)
+  const otherAction = siteCall('1', 'seo', { action: 'page' }, { next: null })
+  assert.equal(score(caseId, ...otherAction).passed, false)
+})
+
+test('tweets pass only when they are the first Microlink call', () => {
+  const tweets = siteCall('2', 'x', { action: 'tweets' }, { count: 5 })
+  const markdown = siteCall('1', 'markdown', { url: 'https://x.com/a' }, '')
+  assert.equal(score('latest-tweets-use-x', ...tweets).passed, true)
+  assert.equal(score('latest-tweets-use-x', tweets[0]).passed, false)
+  assert.equal(
+    score('latest-tweets-use-x', ...markdown, ...tweets).passed,
+    false
+  )
 })

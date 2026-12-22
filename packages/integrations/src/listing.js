@@ -48,7 +48,19 @@ export const CAPABILITIES = [
     name: 'Lighthouse',
     text: 'A performance, accessibility and SEO audit.'
   },
-  { name: 'Search', text: 'Google results as structured data.' }
+  { name: 'Search', text: 'Google results as structured data.' },
+  {
+    name: 'Popular sites',
+    text: 'Posts, profiles, transcripts, products and READMEs from X, Instagram, YouTube, TikTok, Facebook, Amazon, LinkedIn, Substack, Spotify and GitHub, from a link, and often from a handle or an id. Reading tweets and profiles on X needs a paid plan.'
+  },
+  {
+    name: 'SEO',
+    text: 'The pages of a site, its sitemaps, the crawlers its robots.txt allows, and broken links, checked for issues. Needs a paid plan.'
+  },
+  {
+    name: 'Load metrics',
+    text: 'Requests, bytes and load times of a page.'
+  }
 ]
 
 export const DATA_ACCESS = [
