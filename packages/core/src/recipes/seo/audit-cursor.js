@@ -99,7 +99,9 @@ const nextCursor = ({ sources, found, pages }, { url, cursor, waiting }) => {
   const sitemaps = [current, ...unread, ...later].filter(
     href => href !== undefined && fitsAlone(url, href)
   )
-  const skippedSitemaps = unread.filter(href => !fitsAlone(url, href))
+  const skippedSitemaps = [...pending.keys(), ...unread].filter(
+    href => !fitsAlone(url, href)
+  )
   const known = { ...cursor?.skips, ...Object.fromEntries(unfinished) }
   const skips = Object.fromEntries(
     Object.entries(known).filter(

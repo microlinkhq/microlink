@@ -1516,6 +1516,14 @@ test('a site audit passes only when the agent reads it to the end', () => {
   assert.equal(passes(first, audit('2', null, { sitemaps: [] })), false)
   assert.equal(passes(first, audit('2', null, next, 'b.com')), false)
   assert.equal(passes(audit('1', null, next)), false)
+  const otherSite = audit('2', null, undefined, 'b.com')
+  assert.equal(passes(first, otherSite), false)
+  assert.equal(passes(first, otherSite, audit('3', null, next)), true)
+  assert.equal(
+    passes(first, audit('2', next, { sitemaps: [] }), otherSite),
+    false
+  )
+  assert.equal(passes(first, audit('2', null)), true)
   assert.equal(passes(first, audit('2', null, next).slice(0, 1)), false)
 
   const cut = (id, next, cursor) => [

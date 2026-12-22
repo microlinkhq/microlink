@@ -46,7 +46,7 @@ const SEO_LIMITS = {
   /** Our own ceiling for a Site Audit request URL, because the API's is unknown. */
   requestUrlLength: 9300,
   /** The Site Audit code as the SDK puts it in the URL, gzip compressed. */
-  auditCodeInUrl: 8850
+  auditCodeInUrl: 8860
 }
 
 const AUDIT_LIMITS = {

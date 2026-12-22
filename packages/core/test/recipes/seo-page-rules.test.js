@@ -81,6 +81,14 @@ describe('page content', () => {
       }
     ],
     [
+      'canonical-elsewhere',
+      'a canonical with an escaped letter in the Link header',
+      {
+        headers: { link: '<https://example.com/a>; rel="\\canonical"' },
+        body: html()
+      }
+    ],
+    [
       'canonical-conflict',
       'an HTML and a header canonical that differ',
       {
@@ -98,7 +106,7 @@ describe('page content', () => {
       'a Link header that says canonical outside its rel',
       {
         headers: {
-          link: '</a>; rel=next; title=canonical, </b>; title="x; rel=canonical", </c>; rel="not-canonical", </d>; rev=canonical'
+          link: '</a>; rel=next; title=canonical, </b>; title="x; rel=canonical", </c>; rel="not-canonical", </d>; rev=canonical, </e>; title="a \\"b\\"; rel=canonical"'
         },
         body: html()
       }

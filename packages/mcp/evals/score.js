@@ -981,18 +981,20 @@ const IS_TRUNCATED =
   /^Truncated: the full result was |"truncated":\s*true\s*\}\s*$/m
 
 /**
- * Each call passes the `next` of the one before, until it is null. A truncated
- * answer lost pages, so the same call has to be repeated with a lower limit.
+ * Each call passes the `next` of the one before, until it is null, or starts the
+ * same site again. A truncated answer lost pages, so the same call has to be
+ * repeated with a lower limit.
  */
 export const readsTheWholeAudit = run => {
   let previous
   return answeredSiteCalls(run, 'seo', 'audit').some(({ input, result }) => {
     if (IS_TRUNCATED.test(result)) return false
+    const isSameSite = previous === undefined || input.url === previous.url
     const continues =
       input.cursor === undefined ||
-      (input.url === previous?.url &&
-        isDeepStrictEqual(input.cursor, previous.next))
-    previous = continues ? { url: input.url, next: nextOf(result) } : undefined
-    return previous?.next === null
+      isDeepStrictEqual(input.cursor, previous?.next)
+    if (!isSameSite || !continues) return false
+    previous = { url: input.url, next: nextOf(result) }
+    return previous.next === null
   })
 }

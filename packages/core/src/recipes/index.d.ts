@@ -78,7 +78,7 @@ declare namespace recipes {
     /** Only on the first call. */
     guessedSitemap?: string
     sitemaps: Array<Record<string, unknown>>
-    /** Sitemaps whose address is too long to request. */
+    /** Sitemaps not read, or not to the end: their address is too long to request. */
     skippedSitemaps?: string[]
     /**
      * The first call starts with the site URL itself, `source: 'start'`. It comes

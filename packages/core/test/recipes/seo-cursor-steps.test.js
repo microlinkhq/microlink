@@ -124,6 +124,16 @@ it('tells the site and its robots.txt on the first call only', () => {
   }
 })
 
+it('names a half read sitemap whose address is too long to go on', () => {
+  const long = 'x'.repeat(900)
+  const answer = batch({
+    pages: [{ requested: 'a', source: sitemap(long) }],
+    sources: [source(long, 9, 3), source('done', 1, 1)]
+  })
+  expect(answer.next).toBeNull()
+  expect(answer.skippedSitemaps).toEqual([`/${long}.xml`])
+})
+
 it('leaves out what a page or a batch does not have', () => {
   const answer = batch({
     pages: [
