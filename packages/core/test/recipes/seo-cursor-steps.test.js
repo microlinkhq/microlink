@@ -41,33 +41,40 @@ describe('the arguments of a call', () => {
 
   it.each([
     [123_456_789, SEO_LIMITS.auditPages, SEO_LIMITS.auditPages],
+    [Infinity, SEO_LIMITS.auditPages, SEO_LIMITS.auditPages],
     [7, 7, 7],
+    [1.23456789, 2, 2],
+    [0.5, 1, 1],
+    [-0.5, 0, 1],
     [0, 0, 1],
     [-5, 0, 1]
   ])(
-    'turns the limit %d into %d pages on the first call, and %d on the next',
+    'turns the limit %s into %s pages on the first call, and %s on the next',
     (limit, first, next) => {
       const pagesOf = cursor =>
-        Number(auditCall(URL_ENTERED, { cursor, limit }).args.seoLimit)
-      expect(pagesOf(undefined)).toBe(first)
-      expect(pagesOf({ sitemaps: ['/a.xml'] })).toBe(next)
-      expect(pagesOf({ links: true, skip: 3 })).toBe(next)
+        auditCall(URL_ENTERED, { cursor, limit }).args.seoLimit
+      expect(pagesOf(undefined)).toBe(String(first))
+      expect(pagesOf({ sitemaps: ['/a.xml'] })).toBe(String(next))
+      expect(pagesOf({ links: true, skip: 3 })).toBe(String(next))
     }
   )
 
-  it('can request every sitemap it hands over, half read and with any limit', () => {
-    const lengths = Array.from({ length: 600 }, (_, index) => index + 1)
-    const accepted = lengths.filter(length => {
-      const href = `/${'x'.repeat(length)}`
-      const { next } = batch({ found: [URL_ENTERED + href.slice(1)] })
-      if (!next?.sitemaps) return false
-      const cursor = { ...next, skips: { [href]: SEO_LIMITS.sitemapEntries } }
-      auditCall(URL_ENTERED, { cursor, limit: 123_456_789 })
-      return true
-    })
-    expect(accepted.length).toBeGreaterThan(100)
-    expect(accepted.length).toBeLessThan(lengths.length)
-  })
+  it.each([123_456_789, 1.23456789])(
+    'can request every sitemap it hands over, half read and with the limit %s',
+    limit => {
+      const lengths = Array.from({ length: 600 }, (_, index) => index + 1)
+      const accepted = lengths.filter(length => {
+        const href = `/${'x'.repeat(length)}`
+        const { next } = batch({ found: [URL_ENTERED + href.slice(1)] })
+        if (!next?.sitemaps) return false
+        const cursor = { ...next, skips: { [href]: SEO_LIMITS.sitemapEntries } }
+        auditCall(URL_ENTERED, { cursor, limit })
+        return true
+      })
+      expect(accepted.length).toBeGreaterThan(100)
+      expect(accepted.length).toBeLessThan(lengths.length)
+    }
+  )
 
   it('sends up to 50 sitemaps', () => {
     const sitemaps = Array.from({ length: 60 }, (_, index) => `/${index}`)

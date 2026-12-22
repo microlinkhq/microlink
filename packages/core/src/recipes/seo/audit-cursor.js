@@ -27,7 +27,10 @@ const LONGEST_ARGS = {
 
 /** Only a first call can read no pages: it lists the sitemaps. */
 const pagesPerCall = (limit, isNextCall) =>
-  Math.max(isNextCall ? 1 : 0, Math.min(limit, SEO_LIMITS.auditPages))
+  Math.max(
+    isNextCall ? 1 : 0,
+    Math.min(Math.ceil(limit), SEO_LIMITS.auditPages)
+  )
 
 const fitsAlone = (url, sitemap) =>
   fitsRequest(url, { ...LONGEST_ARGS, ...sitemapsArg([sitemap]) })

@@ -115,7 +115,8 @@ describe('runRecipe', () => {
       runRecipe(client, 'youtube', 'video', 'https://vimeo.com/76979871')
     ).rejects.toMatchObject({
       code: 'EINVALINPUT',
-      description: expect.stringContaining('YouTube video URL')
+      description: expect.stringContaining('YouTube video URL'),
+      url: 'https://vimeo.com/76979871'
     })
     expect(requests).toHaveLength(0)
   })
@@ -163,6 +164,20 @@ describe('runRecipe', () => {
     )
     await expect(run({})).rejects.toThrow(/Profile not found$/)
   })
+
+  it.each([NaN, 'all', {}])(
+    'refuses an audit limit that is not a number: %s',
+    async limit => {
+      const { client, requests } = setup()
+      await expect(
+        runRecipe(client, 'seo', 'audit', 'example.com', { limit })
+      ).rejects.toMatchObject({
+        code: 'EINVALINPUT',
+        description: 'Expected `limit` to be a number of pages'
+      })
+      expect(requests).toHaveLength(0)
+    }
+  )
 
   it('refuses an X session it cannot send instead of answering logged out', async () => {
     const { client, requests } = setup()

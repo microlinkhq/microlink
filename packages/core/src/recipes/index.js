@@ -423,6 +423,14 @@ const RECIPES = {
 
 const AUDIT_DEFAULT_PAGES = 50
 
+const invalidInput = (message, fields) =>
+  new MicrolinkError({
+    status: 'fail',
+    code: 'EINVALINPUT',
+    message,
+    ...fields
+  })
+
 const recipeOf = (site, action) => {
   const actions = Object.hasOwn(RECIPES, site) ? RECIPES[site] : undefined
   const recipe =
@@ -434,12 +442,10 @@ const recipeOf = (site, action) => {
 const resolveInput = ({ input }, value) => {
   const url = input.resolve(value)
   if (url !== null) return url
-  throw new MicrolinkError({
-    status: 'fail',
-    code: 'EINVALINPUT',
-    message: `Expected a ${input.label}, for example ${input.example}`,
-    url: value
-  })
+  throw invalidInput(
+    `Expected a ${input.label}, for example ${input.example}`,
+    { url: value }
+  )
 }
 
 /** X shows an expired session a page without the profile. */
@@ -476,13 +482,11 @@ const sha256 = async text => {
 const sessionOptions = async ({ takesSession }, authToken, headers) => {
   const session = takesSession ? x.xSessionHeaders(authToken) : undefined
   if (!session) {
-    throw new MicrolinkError({
-      status: 'fail',
-      code: 'EINVALINPUT',
-      message: takesSession
+    throw invalidInput(
+      takesSession
         ? 'Expected `authToken` to be the auth_token cookie of X'
         : 'This action does not take `authToken`'
-    })
+    )
   }
   return {
     headers: { ...headers, ...session },
@@ -492,6 +496,9 @@ const sessionOptions = async ({ takesSession }, authToken, headers) => {
 
 const runAudit = async (client, { code }, url, options) => {
   const { cursor, limit = AUDIT_DEFAULT_PAGES, ...rest } = options
+  if (Number.isNaN(Number(limit))) {
+    throw invalidInput('Expected `limit` to be a number of pages')
+  }
   const { args, waiting } = auditCall(url, { cursor, limit })
   const result = await client.function(url, code, { ...rest, ...args })
   const value = functionValue(result, url)
