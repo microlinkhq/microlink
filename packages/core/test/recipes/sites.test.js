@@ -669,6 +669,12 @@ describe('resolver allows', () => {
       'https://www.instagram.com/my.instagram.com/'
     )
     expect(resolveInstagramProfileUrl('instagram.com.example')).toBeNull()
+    expect(resolveInstagramProfileUrl('instagram.com_')).toBe(
+      'https://www.instagram.com/instagram.com_/'
+    )
+    expect(resolveGitHubRepoUrl('octocat/github.com')).toBe(
+      'https://github.com/octocat/github.com'
+    )
     expect(
       resolveInstagramPostUrl('https://www.instagram.com/TV/DcOX3hWFiey')
     ).toBe('https://www.instagram.com/p/DcOX3hWFiey/')

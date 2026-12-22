@@ -15,6 +15,26 @@ expectType<Promise<AuditBatch | undefined>>(
     detach: { webhook: 'https://example.com/hook' }
   })
 )
+expectType<Promise<AuditBatch | undefined>>(
+  runRecipe(
+    create({ detach: { webhook: 'https://example.com/hook' } }),
+    'seo',
+    'audit',
+    'https://example.com'
+  )
+)
+expectType<Promise<AuditBatch>>(
+  runRecipe(
+    create({ detach: { webhook: 'https://example.com/hook' } }),
+    'seo',
+    'audit',
+    'https://example.com',
+    { detach: false }
+  )
+)
+expectType<Promise<AuditBatch>>(
+  runRecipe(create(), 'seo', 'audit', 'https://example.com')
+)
 expectType<Promise<{ text: string }>>(
   runRecipe<{ text: string }>(client, 'x', 'tweet', '20')
 )

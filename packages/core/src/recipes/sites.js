@@ -24,9 +24,9 @@ function looksLikeServiceUrl (input, domains) {
   const lowered = input.trim().toLowerCase()
   if (lowered.startsWith('@')) return false
   const [host] = lowered.replace(/^\/+/, '').split('/')
-  return (
-    URL_PATTERN.test(lowered) || domains.some(domain => host.includes(domain))
-  )
+  const namesDomain =
+    !host.includes('_') && domains.some(domain => host.includes(domain))
+  return URL_PATTERN.test(lowered) || namesDomain
 }
 
 function safeDecode (value) {

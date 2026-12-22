@@ -197,13 +197,15 @@ const readTweets = async (ids, deadline) => {
     answers.set(id, tweet && (tweet.__typename === 'Tweet' ? toTweet(tweet) : null))
   }
 
-  const showTweets = urls => page.evaluate(urls => {
-    document.body.replaceChildren(...urls.map(url => {
+  const showTweets = (urls, loading) => page.evaluate((urls, loading) => {
+    const kept = [...document.querySelectorAll('iframe')].filter(({ src }) => loading.includes(src))
+    for (const node of [...document.body.childNodes]) if (!kept.includes(node)) node.remove()
+    document.body.append(...urls.map(url => {
       const frame = document.createElement('iframe')
       frame.src = url
       return frame
     }))
-  }, urls)
+  }, urls, loading)
 
   const answered = async (batch, until) => {
     while (batch.some(id => !answers.has(id)) && Date.now() < Math.min(until, deadline)) {
@@ -217,7 +219,8 @@ const readTweets = async (ids, deadline) => {
     await answered(ids.slice(0, 1), Date.now() + BATCH_MS)
     for (let index = 1; index < ids.length && Date.now() < deadline; index += FRAMES) {
       const batch = ids.slice(index, index + FRAMES)
-      await showTweets(batch.map(id => EMBED_URL + id))
+      const loading = ids.slice(1, index).filter(id => !answers.has(id))
+      await showTweets(batch.map(id => EMBED_URL + id), loading.map(id => EMBED_URL + id))
       await answered(batch, Date.now() + BATCH_MS)
     }
     await answered(ids, deadline)

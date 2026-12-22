@@ -141,7 +141,7 @@ function withEmbeds (page, answer) {
   const opened = []
   const { evaluate, on, off } = page
 
-  const open = url => {
+  const open = (url, frame) => {
     const { origin, pathname, searchParams } = new URL(url)
     expect(origin + pathname).toBe(EMBED_PAGE)
     const id = searchParams.get('id')
@@ -155,7 +155,9 @@ function withEmbeds (page, answer) {
       status: () => status,
       json: async () => {
         if (body === 'not json') throw new Error('not json')
-        return body
+        const tweet = await body
+        if (frame?.isConnected === false) throw new Error('net::ERR_ABORTED')
+        return tweet
       }
     }
     const noise = [
@@ -173,9 +175,12 @@ function withEmbeds (page, answer) {
   }
 
   const embedDocument = new DOMParser().parseFromString('', 'text/html')
+  const loaded = new Set()
+  const frameCounts = []
   let isEmbed = false
   return Object.assign(page, {
     opened,
+    frameCounts,
     listeners,
     on: vi.fn((event, listener) => {
       listeners.add(listener)
@@ -195,7 +200,12 @@ function withEmbeds (page, answer) {
         embedDocument,
         args
       )
-      for (const { src } of embedDocument.querySelectorAll('iframe')) open(src)
+      for (const frame of embedDocument.querySelectorAll('iframe')) {
+        if (loaded.has(frame)) continue
+        loaded.add(frame)
+        open(frame.src, frame)
+      }
+      frameCounts.push(embedDocument.querySelectorAll('iframe').length)
     })
   })
 }
@@ -851,6 +861,22 @@ describe('Get Tweets recipe', () => {
     )
     expect(page.opened).toHaveLength(100)
     expect(Date.now() - started).toBeLessThan(28_000)
+  })
+
+  it('keeps loading a slow tweet while the next ones open, and drops the frames that answered', async () => {
+    const screens = [
+      timelineScreen(
+        Array.from({ length: 60 }, (_, index) => `/a/status/${1000 + index}`)
+      )
+    ]
+    const { result, page } = await collect(screens, id =>
+      id === '1003'
+        ? new Promise(resolve => setTimeout(() => resolve(anyTweet(id)), 7000))
+        : anyTweet(id)
+    )
+    expect(result.unread).toEqual([])
+    expect(result.count).toBe(60)
+    expect(page.frameCounts).toEqual([25, 26, 10])
   })
 
   it('ends in time after a long scroll too', async () => {

@@ -8,6 +8,8 @@ type Client = Record<
   Method
 >
 
+type ClientOptions = Parameters<typeof create>[0]
+
 type Site<Action extends string> = Readonly<Record<Action, recipes.Recipe>>
 
 declare namespace recipes {
@@ -99,8 +101,6 @@ declare namespace recipes {
     [S in RecipeSite]: [site: S, action: RecipeAction<S>]
   }[RecipeSite]
 
-  type QueuedOptions = { detach: { webhook: unknown } }
-
   interface SessionOptions {
     /** The `auth_token` cookie of an X session, to read X as that account. */
     authToken?: string
@@ -122,13 +122,16 @@ declare namespace recipes {
    * `MicrolinkError`: `EINVALINPUT` when the input is of another kind, or the
    * name of the error a function threw.
    */
-  function runRecipe (
-    client: Client,
+  function runRecipe<
+    C extends ClientOptions,
+    O extends RecipeOptions & AuditOptions = {}
+  > (
+    client: create.Client<C>,
     site: 'seo',
     action: 'audit',
     input: string,
-    options: RecipeOptions & AuditOptions & QueuedOptions
-  ): Promise<AuditBatch | undefined>
+    options?: O
+  ): create.ClientAnswer<C, O, AuditBatch>
   function runRecipe (
     client: Client,
     site: 'seo',
