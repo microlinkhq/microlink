@@ -156,7 +156,7 @@ export function register (
     inputSchema,
     invoke,
     whole,
-    docs = name.replace(/^microlink_/, ''),
+    docs,
     annotations = READ_ONLY_ANNOTATIONS
   },
   {
@@ -185,7 +185,7 @@ export function register (
       title,
       description: withDocsLink(
         typeof description === 'string' ? description : description[hints],
-        docs
+        docs ?? key
       ),
       inputSchema: schema,
       outputSchema,
