@@ -276,8 +276,8 @@ const readPage = async (href, collect = {}) => {
 const READ_CANONICALS = String.raw`
 const canonicalsOf = page => {
   const fromHeader = [...page.linkHeader.matchAll(/<([^<>]*)>([^<>]*)/g)]
-    .filter(([, , params]) => [...params.matchAll(/;\s*([\w*-]+)\s*=\s*("(\\.|[^"\\])*"|[^\s;,]*)/g)]
-      .some(([, name, value]) => /^rel$/i.test(name) && /(^|["\s])canonical(["\s]|$)/i.test(value.replace(/\\/g, ''))))
+    .filter(([, , params]) => [...params.matchAll(/;\s*([\w*-]+)\s*=\s*(?:"((?:\\.|[^"\\])*)"|([^\s;,]*))/g)]
+      .some(([, name, quoted, bare]) => /^rel$/i.test(name) && /(^|\s)canonical(\s|$)/i.test((quoted ?? bare).replace(/\\(.)/g, '$1'))))
     .map(([, href]) => URL.parse(href, page.url))
   const fromHtml = page.canonicals.map(href => URL.parse(href, page.base))
   return [...new Set([...fromHtml, ...fromHeader].filter(Boolean).map(target => {
