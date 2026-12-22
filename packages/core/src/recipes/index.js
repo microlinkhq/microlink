@@ -6,6 +6,9 @@ const { auditBatch, auditCall } = require('./seo/audit-cursor')
 const { LOAD_METRICS_FUNCTION_CODE } = require('./load-metrics')
 const { normalizeUrl } = require('./normalize-url')
 const { SEO_AUDIT_FUNCTION_CODE } = require('./seo/audit-code')
+const {
+  code: SEO_AUDIT_FUNCTION_MINIFIED_CODE
+} = require('./seo/audit-code.min.json')
 const { SEO_CRAWLERS_FUNCTION_CODE } = require('./seo/crawlers-code')
 const { SEO_LINKS_FUNCTION_CODE } = require('./seo/links-code')
 const { SEO_PAGE_FUNCTION_CODE } = require('./seo/page-code')
@@ -133,7 +136,7 @@ const RECIPES = {
         'facts of every page in the sitemaps (status, title, description, headings, noindex, canonicals, words), a batch per call',
       input: SITE,
       method: 'function',
-      code: SEO_AUDIT_FUNCTION_CODE
+      code: SEO_AUDIT_FUNCTION_MINIFIED_CODE
     },
     page: {
       description:
@@ -543,6 +546,7 @@ module.exports = {
   AMAZON_PRODUCT_RULES,
   LOAD_METRICS_FUNCTION_CODE,
   SEO_AUDIT_FUNCTION_CODE,
+  SEO_AUDIT_FUNCTION_MINIFIED_CODE,
   SEO_CRAWLERS_FUNCTION_CODE,
   SEO_LINKS_FUNCTION_CODE,
   SEO_PAGE_FUNCTION_CODE,

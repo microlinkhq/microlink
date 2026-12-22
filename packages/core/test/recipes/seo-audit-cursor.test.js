@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
+import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 
 import {
-  SEO_AUDIT_FUNCTION_CODE,
+  AUDIT_CODE_PATH,
+  buildAuditCode
+} from '../../scripts/build-audit-code.js'
+import {
+  RECIPES,
+  SEO_AUDIT_FUNCTION_MINIFIED_CODE,
   SEO_LIMITS,
   runRecipe
 } from '../../src/recipes/index.js'
@@ -48,9 +54,16 @@ const paths = (prefix, count) =>
   Array.from({ length: count }, (_, index) => `${SITE}/${prefix}${index}`)
 const pagesOf = urls => Object.fromEntries(urls.map(url => [url, html()]))
 
+it('sends the minified code its source builds (run `pnpm build` after a change)', async () => {
+  expect(readFileSync(AUDIT_CODE_PATH, 'utf8')).toBe(await buildAuditCode())
+  expect(RECIPES.seo.audit.code).toBe(SEO_AUDIT_FUNCTION_MINIFIED_CODE)
+})
+
 it('leaves room in the request for the code, whichever way it is compressed', () => {
   const sent = new URLSearchParams({
-    function: `gz#${gzipSync(SEO_AUDIT_FUNCTION_CODE).toString('base64url')}`
+    function: `gz#${gzipSync(SEO_AUDIT_FUNCTION_MINIFIED_CODE).toString(
+      'base64url'
+    )}`
   })
   expect(sent.toString().length).toBeLessThanOrEqual(SEO_LIMITS.auditCodeInUrl)
 })
@@ -176,7 +189,7 @@ describe('a site audit continued with `next`', () => {
 
   it('names a sitemap whose address is too long and reads the ones after it', async () => {
     const first = paths('a', 7)
-    const tooLong = `${SITE}/${'x'.repeat(900)}.xml`
+    const tooLong = `${SITE}/${'x'.repeat(1400)}.xml`
     const { isDone, fromSitemaps, batches } = await crawl(
       {
         [`${SITE}/`]: html(),

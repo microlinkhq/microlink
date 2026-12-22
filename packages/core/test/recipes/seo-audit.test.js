@@ -1,6 +1,7 @@
 import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import {
+  AUDIT_CODE,
   chunks,
   html,
   redirect,
@@ -9,7 +10,6 @@ import {
   urlset,
   xml
 } from './test-site.js'
-import { SEO_AUDIT_FUNCTION_CODE } from '../../src/recipes/index.js'
 import { NOINDEX_CASES } from './fixtures/robots-rules.js'
 
 const SITE = 'https://example.com'
@@ -18,12 +18,7 @@ const ROBOTS = `${SITE}/robots.txt`
 const SITEMAP = `${SITE}/sitemap.xml`
 
 const call = async (site, options = {}) =>
-  await runSeoFunction(
-    SEO_AUDIT_FUNCTION_CODE,
-    START,
-    { [START]: html(), ...site },
-    options
-  )
+  await runSeoFunction(AUDIT_CODE, START, { [START]: html(), ...site }, options)
 
 const path = (count, prefix = 'p') =>
   Array.from({ length: count }, (_, index) => `${SITE}/${prefix}${index}`)
@@ -189,7 +184,7 @@ describe('finding sitemaps', () => {
 
   it('reports an address with credentials instead of failing', async () => {
     const { value } = await runSeoFunction(
-      SEO_AUDIT_FUNCTION_CODE,
+      AUDIT_CODE,
       'https://user:pass@example.com/',
       {}
     )

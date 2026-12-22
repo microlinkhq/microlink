@@ -62,7 +62,7 @@ describe('the arguments of a call', () => {
   it.each([123_456_789, 1.23456789])(
     'can request every sitemap it hands over, half read and with the limit %s',
     limit => {
-      const lengths = Array.from({ length: 600 }, (_, index) => index + 1)
+      const lengths = Array.from({ length: 1500 }, (_, index) => index + 1)
       const accepted = lengths.filter(length => {
         const href = `/${'x'.repeat(length)}`
         const { next } = batch({ found: [URL_ENTERED + href.slice(1)] })
@@ -97,7 +97,7 @@ describe('the arguments of a call', () => {
   })
 
   it('refuses a sitemap that does not fit in a request', () => {
-    expect(() => call({ sitemaps: [`/${'x'.repeat(900)}`] })).toThrow(
+    expect(() => call({ sitemaps: [`/${'x'.repeat(1400)}`] })).toThrow(
       RangeError
     )
   })
@@ -163,7 +163,7 @@ it('tells the site and its robots.txt on the first call only', () => {
 })
 
 it('names a half read sitemap whose address is too long to go on', () => {
-  const long = 'x'.repeat(900)
+  const long = 'x'.repeat(1400)
   const answer = batch({
     pages: [{ requested: 'a', source: sitemap(long) }],
     sources: [source(long, 9, 3), source('done', 1, 1)]

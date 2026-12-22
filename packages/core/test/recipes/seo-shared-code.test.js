@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  SEO_AUDIT_FUNCTION_CODE,
   SEO_CRAWLERS_FUNCTION_CODE,
   SEO_LIMITS,
   SEO_LINKS_FUNCTION_CODE,
   SEO_PAGE_FUNCTION_CODE,
   SEO_SITEMAP_FUNCTION_CODE
 } from '../../src/recipes/index.js'
-import { html, redirect, runSeoFunction, urlset, xml } from './test-site.js'
+import {
+  AUDIT_CODE,
+  html,
+  redirect,
+  runSeoFunction,
+  urlset,
+  xml
+} from './test-site.js'
 
 const SITE = 'https://example.com'
 const START = `${SITE}/`
@@ -16,7 +22,7 @@ const SITEMAP = `${SITE}/sitemap.xml`
 
 const run = async (code, site) =>
   await runSeoFunction(code, START, { [START]: html(), ...site })
-const audit = async site => (await run(SEO_AUDIT_FUNCTION_CODE, site)).value
+const audit = async site => (await run(AUDIT_CODE, site)).value
 const page = async start =>
   (await run(SEO_PAGE_FUNCTION_CODE, { [START]: start })).value
 const idsOf = ({ issues }) => issues.map(({ id }) => id)
@@ -25,7 +31,7 @@ const evidenceOf = ({ issues }) =>
 
 describe('requests', () => {
   it('never requests an address with only a password', async () => {
-    const { value, requests } = await run(SEO_AUDIT_FUNCTION_CODE, {
+    const { value, requests } = await run(AUDIT_CODE, {
       [SITEMAP]: urlset('https://:secret@example.com/x')
     })
     expect(requests).not.toContain('https://:secret@example.com/x')

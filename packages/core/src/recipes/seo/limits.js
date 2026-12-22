@@ -43,10 +43,10 @@ const SEO_LIMITS = {
   auditSitemapsPerCall: 50,
   /** Pages in progress can add about 800 KB after this, and a Vercel response holds 4.5 MB. */
   auditResultLength: 2_000_000,
-  /** Our own ceiling for a Site Audit request URL, because the API's is unknown. */
-  requestUrlLength: 9300,
-  /** The Site Audit code as the SDK puts it in the URL, gzip compressed. */
-  auditCodeInUrl: 8885
+  /** The API answers 414 from about 8200 characters; the rest is for other options. */
+  requestUrlLength: 8000,
+  /** The minified Site Audit code as the SDK puts it in the URL, gzip compressed. */
+  auditCodeInUrl: 6700
 }
 
 const AUDIT_LIMITS = {

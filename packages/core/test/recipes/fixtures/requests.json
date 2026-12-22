@@ -1,7 +1,7 @@
 {
   "seo.audit": {
     "url": "https://example.com/",
-    "function": "SEO_AUDIT_FUNCTION_CODE",
+    "function": "SEO_AUDIT_FUNCTION_MINIFIED_CODE",
     "meta": "false",
     "seoLimit": "50"
   },

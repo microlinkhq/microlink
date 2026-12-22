@@ -6,7 +6,6 @@ import { createRequire } from 'node:module'
 import { gzipSync } from 'node:zlib'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
-  SEO_AUDIT_FUNCTION_CODE,
   SEO_CRAWLERS_FUNCTION_CODE,
   HTMLPARSER_VERSION,
   ROBOTS_PARSER_VERSION,
@@ -14,6 +13,7 @@ import {
   SEO_PAGE_FUNCTION_CODE,
   SEO_SITEMAP_FUNCTION_CODE
 } from '../../src/recipes/index.js'
+import { AUDIT_CODE } from './test-site.js'
 
 const nodeRequire = createRequire(import.meta.url)
 const PACKAGES = {
@@ -113,7 +113,7 @@ describe('every tool against a local HTTP server, with the real fetch', () => {
   })
 
   it('seoaudit reads a gzip sitemap with a plain name, checks every page, and closes what it does not read', async () => {
-    const value = await run(SEO_AUDIT_FUNCTION_CODE)
+    const value = await run(AUDIT_CODE)
     expect(
       value.pages.map(({ requested }) => requested.slice(origin.length)).sort()
     ).toEqual(['/', '/a', '/b', '/file.pdf', '/gone'])

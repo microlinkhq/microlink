@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { SEO_AUDIT_FUNCTION_CODE, SEO_LIMITS } from '../../src/recipes/index.js'
+import { SEO_LIMITS } from '../../src/recipes/index.js'
 import {
+  AUDIT_CODE,
   html,
   redirect,
   runSeoFunction,
@@ -14,12 +15,7 @@ const START = `${SITE}/`
 const SITEMAP = `${SITE}/sitemap.xml`
 
 const run = async (site, options) =>
-  await runSeoFunction(
-    SEO_AUDIT_FUNCTION_CODE,
-    START,
-    { [START]: html(), ...site },
-    options
-  )
+  await runSeoFunction(AUDIT_CODE, START, { [START]: html(), ...site }, options)
 const rowOf = async page => (await run({ [START]: page })).value.pages[0]
 const bodyRow = async body => await rowOf(html({ body }))
 const numbered = count =>

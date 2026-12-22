@@ -3,8 +3,16 @@
 import { createRequire } from 'node:module'
 import {
   HTMLPARSER_VERSION,
-  ROBOTS_PARSER_VERSION
+  ROBOTS_PARSER_VERSION,
+  SEO_AUDIT_FUNCTION_CODE,
+  SEO_AUDIT_FUNCTION_MINIFIED_CODE
 } from '../../src/recipes/index.js'
+
+/** The audit suites run once per version of its code: see vitest.config.mjs. */
+export const AUDIT_CODE =
+  process.env.AUDIT_CODE === 'minified'
+    ? SEO_AUDIT_FUNCTION_MINIFIED_CODE
+    : SEO_AUDIT_FUNCTION_CODE
 
 const nodeRequire = createRequire(import.meta.url)
 

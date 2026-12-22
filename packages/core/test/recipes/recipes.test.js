@@ -11,6 +11,9 @@ const EVERY_RECIPE = Object.entries(RECIPES).flatMap(([site, actions]) =>
   Object.keys(actions).map(action => [site, action])
 )
 
+/** Measured on pro.microlink.io, which answers 414 to a longer one. */
+const API_URL_LENGTH = 8200
+
 const EMPTY_BATCH = {
   url: 'https://example.com/',
   pages: [],
@@ -272,10 +275,34 @@ it('exports the same names to import and require', async () => {
   expect(Object.keys(cjs).sort()).toEqual(Object.keys(required).sort())
 })
 
+it('sends a site audit the API accepts when its cursor fills the request', async () => {
+  const { client, requests, paramsAt } = setup({
+    function: { isFulfilled: true, value: EMPTY_BATCH }
+  })
+  const sitemaps = Array.from(
+    { length: 50 },
+    (_, index) => `/${'sitemap-'.repeat(5)}${index}.xml`
+  )
+  await runRecipe(client, 'seo', 'audit', 'https://example.com', {
+    cursor: { sitemaps, skips: { [sitemaps[0]]: 50_000 } },
+    limit: 1000,
+    device: 'iPhone 15 Pro Max landscape',
+    force: true
+  })
+  const sentCode = new URLSearchParams({
+    function: paramsAt(0).get('function')
+  }).toString()
+  const length =
+    requests[0].url.length - sentCode.length + SEO_LIMITS.auditCodeInUrl
+  expect(paramsAt(0).get('seoSitemaps').split(' ').length).toBeLessThan(50)
+  expect(length).toBeGreaterThan(SEO_LIMITS.requestUrlLength - 100)
+  expect(length).toBeLessThanOrEqual(API_URL_LENGTH)
+})
+
 it('sends exactly these requests', async () => {
   const codes = Object.fromEntries(
     Object.entries(await import('../../src/recipes/index.js'))
-      .filter(([name]) => name.endsWith('_FUNCTION_CODE'))
+      .filter(([name]) => /_FUNCTION_(MINIFIED_)?CODE$/.test(name))
       .map(([name, code]) => [code, name])
   )
   const sent = {}

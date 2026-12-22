@@ -73,6 +73,7 @@
     "jsdom": "latest",
     "proxyquire": "latest",
     "puppeteer-core": "25",
+    "terser": "5.51.2",
     "tinyspawn": "latest",
     "tsd": "latest",
     "typescript": "latest",
@@ -94,6 +95,7 @@
     "src"
   ],
   "scripts": {
+    "build": "node scripts/build-audit-code.js",
     "prepack": "node scripts/copy-puppeteer-dts.js",
     "test": "node scripts/copy-puppeteer-dts.js && ava && vitest run && tsd"
   },

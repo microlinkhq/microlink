@@ -198,7 +198,10 @@ declare namespace recipes {
   function xSessionHeaders (input: string): Record<string, string> | undefined
   function normalizeUrl (input: string): string | null
   const LOAD_METRICS_FUNCTION_CODE: string
+  /** The code of the audit to read. `runRecipe` sends the minified one. */
   const SEO_AUDIT_FUNCTION_CODE: string
+  /** The same code, short enough for the URL of a request. */
+  const SEO_AUDIT_FUNCTION_MINIFIED_CODE: string
   const SEO_CRAWLERS_FUNCTION_CODE: string
   const SEO_LINKS_FUNCTION_CODE: string
   const SEO_PAGE_FUNCTION_CODE: string
