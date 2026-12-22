@@ -1538,6 +1538,8 @@ test('a site audit passes only when the agent reads it to the end', () => {
     ])
   ]
   assert.equal(passes(first, cut('2', null, next)), false)
+  assert.equal(passes(cut('1', next), otherSite), false)
+  assert.equal(passes(cut('1', next), audit('2', null)), true)
   assert.equal(
     passes(first, cut('2', null, next), audit('3', null, next)),
     true

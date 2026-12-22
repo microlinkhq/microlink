@@ -203,7 +203,7 @@ const clean = (text = '') => text.replace(/\s+/g, ' ').trim()
 const readPage = async (href, collect = {}) => {
   const page = { titles: [], descriptions: [], h1: [], h1Count: 0, headings: '', canonicals: [], robots: [], images: { total: 0, withoutAlt: 0, emptyAlt: 0, missing: [] } }
   const keep = (list, value) => list.length < ${SEO_LIMITS.valuesPerTag} && list.push(value.slice(0, ${SEO_LIMITS.urlLength}))
-  let base = ''
+  let base
   let isHead = true
   let hiddenAt = 0
   let figures = 0
@@ -231,7 +231,7 @@ const readPage = async (href, collect = {}) => {
           page.images.missing.push(src.slice(0, ${SEO_LIMITS.urlLength}))
         }
       }
-      if (name === 'base') base ||= attribs.href ?? ''
+      if (name === 'base') base ??= attribs.href
       const metaName = name === 'meta' && clean(attribs.name)
       if (/^description$/i.test(metaName)) keep(page.descriptions, clean(attribs.content))
       const isRobots = ROBOTS_NAMES.test(metaName) && page.robots.length < ${SEO_LIMITS.robotsTags}
@@ -268,14 +268,14 @@ const readPage = async (href, collect = {}) => {
     await readText(response, ${SEO_LIMITS.pageBytes}, text => parser.write(text))
     parser.end()
   })
-  base = URL.parse(base, result.url)?.href ?? result.url
+  base = URL.parse(base ?? '', result.url)?.href ?? result.url
   return { requested: href, ...result, ...page, base }
 }
 `
 
 const READ_CANONICALS = String.raw`
 const canonicalsOf = page => {
-  const fromHeader = [...page.linkHeader.matchAll(/<([^<>]*)>([^<>]*)/g)]
+  const fromHeader = [...page.linkHeader.matchAll(/<([^<>]*)>((?:"(?:\\.|[^"\\])*"|[^<>"])*)/g)]
     .filter(([, , params]) => [...params.matchAll(/;\s*([\w*-]+)\s*=\s*(?:"((?:\\.|[^"\\])*)"|([^\s;,]*))/g)]
       .some(([, name, quoted, bare]) => /^rel$/i.test(name) && /(^|\s)canonical(\s|$)/i.test((quoted ?? bare).replace(/\\(.)/g, '$1'))))
     .map(([, href]) => URL.parse(href, page.url))

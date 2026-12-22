@@ -21,9 +21,13 @@ const fitsRequest = (url, args) =>
 const sitemapsArg = sitemaps => ({ [AUDIT_ARGS.sitemaps]: sitemaps.join(' ') })
 
 const LONGEST_ARGS = {
-  [AUDIT_ARGS.limit]: '1000',
+  [AUDIT_ARGS.limit]: String(SEO_LIMITS.auditPages),
   [AUDIT_ARGS.skip]: String(SEO_LIMITS.sitemapEntries)
 }
+
+/** Only a first call can read no pages: it lists the sitemaps. */
+const pagesPerCall = (limit, isNextCall) =>
+  Math.max(isNextCall ? 1 : 0, Math.min(limit, SEO_LIMITS.auditPages))
 
 const fitsAlone = (url, sitemap) =>
   fitsRequest(url, { ...LONGEST_ARGS, ...sitemapsArg([sitemap]) })
@@ -39,7 +43,9 @@ const auditCall = (url, { cursor = {}, limit }) => {
   const sitemaps = (cursor.sitemaps ?? []).map(href => sitemapArg(href, origin))
   const skip = links ? cursor.skip : skips[sitemaps[0]]
   const base = {
-    [AUDIT_ARGS.limit]: String(limit),
+    [AUDIT_ARGS.limit]: String(
+      pagesPerCall(limit, sitemaps.length > 0 || links)
+    ),
     ...(skip > 0 && { [AUDIT_ARGS.skip]: String(skip) }),
     ...(links && { [AUDIT_ARGS.links]: 'true' })
   }

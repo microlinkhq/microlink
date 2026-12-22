@@ -89,6 +89,16 @@ describe('page content', () => {
       }
     ],
     [
+      'canonical-elsewhere',
+      'a canonical after angle brackets in another parameter',
+      {
+        headers: {
+          link: '<https://example.com/a>; title="x \\"> <y"; rel="canonical"'
+        },
+        body: html()
+      }
+    ],
+    [
       'canonical-conflict',
       'an HTML and a header canonical that differ',
       {
@@ -106,7 +116,7 @@ describe('page content', () => {
       'a Link header that says canonical outside its rel',
       {
         headers: {
-          link: '</a>; rel=next; title=canonical, </b>; title="x; rel=canonical", </c>; rel="not-canonical", </d>; rev=canonical, </e>; title="\\"; rel=canonical; x=\\"", </f>; rel="\\\\canonical", </g>; rel="canonical\\\\", </h>; rel="\\"canonical"'
+          link: '</a>; rel=next; title=canonical, </b>; title="x; rel=canonical", </c>; rel="not-canonical", </d>; rev=canonical, </e>; title="\\"; rel=canonical; x=\\"", </f>; rel="\\\\canonical", </g>; rel="canonical\\\\", </h>; rel="\\"canonical", </i>; title="</j>; rel=canonical"'
         },
         body: html()
       }

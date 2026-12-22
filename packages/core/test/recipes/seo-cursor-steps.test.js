@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { auditBatch, auditCall } from '../../src/recipes/seo/audit-cursor.js'
+import { SEO_LIMITS } from '../../src/recipes/seo/limits.js'
 
 const URL_ENTERED = 'https://example.com/'
 const sitemap = name => `https://example.com/${name}.xml`
@@ -36,6 +37,36 @@ describe('the arguments of a call', () => {
     expect(args.seoSitemaps).toBe(
       '/a.xml https://www.example.com/b.xml https://example.com//c.xml not-a-url'
     )
+  })
+
+  it.each([
+    [123_456_789, SEO_LIMITS.auditPages, SEO_LIMITS.auditPages],
+    [7, 7, 7],
+    [0, 0, 1],
+    [-5, 0, 1]
+  ])(
+    'turns the limit %d into %d pages on the first call, and %d on the next',
+    (limit, first, next) => {
+      const pagesOf = cursor =>
+        Number(auditCall(URL_ENTERED, { cursor, limit }).args.seoLimit)
+      expect(pagesOf(undefined)).toBe(first)
+      expect(pagesOf({ sitemaps: ['/a.xml'] })).toBe(next)
+      expect(pagesOf({ links: true, skip: 3 })).toBe(next)
+    }
+  )
+
+  it('can request every sitemap it hands over, half read and with any limit', () => {
+    const lengths = Array.from({ length: 600 }, (_, index) => index + 1)
+    const accepted = lengths.filter(length => {
+      const href = `/${'x'.repeat(length)}`
+      const { next } = batch({ found: [URL_ENTERED + href.slice(1)] })
+      if (!next?.sitemaps) return false
+      const cursor = { ...next, skips: { [href]: SEO_LIMITS.sitemapEntries } }
+      auditCall(URL_ENTERED, { cursor, limit: 123_456_789 })
+      return true
+    })
+    expect(accepted.length).toBeGreaterThan(100)
+    expect(accepted.length).toBeLessThan(lengths.length)
   })
 
   it('sends up to 50 sitemaps', () => {

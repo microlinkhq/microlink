@@ -986,15 +986,16 @@ const IS_TRUNCATED =
  * repeated with a lower limit.
  */
 export const readsTheWholeAudit = run => {
-  let previous
+  let site
+  let expected
   return answeredSiteCalls(run, 'seo', 'audit').some(({ input, result }) => {
-    if (IS_TRUNCATED.test(result)) return false
-    const isSameSite = previous === undefined || input.url === previous.url
+    site ??= input.url
     const continues =
-      input.cursor === undefined ||
-      isDeepStrictEqual(input.cursor, previous?.next)
-    if (!isSameSite || !continues) return false
-    previous = { url: input.url, next: nextOf(result) }
-    return previous.next === null
+      input.cursor === undefined || isDeepStrictEqual(input.cursor, expected)
+    if (input.url !== site || !continues || IS_TRUNCATED.test(result)) {
+      return false
+    }
+    expected = nextOf(result)
+    return expected === null
   })
 }

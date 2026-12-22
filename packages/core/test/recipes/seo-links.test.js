@@ -146,7 +146,8 @@ describe('broken links', () => {
   it.each([
     ['no base', ''],
     ['a base without an address', '<base target="_blank">'],
-    ['a base with a broken address', '<base href="https://[">']
+    ['a base with a broken address', '<base href="https://[">'],
+    ['an empty base before another', '<base href=""><base href="/b/">']
   ])('resolves links against the page itself with %s', async (_, head) => {
     const run = await runSeoFunction(SEO_LINKS_FUNCTION_CODE, START, {
       [START]: html({ head, body: link('#top', '', '?page=2') }),
