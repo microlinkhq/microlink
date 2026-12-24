@@ -118,6 +118,14 @@ describe('createHistory', () => {
     expect(history.redo('')).toBe(null)
   })
 
+  test('an edit the app did not take can still be taken back', () => {
+    const history = createHistory()
+    typeInto(history, 'ab')
+    history.record('ab', 'abc', 3)
+    history.accept('ab')
+    expect(history.undo('ab')).toEqual({ text: '', caret: 0 })
+  })
+
   test('an accepted edit is never taken for a refused one', () => {
     const history = createHistory()
     typeInto(history, 'ab')
