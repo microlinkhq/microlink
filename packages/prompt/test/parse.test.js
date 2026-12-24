@@ -263,6 +263,8 @@ describe('the URL as people write it', () => {
     ['pdf https://]', ''],
     ['pdf https://…', ''],
     ['pdf https://[::1]/a', 'https://[::1]/a'],
+    ['pdf https://💩.la', 'https://💩.la'],
+    ['pdf https://... apple.com', 'apple.com'],
     ['pdf https://', '']
   ])('"%s" holds %s', (text, raw) => {
     expect(parse(text).raw).toBe(raw)
