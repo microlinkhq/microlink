@@ -17,6 +17,7 @@ import {
   getCaret,
   historyStepOf,
   isRemoveButton,
+  LINE_BREAK,
   moveToEdge,
   openUrlAt,
   readText,
@@ -31,7 +32,7 @@ import { withoutUrl } from './index.js'
 const TYPING_SETTLE_MS = 500
 
 const SAFARI_COMPOSING_KEY = 229
-const LINE_BREAK = /[\r\n]/
+const HISTORY_INPUTS = { historyUndo: 'undo', historyRedo: 'redo' }
 
 const loadBrand = createBrandLoader()
 
@@ -142,6 +143,21 @@ export const PromptInput = forwardRef(function PromptInput (
     if (entry) show(entry.text, entry.caret)
   }
 
+  const historyInput = useRef(null)
+  historyInput.current = event => {
+    const step = HISTORY_INPUTS[event.inputType]
+    if (!step) return
+    event.preventDefault()
+    if (!disabled) travel(step)
+  }
+
+  useEffect(() => {
+    const el = editorRef.current
+    const listener = event => historyInput.current(event)
+    el.addEventListener('beforeinput', listener)
+    return () => el.removeEventListener('beforeinput', listener)
+  }, [])
+
   const readChange = el => change(readText(el), getCaret(el))
 
   const onPaste = event => {
@@ -166,6 +182,7 @@ export const PromptInput = forwardRef(function PromptInput (
   }
 
   const onKeyDown = event => {
+    if (isComposing(event)) return
     const step = historyStepOf(event)
     if (step) {
       event.preventDefault()
@@ -179,7 +196,6 @@ export const PromptInput = forwardRef(function PromptInput (
       return
     }
     if (event.key !== 'Enter') return
-    if (isComposing(event)) return
     event.preventDefault()
     if (!disabled) onSubmit?.()
   }

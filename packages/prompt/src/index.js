@@ -1,6 +1,6 @@
 import { ACTIONS } from './actions.js'
 import { searchQuery } from './search-query.js'
-import { findRawUrl, urlStart, withProtocol } from './url.js'
+import { findUrl, urlStart, withProtocol } from './url.js'
 
 export { ACTIONS }
 
@@ -123,17 +123,12 @@ export const createParser = ({
   const fallbackFor = typeof fallback === 'function' ? fallback : () => fallback
 
   return (text = '', { action: picked } = {}) => {
-    const raw = findRawUrl(text)
-    const start = raw ? urlStart(text, raw) : -1
+    const { raw, start } = findUrl(text)
     const request = (
       raw ? `${text.slice(0, start)} ${text.slice(start + raw.length)}` : text
     ).toLowerCase()
-    const startsWithUrl = raw !== '' && text.slice(0, start).trim() === ''
-    const found = findAction(
-      actions,
-      request,
-      startsWithUrl ? '' : text.toLowerCase().trimStart()
-    )
+    const opening = (raw ? text.slice(0, start) : text).toLowerCase()
+    const found = findAction(actions, request, opening.trimStart())
     const action = picked ?? found ?? fallbackFor({ url: withProtocol(raw) })
     const takesQuery = byId.get(action)?.takes === 'query'
     const url = raw && !takesQuery ? rangeOf('url', start, raw) : null

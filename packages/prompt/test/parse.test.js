@@ -255,10 +255,25 @@ describe('the URL as people write it', () => {
     ['pdf a.b-c.d.example.com', 'a.b-c.d.example.com'],
     ['pdf ---apple.com', 'apple.com'],
     ['pdf foo..bar.com', 'bar.com'],
+    ['pdf of `https://apple.com`', 'https://apple.com'],
+    ['pdf of https://apple.com/a）', 'https://apple.com/a'],
+    ['pdf my_site.example.co', 'my_site.example.co'],
+    ['pdf https://a.com/(me@b.com', 'https://a.com/(me@b.com'],
     ['pdf https://...', ''],
     ['pdf https://', '']
   ])('"%s" holds %s', (text, raw) => {
     expect(parse(text).raw).toBe(raw)
+  })
+
+  test('is found where it is when it looks like it holds an email', () => {
+    const text = 'pdf https://a.com/(me@b.com now'
+    expect(parse(text).segments.map(part => part.text)).toEqual([
+      'pdf',
+      ' ',
+      'https://a.com/(me@b.com',
+      ' now'
+    ])
+    expect(withoutUrl(text, 'https://a.com/(me@b.com')).toBe('pdf now')
   })
 
   test('is not the one inside an email address', () => {
@@ -276,7 +291,8 @@ describe('the URL as people write it', () => {
   test.each([
     ['google.com take screenshot', 'screenshot', 'google.com'],
     ['search.brave.com pdf', 'pdf', 'search.brave.com'],
-    ['  google.com', 'screenshot', 'google.com']
+    ['  google.com', 'screenshot', 'google.com'],
+    ['please google.com take screenshot', 'screenshot', 'google.com']
   ])('at the start does not open a search: "%s"', (text, action, raw) => {
     expect(parse(text)).toMatchObject({ action, raw })
   })

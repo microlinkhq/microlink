@@ -35,8 +35,11 @@ export const openUrlAt = (segments, caret) => {
   })
 }
 
+export const LINE_BREAK = /[\r\n\u2028\u2029]/
+const LINE_BREAKS = new RegExp(`${LINE_BREAK.source}+`, 'g')
+
 export const singleLine = text =>
-  text.replace(/\u00a0/g, ' ').replace(/[\r\n]+/g, ' ')
+  text.replace(/\u00a0/g, ' ').replace(LINE_BREAKS, ' ')
 
 export const readText = el => singleLine(el.textContent)
 
@@ -54,9 +57,14 @@ export const setCaretAtPoint = (el, { clientX, clientY }) => {
   setCaret(el, getCaret(el) ?? el.textContent.length)
 }
 
-export const historyStepOf = ({ key, metaKey, ctrlKey, altKey, shiftKey }) => {
+const LATIN_LETTER = /^[a-z]$/i
+
+export const historyStepOf = event => {
+  const { key, code, metaKey, ctrlKey, altKey, shiftKey } = event
   if (altKey || !(metaKey || ctrlKey)) return undefined
-  const letter = key.toLowerCase()
+  const letter = (
+    LATIN_LETTER.test(key) ? key : code.replace('Key', '')
+  ).toLowerCase()
   if (letter === 'z') return shiftKey ? 'redo' : 'undo'
   return letter === 'y' && ctrlKey ? 'redo' : undefined
 }

@@ -201,12 +201,58 @@ describe('PromptInput', () => {
   test.each([
     { key: 'z' },
     { key: 'z', ctrlKey: true, altKey: true },
-    { key: 'y', metaKey: true }
+    { key: 'y', metaKey: true },
+    { key: 'z', metaKey: true, isComposing: true },
+    { key: 'Home', isComposing: true }
   ])('leaves %o to the browser', key => {
     show('')
     type('get')
     onValue.mockReset()
     expect(fireEvent.keyDown(field(), key)).toBe(true)
+    expect(onValue).not.toHaveBeenCalled()
+  })
+
+  test('reads the shortcut on a layout without latin letters', () => {
+    show('')
+    type('get')
+    fireEvent.keyDown(field(), { key: 'я', code: 'KeyZ', metaKey: true })
+    expect(field().textContent).toBe('')
+  })
+
+  const historyInput = inputType =>
+    fireEvent(
+      field(),
+      new window.InputEvent('beforeinput', {
+        inputType,
+        bubbles: true,
+        cancelable: true
+      })
+    )
+
+  test('undoes and redoes from the menu of the browser', () => {
+    show('')
+    type('get')
+    let prevented
+    act(() => {
+      prevented = !historyInput('historyUndo')
+    })
+    expect(prevented).toBe(true)
+    expect(field().textContent).toBe('')
+    act(() => {
+      historyInput('historyRedo')
+    })
+    expect(field().textContent).toBe('get')
+    expect(historyInput('insertText')).toBe(true)
+  })
+
+  test('disabled, the menu of the browser does not undo', () => {
+    const { rerender } = show('')
+    type('get')
+    onValue.mockReset()
+    rerender(createElement(Field, { initial: '', disabled: true }))
+    act(() => {
+      historyInput('historyUndo')
+    })
     expect(onValue).not.toHaveBeenCalled()
   })
 
@@ -435,6 +481,19 @@ describe('PromptInput', () => {
     expect(scrolled).toBe(500)
     fireEvent.keyDown(field(), { key: 'Home' })
     expect(scrolled).toBe(0)
+  })
+
+  test('takes the line separators of other apps as line breaks', () => {
+    show('get')
+    document.execCommand = vi.fn()
+    fireEvent.drop(field(), {
+      dataTransfer: { getData: () => 'one\u2028two\u2029three' }
+    })
+    expect(document.execCommand).toHaveBeenCalledWith(
+      'insertText',
+      false,
+      'one two three'
+    )
   })
 
   test('gives its element and keeps the handlers of the app', () => {
