@@ -75,7 +75,7 @@ const Prompt = ({ onRun }) => {
 }
 ```
 
-`iconUrl` gives the URL its icon and tint. Let it fail for a domain without one, and the field keeps its globe. Private hostnames are never looked up.
+`iconUrl` gives the URL its icon and tint. Let it fail for a domain without one, and the field keeps its globe. Hostnames that are private by their form are never looked up: a single label, an IP address, or a suffix such as `.local` or `.internal`. A private name under a public suffix, such as `payroll.acme.com`, looks like any other: if your users type those, return `''` from `iconUrl` for them.
 
 Change the colors with the `--prompt-action-*`, `--prompt-url-*`, `--prompt-placeholder` and `--prompt-caret` CSS variables.
 

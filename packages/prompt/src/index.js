@@ -5,6 +5,7 @@ import { findUrl, urlStart, withProtocol } from './url.js'
 export { ACTIONS }
 
 const URL_MASK = '|'
+const ADDRESS_MARK = /[/?#:]/
 const EXTRA_VERBS = ['fetch']
 const STATEFUL_FLAGS = /[gy]/g
 
@@ -12,6 +13,7 @@ const isBoundary = char => char === undefined || /\W/.test(char)
 
 const phraseIndex = (text, phrase) => {
   const needle = phrase.toLowerCase()
+  if (!needle) return Infinity
   let at = text.indexOf(needle)
   while (at !== -1) {
     if (isBoundary(text[at - 1]) && isBoundary(text[at + needle.length])) {
@@ -62,18 +64,19 @@ const actionPatterns = actions => {
       ...EXTRA_VERBS
     ])
   ]
+    .filter(Boolean)
     .map(escapePattern)
     .join('|')
   return new Map(
     actions.map(({ id, phrase, rule }) => [
       id,
       [
-        new RegExp(`(?<!\\w)${escapePattern(phrase)}(?!\\w)`, 'i'),
+        phrase && new RegExp(`(?<!\\w)${escapePattern(phrase)}(?!\\w)`, 'i'),
         withFlags(
           `(?:\\b(?:${verbs})\\s+(?:(?:an?|the)\\s+)?)?(?:${rule.source})\\w*`,
           rule.flags
         )
-      ]
+      ].filter(Boolean)
     ])
   )
 }
@@ -87,9 +90,13 @@ const rangeOf = (type, start, text) => ({
 const hideRange = (text, { start, end }) =>
   text.slice(0, start) + URL_MASK.repeat(end - start) + text.slice(end)
 
-const findActionRange = (patterns, text, url) => {
+const findActionRange = (patterns, text, url, opensSentence) => {
   const searchable = url ? hideRange(text, url) : text
-  const match = patterns.map(pattern => pattern.exec(searchable)).find(Boolean)
+  const matches = patterns
+    .map(pattern => pattern.exec(searchable))
+    .filter(Boolean)
+  if (opensSentence) matches.sort((a, b) => a.index - b.index)
+  const [match] = matches
   if (!match) return null
   const range = rangeOf('action', match.index, match[0])
   const overlapsUrl = url && range.start < url.end && url.start < range.end
@@ -123,15 +130,20 @@ export const createParser = ({
     const request = raw
       ? `${beforeUrl} ${text.slice(start + raw.length)}`
       : text
-    const found = findAction(
-      actions,
-      request.toLowerCase(),
-      beforeUrl.toLowerCase().trimStart()
-    )
+    const opening = beforeUrl.toLowerCase().trimStart()
+    const found = findAction(actions, request.toLowerCase(), opening)
     const action = picked ?? found ?? fallbackFor({ url: withProtocol(raw) })
-    const takesQuery = byId.get(action)?.takes === 'query'
-    const url = raw && !takesQuery ? rangeOf('url', start, raw) : null
-    const asked = findActionRange(patterns.get(action) ?? [], text, url)
+    const { takes, opens } = byId.get(action) ?? {}
+    const takesQuery = takes === 'query'
+    const isAddress = raw && (!takesQuery || ADDRESS_MARK.test(raw))
+    const address = isAddress ? rangeOf('url', start, raw) : null
+    const url = takesQuery ? null : address
+    const asked = findActionRange(
+      patterns.get(action) ?? [],
+      text,
+      address,
+      opens?.test(opening)
+    )
 
     return {
       action,

@@ -5,9 +5,22 @@ export const createHistory = () => {
   const future = []
   let current = { text: '', caret: 0 }
   let typing = false
+  let checkpoint = null
+
+  const save = () => {
+    checkpoint = { past: [...past], future: [...future], current, typing }
+  }
+
+  const revert = () => {
+    past.splice(0, past.length, ...checkpoint.past)
+    future.splice(0, future.length, ...checkpoint.future)
+    current = checkpoint.current
+    typing = checkpoint.typing
+  }
 
   const follow = text => {
     if (text === current.text) return
+    if (text === checkpoint?.current.text) return revert()
     past.length = 0
     future.length = 0
     typing = false
@@ -15,14 +28,15 @@ export const createHistory = () => {
   }
 
   const continuesWord = (text, caret) =>
-    text.length === current.text.length + 1 &&
+    text.slice(0, caret - 1) + text.slice(caret) === current.text &&
     caret === current.caret + 1 &&
     text[caret - 1] !== ' '
 
   const travel = (from, to, text) => {
     follow(text)
+    if (from.length === 0) return null
+    save()
     const entry = from.pop()
-    if (!entry) return null
     to.push(current)
     current = entry
     typing = false
@@ -32,6 +46,11 @@ export const createHistory = () => {
   return {
     record (before, text, caret) {
       follow(before)
+      if (text === current.text) {
+        current = { text, caret }
+        return
+      }
+      save()
       const continues = continuesWord(text, caret)
       if (!(typing && continues)) past.push(current)
       if (past.length > LIMIT) past.shift()

@@ -63,6 +63,36 @@ describe('createHistory', () => {
     expect(history.undo('get y')).toEqual({ text: 'get ', caret: 4 })
   })
 
+  test('a selection replaced at the end of a word is its own step', () => {
+    const history = createHistory()
+    const value = typeInto(history, 'abc')
+    history.record(value, 'axyc', 3)
+    history.record('axyc', 'axyzc', 4)
+    const other = createHistory()
+    typeInto(other, 'abc')
+    other.record('abc', 'abXY', 4)
+    expect(other.undo('abXY')).toEqual({ text: 'abc', caret: 3 })
+  })
+
+  test('a change that leaves the text as it was is no step', () => {
+    const history = createHistory()
+    const value = typeInto(history, 'get')
+    history.undo(value)
+    history.record('', '', 0)
+    expect(history.redo('')).toEqual({ text: 'get', caret: 3 })
+  })
+
+  test.each([
+    ['an edit', history => history.record('ab', 'abc', 3)],
+    ['an undo', history => history.undo('ab')]
+  ])('%s the app refuses leaves the history as it was', (_, refused) => {
+    const history = createHistory()
+    typeInto(history, 'ab')
+    refused(history)
+    expect(history.undo('ab')).toEqual({ text: '', caret: 0 })
+    expect(history.redo('')).toEqual({ text: 'ab', caret: 2 })
+  })
+
   test('remembers only the latest steps', () => {
     const history = createHistory()
     let value = typeInto(history, ' '.repeat(150))

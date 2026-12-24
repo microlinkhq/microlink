@@ -307,7 +307,42 @@ test('a protocol in capitals is not added twice', () => {
   expect(parse('pdf HTTPS://Apple.com').url).toBe('HTTPS://Apple.com')
 })
 
+test('an opening keeps the action at the start', () => {
+  expect(parse('search for how to search the web')).toMatchObject({
+    action: 'search',
+    query: 'how to search the web'
+  })
+})
+
+test.each([
+  'https://example.com/search?q=cats',
+  'example.com/google',
+  'example.com?q=search'
+])('a picked search keeps the whole of %s', url => {
+  expect(parse(url, { action: 'search' }).query).toBe(url)
+})
+
+test.each([
+  ['ramen madrid on google maps.', 'ramen madrid', 'maps'],
+  ['restaurants on google maps !', 'restaurants', 'maps'],
+  ['search for ???', '???', 'search']
+])('punctuation after "%s" is not the query', (text, query, type) => {
+  expect(parse(text)).toMatchObject({ query, type })
+})
+
 describe('custom actions', () => {
+  test('an empty phrase is ignored', () => {
+    const parseWith = createParser({
+      actions: [{ id: 'x', phrase: '', rule: /x/ }]
+    })
+    expect(parseWith('x')).toMatchObject({ action: 'x', matched: true })
+    expect(parseWith('say x now').segments).toEqual([
+      { type: 'text', text: 'say ' },
+      { type: 'action', text: 'x' },
+      { type: 'text', text: ' now' }
+    ])
+  })
+
   const only = [{ id: 'a', phrase: 'do a', rule: /aaa/ }]
 
   test('a fallback or picked action outside the list does not throw', () => {

@@ -16,7 +16,11 @@ export interface PromptInputProps
   onChange: (value: string) => void
   /** Enter was pressed. */
   onSubmit?: () => void
-  /** The icon of a public hostname. Serve it from an origin whose pixels can be read. */
+  /**
+   * The icon of a hostname, or `''` to skip it. Only hostnames that are private
+   * by their form are filtered out, so filter your own private domains here.
+   * Serve it from an origin whose pixels can be read.
+   */
   iconUrl?: (hostname: string) => string
   disabled?: boolean
   placeholder?: string

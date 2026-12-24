@@ -51,10 +51,10 @@ export type ParsePrompt<Id extends string = string> = (
 
 export const ACTIONS: readonly PromptAction[]
 
-export function createParser<Id extends string = string>(options?: {
+export function createParser(options?: {
   actions?: readonly PromptAction[]
-  fallback?: Id | ((prompt: { url: string }) => Id)
-}): ParsePrompt<Id>
+  fallback?: string | ((prompt: { url: string }) => string)
+}): ParsePrompt
 
 export const parse: ParsePrompt
 

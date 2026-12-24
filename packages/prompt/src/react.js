@@ -31,6 +31,9 @@ import { withoutUrl } from './index.js'
 
 const TYPING_SETTLE_MS = 500
 
+const useIsomorphicLayoutEffect =
+  typeof window === 'undefined' ? useEffect : useLayoutEffect
+
 const SAFARI_COMPOSING_KEY = 229
 const HISTORY_INPUTS = { historyUndo: 'undo', historyRedo: 'redo' }
 
@@ -110,7 +113,7 @@ export const PromptInput = forwardRef(function PromptInput (
 
   useImperativeHandle(ref, () => editorRef.current, [])
 
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const el = editorRef.current
     if (edited.current) el.innerHTML = html
     edited.current = false
@@ -140,12 +143,14 @@ export const PromptInput = forwardRef(function PromptInput (
   }
 
   const historyInput = useRef(null)
-  historyInput.current = event => {
-    const step = HISTORY_INPUTS[event.inputType]
-    if (!step) return
-    event.preventDefault()
-    travel(step)
-  }
+  useIsomorphicLayoutEffect(() => {
+    historyInput.current = event => {
+      const step = HISTORY_INPUTS[event.inputType]
+      if (!step) return
+      event.preventDefault()
+      travel(step)
+    }
+  })
 
   useEffect(() => {
     const el = editorRef.current

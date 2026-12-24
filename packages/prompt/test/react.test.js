@@ -2,7 +2,13 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { createElement, createRef, useState } from 'react'
+import {
+  createElement,
+  createRef,
+  startTransition,
+  Suspense,
+  useState
+} from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { parse } from '../src/index.js'
@@ -254,6 +260,42 @@ describe('PromptInput', () => {
       historyInput('historyUndo')
     })
     expect(onValue).not.toHaveBeenCalled()
+  })
+
+  test('the menu of the browser acts on what is shown, not on a pending render', () => {
+    const pending = new Promise(() => {})
+    const Suspend = ({ active }) => {
+      if (active) throw pending
+      return null
+    }
+    let replace
+    const App = () => {
+      const [value, setValue] = useState('')
+      const [suspended, setSuspended] = useState(false)
+      replace = text =>
+        startTransition(() => {
+          setValue(text)
+          setSuspended(true)
+        })
+      return createElement(
+        Suspense,
+        { fallback: null },
+        createElement(PromptInput, {
+          'aria-label': 'Prompt',
+          value,
+          prompt: parse(value),
+          onChange: setValue
+        }),
+        createElement(Suspend, { active: suspended })
+      )
+    }
+    render(createElement(App))
+    type('get')
+    act(() => replace('from elsewhere'))
+    act(() => {
+      historyInput('historyUndo')
+    })
+    expect(field().textContent).toBe('')
   })
 
   test('disabled, it does not undo', () => {
@@ -631,19 +673,17 @@ describe('the URL icon', () => {
     )
   })
 
-  test('is loaded once even when the app passes a new function each time', async () => {
-    const Inline = () =>
-      createElement(Field, {
-        initial: 'get html of inline.com',
-        iconUrl: hostname => iconUrl(hostname)
-      })
-    render(createElement(Inline))
-    await settle()
-    await settle()
+  test('a new function each time neither restarts the wait nor loads twice', async () => {
+    const props = () => ({
+      initial: 'get html of inline.com',
+      iconUrl: hostname => iconUrl(hostname)
+    })
+    const { rerender } = render(createElement(Field, props()))
+    await act(async () => vi.advanceTimersByTimeAsync(400))
+    rerender(createElement(Field, props()))
+    await act(async () => vi.advanceTimersByTimeAsync(100))
+    expect(shownIcon()).toBe('url("/icon/inline.com")')
     expect(requested).toEqual(['/icon/inline.com'])
-    expect(field().style.getPropertyValue('--prompt-url-icon')).toBe(
-      'url("/icon/inline.com")'
-    )
   })
 
   test('goes away when the app stops giving one', async () => {
