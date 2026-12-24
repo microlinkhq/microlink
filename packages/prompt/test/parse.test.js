@@ -343,6 +343,7 @@ test.each([
 test.each([
   'find news.com about bun',
   'find news.com about maps.dev',
+  'find google.com/maps about bun',
   'search videos.dev'
 ])('the labels of the address in "%s" are not a search type', text => {
   expect(parse(text).type).toBe('search')
