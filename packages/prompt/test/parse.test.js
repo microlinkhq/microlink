@@ -329,6 +329,10 @@ test.each([
   ['search google.рф', 'google.рф'],
   ['search google-fonts', 'google-fonts'],
   ['search:example.com', 'example.com'],
+  ['Google:example.com', 'example.com'],
+  ['search the web:example.com', 'example.com'],
+  ['look up:example.com', 'example.com'],
+  ['search for:example.com', 'for:example.com'],
   ['search: http://localhost/news', 'http://localhost/news'],
   ['search google.com for.io', 'google.com for.io'],
   ['find news.com about for.io', 'for.io'],
@@ -347,6 +351,7 @@ test.each([
   'find news.com about maps.dev',
   'find google.com/maps about bun',
   'find news://feeds.dev about bun',
+  'find news:feeds.dev about bun',
   'find http://localhost/maps about bun',
   'find http://[::1]/news about bun',
   'search videos.dev'
