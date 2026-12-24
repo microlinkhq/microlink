@@ -1,3 +1,5 @@
+import { maskRange } from './url.js'
+
 const TYPE_BY_WORD = {
   image: 'images',
   images: 'images',
@@ -26,29 +28,38 @@ const CLOSING_MARK =
   /^\s*(?:[\p{Sentence_Terminal}\p{Pd}\p{Pe}\p{Pf},;:…、，；："']{1,2}|\.{3})\s*$/u
 const POLITE_OPENING = /^\s*please\b/i
 const WEB = /\bthe web\b/i
-const WORD_END = '(?![.-]?\\w)'
-const JOINER_BEFORE_QUERY = new RegExp(
-  `^\\s*(?:(?:on|in)\\s+)?(?:(?:the web${WORD_END}|google${WORD_END}|google\\.com(?=\\s+(?:for|about)\\b))\\s*)?(?:(?:for|about)${WORD_END}|:)?\\s*`,
-  'i'
-)
+const SURFACE_ADDRESS = /^google\.com$/i
+const JOINER_BEFORE_QUERY =
+  /^\s*(?:(?:on|in)\s+)?(?:(?:the web\b(?!-)|google\b(?!-|\.com)|google\.com(?=\s+(?:for|about)\b))\s*)?(?:(?:for|about)\b(?!-)|:)?\s*/i
 const OF = /^\s*of\s+/i
 const JOINER_AFTER_QUERY = /(?<!\s)\s+(?:on|in|with|via)\s*$/i
 
 const typeOf = word => TYPE_BY_WORD[word?.toLowerCase()]
 
-export const searchQuery = (text, action) => {
-  const before = action
-    ? text.slice(0, action.start).replace(POLITE_OPENING, '')
-    : ''
-  const asked = action ? text.slice(action.start, action.end) : ''
-  const after = action ? text.slice(action.end) : text
+const lengthOf = (pattern, text) => pattern.exec(text)?.[0].length ?? 0
+
+const hideAddress = (text, address) =>
+  address && !SURFACE_ADDRESS.test(text.slice(address.start, address.end))
+    ? maskRange(text, address)
+    : text
+
+export const searchQuery = (text, action, address) => {
+  const words = hideAddress(text, address)
+  const asked = action ? words.slice(action.start, action.end) : ''
   const askedType = typeOf(TYPE_IN_ACTION.exec(asked)?.[1])
 
-  const closesQueryBefore = before.trim() && CLOSING_MARK.test(after)
+  const before = action ? words.slice(0, action.start) : ''
+  const opening = lengthOf(POLITE_OPENING, before)
+  const preceding = before.slice(opening)
+
+  let start = action ? action.end : 0
+  const after = words.slice(start)
+  const closesQueryBefore = preceding.trim() && CLOSING_MARK.test(after)
 
   if (!after.trim() || closesQueryBefore) {
+    const end = before.length - lengthOf(JOINER_AFTER_QUERY, preceding)
     return {
-      query: before.replace(JOINER_AFTER_QUERY, '').trim(),
+      query: text.slice(opening, end).trim(),
       type: askedType ?? 'search'
     }
   }
@@ -58,12 +69,16 @@ export const searchQuery = (text, action) => {
   const type = WEB.test(asked)
     ? undefined
     : askedType ?? typeOf(typed?.[1]) ?? typeOf(surface?.[1])
-  const words = after
-    .replace(SURFACE_AFTER_QUERY, '')
-    .replace(typed ? TYPE_BEFORE_QUERY : JOINER_BEFORE_QUERY, '')
+
+  const end = surface ? start + surface.index : text.length
+  start += lengthOf(
+    typed ? TYPE_BEFORE_QUERY : JOINER_BEFORE_QUERY,
+    words.slice(start, end)
+  )
+  if (askedType) start += lengthOf(OF, words.slice(start, end))
 
   return {
-    query: (askedType ? words.replace(OF, '') : words).trim(),
+    query: text.slice(start, end).trim(),
     type: type ?? 'search'
   }
 }

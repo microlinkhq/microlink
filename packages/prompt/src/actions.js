@@ -81,7 +81,7 @@ export const ACTIONS = [
   {
     id: 'search',
     phrase: 'search the web',
-    rule: /\bsearch\b|google maps|google (images|news|patents|places|scholar|shopping|videos)(?=\s+(for|of|about)\b|\s*$)|google|serp|results for|look up|find .{0,200} (about|on)/,
+    rule: /\bsearch\b|google maps|google (images|news|patents|places|scholar|shopping|videos)(?=\s+(for|of|about)\b|\s*$)|google(?!-)|serp|results for|look up|find .{0,200} (about|on)/,
     opens: /^(please )?(search|google|look up)\b/,
     takes: 'query'
   },
