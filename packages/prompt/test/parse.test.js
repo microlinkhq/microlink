@@ -346,6 +346,7 @@ test.each([
   'find news.com about bun',
   'find news.com about maps.dev',
   'find google.com/maps about bun',
+  'find news://feeds.dev about bun',
   'find http://localhost/maps about bun',
   'find http://[::1]/news about bun',
   'search videos.dev'
