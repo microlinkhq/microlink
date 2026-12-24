@@ -45,6 +45,24 @@ describe('createHistory', () => {
     expect(history.undo('ab pasted')).toEqual({ text: 'ab', caret: 2 })
   })
 
+  test.each([
+    ['somewhere else', 'xab', 1],
+    ['over a selection', 'abXY', 3]
+  ])('typing %s starts a new step', (_, text, caret) => {
+    const history = createHistory()
+    const value = typeInto(history, 'ab')
+    history.record(value, text, caret)
+    expect(history.undo(text)).toEqual({ text: 'ab', caret: 2 })
+  })
+
+  test('typing after an undo starts a new step', () => {
+    const history = createHistory()
+    const value = typeInto(history, 'get x')
+    history.undo(value)
+    history.record('get ', 'get y', 5)
+    expect(history.undo('get y')).toEqual({ text: 'get ', caret: 4 })
+  })
+
   test('remembers only the latest steps', () => {
     const history = createHistory()
     let value = typeInto(history, ' '.repeat(150))

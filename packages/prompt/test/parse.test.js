@@ -274,6 +274,10 @@ describe('the URL as people write it', () => {
   })
 })
 
+test('a protocol in capitals is not added twice', () => {
+  expect(parse('pdf HTTPS://Apple.com').url).toBe('HTTPS://Apple.com')
+})
+
 describe('custom actions', () => {
   const only = [{ id: 'a', phrase: 'do a', rule: /aaa/ }]
 
@@ -282,7 +286,7 @@ describe('custom actions', () => {
     expect(parse('x', { action: 'nope' }).action).toBe('nope')
   })
 
-  test.each(['compile c++', 'run (x', 'what is .net?'])(
+  test.each(['compile c++', 'run (x', 'what is .net?', '++i run'])(
     'the phrase "%s" is read as written',
     phrase => {
       const parseWith = createParser({
@@ -294,6 +298,23 @@ describe('custom actions', () => {
       })
     }
   )
+
+  test('a phrase is highlighted as whole words only', () => {
+    const parseWith = createParser({
+      actions: [{ id: 'c', phrase: 'do a', rule: /never/ }]
+    })
+    expect(parseWith('redo a, do ab, do a').segments).toEqual([
+      { type: 'text', text: 'redo a, do ab, ' },
+      { type: 'action', text: 'do a' }
+    ])
+  })
+
+  test('an opening can match a sentence of one letter', () => {
+    const parseWith = createParser({
+      actions: [{ id: 'x', phrase: 'do x', rule: /never/, opens: /^x/ }]
+    })
+    expect(parseWith('x')).toMatchObject({ action: 'x', matched: true })
+  })
 
   test('a global or sticky rule answers the same every time', () => {
     const parseWith = createParser({
@@ -327,7 +348,7 @@ describe('custom actions', () => {
 
 describe('a pasted wall of text', () => {
   const BUDGET_MS = 150
-  const LENGTH = 20000
+  const LENGTH = 100000
   const fill = unit => unit.repeat(LENGTH / unit.length)
 
   test.each([
@@ -336,7 +357,10 @@ describe('a pasted wall of text', () => {
     ['hyphens', fill('a-')],
     ['punctuation in a URL', `http://a${fill('.')}a`],
     ['spaces in a search', `search a${fill(' ')}b`],
-    ['repeated words', fill('how ')]
+    ['hyphens alone', fill('-')],
+    ['spaces before the search', `a${fill(' ')}b search`],
+    ['repeated questions', fill('how ')],
+    ['repeated finds', fill('find ')]
   ])('of %s is parsed fast', (_, text) => {
     const start = performance.now()
     parse(text)

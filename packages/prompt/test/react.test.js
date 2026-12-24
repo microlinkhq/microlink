@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createElement, createRef, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
@@ -188,6 +190,26 @@ describe('PromptInput', () => {
     expect(caret()).toBe('get html of a.com'.length)
   })
 
+  test('reads the key a browser sends with Shift', () => {
+    show('')
+    type('get')
+    fireEvent.keyDown(field(), undoKey)
+    fireEvent.keyDown(field(), { key: 'Z', metaKey: true, shiftKey: true })
+    expect(field().textContent).toBe('get')
+  })
+
+  test.each([
+    { key: 'z' },
+    { key: 'z', ctrlKey: true, altKey: true },
+    { key: 'y', metaKey: true }
+  ])('leaves %o to the browser', key => {
+    show('')
+    type('get')
+    onValue.mockReset()
+    expect(fireEvent.keyDown(field(), key)).toBe(true)
+    expect(onValue).not.toHaveBeenCalled()
+  })
+
   test('disabled, it does not undo', () => {
     const { rerender } = show('')
     type('get')
@@ -224,6 +246,67 @@ describe('PromptInput', () => {
       'one two'
     )
     expect(caret()).toBe(3)
+  })
+
+  const dropLines = () =>
+    fireEvent.drop(field(), { dataTransfer: { getData: () => 'a\nb' } })
+
+  const textBeforeCaretAtDrop = () => {
+    let before
+    document.execCommand = vi.fn(() => {
+      before = caret()
+    })
+    dropLines()
+    return before
+  }
+
+  test.each([
+    [
+      'caretPositionFromPoint',
+      (node, offset) => ({ offsetNode: node, offset })
+    ],
+    [
+      'caretRangeFromPoint',
+      (node, offset) => {
+        const range = document.createRange()
+        range.setStart(node, offset)
+        return range
+      }
+    ]
+  ])('drops where %s points', (name, answer) => {
+    show('hello')
+    document[name] = () => answer(field().firstChild, 2)
+    expect(textBeforeCaretAtDrop()).toBe(2)
+    delete document[name]
+  })
+
+  test('drops at the end when the point is outside the field', () => {
+    show('hello')
+    document.caretPositionFromPoint = () => ({
+      offsetNode: document.body,
+      offset: 0
+    })
+    expect(textBeforeCaretAtDrop()).toBe(5)
+    delete document.caretPositionFromPoint
+  })
+
+  test('disabled, it takes no drop', () => {
+    show('get', { disabled: true })
+    document.execCommand = vi.fn()
+    expect(dropLines()).toBe(true)
+    expect(document.execCommand).not.toHaveBeenCalled()
+  })
+
+  test('keeps the height of a line when empty', () => {
+    const sheet = document.createElement('style')
+    sheet.textContent = readFileSync(
+      resolve(import.meta.dirname, '../src/style.css'),
+      'utf8'
+    )
+    document.head.append(sheet)
+    show('')
+    expect(window.getComputedStyle(field()).minHeight).toBe('30px')
+    sheet.remove()
   })
 
   test('gives its element and keeps the handlers of the app', () => {
@@ -303,6 +386,44 @@ describe('the URL icon', () => {
   })
 
   const settle = () => act(async () => vi.advanceTimersByTimeAsync(1000))
+
+  const shownIcon = () => field().style.getPropertyValue('--prompt-url-icon')
+
+  test('a slow icon does not replace the one of the URL typed after it', async () => {
+    const images = []
+    vi.stubGlobal(
+      'Image',
+      class {
+        constructor () {
+          images.push(this)
+        }
+      }
+    )
+    show('get html of slow.com', { iconUrl })
+    await settle()
+    type('get html of fast.com')
+    await settle()
+    await act(async () => images[1].onload())
+    await act(async () => images[0].onload())
+    expect(shownIcon()).toBe('url("/icon/fast.com")')
+  })
+
+  test('comes back without a wait once it is known', async () => {
+    show('get html of seen.com', { iconUrl })
+    await settle()
+    type('get html of other.com')
+    await settle()
+    type('get html of seen.com')
+    await act(async () => vi.advanceTimersByTimeAsync(0))
+    expect(shownIcon()).toBe('url("/icon/seen.com")')
+  })
+
+  test('is never asked for a private hostname', async () => {
+    const spy = vi.fn(iconUrl)
+    show('get html of http://nas.lan', { iconUrl: spy })
+    await settle()
+    expect(spy).not.toHaveBeenCalled()
+  })
 
   test('is looked up once typing settles, not on every key', async () => {
     show('get html of a.co', { iconUrl })
