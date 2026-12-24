@@ -1,10 +1,9 @@
 import { ACTIONS } from './actions.js'
 import { searchQuery } from './search-query.js'
-import { findUrl, urlStart, withProtocol } from './url.js'
+import { findUrl, URL_MASK, urlStart, withProtocol } from './url.js'
 
 export { ACTIONS }
 
-const URL_MASK = '|'
 const EXTRA_VERBS = ['fetch']
 const STATEFUL_FLAGS = /[gy]/g
 

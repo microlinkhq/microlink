@@ -1,3 +1,5 @@
+import { URL_MASK } from './url.js'
+
 const TYPE_BY_WORD = {
   image: 'images',
   images: 'images',
@@ -41,7 +43,7 @@ const lengthOf = (pattern, text) => pattern.exec(text)?.[0].length ?? 0
 const hideWord = word => {
   if (SURFACE_ADDRESS.test(word)) return word
   const command = COMMAND_PREFIX.exec(word)?.[0] ?? ''
-  return command + '|'.repeat(word.length - command.length)
+  return command + URL_MASK.repeat(word.length - command.length)
 }
 
 export const searchQuery = (text, action) => {

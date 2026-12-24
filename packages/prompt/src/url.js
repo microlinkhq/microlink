@@ -43,3 +43,5 @@ export const urlStart = (text, raw) => {
 
 export const withProtocol = raw =>
   raw === '' || PROTOCOL.test(raw) ? raw : `https://${raw}`
+
+export const URL_MASK = '|'
