@@ -307,6 +307,13 @@ test('a protocol in capitals is not added twice', () => {
   expect(parse('pdf HTTPS://Apple.com').url).toBe('HTTPS://Apple.com')
 })
 
+test('without an opening, the whole phrase is highlighted', () => {
+  expect(parse('print this, then generate PDF').segments).toEqual([
+    { type: 'text', text: 'print this, then ' },
+    { type: 'action', text: 'generate PDF' }
+  ])
+})
+
 test('an opening keeps the action at the start', () => {
   expect(parse('search for how to search the web')).toMatchObject({
     action: 'search',
@@ -325,7 +332,8 @@ test.each([
 test.each([
   ['ramen madrid on google maps.', 'ramen madrid', 'maps'],
   ['restaurants on google maps !', 'restaurants', 'maps'],
-  ['search for ???', '???', 'search']
+  ['search for ???', '???', 'search'],
+  ['search ???', '???', 'search']
 ])('punctuation after "%s" is not the query', (text, query, type) => {
   expect(parse(text)).toMatchObject({ query, type })
 })

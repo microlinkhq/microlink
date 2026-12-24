@@ -93,6 +93,22 @@ describe('createHistory', () => {
     expect(history.redo('')).toEqual({ text: 'ab', caret: 2 })
   })
 
+  test('a refused paste does not end the word being typed', () => {
+    const history = createHistory()
+    typeInto(history, 'ab')
+    history.record('ab', 'ab pasted', 9)
+    history.record('ab', 'abc', 3)
+    expect(history.undo('abc')).toEqual({ text: '', caret: 0 })
+  })
+
+  test('a refused edit keeps what can be redone', () => {
+    const history = createHistory()
+    typeInto(history, 'ab')
+    history.undo('ab')
+    history.record('', 'x', 1)
+    expect(history.redo('')).toEqual({ text: 'ab', caret: 2 })
+  })
+
   test('remembers only the latest steps', () => {
     const history = createHistory()
     let value = typeInto(history, ' '.repeat(150))
