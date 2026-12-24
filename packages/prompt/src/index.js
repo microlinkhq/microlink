@@ -108,11 +108,6 @@ const toSegments = (text, ranges) => {
   return segments.filter(segment => segment.text)
 }
 
-/**
- * A `parse(text, { action })` over a list of actions. `fallback` names the
- * action of a sentence that asks for none, or picks it from `{ url }`.
- * Passing `action` reads the sentence as that action whatever it says.
- */
 export const createParser = ({
   actions: given = ACTIONS,
   fallback = 'screenshot'
@@ -124,11 +119,15 @@ export const createParser = ({
 
   return (text = '', { action: picked } = {}) => {
     const { raw, start } = findUrl(text)
-    const request = (
-      raw ? `${text.slice(0, start)} ${text.slice(start + raw.length)}` : text
-    ).toLowerCase()
-    const opening = (raw ? text.slice(0, start) : text).toLowerCase()
-    const found = findAction(actions, request, opening.trimStart())
+    const beforeUrl = raw ? text.slice(0, start) : text
+    const request = raw
+      ? `${beforeUrl} ${text.slice(start + raw.length)}`
+      : text
+    const found = findAction(
+      actions,
+      request.toLowerCase(),
+      beforeUrl.toLowerCase().trimStart()
+    )
     const action = picked ?? found ?? fallbackFor({ url: withProtocol(raw) })
     const takesQuery = byId.get(action)?.takes === 'query'
     const url = raw && !takesQuery ? rangeOf('url', start, raw) : null
@@ -147,7 +146,6 @@ export const createParser = ({
 
 export const parse = createParser()
 
-/** The sentence without its URL, and without the gap the URL leaves. */
 export const withoutUrl = (text, raw) => {
   const start = raw ? urlStart(text, raw) : -1
   if (start === -1) return text

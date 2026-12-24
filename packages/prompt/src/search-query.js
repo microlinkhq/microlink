@@ -30,37 +30,30 @@ const JOINER_AFTER_QUERY = /(?<!\s)\s+(?:on|in|with|via)\s*$/i
 
 const typeOf = word => TYPE_BY_WORD[word?.toLowerCase()]
 
-/**
- * The words to search for and where: "search google maps for ramen madrid" is
- * "ramen madrid" in maps. `action` is the part of the text that asks for it.
- */
 export const searchQuery = (text, action) => {
   const before = action ? text.slice(0, action.start) : ''
   const asked = action ? text.slice(action.start, action.end) : ''
   const after = action ? text.slice(action.end) : text
+  const askedType = typeOf(TYPE_IN_ACTION.exec(asked)?.[1])
 
   if (!after.trim()) {
     return {
       query: before.replace(JOINER_AFTER_QUERY, '').trim(),
-      type: typeOf(TYPE_IN_ACTION.exec(asked)?.[1]) ?? 'search'
+      type: askedType ?? 'search'
     }
   }
 
-  const asksForType = TYPE_IN_ACTION.test(asked)
   const typed = TYPE_BEFORE_QUERY.exec(after)
   const surface = SURFACE_AFTER_QUERY.exec(after)
   const type = WEB.test(asked)
     ? undefined
-    : typeOf(TYPE_IN_ACTION.exec(asked)?.[1]) ??
-    typeOf(typed?.[1]) ??
-    typeOf(surface?.[1])
+    : askedType ?? typeOf(typed?.[1]) ?? typeOf(surface?.[1])
+  const words = after
+    .replace(SURFACE_AFTER_QUERY, '')
+    .replace(typed ? TYPE_BEFORE_QUERY : JOINER_BEFORE_QUERY, '')
 
   return {
-    query: after
-      .replace(SURFACE_AFTER_QUERY, '')
-      .replace(typed ? TYPE_BEFORE_QUERY : JOINER_BEFORE_QUERY, '')
-      .replace(asksForType ? OF : '', '')
-      .trim(),
+    query: (askedType ? words.replace(OF, '') : words).trim(),
     type: type ?? 'search'
   }
 }

@@ -1,11 +1,5 @@
 const TRANSCRIPT = /lyrics|transcript|subtitles|captions/
 
-/**
- * What a sentence can ask for, most specific first: the first rule that
- * matches wins. `phrase` is the sentence an app writes for the action, and
- * always means it. A sentence that starts with `opens` is the action, whatever
- * it says next. `unless` hands the sentence to another action.
- */
 export const ACTIONS = [
   {
     id: 'sitemap',

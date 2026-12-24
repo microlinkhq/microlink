@@ -25,7 +25,6 @@ const hostnameOf = url => {
   }
 }
 
-/** The hostname to look an icon up by. Empty for a private one, which is never sent anywhere. */
 export const brandHostname = url => {
   if (HOST_PUNCTUATION.test(decodedAuthority(url))) return ''
   const hostname = hostnameOf(url).replace(/\.$/, '')

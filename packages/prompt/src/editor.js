@@ -43,12 +43,16 @@ export const singleLine = text =>
 
 export const readText = el => singleLine(el.textContent)
 
+const rangeAtPoint = (x, y) => {
+  const position = document.caretPositionFromPoint?.(x, y)
+  if (!position) return document.caretRangeFromPoint?.(x, y)
+  const range = document.createRange()
+  range.setStart(position.offsetNode, position.offset)
+  return range
+}
+
 export const setCaretAtPoint = (el, { clientX, clientY }) => {
-  const position = document.caretPositionFromPoint?.(clientX, clientY)
-  const range = position
-    ? document.createRange()
-    : document.caretRangeFromPoint?.(clientX, clientY)
-  if (position) range.setStart(position.offsetNode, position.offset)
+  const range = rangeAtPoint(clientX, clientY)
   if (range) {
     const selection = window.getSelection()
     selection.removeAllRanges()

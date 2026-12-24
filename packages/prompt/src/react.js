@@ -79,11 +79,6 @@ const useBrand = icon => {
   return loaded?.icon === icon ? loaded.brand : null
 }
 
-/**
- * A one-line field that highlights the action and the URL of a sentence while
- * it is typed. `prompt` is the parsed `value`; `iconUrl` gives the URL its icon
- * and tint.
- */
 export const PromptInput = forwardRef(function PromptInput (
   {
     value,
@@ -139,6 +134,7 @@ export const PromptInput = forwardRef(function PromptInput (
   }
 
   const travel = step => {
+    if (disabled) return
     const entry = history[step](value)
     if (entry) show(entry.text, entry.caret)
   }
@@ -148,7 +144,7 @@ export const PromptInput = forwardRef(function PromptInput (
     const step = HISTORY_INPUTS[event.inputType]
     if (!step) return
     event.preventDefault()
-    if (!disabled) travel(step)
+    travel(step)
   }
 
   useEffect(() => {
@@ -186,7 +182,7 @@ export const PromptInput = forwardRef(function PromptInput (
     const step = historyStepOf(event)
     if (step) {
       event.preventDefault()
-      if (!disabled) travel(step)
+      travel(step)
       return
     }
     const edge = edgeOf(event)
