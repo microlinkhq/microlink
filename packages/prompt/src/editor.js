@@ -27,7 +27,7 @@ export const openUrlAt = (segments, caret) => {
   let start = 0
   return segments.map(segment => {
     const end = start + segment.text.length
-    const holdsCaret = caret !== null && start < caret && caret < end
+    const holdsCaret = start < caret && caret < end
     start = end
     return holdsCaret && segment.type === 'url'
       ? { type: 'text', text: segment.text }

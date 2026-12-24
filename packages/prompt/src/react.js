@@ -30,9 +30,6 @@ import { withoutUrl } from './index.js'
 
 const TYPING_SETTLE_MS = 500
 
-const useIsomorphicLayoutEffect =
-  typeof window === 'undefined' ? useEffect : useLayoutEffect
-
 const SAFARI_COMPOSING_KEY = 229
 const LINE_BREAK = /[\r\n]/
 
@@ -117,7 +114,7 @@ export const PromptInput = forwardRef(function PromptInput (
 
   useImperativeHandle(ref, () => editorRef.current, [])
 
-  useIsomorphicLayoutEffect(() => {
+  useLayoutEffect(() => {
     const el = editorRef.current
     if (edited.current) el.innerHTML = html
     edited.current = false

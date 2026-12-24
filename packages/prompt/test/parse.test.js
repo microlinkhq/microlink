@@ -25,6 +25,7 @@ describe('the action', () => {
     ['get the price of amazon.com/dp/B0C', 'extract'],
     ['extract video of youtube.com/watch?v=dQw4w9WgXcQ', 'video'],
     ['seo tags of vercel.com', 'metadata'],
+    ['screenshot of get htmlish', 'screenshot'],
     ['get html of example.com', 'html'],
     ['every url of example.com', 'sitemap']
   ])('"%s" is %s', (text, action) => expect(actionOf(text)).toBe(action))
@@ -172,6 +173,13 @@ describe('the search', () => {
       { type: 'action', text: 'search the web' },
       { type: 'text', text: ' for next.js docs' }
     ])
+  })
+
+  test.each([
+    ['search the web for cafes on google maps', 'cafes', 'search'],
+    ['search of mice and men', 'of mice and men', 'search']
+  ])('"%s" looks for "%s" in %s', (text, query, type) => {
+    expect(parse(text)).toMatchObject({ query, type })
   })
 
   test('other actions carry no query', () => {

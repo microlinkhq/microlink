@@ -309,6 +309,134 @@ describe('PromptInput', () => {
     sheet.remove()
   })
 
+  test('enabled, it is reached with Tab and not marked disabled', () => {
+    show('get')
+    expect(field().tabIndex).toBe(0)
+    expect(field().hasAttribute('aria-disabled')).toBe(false)
+  })
+
+  test('only the remove button removes the URL', () => {
+    show('get html of a.com')
+    const action = field().querySelector('[data-prompt-action]')
+    expect(fireEvent.mouseDown(action)).toBe(true)
+    fireEvent.click(action)
+    expect(onValue).not.toHaveBeenCalled()
+    const remove = field().querySelector('[data-prompt-remove]')
+    expect(fireEvent.mouseDown(remove)).toBe(false)
+  })
+
+  test('a click keeps the caret where it landed', () => {
+    show('get html')
+    window.getSelection().collapse(field().querySelector('span').firstChild, 2)
+    fireEvent.mouseDown(field())
+    fireEvent.focusIn(field())
+    expect(caret()).toBe(2)
+  })
+
+  test('leaves the selection alone while it has no focus', () => {
+    const view = value =>
+      createElement(PromptInput, {
+        value,
+        prompt: parse(value),
+        onChange: () => {}
+      })
+    const { rerender } = render(view('get'))
+    window.getSelection().removeAllRanges()
+    rerender(view('get html'))
+    expect(window.getSelection().rangeCount).toBe(0)
+  })
+
+  const typeWithCaret = (text, offset) => {
+    field().textContent = text
+    window.getSelection().collapse(field().firstChild, offset)
+    fireEvent.input(field())
+  }
+
+  const caretNode = () => window.getSelection().getRangeAt(0).startContainer
+
+  test('locks a URL the caret is right before', () => {
+    show('')
+    act(() => field().focus())
+    typeWithCaret('pdf a.com', 4)
+    expect(field().querySelector('[data-prompt-url]')).not.toBe(null)
+  })
+
+  test('keeps the action highlighted while the caret is in it', () => {
+    show('')
+    act(() => field().focus())
+    typeWithCaret('get html', 2)
+    expect(field().querySelector('[data-prompt-action]')).not.toBe(null)
+  })
+
+  test('keeps the caret at the end of the action inside it', () => {
+    show('')
+    act(() => field().focus())
+    typeWithCaret('get html now', 8)
+    expect(caretNode()).toBe(
+      field().querySelector('[data-prompt-action]').firstChild
+    )
+  })
+
+  test.each([
+    ['after', 'pdf a.com', 9],
+    ['before', 'a.com pdf', 0]
+  ])('puts the caret %s the chip, never in it', (_, text, offset) => {
+    show('')
+    act(() => field().focus())
+    typeWithCaret(text, offset)
+    const chip = field().querySelector('[data-prompt-url]')
+    expect(chip.contains(caretNode())).toBe(false)
+    expect(caret()).toBe(offset)
+  })
+
+  test('puts the caret at the end when the segments lag behind', () => {
+    render(
+      createElement(PromptInput, {
+        value: 'get html now',
+        prompt: parse('get'),
+        onChange: () => {}
+      })
+    )
+    act(() => field().focus())
+    expect(caret()).toBe('get'.length)
+  })
+
+  test('reads the non-breaking spaces a browser types as spaces', () => {
+    show('')
+    type('get\u00a0html')
+    expect(onValue).toHaveBeenLastCalledWith('get html')
+  })
+
+  test('reads an edit made without a selection', () => {
+    show('')
+    field().textContent = 'get'
+    window.getSelection().removeAllRanges()
+    fireEvent.input(field())
+    expect(onValue).toHaveBeenLastCalledWith('get')
+  })
+
+  test.each([
+    { key: 'Home', altKey: true },
+    { key: 'Home', ctrlKey: true }
+  ])('leaves %o to the browser too', key => {
+    show('get')
+    expect(fireEvent.keyDown(field(), key)).toBe(true)
+  })
+
+  test('scrolls to the edge it moves to', () => {
+    show('get html of a.com')
+    let scrolled = 0
+    Object.defineProperties(field(), {
+      scrollWidth: { value: 500 },
+      scrollLeft: { set: value => (scrolled = value), get: () => scrolled }
+    })
+    act(() => field().focus())
+    fireEvent.keyDown(field(), { key: 'End' })
+    expect(scrolled).toBe(500)
+    fireEvent.keyDown(field(), { key: 'Home' })
+    expect(scrolled).toBe(0)
+  })
+
   test('gives its element and keeps the handlers of the app', () => {
     const ref = createRef()
     const onKeyDown = vi.fn()
@@ -356,6 +484,8 @@ describe('PromptInput', () => {
   test('disabled, it cannot be edited or submitted', () => {
     show('get html of a.com', { disabled: true })
     expect(field().getAttribute('contenteditable')).toBe('false')
+    expect(field().getAttribute('aria-disabled')).toBe('true')
+    expect(field().tabIndex).toBe(-1)
     fireEvent.keyDown(field(), { key: 'Enter' })
     fireEvent.click(field().querySelector('[data-prompt-remove]'))
     expect(onSubmit).not.toHaveBeenCalled()
@@ -416,6 +546,12 @@ describe('the URL icon', () => {
     type('get html of seen.com')
     await act(async () => vi.advanceTimersByTimeAsync(0))
     expect(shownIcon()).toBe('url("/icon/seen.com")')
+  })
+
+  test('asks for no image without a URL', async () => {
+    show('get html', { iconUrl })
+    await settle()
+    expect(requested).toEqual([])
   })
 
   test('is never asked for a private hostname', async () => {
