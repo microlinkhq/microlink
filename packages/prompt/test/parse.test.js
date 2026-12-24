@@ -340,6 +340,9 @@ test.each([
   ['ramen madrid search.', 'ramen madrid', 'search'],
   ['ramen madrid search ?', 'ramen madrid', 'search'],
   ['search ?', '?', 'search'],
+  ['ramen madrid search ？', 'ramen madrid', 'search'],
+  ['ramen madrid search —', 'ramen madrid', 'search'],
+  ['ramen madrid search 。', 'ramen madrid', 'search'],
   ['ramen madrid google...', 'ramen madrid', 'search']
 ])('punctuation after "%s" is not the query', (text, query, type) => {
   expect(parse(text)).toMatchObject({ query, type })

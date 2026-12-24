@@ -22,7 +22,7 @@ const SURFACE_AFTER_QUERY = new RegExp(
   `(?<!\\s)\\s+(?:on|in|with|via)\\s+google(?:\\s+(${TYPE_WORDS}))?\\s*$`,
   'i'
 )
-const CLOSING_MARK = /^\s*(?:[.,;:!?…)"'”’]{1,2}|\.{3})\s*$/
+const CLOSING_MARK = /^\s*(?:\p{P}{1,2}|\.{3})\s*$/u
 const WEB = /\bthe web\b/i
 const JOINER_BEFORE_QUERY =
   /^(?:\.com)?\s*(?:(?:on|in)\s+)?(?:(?:the web|google)\b\s*)?(?:(?:for|about)\b|:)?\s*/i
