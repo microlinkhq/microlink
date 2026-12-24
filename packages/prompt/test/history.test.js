@@ -118,11 +118,20 @@ describe('createHistory', () => {
     expect(history.redo('')).toBe(null)
   })
 
+  test('a draft replaced twice leaves nothing to take back', () => {
+    const history = createHistory()
+    typeInto(history, 'old')
+    history.sync('old')
+    history.sync('')
+    history.sync('old')
+    expect(history.undo('old')).toBe(null)
+  })
+
   test('an edit the app did not take can still be taken back', () => {
     const history = createHistory()
     typeInto(history, 'ab')
     history.record('ab', 'abc', 3)
-    history.accept('ab')
+    history.sync('ab')
     expect(history.undo('ab')).toEqual({ text: '', caret: 0 })
   })
 
@@ -130,7 +139,7 @@ describe('createHistory', () => {
     const history = createHistory()
     typeInto(history, 'ab')
     history.record('ab', 'abc', 3)
-    history.accept('abc')
+    history.sync('abc')
     expect(history.undo('ab')).toBe(null)
     expect(history.redo('ab')).toBe(null)
   })

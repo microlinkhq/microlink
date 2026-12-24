@@ -60,8 +60,9 @@ export const createHistory = () => {
       future.length = 0
       current = { text, caret }
     },
-    accept (text) {
+    sync (text) {
       if (text === current.text) checkpoint = null
+      else follow(text)
     },
     undo: text => travel(past, future, text),
     redo: text => travel(future, past, text)

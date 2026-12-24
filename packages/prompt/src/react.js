@@ -123,7 +123,7 @@ export const PromptInput = forwardRef(function PromptInput (
     nextCaret.current = null
   }, [html, edits])
 
-  useIsomorphicLayoutEffect(() => history.accept(value))
+  useIsomorphicLayoutEffect(() => history.sync(value), [history, value])
 
   const show = (text, caret) => {
     nextCaret.current = caret

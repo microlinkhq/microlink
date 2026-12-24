@@ -328,6 +328,8 @@ test.each([
   ['find docs.rs on rust', 'rust'],
   ['search google.рф', 'google.рф'],
   ['search google-fonts', 'google-fonts'],
+  ['search:example.com', 'example.com'],
+  ['search: http://localhost/news', 'http://localhost/news'],
   ['search google.com for.io', 'google.com for.io'],
   ['find news.com about for.io', 'for.io'],
   ['search for.2', 'for.2'],
@@ -344,10 +346,19 @@ test.each([
   'find news.com about bun',
   'find news.com about maps.dev',
   'find google.com/maps about bun',
+  'find http://localhost/maps about bun',
+  'find http://[::1]/news about bun',
   'search videos.dev'
 ])('the labels of the address in "%s" are not a search type', text => {
   expect(parse(text).type).toBe('search')
 })
+
+test.each(['google-fonts', 'google- pairing'])(
+  '"%s" does not open a search',
+  text => {
+    expect(parse(text).action).not.toBe('search')
+  }
+)
 
 test('an opening keeps the action at the start', () => {
   expect(parse('search for how to search the web')).toMatchObject({

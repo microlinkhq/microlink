@@ -26,7 +26,8 @@ const CLOSING_MARK =
   /^\s*(?:[\p{Sentence_Terminal}\p{Pd}\p{Pe}\p{Pf},;:…、，；："']{1,2}|\.{3})\s*$/u
 const POLITE_OPENING = /^\s*please\b/i
 const WEB = /\bthe web\b/i
-const DOTTED_WORD = /(?<!\S)\S*[\p{L}\p{N}]\.(?=[\p{L}\p{N}])\S*/gu
+const ADDRESS_WORD = /(?<!\S)\S*(?:[\p{L}\p{N}]\.(?=[\p{L}\p{N}])|:\/\/)\S*/gu
+const COMMAND_PREFIX = /^\p{L}+:(?!\/\/)/u
 const SURFACE_ADDRESS = /^google\.com[^\p{L}\p{N}/]*$/iu
 const JOINER_BEFORE_QUERY =
   /^\s*(?:(?:on|in)\s+)?(?:(?:the web\b(?!-)|google\b(?!-|\.com)|google\.com(?=\s+(?:for|about)\b))\s*)?(?:(?:for|about)\b(?!-)|:)?\s*/i
@@ -37,13 +38,14 @@ const typeOf = word => TYPE_BY_WORD[word?.toLowerCase()]
 
 const lengthOf = (pattern, text) => pattern.exec(text)?.[0].length ?? 0
 
-const hideDottedWords = text =>
-  text.replace(DOTTED_WORD, word =>
-    SURFACE_ADDRESS.test(word) ? word : '|'.repeat(word.length)
-  )
+const hideWord = word => {
+  if (SURFACE_ADDRESS.test(word)) return word
+  const command = COMMAND_PREFIX.exec(word)?.[0] ?? ''
+  return command + '|'.repeat(word.length - command.length)
+}
 
 export const searchQuery = (text, action) => {
-  const words = hideDottedWords(text)
+  const words = text.replace(ADDRESS_WORD, hideWord)
   const asked = action ? words.slice(action.start, action.end) : ''
   const askedType = typeOf(TYPE_IN_ACTION.exec(asked)?.[1])
 

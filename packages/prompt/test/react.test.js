@@ -319,6 +319,26 @@ describe('PromptInput', () => {
     expect(field().textContent).toBe('')
   })
 
+  test('a new draft cannot undo into an earlier one', () => {
+    let replace
+    const App = () => {
+      const [value, setValue] = useState('')
+      replace = setValue
+      return createElement(PromptInput, {
+        'aria-label': 'Prompt',
+        value,
+        prompt: parse(value),
+        onChange: setValue
+      })
+    }
+    render(createElement(App))
+    type('old')
+    act(() => replace(''))
+    act(() => replace('old'))
+    fireEvent.keyDown(field(), undoKey)
+    expect(field().textContent).toBe('old')
+  })
+
   test('disabled, it does not undo', () => {
     const { rerender } = show('')
     type('get')

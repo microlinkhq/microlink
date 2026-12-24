@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
-import { brandHostname, createBrandLoader } from '../src/brand.js'
+import {
+  BRAND_CACHE_LIMIT,
+  brandHostname,
+  createBrandLoader
+} from '../src/brand.js'
 
 const RED = [229, 9, 20, 255]
 const BLACK = [0, 0, 0, 255]
@@ -51,6 +55,15 @@ describe('createBrandLoader', () => {
       background: expect.any(String),
       border: expect.any(String)
     })
+  })
+
+  test('forgets the oldest icon once the cache is full', async () => {
+    const icons = Array.from({ length: BRAND_CACHE_LIMIT + 1 }, (_, index) =>
+      iconUrl(`${index}.test`)
+    )
+    await Promise.all(icons.map(loadBrand))
+    expect(loadBrand.has(icons[0])).toBe(false)
+    expect(loadBrand.has(icons[1])).toBe(true)
   })
 
   test('asks for pixels it can read', async () => {

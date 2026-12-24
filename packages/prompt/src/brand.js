@@ -1,6 +1,7 @@
 import { brandTint, dominantColor } from './brand-color.js'
 
 const SAMPLE_SIZE = 32
+export const BRAND_CACHE_LIMIT = 100
 const PUBLIC_HOSTNAME =
   /^(?:[a-z0-9_]+(?:-+[a-z0-9_]+)*\.)+(?!\d+$)[a-z0-9][a-z0-9-]*[a-z0-9]$/
 const AUTHORITY = /^https?:\/\/([^/?#]*)/iu
@@ -71,6 +72,10 @@ export const createBrandLoader = () => {
         icon,
         fetchBrand(icon).catch(() => null)
       )
+      if (loads.size > BRAND_CACHE_LIMIT) {
+        const [oldest] = loads.keys()
+        loads.delete(oldest)
+      }
     }
     return loads.get(icon)
   }
