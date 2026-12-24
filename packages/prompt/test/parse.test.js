@@ -329,6 +329,7 @@ test.each([
   ['search google.рф', 'google.рф'],
   ['search google-fonts', 'google-fonts'],
   ['search:example.com', 'example.com'],
+  ['search web://example.com', 'web://example.com'],
   ['Google:example.com', 'example.com'],
   ['search the web:example.com', 'example.com'],
   ['look up:example.com', 'example.com'],

@@ -27,7 +27,7 @@ const CLOSING_MARK =
 const POLITE_OPENING = /^\s*please\b/i
 const WEB = /\bthe web\b/i
 const ADDRESS_WORD = /(?<!\S)\S*(?:[\p{L}\p{N}]\.(?=[\p{L}\p{N}])|:\/\/)\S*/gu
-const COMMAND_PREFIX = /^(?:search|google|web|up):/i
+const COMMAND_PREFIX = /^(?:search|google|web|up):(?!\/\/)/i
 const SURFACE_ADDRESS = /^google\.com[^\p{L}\p{N}/]*$/iu
 const JOINER_BEFORE_QUERY =
   /^\s*(?:(?:on|in)\s+)?(?:(?:the web\b(?!-)|google\b(?!-|\.com)|google\.com(?=\s+(?:for|about)\b))\s*)?(?:(?:for|about)\b(?!-)|:)?\s*/i
