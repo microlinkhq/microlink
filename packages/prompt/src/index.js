@@ -1,9 +1,10 @@
 import { ACTIONS } from './actions.js'
 import { searchQuery } from './search-query.js'
-import { findUrl, maskRange, urlStart, withProtocol } from './url.js'
+import { findUrl, urlStart, withProtocol } from './url.js'
 
 export { ACTIONS }
 
+const URL_MASK = '|'
 const EXTRA_VERBS = ['fetch']
 const STATEFUL_FLAGS = /[gy]/g
 
@@ -85,8 +86,11 @@ const rangeOf = (type, start, text) => ({
   end: start + text.length
 })
 
+const hideRange = (text, { start, end }) =>
+  text.slice(0, start) + URL_MASK.repeat(end - start) + text.slice(end)
+
 const findActionRange = (patterns, text, { address, chip }, opensSentence) => {
-  const searchable = address ? maskRange(text, address) : text
+  const searchable = address ? hideRange(text, address) : text
   const matches = patterns
     .map(pattern => pattern.exec(searchable))
     .filter(Boolean)
@@ -144,9 +148,7 @@ export const createParser = ({
       matched: found !== undefined,
       raw: url ? raw : '',
       url: url ? withProtocol(raw) : '',
-      ...(takesQuery
-        ? searchQuery(text, asked, address)
-        : { query: '', type: '' }),
+      ...(takesQuery ? searchQuery(text, asked) : { query: '', type: '' }),
       segments: toSegments(text, [url, asked].filter(Boolean))
     }
   }

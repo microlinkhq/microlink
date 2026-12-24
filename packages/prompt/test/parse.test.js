@@ -328,6 +328,10 @@ test.each([
   ['find docs.rs on rust', 'rust'],
   ['search google.рф', 'google.рф'],
   ['search google-fonts', 'google-fonts'],
+  ['search google.com for.io', 'google.com for.io'],
+  ['find news.com about for.io', 'for.io'],
+  ['search for.2', 'for.2'],
+  ['search google.2 release', 'google.2 release'],
   ['search on google-sheets', 'google-sheets'],
   ['search for-profit companies', 'for-profit companies'],
   ['look up the web-scraping tools', 'the web-scraping tools'],
@@ -336,12 +340,13 @@ test.each([
   expect(parse(text)).toMatchObject({ action: 'search', query })
 })
 
-test.each(['find news.com about bun', 'search videos.dev'])(
-  'the labels of the address in "%s" are not a search type',
-  text => {
-    expect(parse(text).type).toBe('search')
-  }
-)
+test.each([
+  'find news.com about bun',
+  'find news.com about maps.dev',
+  'search videos.dev'
+])('the labels of the address in "%s" are not a search type', text => {
+  expect(parse(text).type).toBe('search')
+})
 
 test('an opening keeps the action at the start', () => {
   expect(parse('search for how to search the web')).toMatchObject({

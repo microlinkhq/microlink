@@ -43,8 +43,3 @@ export const urlStart = (text, raw) => {
 
 export const withProtocol = raw =>
   raw === '' || PROTOCOL.test(raw) ? raw : `https://${raw}`
-
-const URL_MASK = '|'
-
-export const maskRange = (text, { start, end }) =>
-  text.slice(0, start) + URL_MASK.repeat(end - start) + text.slice(end)

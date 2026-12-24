@@ -1,5 +1,3 @@
-import { maskRange } from './url.js'
-
 const TYPE_BY_WORD = {
   image: 'images',
   images: 'images',
@@ -28,7 +26,8 @@ const CLOSING_MARK =
   /^\s*(?:[\p{Sentence_Terminal}\p{Pd}\p{Pe}\p{Pf},;:…、，；："']{1,2}|\.{3})\s*$/u
 const POLITE_OPENING = /^\s*please\b/i
 const WEB = /\bthe web\b/i
-const SURFACE_ADDRESS = /^google\.com$/i
+const DOTTED_WORD = /(?<!\S)\S*[\p{L}\p{N}]\.(?=[\p{L}\p{N}])\S*/gu
+const SURFACE_ADDRESS = /^google\.com[^\p{L}\p{N}/]*$/iu
 const JOINER_BEFORE_QUERY =
   /^\s*(?:(?:on|in)\s+)?(?:(?:the web\b(?!-)|google\b(?!-|\.com)|google\.com(?=\s+(?:for|about)\b))\s*)?(?:(?:for|about)\b(?!-)|:)?\s*/i
 const OF = /^\s*of\s+/i
@@ -38,13 +37,13 @@ const typeOf = word => TYPE_BY_WORD[word?.toLowerCase()]
 
 const lengthOf = (pattern, text) => pattern.exec(text)?.[0].length ?? 0
 
-const hideAddress = (text, address) =>
-  address && !SURFACE_ADDRESS.test(text.slice(address.start, address.end))
-    ? maskRange(text, address)
-    : text
+const hideDottedWords = text =>
+  text.replace(DOTTED_WORD, word =>
+    SURFACE_ADDRESS.test(word) ? word : '|'.repeat(word.length)
+  )
 
-export const searchQuery = (text, action, address) => {
-  const words = hideAddress(text, address)
+export const searchQuery = (text, action) => {
+  const words = hideDottedWords(text)
   const asked = action ? words.slice(action.start, action.end) : ''
   const askedType = typeOf(TYPE_IN_ACTION.exec(asked)?.[1])
 
