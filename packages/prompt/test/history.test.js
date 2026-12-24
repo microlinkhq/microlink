@@ -109,6 +109,36 @@ describe('createHistory', () => {
     expect(history.redo('')).toEqual({ text: 'ab', caret: 2 })
   })
 
+  test('a replaced value forgets what could be taken back', () => {
+    const history = createHistory()
+    typeInto(history, 'old')
+    history.undo('old')
+    history.record('', 'new', 3)
+    expect(history.undo('menu')).toBe(null)
+    expect(history.redo('')).toBe(null)
+  })
+
+  test('an accepted edit is never taken for a refused one', () => {
+    const history = createHistory()
+    typeInto(history, 'ab')
+    history.record('ab', 'abc', 3)
+    history.accept('abc')
+    expect(history.undo('ab')).toBe(null)
+    expect(history.redo('ab')).toBe(null)
+  })
+
+  test.each([
+    ['moves the caret', 1, { text: 'get', caret: 1 }],
+    ['keeps the caret', 3, { text: '', caret: 0 }]
+  ])('an unchanged edit that %s', (_, caret, undone) => {
+    const history = createHistory()
+    typeInto(history, 'get')
+    history.record('get', 'get', caret)
+    const next = 'get'.slice(0, caret) + 'x' + 'get'.slice(caret)
+    history.record('get', next, caret + 1)
+    expect(history.undo(next)).toEqual(undone)
+  })
+
   test('remembers only the latest steps', () => {
     const history = createHistory()
     let value = typeInto(history, ' '.repeat(150))

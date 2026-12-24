@@ -5,7 +5,6 @@ import { findUrl, urlStart, withProtocol } from './url.js'
 export { ACTIONS }
 
 const URL_MASK = '|'
-const ADDRESS_MARK = /[/?#:]/
 const EXTRA_VERBS = ['fetch']
 const STATEFUL_FLAGS = /[gy]/g
 
@@ -135,8 +134,7 @@ export const createParser = ({
     const action = picked ?? found ?? fallbackFor({ url: withProtocol(raw) })
     const { takes, opens } = byId.get(action) ?? {}
     const takesQuery = takes === 'query'
-    const isAddress = raw && (!takesQuery || ADDRESS_MARK.test(raw))
-    const address = isAddress ? rangeOf('url', start, raw) : null
+    const address = raw ? rangeOf('url', start, raw) : null
     const url = takesQuery ? null : address
     const asked = findActionRange(
       patterns.get(action) ?? [],

@@ -314,6 +314,16 @@ test('without an opening, the whole phrase is highlighted', () => {
   ])
 })
 
+test.each([
+  ['search google.com', 'google.com'],
+  ['google google.com', 'google.com'],
+  ['search google.com for flights', 'flights'],
+  ['search on google.com about bun', 'bun'],
+  ['search google.es', 'google.es']
+])('"%s" looks for "%s"', (text, query) => {
+  expect(parse(text)).toMatchObject({ action: 'search', query })
+})
+
 test('an opening keeps the action at the start', () => {
   expect(parse('search for how to search the web')).toMatchObject({
     action: 'search',
@@ -343,6 +353,11 @@ test.each([
   ['ramen madrid search ？', 'ramen madrid', 'search'],
   ['ramen madrid search —', 'ramen madrid', 'search'],
   ['ramen madrid search 。', 'ramen madrid', 'search'],
+  ['ramen madrid search )', 'ramen madrid', 'search'],
+  ['please search ?', '?', 'search'],
+  ['please search @', '@', 'search'],
+  ['please search #', '#', 'search'],
+  ['please search', '', 'search'],
   ['ramen madrid google...', 'ramen madrid', 'search']
 ])('punctuation after "%s" is not the query', (text, query, type) => {
   expect(parse(text)).toMatchObject({ query, type })

@@ -298,6 +298,27 @@ describe('PromptInput', () => {
     expect(field().textContent).toBe('')
   })
 
+  test('does not bring back a draft once the app has taken the edit', () => {
+    let replace
+    const App = () => {
+      const [value, setValue] = useState('')
+      replace = setValue
+      return createElement(PromptInput, {
+        'aria-label': 'Prompt',
+        value,
+        prompt: parse(value),
+        onChange: setValue
+      })
+    }
+    render(createElement(App))
+    type('old')
+    fireEvent.keyDown(field(), undoKey)
+    type('new')
+    act(() => replace(''))
+    fireEvent.keyDown(field(), { key: 'z', metaKey: true, shiftKey: true })
+    expect(field().textContent).toBe('')
+  })
+
   test('disabled, it does not undo', () => {
     const { rerender } = show('')
     type('get')

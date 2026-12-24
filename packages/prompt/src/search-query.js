@@ -22,17 +22,21 @@ const SURFACE_AFTER_QUERY = new RegExp(
   `(?<!\\s)\\s+(?:on|in|with|via)\\s+google(?:\\s+(${TYPE_WORDS}))?\\s*$`,
   'i'
 )
-const CLOSING_MARK = /^\s*(?:\p{P}{1,2}|\.{3})\s*$/u
+const CLOSING_MARK =
+  /^\s*(?:[\p{Sentence_Terminal}\p{Pd}\p{Pe}\p{Pf},;:…、，；："']{1,2}|\.{3})\s*$/u
+const POLITE_OPENING = /^\s*please\b/i
 const WEB = /\bthe web\b/i
 const JOINER_BEFORE_QUERY =
-  /^(?:\.com)?\s*(?:(?:on|in)\s+)?(?:(?:the web|google)\b\s*)?(?:(?:for|about)\b|:)?\s*/i
+  /^\s*(?:(?:on|in)\s+)?(?:(?:the web\b|google\b(?!\.)|google\.com(?=\s+(?:for|about)\b))\s*)?(?:(?:for|about)\b|:)?\s*/i
 const OF = /^\s*of\s+/i
 const JOINER_AFTER_QUERY = /(?<!\s)\s+(?:on|in|with|via)\s*$/i
 
 const typeOf = word => TYPE_BY_WORD[word?.toLowerCase()]
 
 export const searchQuery = (text, action) => {
-  const before = action ? text.slice(0, action.start) : ''
+  const before = action
+    ? text.slice(0, action.start).replace(POLITE_OPENING, '')
+    : ''
   const asked = action ? text.slice(action.start, action.end) : ''
   const after = action ? text.slice(action.end) : text
   const askedType = typeOf(TYPE_IN_ACTION.exec(asked)?.[1])

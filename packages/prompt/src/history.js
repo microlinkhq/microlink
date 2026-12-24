@@ -24,6 +24,7 @@ export const createHistory = () => {
     past.length = 0
     future.length = 0
     typing = false
+    checkpoint = null
     current = { text, caret: text.length }
   }
 
@@ -47,6 +48,7 @@ export const createHistory = () => {
     record (before, text, caret) {
       follow(before)
       if (text === current.text) {
+        typing = typing && caret === current.caret
         current = { text, caret }
         return
       }
@@ -57,6 +59,9 @@ export const createHistory = () => {
       typing = continues
       future.length = 0
       current = { text, caret }
+    },
+    accept (text) {
+      if (text === current.text) checkpoint = null
     },
     undo: text => travel(past, future, text),
     redo: text => travel(future, past, text)
