@@ -26,8 +26,11 @@ const CLOSING_MARK =
   /^\s*(?:[\p{Sentence_Terminal}\p{Pd}\p{Pe}\p{Pf},;:…、，；："']{1,2}|\.{3})\s*$/u
 const POLITE_OPENING = /^\s*please\b/i
 const WEB = /\bthe web\b/i
-const JOINER_BEFORE_QUERY =
-  /^\s*(?:(?:on|in)\s+)?(?:(?:the web\b|google\b(?!\.)|google\.com(?=\s+(?:for|about)\b))\s*)?(?:(?:for|about)\b|:)?\s*/i
+const WORD_END = '(?![.-]?\\w)'
+const JOINER_BEFORE_QUERY = new RegExp(
+  `^\\s*(?:(?:on|in)\\s+)?(?:(?:the web${WORD_END}|google${WORD_END}|google\\.com(?=\\s+(?:for|about)\\b))\\s*)?(?:(?:for|about)${WORD_END}|:)?\\s*`,
+  'i'
+)
 const OF = /^\s*of\s+/i
 const JOINER_AFTER_QUERY = /(?<!\s)\s+(?:on|in|with|via)\s*$/i
 

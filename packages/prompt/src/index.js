@@ -89,8 +89,8 @@ const rangeOf = (type, start, text) => ({
 const hideRange = (text, { start, end }) =>
   text.slice(0, start) + URL_MASK.repeat(end - start) + text.slice(end)
 
-const findActionRange = (patterns, text, url, opensSentence) => {
-  const searchable = url ? hideRange(text, url) : text
+const findActionRange = (patterns, text, { address, chip }, opensSentence) => {
+  const searchable = address ? hideRange(text, address) : text
   const matches = patterns
     .map(pattern => pattern.exec(searchable))
     .filter(Boolean)
@@ -98,8 +98,8 @@ const findActionRange = (patterns, text, url, opensSentence) => {
   const [match] = matches
   if (!match) return null
   const range = rangeOf('action', match.index, match[0])
-  const overlapsUrl = url && range.start < url.end && url.start < range.end
-  return overlapsUrl ? null : range
+  const overlapsChip = chip && range.start < chip.end && chip.start < range.end
+  return overlapsChip ? null : range
 }
 
 const toSegments = (text, ranges) => {
@@ -139,7 +139,7 @@ export const createParser = ({
     const asked = findActionRange(
       patterns.get(action) ?? [],
       text,
-      address,
+      { address, chip: url },
       opens?.test(opening)
     )
 

@@ -319,7 +319,13 @@ test.each([
   ['google google.com', 'google.com'],
   ['search google.com for flights', 'flights'],
   ['search on google.com about bun', 'bun'],
-  ['search google.es', 'google.es']
+  ['search google.es', 'google.es'],
+  ['search about.me', 'about.me'],
+  ['search for.io', 'for.io'],
+  ['search google-analytics.com', 'google-analytics.com'],
+  ['search for-sale.com', 'for-sale.com'],
+  ['find news.com about bun', 'bun'],
+  ['find docs.rs on rust', 'rust']
 ])('"%s" looks for "%s"', (text, query) => {
   expect(parse(text)).toMatchObject({ action: 'search', query })
 })
