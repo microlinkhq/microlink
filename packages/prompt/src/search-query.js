@@ -22,6 +22,7 @@ const SURFACE_AFTER_QUERY = new RegExp(
   `(?<!\\s)\\s+(?:on|in|with|via)\\s+google(?:\\s+(${TYPE_WORDS}))?\\s*$`,
   'i'
 )
+const LEADING_SPACE = /^\s/
 const WORD = /[\p{L}\p{N}]/u
 const WEB = /\bthe web\b/i
 const JOINER_BEFORE_QUERY =
@@ -37,9 +38,12 @@ export const searchQuery = (text, action) => {
   const after = action ? text.slice(action.end) : text
   const askedType = typeOf(TYPE_IN_ACTION.exec(asked)?.[1])
 
-  const onlyPunctuationAfter = before.trim() && !WORD.test(after)
+  const closesQueryBefore =
+    before.trim() &&
+    !WORD.test(after) &&
+    (!LEADING_SPACE.test(after) || JOINER_AFTER_QUERY.test(before))
 
-  if (!after.trim() || onlyPunctuationAfter) {
+  if (!after.trim() || closesQueryBefore) {
     return {
       query: before.replace(JOINER_AFTER_QUERY, '').trim(),
       type: askedType ?? 'search'
