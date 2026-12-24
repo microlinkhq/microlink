@@ -1,0 +1,72 @@
+{
+  "name": "@microlink/prompt",
+  "description": "The Microlink prompt input: turns a sentence into an action, a URL, or a search query",
+  "homepage": "https://github.com/microlinkhq/microlink",
+  "version": "0.0.0",
+  "type": "module",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./react": {
+      "types": "./src/react.d.ts",
+      "default": "./src/react.js"
+    },
+    "./style.css": "./src/style.css"
+  },
+  "author": {
+    "email": "hello@microlink.io",
+    "name": "microlink.io",
+    "url": "https://microlink.io"
+  },
+  "repository": {
+    "directory": "packages/prompt",
+    "type": "git",
+    "url": "git+https://github.com/microlinkhq/microlink.git"
+  },
+  "bugs": {
+    "url": "https://github.com/microlinkhq/microlink/issues"
+  },
+  "keywords": [
+    "input",
+    "microlink",
+    "parser",
+    "prompt",
+    "react"
+  ],
+  "dependencies": {
+    "polished": "~4.3.1"
+  },
+  "devDependencies": {
+    "@testing-library/react": "latest",
+    "@types/react": "latest",
+    "jsdom": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "tsd": "latest",
+    "vitest": "latest"
+  },
+  "peerDependencies": {
+    "react": ">= 18"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "vitest run && tsd"
+  },
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "tsd": {
+    "directory": "test"
+  }
+}

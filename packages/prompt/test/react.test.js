@@ -1,0 +1,265 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { createElement, createRef, useState } from 'react'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+
+import { parse } from '../src/index.js'
+import { PromptInput } from '../src/react.js'
+
+const onSubmit = vi.fn()
+const onValue = vi.fn()
+
+const Field = ({ initial, ...props }) => {
+  const [value, setValue] = useState(initial)
+  return createElement(PromptInput, {
+    'aria-label': 'Prompt',
+    value,
+    prompt: parse(value),
+    onChange: next => {
+      onValue(next)
+      setValue(next)
+    },
+    onSubmit,
+    ...props
+  })
+}
+
+const field = () => screen.getByRole('textbox')
+const show = (initial, props) =>
+  render(createElement(Field, { initial, ...props }))
+
+const type = text => {
+  field().textContent = text
+  window.getSelection().selectAllChildren(field())
+  window.getSelection().collapseToEnd()
+  fireEvent.input(field())
+}
+
+const caret = () => {
+  const range = window.getSelection().getRangeAt(0).cloneRange()
+  range.setStart(field(), 0)
+  return range.toString().length
+}
+
+beforeEach(() => {
+  onSubmit.mockReset()
+  onValue.mockReset()
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+describe('PromptInput', () => {
+  test('highlights the action and locks the URL in a chip', () => {
+    show('take screenshot of apple.com')
+    expect(field().querySelector('[data-prompt-action]').textContent).toBe(
+      'take screenshot'
+    )
+    const chip = field().querySelector('[data-prompt-url]')
+    expect(chip.textContent).toBe('apple.com')
+    expect(chip.getAttribute('contenteditable')).toBe('false')
+  })
+
+  test('reports what is typed and keeps the caret after it', () => {
+    show('')
+    act(() => field().focus())
+    type('get html of a.com')
+    expect(onValue).toHaveBeenLastCalledWith('get html of a.com')
+    expect(field().querySelector('[data-prompt-url]')).not.toBe(null)
+    expect(caret()).toBe('get html of a.com'.length)
+  })
+
+  test('locks the URL only once the caret leaves it', () => {
+    show('')
+    act(() => field().focus())
+    const typeUpTo = (text, offset) => {
+      field().textContent = text
+      window.getSelection().collapse(field().firstChild, offset)
+      fireEvent.input(field())
+    }
+    const chip = () => field().querySelector('[data-prompt-url]')
+
+    typeUpTo('stripe.cget html', 'stripe.c'.length)
+    expect(chip()).toBe(null)
+    expect(caret()).toBe('stripe.c'.length)
+
+    typeUpTo('stripe.com get html', 'stripe.com '.length)
+    expect(chip().textContent).toBe('stripe.com')
+
+    typeUpTo('stripe.cget html', 'stripe.c'.length)
+    act(() => field().blur())
+    expect(chip()).not.toBe(null)
+  })
+
+  test('puts the caret at the end when it gets focus', () => {
+    show('get html of a.com')
+    act(() => field().focus())
+    expect(caret()).toBe('get html of a.com'.length)
+  })
+
+  test.each([
+    [{ key: 'Home' }, 0, ''],
+    [{ key: 'ArrowLeft', metaKey: true }, 0, ''],
+    [{ key: 'Home', shiftKey: true }, 0, 'get html of a.com'],
+    [{ key: 'End' }, 'get html of a.com'.length, '']
+  ])('%o goes past the URL to the edge', (key, at, selected) => {
+    show('get html of a.com')
+    act(() => field().focus())
+    fireEvent.keyDown(field(), key)
+    const selection = window.getSelection()
+    expect(selection.toString()).toBe(selected)
+    const range = document.createRange()
+    range.setStart(field(), 0)
+    range.setEnd(selection.focusNode, selection.focusOffset)
+    expect(range.toString().length).toBe(at)
+  })
+
+  test('shows typed HTML as text', () => {
+    show('<img src=x onerror=alert(1)> of a.com')
+    expect(field().querySelector('img')).toBe(null)
+    expect(field().textContent).toBe('<img src=x onerror=alert(1)> of a.com')
+  })
+
+  test('a URL cannot break out of its chip', () => {
+    show('https://a.com/"><img/src=x>')
+    expect(field().querySelector('img')).toBe(null)
+  })
+
+  test('removes the URL and stays focused', () => {
+    show('get html of a.com')
+    fireEvent.click(field().querySelector('[data-prompt-remove]'))
+    expect(onValue).toHaveBeenLastCalledWith('get html of ')
+    expect(document.activeElement).toBe(field())
+  })
+
+  test('Enter submits, on one line', () => {
+    show('get html of a.com')
+    expect(fireEvent.keyDown(field(), { key: 'Enter' })).toBe(false)
+    expect(onSubmit).toHaveBeenCalledOnce()
+    fireEvent.keyDown(field(), { key: 'a' })
+    expect(onSubmit).toHaveBeenCalledOnce()
+  })
+
+  test('waits for an input method to finish the word', () => {
+    show('')
+    field().textContent = 'け'
+    fireEvent.input(field(), { isComposing: true })
+    fireEvent.keyDown(field(), { key: 'Enter', isComposing: true })
+    expect(onValue).not.toHaveBeenCalled()
+    expect(onSubmit).not.toHaveBeenCalled()
+    fireEvent.compositionEnd(field())
+    expect(onValue).toHaveBeenLastCalledWith('け')
+  })
+
+  test('pastes several lines as one line of text', () => {
+    show('')
+    document.execCommand = vi.fn()
+    fireEvent.paste(field(), {
+      clipboardData: { getData: () => 'get html\nof a.com' }
+    })
+    expect(document.execCommand).toHaveBeenCalledWith(
+      'insertText',
+      false,
+      'get html of a.com'
+    )
+  })
+
+  test('gives its element and keeps the handlers of the app', () => {
+    const ref = createRef()
+    const onKeyDown = vi.fn()
+    show('get html', { ref, onKeyDown })
+    expect(ref.current).toBe(field())
+    fireEvent.keyDown(field(), { key: 'Enter' })
+    expect(onKeyDown).toHaveBeenCalledOnce()
+    expect(onSubmit).toHaveBeenCalledOnce()
+  })
+
+  test('an app that handles a key keeps it from submitting', () => {
+    show('get html', { onKeyDown: event => event.preventDefault() })
+    fireEvent.keyDown(field(), { key: 'Enter' })
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  test('shows the value, not what the app refused', () => {
+    show('get', { onChange: () => {} })
+    type('get html')
+    expect(field().textContent).toBe('get')
+  })
+
+  test('drops the formatting a browser adds', () => {
+    show('get html')
+    field().innerHTML = '<b>get html</b>'
+    fireEvent.input(field())
+    expect(field().querySelector('b')).toBe(null)
+    expect(field().textContent).toBe('get html')
+  })
+
+  test('Enter that accepts a word in Safari does not submit', () => {
+    show('get html')
+    fireEvent.keyDown(field(), { key: 'Enter', keyCode: 229 })
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  test('a click does not rebuild the text it lands on', () => {
+    show('get html of a.com')
+    const action = field().querySelector('[data-prompt-action]')
+    fireEvent.mouseDown(action)
+    act(() => field().focus())
+    expect(field().contains(action)).toBe(true)
+  })
+
+  test('disabled, it cannot be edited or submitted', () => {
+    show('get html of a.com', { disabled: true })
+    expect(field().getAttribute('contenteditable')).toBe('false')
+    fireEvent.keyDown(field(), { key: 'Enter' })
+    fireEvent.click(field().querySelector('[data-prompt-remove]'))
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(onValue).not.toHaveBeenCalled()
+  })
+})
+
+describe('the URL icon', () => {
+  const iconUrl = hostname => `/icon/${hostname}`
+  const requested = []
+
+  beforeEach(() => {
+    requested.length = 0
+    vi.useFakeTimers()
+    vi.stubGlobal(
+      'Image',
+      class {
+        get src () {
+          return requested.at(-1)
+        }
+
+        set src (value) {
+          requested.push(value)
+          queueMicrotask(() => this.onload())
+        }
+      }
+    )
+  })
+
+  const settle = () => act(async () => vi.advanceTimersByTimeAsync(1000))
+
+  test('is looked up once typing settles, not on every key', async () => {
+    show('get html of a.co', { iconUrl })
+    type('get html of a.com')
+    expect(requested).toEqual([])
+    await settle()
+    expect(requested).toEqual(['/icon/a.com'])
+    expect(field().style.getPropertyValue('--prompt-url-icon')).toBe(
+      'url("/icon/a.com")'
+    )
+  })
+
+  test('goes away with the URL', async () => {
+    show('get html of a.com', { iconUrl })
+    await settle()
+    type('get html of')
+    expect(field().style.getPropertyValue('--prompt-url-icon')).toBe('')
+  })
+})

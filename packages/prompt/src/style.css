@@ -1,0 +1,114 @@
+[data-prompt-input] {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+  overflow: auto hidden;
+  font-size: 16px;
+  line-height: 30px;
+  text-align: left;
+  white-space: pre;
+  cursor: text;
+  scrollbar-width: none;
+}
+
+[data-prompt-input]:focus,
+[data-prompt-input]:focus-visible {
+  outline: none;
+}
+
+[data-prompt-input]::-webkit-scrollbar {
+  display: none;
+}
+
+[data-prompt-input]:empty::before {
+  color: var(--prompt-placeholder, #868e96);
+  content: attr(aria-placeholder);
+}
+
+[data-prompt-action],
+[data-prompt-url] {
+  border: 1px solid;
+  border-radius: 8px;
+}
+
+[data-prompt-action] {
+  padding: 2px 6px 3px;
+  border-color: var(--prompt-action-border, #bac8ff);
+  background-color: var(--prompt-action-background, #edf2ff);
+  color: var(--prompt-action-color, #3b5bdb);
+}
+
+[data-prompt-url] {
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  height: 28px;
+  gap: 6px;
+  margin-top: 1px;
+  padding: 0 8px 0 5px;
+  border-color: var(--prompt-url-border, #dee2e6);
+  background-color: var(--prompt-url-background, #f1f3f5);
+  color: var(--prompt-url-color, #343a40);
+  transition: color 150ms, background-color 150ms, border-color 150ms;
+  vertical-align: top;
+}
+
+[data-prompt-url]::before {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: white
+    var(
+      --prompt-url-icon,
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23868e96' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18'/%3E%3C/svg%3E")
+    )
+    center / contain no-repeat;
+  content: "";
+}
+
+[data-prompt-remove] {
+  display: none;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+[data-prompt-url]:hover [data-prompt-remove] {
+  display: inline-flex;
+}
+
+[data-prompt-input][aria-disabled="true"] [data-prompt-remove] {
+  display: none;
+}
+
+[data-prompt-input]:not(:focus, :empty, [aria-disabled="true"])::after {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 1px;
+  border-radius: 1px;
+  background: var(--prompt-caret, #c41c83);
+  animation: prompt-caret 1s cubic-bezier(1, 0, 0, 1) infinite;
+  content: "";
+  vertical-align: text-bottom;
+}
+
+@keyframes prompt-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-prompt-url] {
+    transition: none;
+  }
+
+  [data-prompt-input]::after {
+    animation: none !important;
+  }
+}
