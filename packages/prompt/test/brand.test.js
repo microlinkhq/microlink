@@ -25,7 +25,7 @@ class FakeImage {
 
 beforeEach(() => {
   requested.length = 0
-  loadBrand = createBrandLoader(iconUrl)
+  loadBrand = createBrandLoader()
   respond = () => true
   readPixels = () => RED
   vi.stubGlobal('window', { Image: FakeImage })
@@ -43,7 +43,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('createBrandLoader', () => {
   test('returns the icon and the tint read from it', async () => {
-    const brand = await loadBrand('red.test')
+    const brand = await loadBrand(iconUrl('red.test'))
     expect(brand.icon).toBe(requested[0].src)
     expect(brand.icon).toBe(iconUrl('red.test'))
     expect(brand.tint).toEqual({
@@ -54,26 +54,29 @@ describe('createBrandLoader', () => {
   })
 
   test('asks for pixels it can read', async () => {
-    await loadBrand('cors.test')
+    await loadBrand(iconUrl('cors.test'))
     expect(requested[0].crossOrigin).toBe('anonymous')
   })
 
   test('requests each icon once, also while it is still loading', async () => {
-    await Promise.all([loadBrand('once.test'), loadBrand('once.test')])
-    await loadBrand('once.test')
+    await Promise.all([
+      loadBrand(iconUrl('once.test')),
+      loadBrand(iconUrl('once.test'))
+    ])
+    await loadBrand(iconUrl('once.test'))
     expect(requested).toHaveLength(1)
   })
 
   test('keeps the icon without a tint when it is grayscale or unreadable', async () => {
     readPixels = () => BLACK
-    expect(await loadBrand('gray.test')).toMatchObject({
+    expect(await loadBrand(iconUrl('gray.test'))).toMatchObject({
       icon: expect.any(String),
       tint: null
     })
     readPixels = () => {
       throw new Error('SecurityError')
     }
-    expect(await loadBrand('tainted.test')).toMatchObject({
+    expect(await loadBrand(iconUrl('tainted.test'))).toMatchObject({
       icon: expect.any(String),
       tint: null
     })
@@ -81,8 +84,8 @@ describe('createBrandLoader', () => {
 
   test('asks only once for an icon that fails', async () => {
     respond = () => false
-    expect(await loadBrand('missing.test')).toBe(null)
-    expect(await loadBrand('missing.test')).toBe(null)
+    expect(await loadBrand(iconUrl('missing.test'))).toBe(null)
+    expect(await loadBrand(iconUrl('missing.test'))).toBe(null)
     expect(requested).toHaveLength(1)
   })
 })

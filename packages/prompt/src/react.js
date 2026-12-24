@@ -15,14 +15,17 @@ import { brandHostname, createBrandLoader } from './brand.js'
 import {
   edgeOf,
   getCaret,
+  historyStepOf,
   isRemoveButton,
   moveToEdge,
   openUrlAt,
   readText,
   segmentsHtml,
   setCaret,
+  setCaretAtPoint,
   singleLine
 } from './editor.js'
+import { createHistory } from './history.js'
 import { withoutUrl } from './index.js'
 
 const TYPING_SETTLE_MS = 500
@@ -31,6 +34,12 @@ const useIsomorphicLayoutEffect =
   typeof window === 'undefined' ? useEffect : useLayoutEffect
 
 const SAFARI_COMPOSING_KEY = 229
+const LINE_BREAK = /[\r\n]/
+
+const loadBrand = createBrandLoader()
+
+const insertLine = text =>
+  document.execCommand('insertText', false, singleLine(text))
 
 const isComposing = ({ nativeEvent }) =>
   nativeEvent.isComposing || nativeEvent.keyCode === SAFARI_COMPOSING_KEY
@@ -50,36 +59,32 @@ const brandStyle = brand =>
     })
   }
 
-const useBrand = (hostname, iconUrl) => {
-  const loadBrand = useMemo(
-    () => (iconUrl ? createBrandLoader(iconUrl) : null),
-    [iconUrl]
-  )
+const useBrand = icon => {
   const [loaded, setLoaded] = useState(null)
 
   useEffect(() => {
-    if (!hostname || !loadBrand) return undefined
+    if (!icon) return undefined
     let cancelled = false
     const timer = setTimeout(
       async () => {
-        const brand = await loadBrand(hostname)
-        if (!cancelled) setLoaded({ hostname, brand })
+        const brand = await loadBrand(icon)
+        if (!cancelled) setLoaded({ icon, brand })
       },
-      loadBrand.has(hostname) ? 0 : TYPING_SETTLE_MS
+      loadBrand.has(icon) ? 0 : TYPING_SETTLE_MS
     )
     return () => {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [hostname, loadBrand])
+  }, [icon])
 
-  return loaded?.hostname === hostname ? loaded.brand : null
+  return loaded?.icon === icon ? loaded.brand : null
 }
 
 /**
  * A one-line field that highlights the action and the URL of a sentence while
  * it is typed. `prompt` is the parsed `value`; `iconUrl` gives the URL its icon
- * and tint, and has to be a stable function.
+ * and tint.
  */
 export const PromptInput = forwardRef(function PromptInput (
   {
@@ -102,8 +107,11 @@ export const PromptInput = forwardRef(function PromptInput (
   const edited = useRef(false)
   const [edits, setEdits] = useState(0)
   const clicked = useRef(false)
-  const [typedAt, setTypedAt] = useState(null)
-  const brand = useBrand(brandHostname(prompt.url), iconUrl)
+  const [typed, setTyped] = useState(null)
+  const [history] = useState(createHistory)
+  const hostname = brandHostname(prompt.url)
+  const brand = useBrand(hostname && iconUrl ? iconUrl(hostname) : '')
+  const typedAt = typed?.text === value ? typed.caret : null
   const html = segmentsHtml(openUrlAt(prompt.segments, typedAt))
   const innerHtml = useMemo(() => ({ __html: html }), [html])
 
@@ -119,20 +127,38 @@ export const PromptInput = forwardRef(function PromptInput (
     nextCaret.current = null
   }, [html, edits])
 
-  const change = (text, caret) => {
+  const show = (text, caret) => {
     nextCaret.current = caret
     edited.current = true
     setEdits(count => count + 1)
-    setTypedAt(caret)
+    setTyped({ text, caret })
     onChange(text)
+  }
+
+  const change = (text, caret) => {
+    history.record(value, text, caret)
+    show(text, caret)
+  }
+
+  const travel = step => {
+    const entry = history[step](value)
+    if (entry) show(entry.text, entry.caret)
   }
 
   const readChange = el => change(readText(el), getCaret(el))
 
   const onPaste = event => {
     event.preventDefault()
-    const text = singleLine(event.clipboardData.getData('text/plain'))
-    document.execCommand('insertText', false, text)
+    insertLine(event.clipboardData.getData('text/plain'))
+  }
+
+  const onDrop = event => {
+    const text = event.dataTransfer.getData('text/plain')
+    if (disabled || !LINE_BREAK.test(text)) return
+    event.preventDefault()
+    event.currentTarget.focus()
+    setCaretAtPoint(event.currentTarget, event)
+    insertLine(text)
   }
 
   const onClick = event => {
@@ -143,6 +169,12 @@ export const PromptInput = forwardRef(function PromptInput (
   }
 
   const onKeyDown = event => {
+    const step = historyStepOf(event)
+    if (step) {
+      event.preventDefault()
+      if (!disabled) travel(step)
+      return
+    }
     const edge = edgeOf(event)
     if (edge) {
       event.preventDefault()
@@ -176,6 +208,7 @@ export const PromptInput = forwardRef(function PromptInput (
       readChange(event.currentTarget)
     ),
     onPaste: both(props.onPaste, onPaste),
+    onDrop: both(props.onDrop, onDrop),
     onMouseDown: both(props.onMouseDown, event => {
       clicked.current = true
       if (isRemoveButton(event.target)) event.preventDefault()
@@ -189,7 +222,7 @@ export const PromptInput = forwardRef(function PromptInput (
     },
     onBlur: event => {
       clicked.current = false
-      setTypedAt(null)
+      setTyped(null)
       onBlur?.(event)
     },
     dangerouslySetInnerHTML: innerHtml

@@ -1,26 +1,12 @@
 import { ACTIONS } from './actions.js'
 import { searchQuery } from './search-query.js'
+import { findRawUrl, urlStart, withProtocol } from './url.js'
 
 export { ACTIONS }
 
-const HTTP_URL = /https?:\/\/[^\s]+/
-const BARE_URL =
-  /[\p{L}\p{N}][\p{L}\p{N}-]*(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}(?:\/[^\s]*)?/iu
-const EMAIL = /(?<![^\s<(])[^\s@/]+@[^\s@/]+/g
-const SENTENCE_END = /[.,;:!?]+$/
-const PROTOCOL = /^https?:\/\//
 const URL_MASK = '|'
 const EXTRA_VERBS = ['fetch']
-
-const findRawUrl = text =>
-  (HTTP_URL.exec(text) ??
-    BARE_URL.exec(text.replace(EMAIL, ' ')) ?? [''])[0].replace(
-    SENTENCE_END,
-    ''
-  )
-
-const withProtocol = raw =>
-  raw === '' || PROTOCOL.test(raw) ? raw : `https://${raw}`
+const STATEFUL_FLAGS = /[gy]/g
 
 const isBoundary = char => char === undefined || /\W/.test(char)
 
@@ -54,21 +40,38 @@ const findAction = (actions, text, sentence) => {
   return byRule?.unless?.rule.test(text) ? byRule.unless.id : byRule?.id
 }
 
+const escapePattern = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+const withFlags = (source, flags) =>
+  new RegExp(source, [...new Set(`${flags}i`)].join(''))
+
+const stateless = rule =>
+  rule && new RegExp(rule.source, rule.flags.replace(STATEFUL_FLAGS, ''))
+
+const toStateless = ({ rule, opens, unless, ...action }) => ({
+  ...action,
+  rule: stateless(rule),
+  opens: stateless(opens),
+  unless: unless && { ...unless, rule: stateless(unless.rule) }
+})
+
 const actionPatterns = actions => {
   const verbs = [
     ...new Set([
       ...actions.map(({ phrase }) => phrase.split(' ')[0]),
       ...EXTRA_VERBS
     ])
-  ].join('|')
+  ]
+    .map(escapePattern)
+    .join('|')
   return new Map(
     actions.map(({ id, phrase, rule }) => [
       id,
       [
-        new RegExp(`\\b${phrase}\\b`, 'i'),
-        new RegExp(
+        new RegExp(`(?<!\\w)${escapePattern(phrase)}(?!\\w)`, 'i'),
+        withFlags(
           `(?:\\b(?:${verbs})\\s+(?:(?:an?|the)\\s+)?)?(?:${rule.source})\\w*`,
-          'i'
+          rule.flags
         )
       ]
     ])
@@ -111,22 +114,30 @@ const toSegments = (text, ranges) => {
  * Passing `action` reads the sentence as that action whatever it says.
  */
 export const createParser = ({
-  actions = ACTIONS,
+  actions: given = ACTIONS,
   fallback = 'screenshot'
 } = {}) => {
+  const actions = given.map(toStateless)
   const patterns = actionPatterns(actions)
   const byId = new Map(actions.map(action => [action.id, action]))
   const fallbackFor = typeof fallback === 'function' ? fallback : () => fallback
 
   return (text = '', { action: picked } = {}) => {
     const raw = findRawUrl(text)
-    const request = (raw ? text.replace(raw, ' ') : text).toLowerCase()
-    const found = findAction(actions, request, text.toLowerCase().trimStart())
+    const start = raw ? urlStart(text, raw) : -1
+    const request = (
+      raw ? `${text.slice(0, start)} ${text.slice(start + raw.length)}` : text
+    ).toLowerCase()
+    const startsWithUrl = raw !== '' && text.slice(0, start).trim() === ''
+    const found = findAction(
+      actions,
+      request,
+      startsWithUrl ? '' : text.toLowerCase().trimStart()
+    )
     const action = picked ?? found ?? fallbackFor({ url: withProtocol(raw) })
-    const takesQuery = byId.get(action).takes === 'query'
-    const url =
-      raw && !takesQuery ? rangeOf('url', text.indexOf(raw), raw) : null
-    const asked = findActionRange(patterns.get(action), text, url)
+    const takesQuery = byId.get(action)?.takes === 'query'
+    const url = raw && !takesQuery ? rangeOf('url', start, raw) : null
+    const asked = findActionRange(patterns.get(action) ?? [], text, url)
 
     return {
       action,
@@ -142,5 +153,11 @@ export const createParser = ({
 export const parse = createParser()
 
 /** The sentence without its URL, and without the gap the URL leaves. */
-export const withoutUrl = (text, raw) =>
-  raw ? text.replace(raw, '').replace(/ {2,}/g, ' ') : text
+export const withoutUrl = (text, raw) => {
+  const start = raw ? urlStart(text, raw) : -1
+  if (start === -1) return text
+  return `${text.slice(0, start)}${text.slice(start + raw.length)}`.replace(
+    / {2,}/g,
+    ' '
+  )
+}

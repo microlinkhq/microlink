@@ -167,6 +167,65 @@ describe('PromptInput', () => {
     )
   })
 
+  const undoKey = { key: 'z', metaKey: true }
+
+  test.each([
+    [undoKey, { key: 'z', metaKey: true, shiftKey: true }],
+    [
+      { key: 'z', ctrlKey: true },
+      { key: 'y', ctrlKey: true }
+    ]
+  ])('undoes and redoes with %o', (undo, redo) => {
+    show('')
+    act(() => field().focus())
+    type('get')
+    type('get html of a.com')
+    expect(fireEvent.keyDown(field(), undo)).toBe(false)
+    expect(field().textContent).toBe('get')
+    expect(caret()).toBe(3)
+    fireEvent.keyDown(field(), redo)
+    expect(onValue).toHaveBeenLastCalledWith('get html of a.com')
+    expect(caret()).toBe('get html of a.com'.length)
+  })
+
+  test('disabled, it does not undo', () => {
+    const { rerender } = show('')
+    type('get')
+    onValue.mockReset()
+    rerender(createElement(Field, { initial: '', disabled: true }))
+    fireEvent.keyDown(field(), undoKey)
+    expect(onValue).not.toHaveBeenCalled()
+  })
+
+  test('locks the URL when the app replaces the value', () => {
+    const props = { 'aria-label': 'Prompt', onChange: () => {} }
+    const view = value =>
+      createElement(PromptInput, { ...props, value, prompt: parse(value) })
+    const { rerender } = render(view('pdf of a.co'))
+    act(() => field().focus())
+    field().textContent = 'pdf of a.com'
+    window.getSelection().collapse(field().firstChild, 9)
+    fireEvent.input(field())
+    rerender(view('pdf of b.org now'))
+    expect(field().querySelector('[data-prompt-url]').textContent).toBe('b.org')
+  })
+
+  test('drops several lines as one line', () => {
+    show('get')
+    document.execCommand = vi.fn()
+    const drop = text =>
+      fireEvent.drop(field(), { dataTransfer: { getData: () => text } })
+    expect(drop('one')).toBe(true)
+    expect(document.execCommand).not.toHaveBeenCalled()
+    expect(drop('one\ntwo')).toBe(false)
+    expect(document.execCommand).toHaveBeenCalledWith(
+      'insertText',
+      false,
+      'one two'
+    )
+    expect(caret()).toBe(3)
+  })
+
   test('gives its element and keeps the handlers of the app', () => {
     const ref = createRef()
     const onKeyDown = vi.fn()
@@ -254,6 +313,29 @@ describe('the URL icon', () => {
     expect(field().style.getPropertyValue('--prompt-url-icon')).toBe(
       'url("/icon/a.com")'
     )
+  })
+
+  test('is loaded once even when the app passes a new function each time', async () => {
+    const Inline = () =>
+      createElement(Field, {
+        initial: 'get html of inline.com',
+        iconUrl: hostname => iconUrl(hostname)
+      })
+    render(createElement(Inline))
+    await settle()
+    await settle()
+    expect(requested).toEqual(['/icon/inline.com'])
+    expect(field().style.getPropertyValue('--prompt-url-icon')).toBe(
+      'url("/icon/inline.com")'
+    )
+  })
+
+  test('goes away when the app stops giving one', async () => {
+    const props = { initial: 'get html of off.com' }
+    const { rerender } = show(props.initial, { iconUrl })
+    await settle()
+    rerender(createElement(Field, props))
+    expect(field().style.getPropertyValue('--prompt-url-icon')).toBe('')
   })
 
   test('goes away with the URL', async () => {

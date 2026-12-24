@@ -58,25 +58,24 @@ const sampleColor = image => {
   }
 }
 
-export const createBrandLoader = iconUrl => {
+export const createBrandLoader = () => {
   const loads = new Map()
 
-  const fetchBrand = async hostname => {
-    const icon = iconUrl(hostname)
+  const fetchBrand = async icon => {
     const image = await loadImage(icon)
     return { icon, tint: brandTint(sampleColor(image)) }
   }
 
-  const load = hostname => {
-    if (!loads.has(hostname)) {
+  const load = icon => {
+    if (!loads.has(icon)) {
       loads.set(
-        hostname,
-        fetchBrand(hostname).catch(() => null)
+        icon,
+        fetchBrand(icon).catch(() => null)
       )
     }
-    return loads.get(hostname)
+    return loads.get(icon)
   }
 
-  load.has = hostname => loads.has(hostname)
+  load.has = icon => loads.has(icon)
   return load
 }

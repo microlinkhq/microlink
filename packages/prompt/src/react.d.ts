@@ -16,7 +16,7 @@ export interface PromptInputProps
   onChange: (value: string) => void
   /** Enter was pressed. */
   onSubmit?: () => void
-  /** The icon of a public hostname. Pass a stable function, on an origin whose pixels can be read. */
+  /** The icon of a public hostname. Serve it from an origin whose pixels can be read. */
   iconUrl?: (hostname: string) => string
   disabled?: boolean
   placeholder?: string

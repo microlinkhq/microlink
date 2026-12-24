@@ -20,7 +20,7 @@ export const ACTIONS = [
   {
     id: 'screenshot',
     phrase: 'take screenshot',
-    rule: /screenshot|screen ?shot|capture|snap|take a (pic|photo|picture|shot)|image of|how .* looks?/
+    rule: /screenshot|screen ?shot|capture|snap|take a (pic|photo|picture|shot)|image of|how .{0,200} looks?/
   },
   {
     id: 'pdf',
@@ -87,7 +87,7 @@ export const ACTIONS = [
   {
     id: 'search',
     phrase: 'search the web',
-    rule: /\bsearch\b|google maps|google (images|news|patents|places|scholar|shopping|videos)(?=\s+(for|of|about)\b|\s*$)|google|serp|results for|look up|find .* (about|on)/,
+    rule: /\bsearch\b|google maps|google (images|news|patents|places|scholar|shopping|videos)(?=\s+(for|of|about)\b|\s*$)|google|serp|results for|look up|find .{0,200} (about|on)/,
     opens: /^(please )?(search|google|look up)\b/,
     takes: 'query'
   },

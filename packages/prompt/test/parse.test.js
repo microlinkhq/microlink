@@ -223,3 +223,123 @@ describe('the segments', () => {
     ).toBe(text)
   })
 })
+
+describe('the URL as people write it', () => {
+  test.each([
+    ['HTTPS://Apple.com pdf', 'HTTPS://Apple.com'],
+    ['(see https://apple.com) pdf', 'https://apple.com'],
+    ['pdf of "https://apple.com"', 'https://apple.com'],
+    ['pdf <https://a.com>', 'https://a.com'],
+    ['pdf of https://apple.com。', 'https://apple.com'],
+    ['pdf of https://apple.com/a).', 'https://apple.com/a'],
+    ['pdf [https://a.com/x[1]]', 'https://a.com/x[1]'],
+    [
+      'pdf https://en.wikipedia.org/wiki/A_(b)',
+      'https://en.wikipedia.org/wiki/A_(b)'
+    ],
+    ['pdf apple.com?x=1', 'apple.com?x=1'],
+    ['pdf apple.com#top', 'apple.com#top'],
+    ['pdf apple.com:8080/x', 'apple.com:8080/x'],
+    ['what is on apple.com?', 'apple.com'],
+    ['pdf mu\u0308nchen.de', 'mu\u0308nchen.de'],
+    ['pdf भारत.भारत', 'भारत.भारत'],
+    ['pdf example.xn--p1ai', 'example.xn--p1ai'],
+    ['pdf a.b-c.d.example.com', 'a.b-c.d.example.com'],
+    ['pdf ---apple.com', 'apple.com'],
+    ['pdf foo..bar.com', 'bar.com'],
+    ['pdf https://...', ''],
+    ['pdf https://', '']
+  ])('"%s" holds %s', (text, raw) => {
+    expect(parse(text).raw).toBe(raw)
+  })
+
+  test('is not the one inside an email address', () => {
+    const text = 'john@acme.com a pdf of acme.com'
+    expect(parse(text).segments).toEqual([
+      { type: 'text', text: 'john@acme.com a ' },
+      { type: 'action', text: 'pdf' },
+      { type: 'text', text: ' of ' },
+      { type: 'url', text: 'acme.com' }
+    ])
+    expect(withoutUrl(text, 'acme.com')).toBe('john@acme.com a pdf of ')
+    expect(withoutUrl(text, 'other.com')).toBe(text)
+  })
+
+  test.each([
+    ['google.com take screenshot', 'screenshot', 'google.com'],
+    ['search.brave.com pdf', 'pdf', 'search.brave.com'],
+    ['  google.com', 'screenshot', 'google.com']
+  ])('at the start does not open a search: "%s"', (text, action, raw) => {
+    expect(parse(text)).toMatchObject({ action, raw })
+  })
+})
+
+describe('custom actions', () => {
+  const only = [{ id: 'a', phrase: 'do a', rule: /aaa/ }]
+
+  test('a fallback or picked action outside the list does not throw', () => {
+    expect(createParser({ actions: only })('hello').action).toBe('screenshot')
+    expect(parse('x', { action: 'nope' }).action).toBe('nope')
+  })
+
+  test.each(['compile c++', 'run (x', 'what is .net?'])(
+    'the phrase "%s" is read as written',
+    phrase => {
+      const parseWith = createParser({
+        actions: [{ id: 'c', phrase, rule: /never/ }, ...ACTIONS]
+      })
+      expect(parseWith(`${phrase} now`).segments[0]).toEqual({
+        type: 'action',
+        text: phrase
+      })
+    }
+  )
+
+  test('a global or sticky rule answers the same every time', () => {
+    const parseWith = createParser({
+      actions: [
+        {
+          id: 'e',
+          phrase: 'find emails',
+          rule: /emails?/g,
+          opens: /^mail/y,
+          unless: { rule: /draft/g, id: 'markdown' }
+        },
+        ...ACTIONS
+      ]
+    })
+    const twice = text => [parseWith(text).action, parseWith(text).action]
+    expect(twice('the emails')).toEqual(['e', 'e'])
+    expect(twice('mail them')).toEqual(['e', 'e'])
+    expect(twice('the draft emails')).toEqual(['markdown', 'markdown'])
+  })
+
+  test('a unicode rule is highlighted', () => {
+    const parseWith = createParser({
+      actions: [{ id: 'u', phrase: 'greek', rule: /\p{Script=Greek}+/u }]
+    })
+    expect(parseWith('αβγ now').segments[0]).toEqual({
+      type: 'action',
+      text: 'αβγ'
+    })
+  })
+})
+
+describe('a pasted wall of text', () => {
+  const BUDGET_MS = 150
+  const LENGTH = 20000
+  const fill = unit => unit.repeat(LENGTH / unit.length)
+
+  test.each([
+    ['letters', fill('a')],
+    ['dotted letters', `${fill('a.')}1`],
+    ['hyphens', fill('a-')],
+    ['punctuation in a URL', `http://a${fill('.')}a`],
+    ['spaces in a search', `search a${fill(' ')}b`],
+    ['repeated words', fill('how ')]
+  ])('of %s is parsed fast', (_, text) => {
+    const start = performance.now()
+    parse(text)
+    expect(performance.now() - start).toBeLessThan(BUDGET_MS)
+  })
+})

@@ -40,6 +40,27 @@ export const singleLine = text =>
 
 export const readText = el => singleLine(el.textContent)
 
+export const setCaretAtPoint = (el, { clientX, clientY }) => {
+  const position = document.caretPositionFromPoint?.(clientX, clientY)
+  const range = position
+    ? document.createRange()
+    : document.caretRangeFromPoint?.(clientX, clientY)
+  if (position) range.setStart(position.offsetNode, position.offset)
+  if (range) {
+    const selection = window.getSelection()
+    selection.removeAllRanges()
+    selection.addRange(range)
+  }
+  setCaret(el, getCaret(el) ?? el.textContent.length)
+}
+
+export const historyStepOf = ({ key, metaKey, ctrlKey, altKey, shiftKey }) => {
+  if (altKey || !(metaKey || ctrlKey)) return undefined
+  const letter = key.toLowerCase()
+  if (letter === 'z') return shiftKey ? 'redo' : 'undo'
+  return letter === 'y' && ctrlKey ? 'redo' : undefined
+}
+
 export const isRemoveButton = target =>
   Boolean(target.closest('[data-prompt-remove]'))
 

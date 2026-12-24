@@ -19,14 +19,14 @@ const TYPE_BEFORE_QUERY = new RegExp(
   'i'
 )
 const SURFACE_AFTER_QUERY = new RegExp(
-  `\\s+(?:on|in|with|via)\\s+google(?:\\s+(${TYPE_WORDS}))?\\s*$`,
+  `(?<!\\s)\\s+(?:on|in|with|via)\\s+google(?:\\s+(${TYPE_WORDS}))?\\s*$`,
   'i'
 )
 const WEB = /\bthe web\b/i
 const JOINER_BEFORE_QUERY =
   /^(?:\.com)?\s*(?:(?:on|in)\s+)?(?:(?:the web|google)\b\s*)?(?:(?:for|about)\b|:)?\s*/i
 const OF = /^\s*of\s+/i
-const JOINER_AFTER_QUERY = /\s+(?:on|in|with|via)\s*$/i
+const JOINER_AFTER_QUERY = /(?<!\s)\s+(?:on|in|with|via)\s*$/i
 
 const typeOf = word => TYPE_BY_WORD[word?.toLowerCase()]
 

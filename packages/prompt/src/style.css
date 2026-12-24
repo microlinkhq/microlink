@@ -5,6 +5,7 @@
   overflow: auto hidden;
   font-size: 16px;
   line-height: 30px;
+  min-height: 1lh;
   text-align: left;
   white-space: pre;
   cursor: text;

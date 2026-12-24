@@ -1,0 +1,57 @@
+import { describe, expect, test } from 'vitest'
+
+import { createHistory } from '../src/history.js'
+
+const typeInto = (history, text, from = '') => {
+  let value = from
+  for (const char of text) {
+    history.record(value, value + char, value.length + 1)
+    value += char
+  }
+  return value
+}
+
+describe('createHistory', () => {
+  test('undoes a word at a time and redoes it', () => {
+    const history = createHistory()
+    const value = typeInto(history, 'get html')
+    expect(history.undo(value)).toEqual({ text: 'get ', caret: 4 })
+    expect(history.undo('get ')).toEqual({ text: 'get', caret: 3 })
+    expect(history.undo('get')).toEqual({ text: '', caret: 0 })
+    expect(history.undo('')).toBe(null)
+    expect(history.redo('')).toEqual({ text: 'get', caret: 3 })
+  })
+
+  test('forgets what was undone once something new is typed', () => {
+    const history = createHistory()
+    typeInto(history, 'ab')
+    history.undo('ab')
+    history.record('', 'c', 1)
+    expect(history.redo('c')).toBe(null)
+  })
+
+  test('forgets everything when the app replaces the value', () => {
+    const history = createHistory()
+    typeInto(history, 'ab')
+    expect(history.undo('from a menu')).toBe(null)
+    const value = typeInto(history, '!', 'from a menu')
+    expect(history.undo(value)).toEqual({ text: 'from a menu', caret: 11 })
+  })
+
+  test('keeps a change that is not typing as its own step', () => {
+    const history = createHistory()
+    const value = typeInto(history, 'ab')
+    history.record(value, 'ab pasted', 9)
+    expect(history.undo('ab pasted')).toEqual({ text: 'ab', caret: 2 })
+  })
+
+  test('remembers only the latest steps', () => {
+    const history = createHistory()
+    let value = typeInto(history, ' '.repeat(150))
+    let steps = 0
+    for (let entry; (entry = history.undo(value)); value = entry.text) {
+      steps += 1
+    }
+    expect(steps).toBe(100)
+  })
+})

@@ -56,7 +56,7 @@ import { useMemo, useState } from 'react'
 import { parse } from '@microlink/prompt'
 import { PromptInput } from '@microlink/prompt/react'
 
-const iconUrl = hostname => `https://unavatar.io/domain/${hostname}`
+const iconUrl = hostname => `https://unavatar.io/domain/${hostname}?fallback=false`
 
 const Prompt = ({ onRun }) => {
   const [value, setValue] = useState('get markdown of microlink.io')
@@ -75,7 +75,7 @@ const Prompt = ({ onRun }) => {
 }
 ```
 
-`iconUrl` gives the URL its icon and tint. Keep it a stable function. Private hostnames are never looked up.
+`iconUrl` gives the URL its icon and tint. Let it fail for a domain without one, and the field keeps its globe. Private hostnames are never looked up.
 
 Change the colors with the `--prompt-action-*`, `--prompt-url-*`, `--prompt-placeholder` and `--prompt-caret` CSS variables.
 
