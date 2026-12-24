@@ -344,8 +344,8 @@ describe('custom actions', () => {
       actions: [{ id: 'x', phrase: '', rule: /x/ }]
     })
     expect(parseWith('x')).toMatchObject({ action: 'x', matched: true })
-    expect(parseWith('say x now').segments).toEqual([
-      { type: 'text', text: 'say ' },
+    expect(parseWith('say  x now').segments).toEqual([
+      { type: 'text', text: 'say  ' },
       { type: 'action', text: 'x' },
       { type: 'text', text: ' now' }
     ])
