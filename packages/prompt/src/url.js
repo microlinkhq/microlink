@@ -1,4 +1,4 @@
-const HTTP_URL = /https?:\/\/[^\s.,;:!?"'<>()][^\s]*/i
+const HTTP_URL = /https?:\/\/[\p{L}\p{N}_%[-][^\s]*/iu
 const BARE_URL =
   /(?=[\p{L}\p{N}])(?<![\p{L}\p{N}][\p{M}_-]*\.?)[\p{L}\p{N}][\p{L}\p{M}\p{N}_-]*(?:\.[\p{L}\p{M}\p{N}_-]+)*\.(?:xn--[a-z0-9-]+|\p{L}\p{M}*\p{L}[\p{L}\p{M}]*)(?::\d+)?(?:[/?#][^\s]*)?/iu
 const EMAIL = /(?<![^\s<(])[^\s@/]+@[^\s@/]+/g
