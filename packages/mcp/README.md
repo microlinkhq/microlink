@@ -5,7 +5,7 @@
   <img src="https://github.com/microlinkhq/cdn/raw/master/dist/logo/banner-dark.png#gh-dark-mode-only" alt="microlink logo">
 </div>
 
-A [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server that exposes [Microlink API](https://microlink.io) capabilities to AI assistants. Runs over stdio transport, making it compatible with Claude Desktop, VS Code, Cursor, and any other MCP-capable client.
+A [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server that exposes [Microlink API](https://microlink.io) capabilities to AI assistants. Connect to the hosted server at `https://mcp.microlink.io` with nothing to install, or run it on your computer over stdio with `npx -y @microlink/mcp`. Both work with Claude, VS Code, Cursor, and other MCP clients.
 
 It turns natural-language requests into Microlink calls: take screenshots, generate PDFs, extract metadata or readable text, detect video/audio sources, run Lighthouse audits, and scrape custom fields with CSS selectors, all without leaving the assistant.
 
@@ -13,6 +13,7 @@ See the [MCP integration page](https://microlink.io/integrations/mcp) for a guid
 
 ## Table of contents
 
+- [Connect by URL](#connect-by-url)
 - [Install](#install)
 - [MCP client configuration](#mcp-client-configuration)
 - [Usage](#usage)
@@ -23,9 +24,21 @@ See the [MCP integration page](https://microlink.io/integrations/mcp) for a guid
 - [Development](#development)
 - [License](#license)
 
+## Connect by URL
+
+Add this URL to any client that supports remote MCP servers over Streamable HTTP with OAuth:
+
+```
+https://mcp.microlink.io
+```
+
+Sign in to your Microlink account when the client asks. There is nothing to install and no API key to copy, and calls use your account's plan. The [integrations page](https://microlink.io/integrations) has the steps for Claude, ChatGPT, Gemini and other clients.
+
+The hosted server has every product and site tool, plus `microlink_docs`, and none of them takes the `apiKey` argument listed in the tool reference. `microlink_login` and the plan and checkout tools are only in the local server.
+
 ## Install
 
-Requires Node.js 24 or newer.
+Run the server on your computer for scripts and CI, where nobody can sign in, and for clients that only run local servers. Requires Node.js 24 or newer.
 
 ### Use the published package (recommended)
 
@@ -675,6 +688,8 @@ Every `microlink_seo` action, and `tweet`, `tweets` and `profile` of `microlink_
 
 ## Authentication
 
+This section describes the local server. The [hosted server](#connect-by-url) signs you in with OAuth instead.
+
 API keys come from the [Microlink dashboard](https://dashboard.microlink.io). There are two ways to get one into this server, and neither touches the MCP client config:
 
 - **Sign in.** The assistant calls `microlink_login`, you open the `connectUrl` it gives you and approve. The key is saved to `~/.config/microlink/config.json` (or `$XDG_CONFIG_HOME/microlink/config.json`).
@@ -780,7 +795,7 @@ To retry a failed run, re-run that workflow. It checks out the commit that faile
 
 A patch release is bumped too, because the gateway lockfile holds the exact version. A release that adds or removes a tool fails the gateway's `mcp-endpoint` route test, which lists every tool the hosted server exposes, so someone decides whether the new tool belongs there before it ships. Both jobs use the `GH_TOKEN` secret, which must be able to read the private gateway, push a branch to it and open a pull request. The bump job also needs the `GIT_EMAIL` and `GIT_USERNAME` secrets for the commit. Running the workflow by hand from `master` checks the version on `master`.
 
-`server.json` lists only the npm package over stdio, so the registry entry has no `remotes`. The hosted HTTP server is the gateway deploy described above.
+`server.json` lists both ways to connect: the npm package over stdio in `packages`, and the gateway deploy described above in `remotes`.
 
 ## License
 
