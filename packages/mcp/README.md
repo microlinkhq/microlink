@@ -690,6 +690,8 @@ Every `microlink_seo` action, and `tweet`, `tweets` and `profile` of `microlink_
 
 ## Authentication
 
+This section describes the local server. The [hosted server](#connect-by-url) signs you in with OAuth instead.
+
 API keys come from the [Microlink dashboard](https://dashboard.microlink.io). There are two ways to get one into this server, and neither touches the MCP client config:
 
 - **Sign in.** The assistant calls `microlink_login`, you open the `connectUrl` it gives you and approve. The key is saved to `~/.config/microlink/config.json` (or `$XDG_CONFIG_HOME/microlink/config.json`).
