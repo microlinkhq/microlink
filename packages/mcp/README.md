@@ -36,6 +36,8 @@ Sign in to your Microlink account when the client asks. There is nothing to inst
 
 The hosted server has every product and site tool, plus `microlink_docs`. `microlink_login` and the plan and checkout tools are only in the local server.
 
+Hosted tools take no `apiKey` argument. The `apiKey` rows in the tool reference and the key sources under [Authentication](#authentication) apply to the local server.
+
 ## Install
 
 Run the server on your computer for scripts and CI, where nobody can sign in, and for clients that only run local servers. Requires Node.js 24 or newer.
