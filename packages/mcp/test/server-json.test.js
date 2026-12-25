@@ -40,10 +40,15 @@ test('server.json asks for the API key as an optional secret', async () => {
   assert.equal(apiKey.isSecret, true)
 })
 
-test('server.json lists only the npm package, with no hosted endpoint', async () => {
+test('server.json lists the npm package and the hosted server', async () => {
   const server = await readJson('../server.json')
+  const { mcpServerUrl } = await readJson(
+    '../../integrations/integrations.json'
+  )
 
-  assert.equal(server.remotes, undefined)
+  assert.deepEqual(server.remotes, [
+    { type: 'streamable-http', url: mcpServerUrl }
+  ])
   assert.deepEqual(
     server.packages.map(({ transport }) => transport.type),
     ['stdio']

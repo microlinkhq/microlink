@@ -43,5 +43,11 @@
         }
       ]
     }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.microlink.io"
+    }
   ]
 }

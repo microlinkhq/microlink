@@ -28,6 +28,16 @@ test('VS Code examples use its native MCP configuration shape', () => {
   assert.match(local, /"args": \["\/absolute\/path\/to\/mcp\/src\/index\.js"\]/)
 })
 
+test('README offers the hosted server before the local install', async () => {
+  const { remotes } = JSON.parse(
+    await readFile(new URL('../server.json', import.meta.url), 'utf8')
+  )
+  const hosted = section('## Connect by URL\n', '## Install\n')
+
+  assert.ok(hosted.includes(remotes[0].url))
+  assert.ok(readme.indexOf('## Connect by URL\n') < readme.indexOf('## Install\n'))
+})
+
 test('client examples get credentials from the dashboard, not a pasted key', () => {
   const config = section('## MCP client configuration\n', '## Usage\n')
   assert.doesNotMatch(config, /MICROLINK_API_KEY/)
