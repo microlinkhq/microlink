@@ -2,7 +2,7 @@
   "name": "@microlink/prompt",
   "description": "The Microlink prompt input: turns a sentence into an action, a URL, or a search query",
   "homepage": "https://github.com/microlinkhq/microlink",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "types": "./src/index.d.ts",
   "exports": {
