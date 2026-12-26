@@ -793,8 +793,8 @@ test('no tool publishes a pattern that needs a flag, which JSON Schema drops', (
       outputSchema: { code: z.string().pipe(flagged) }
     })
   assert.deepEqual(flaggedPatternsOf(probe), [
-    'probe input: /^[a-z]$/i',
     'probe input: /^a@b$/i',
+    'probe input: /^[a-z]$/i',
     'probe output: /^[a-z]$/i'
   ])
 
