@@ -362,6 +362,44 @@ test('network without a pattern says which flag is missing', async t => {
   t.true(empty.stderr.includes('Missing `--network`'))
 })
 
+test('repeating --country sends every country inside the phone rule', async t => {
+  let params
+  const server = http.createServer((req, res) => {
+    params = new URL(req.url, 'http://localhost').searchParams
+    res.setHeader('content-type', 'application/json')
+    res.end(
+      JSON.stringify({ status: 'success', data: { phones: ['+14155552671'] } })
+    )
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.teardown(() => server.close())
+
+  const { stdout } = await $('node', [
+    bin,
+    'phones',
+    'https://example.com',
+    '--endpoint',
+    `http://127.0.0.1:${server.address().port}`,
+    '--country=US',
+    '--country',
+    'ES'
+  ])
+
+  t.true(stdout.includes('+14155552671'))
+  t.is(params.get('data.phones.type.0'), 'phone')
+  t.is(params.get('data.phones.type.1.country.0'), 'US')
+  t.is(params.get('data.phones.type.1.country.1'), 'ES')
+  t.false([...params.keys()].some(key => key.startsWith('country')))
+})
+
+test('phones help lists `--country` next to the collection flags', async t => {
+  const { stdout } = await $('node', [bin, 'phones', '--help'])
+  for (const flag of ['selector', 'selectorAll', 'attr', 'type', 'country']) {
+    t.regex(stdout, new RegExp(`--${flag} `))
+  }
+  t.true(stdout.includes('--country=US --country=ES'))
+})
+
 test('brand help lists a flag per group', async t => {
   const { stdout } = await $('node', [bin, 'brand', '--help'])
   t.true(stdout.includes('brand <url>'))

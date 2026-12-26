@@ -9,6 +9,7 @@ const DATA = {
   markdown: '# Example',
   html: '<h1>Example</h1>',
   emails: ['hello@example.com', 'sales@example.com'],
+  phones: ['+14155552671', '+34912345678'],
   text: 'Example',
   logo: { url: 'https://example.com/logo.png', type: 'png' },
   screenshot: { url: 'https://example.com/shot.png', width: 1280 },
@@ -610,12 +611,76 @@ test('emails uses the `email` type rule over the page html', async t => {
   })
 })
 
+test('phones uses the `phone` type rule over the body', async t => {
+  const { create, calls } = setup()
+  t.deepEqual(await create().phones(URL), DATA.phones)
+  t.deepEqual(calls[0].mqlOpts, {
+    meta: false,
+    data: { phones: { selector: 'body', type: 'phone' } }
+  })
+})
+
+test('phones sends `country` inside the rule, never on its own', async t => {
+  const { create, calls } = setup()
+  const client = create({ country: 'FR' })
+  await client.phones(URL, { country: 'US', selector: 'footer' })
+  await client.phones(URL, { country: ['US', 'ES'] })
+  await client.phones(URL)
+  t.deepEqual(calls[0].mqlOpts, {
+    meta: false,
+    data: {
+      phones: { selector: 'footer', type: ['phone', { country: 'US' }] }
+    }
+  })
+  t.deepEqual(calls[1].mqlOpts, {
+    meta: false,
+    data: {
+      phones: { selector: 'body', type: ['phone', { country: ['US', 'ES'] }] }
+    }
+  })
+  t.deepEqual(calls[2].mqlOpts.data.phones.type, ['phone', { country: 'FR' }])
+})
+
+test('phones without a `country` value sends the plain `phone` type', async t => {
+  const { create, calls } = setup()
+  await create({ country: 'FR' }).phones(URL, { country: null })
+  await create().phones(URL, { country: undefined })
+  for (const { mqlOpts } of calls) {
+    t.deepEqual(mqlOpts.data.phones, { selector: 'body', type: 'phone' })
+  }
+})
+
+test('phones takes the collection options, and `country` replaces `type`', async t => {
+  const { create, calls } = setup()
+  const options = { selectorAll: 'a', attr: 'href', type: 'string' }
+  await create().phones(URL, options)
+  await create().phones(URL, { ...options, country: 'US' })
+  const [withoutCountry, withCountry] = calls.map(({ mqlOpts }) => mqlOpts)
+  t.deepEqual(withoutCountry, {
+    meta: false,
+    data: { phones: { selector: 'body', ...options } }
+  })
+  t.deepEqual(withCountry, {
+    meta: false,
+    data: {
+      phones: {
+        selector: 'body',
+        ...options,
+        type: ['phone', { country: 'US' }]
+      }
+    }
+  })
+})
+
 test('collections resolve to an empty array when nothing matches', async t => {
-  // the API omits the field entirely when the rule matches nothing
-  const mqlStub = () => Promise.resolve({ status: 'success', data: {} })
-  const create = proxyquire('../src/index.js', { '@microlink/mql': mqlStub })
-  t.deepEqual(await create().emails(URL), [])
-  t.deepEqual(await create().links(URL), [])
+  const nothing = { emails: null, phones: null, links: null }
+  for (const data of [nothing, {}]) {
+    const mqlStub = () => Promise.resolve({ status: 'success', data })
+    const create = proxyquire('../src/index.js', { '@microlink/mql': mqlStub })
+    t.deepEqual(await create().emails(URL), [])
+    t.deepEqual(await create().phones(URL), [])
+    t.deepEqual(await create().links(URL), [])
+  }
 })
 
 test('collections set the right default rules', async t => {
@@ -800,6 +865,7 @@ const PRODUCT_CALLS = {
   videos: (client, options) => client.videos(URL, options),
   audios: (client, options) => client.audios(URL, options),
   emails: (client, options) => client.emails(URL, options),
+  phones: (client, options) => client.phones(URL, options),
   extract: (client, options) =>
     client.extract(URL, { title: { selector: 'title' } }, options),
   screenshot: (client, options) => client.screenshot(URL, options),
