@@ -786,11 +786,15 @@ test('no tool publishes a pattern that needs a flag, which JSON Schema drops', (
   const flagged = z.string().regex(/^[a-z]$/i)
   const probe = server =>
     server.registerTool('probe', {
-      inputSchema: z.object({ code: flagged }),
+      inputSchema: z.object({
+        code: flagged,
+        email: z.email({ pattern: /^a@b$/i })
+      }),
       outputSchema: { code: z.string().pipe(flagged) }
     })
   assert.deepEqual(flaggedPatternsOf(probe), [
     'probe input: /^[a-z]$/i',
+    'probe input: /^a@b$/i',
     'probe output: /^[a-z]$/i'
   ])
 
