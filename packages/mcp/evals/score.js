@@ -1010,9 +1010,7 @@ const writtenAs = digits => [...digits].join(PHONE_SEPARATORS)
 export const givesThePhone = ({ countryCode, nationalNumber }) => {
   const country = writtenAs(countryCode)
   const national = writtenAs(nationalNumber)
-  const inReply = new RegExp(
-    `(?<!\\d)(?:${country}${PHONE_SEPARATORS})?${national}(?!\\d)`
-  )
+  const inReply = new RegExp(`(?<!\\d)(?:${country})?${national}(?!\\d)`)
   return run =>
     run.calls.some(
       call =>

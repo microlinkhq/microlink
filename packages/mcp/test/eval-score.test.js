@@ -154,6 +154,7 @@ test('phone numbers pass only when `phones` returned the one in the reply', () =
     '617\u2011253\u20111000': true,
     'Call 212-555-0617 or 253-100-0123.': false,
     '212-555-0617 253-100-0123': false,
+    'Codes 617 and 253, extension 1000.': false,
     '617-253-10001': false,
     '9617-253-1000': false
   }
