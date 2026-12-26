@@ -986,21 +986,25 @@ export const nestedRulesAnswered = run => {
 const isEnumRule = rule =>
   [fromJsonText(rule?.type) ?? rule?.type].flat()[0] === 'enum'
 
-const enumAnswers = (rules, answers) =>
-  Object.entries(fromJsonText(rules) ?? {}).flatMap(([name, field]) => {
-    const fallbacks = [field].flat().map(fromJsonText)
-    const hasOneSource = fallbacks.length === 1 || fallbacks.every(isEnumRule)
-    const fieldAnswers = hasOneSource
-      ? answers.flatMap(answer => answer?.[name])
-      : [undefined]
-    return fallbacks.flatMap(rule =>
-      isEnumRule(rule) ? fieldAnswers : enumAnswers(rule?.attr, fieldAnswers)
-    )
+const enumAnswers = (alternatives, answers) => {
+  const ruleSets = alternatives.map(fromJsonText).filter(isObject)
+  const names = new Set(ruleSets.flatMap(rules => Object.keys(rules)))
+  return [...names].flatMap(name => {
+    const rules = ruleSets.flatMap(set => set[name] ?? []).map(fromJsonText)
+    const fieldAnswers = answers.flatMap(answer => answer?.[name])
+    if (!rules.some(isEnumRule)) {
+      return enumAnswers(
+        rules.map(rule => rule?.attr),
+        fieldAnswers
+      )
+    }
+    return rules.every(isEnumRule) ? fieldAnswers : [undefined]
   })
+}
 
 const hasEnumRule = call =>
   call.tool === 'microlink_extract' &&
-  enumAnswers(call.input.data, [undefined]).length > 0
+  enumAnswers([call.input.data], [undefined]).length > 0
 
 export const answersFromEnum = (page, value) => run => {
   const call = run.calls.find(hasEnumRule)
@@ -1008,7 +1012,7 @@ export const answersFromEnum = (page, value) => run => {
     call !== undefined &&
     returnsMicrolinkData(call) &&
     samePage(call.input.url, page) &&
-    enumAnswers(call.input.data, [parseResult(call.result)?.data]).includes(
+    enumAnswers([call.input.data], [parseResult(call.result)?.data]).includes(
       value
     )
   )

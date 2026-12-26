@@ -1807,6 +1807,9 @@ test('listed values pass only when the `enum` rule of the first call that has on
 
   for (const data of [
     undefined,
+    { size: null },
+    { size: [] },
+    { size: 'li' },
     { size: { selector: 'li' } },
     { size: { selector: 'li', attr: ['title', 'text'] } },
     { size: { selector: 'li', type: ['pattern', '^(S|M)$'] } }
@@ -1836,18 +1839,24 @@ test('listed values pass only when the `enum` rule of the first call that has on
   }
 
   const text = { selector: 'b', attr: 'text' }
+  const parents = (...attrs) => ({
+    shirt: attrs.map(attr => ({ selector: '.shirt', attr }))
+  })
+  for (const data of [
+    parents({ size: rule }, { size: rule }),
+    parents({ size: rule }, { name: text }),
+    parents({ name: text }, { size: rule })
+  ]) {
+    assert.equal(
+      answered(call(data, { result: '{"data":{"shirt":{"size":"M"}}}' })),
+      true,
+      JSON.stringify(data)
+    )
+  }
   for (const [mixed, result] of [
     [{ size: [text, rule] }, '{"data":{"size":"M"}}'],
     [{ size: [rule, text] }, '{"data":{"size":"M"}}'],
-    [
-      {
-        shirt: [
-          { selector: '.shirt', attr: { size: text } },
-          { selector: '.shirt', attr: { size: rule } }
-        ]
-      },
-      '{"data":{"shirt":{"size":"M"}}}'
-    ]
+    [parents({ size: text }, { size: rule }), '{"data":{"shirt":{"size":"M"}}}']
   ]) {
     assert.equal(
       answered(call(mixed, { result }), call({ size: rule })),
