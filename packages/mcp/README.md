@@ -224,7 +224,7 @@ For `screenshot`, `pdf`, and `insights`, use `true` for defaults or an object fo
 |-----------|------|-------------|
 | `url` | `string` | The URL to extract data from *(required)* |
 | `apiKey` | `string` | Microlink API key *(optional; see [Authentication](#authentication))* |
-| `data` | `object` | Custom CSS-selector extraction rules |
+| `data` | `object` | Custom CSS-selector extraction rules (see [Data rules](#data-rules)) |
 | `product` | `boolean` | Return the page's product as `product: { name, sku, offers }` (see [Product data](#product-data)) |
 | `meta` | `boolean \| object` | Include/exclude normalized metadata fields |
 | `embed` | `string` | Microlink embed mode |
@@ -264,6 +264,45 @@ For `screenshot`, `pdf`, and `insights`, use `true` for defaults or an object fo
 | `waitForSelector` | `string` | Wait for element before capture |
 | `waitForTimeout` | `string \| number` | Wait an additional timeout before capture |
 | `waitUntil` | `string \| string[]` | Navigation event(s): `auto`, `load`, `domcontentloaded`, `networkidle0`, `networkidle2` |
+
+#### Data rules
+
+Each key of `data` is a field of the result, and its value is a rule, or a list of rules where the first one that yields a value wins. A rule takes:
+
+- `selector` or `selectorAll`: a CSS selector for the first match or for every match. A list of selectors is a fallback.
+- `attr`: what to read from the match, an HTML attribute or `text`, `html`, `outerHTML`, `markdown` or `val`. A list is a fallback: the first attribute present wins. An object nests rules under each match.
+- `type`: how to parse the value, such as `url`, `number`, `date` or `image`. A list is the type and its option, such as `["number", ","]`.
+- `evaluate`: JavaScript that runs on the page instead of a selector.
+
+Nested rules turn a list of items into a list of objects in one request:
+
+```json
+{
+  "name": "microlink_extract",
+  "arguments": {
+    "url": "https://news.ycombinator.com",
+    "data": {
+      "stories": {
+        "selectorAll": ".athing",
+        "attr": {
+          "title": { "selector": ".titleline > a", "attr": "text" },
+          "href": { "selector": ".titleline > a", "attr": "href", "type": "url" }
+        }
+      }
+    }
+  }
+}
+```
+
+```json
+{
+  "stories": [
+    { "title": "Show HN: …", "href": "https://example.com/post" }
+  ]
+}
+```
+
+A nested rule needs `selector` or `selectorAll`, each one selector, and takes only `attr` and `type` besides. Its `attr` can nest rules again.
 
 #### Product data
 

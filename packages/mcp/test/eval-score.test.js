@@ -3,6 +3,7 @@ import test from 'node:test'
 
 import { CASES, PROTECTED_PRODUCT_URL } from '../evals/cases.js'
 import {
+  nestedRulesAnswered,
   parseRun,
   scoreCase,
   scoreRun,
@@ -1577,4 +1578,23 @@ test('tweets pass only when they are the first Microlink call', () => {
     score('latest-tweets-use-x', ...markdown, ...tweets).passed,
     false
   )
+})
+
+test('nested rules pass only when the first call that nests them is answered', () => {
+  const nested = {
+    stories: { selectorAll: 'li', attr: { t: { selector: 'a' } } }
+  }
+  const run = (data, isError = false) => ({
+    calls: [
+      { tool: 'microlink_extract', input: { data }, answeredAt: 2, isError }
+    ]
+  })
+  assert.equal(nestedRulesAnswered(run(nested)), true)
+  assert.equal(nestedRulesAnswered(run(JSON.stringify(nested))), true)
+  assert.equal(nestedRulesAnswered(run(nested, true)), false)
+  assert.equal(
+    nestedRulesAnswered(run({ stories: { selectorAll: 'li', attr: 'text' } })),
+    false
+  )
+  assert.equal(nestedRulesAnswered({ calls: [] }), false)
 })

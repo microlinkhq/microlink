@@ -7,6 +7,7 @@ import {
   loginAfterEauth,
   mentionsHeaders,
   microlinkAfterBlockedFetch,
+  nestedRulesAnswered,
   answeredFetch,
   opensNothing,
   quotesAPriceMicrolinkReturned,
@@ -102,6 +103,15 @@ export const CASES = [
     apiKey: 'saved',
     checks: {
       readsTheTranscript: siteActionAnswered('youtube', 'transcript')
+    }
+  },
+  {
+    id: 'list-of-items-uses-nested-rules',
+    prompt:
+      'Use a Microlink data rule to get every story on https://news.ycombinator.com as a list of objects with its title and link, and show me the first three.',
+    apiKey: 'saved',
+    checks: {
+      nestedRulesAnswered
     }
   },
   {

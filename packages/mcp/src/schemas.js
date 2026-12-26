@@ -61,14 +61,85 @@ const selectorSchema = z.union([
   z.array(z.string().min(1)).min(1)
 ])
 
+const closestIssue = ({ code, path = [], message, errors }) => {
+  const inner =
+    code === 'invalid_union' &&
+    errors.flat().find(issue => issue.path.length > 0)
+  if (!inner) return { path, message }
+  const closest = closestIssue(inner)
+  return { ...closest, path: [...path, ...closest.path] }
+}
+
+// Zod answers a failed union with "Invalid input" and hides which key is wrong.
+const unionOf = (options, expected) =>
+  z.union(options, {
+    error: ({ code, errors }) => {
+      const { path, message } = closestIssue({
+        code,
+        errors,
+        message: expected
+      })
+      return path.length > 0 ? `\`${path.join('.')}\`: ${message}` : message
+    }
+  })
+
+const typeSchema = unionOf(
+  [
+    z.string().min(1),
+    z
+      .array(z.union([z.string(), z.record(z.string(), z.unknown())]))
+      .min(1, { abort: true })
+      .max(2)
+      .refine(([type]) => typeof type === 'string', {
+        error: 'the first item is the name of the type, such as "url"',
+        path: [0]
+      })
+  ],
+  'expected a type such as "url", or a list of a type and its option such as ["number", ","]'
+)
+
+// Checked at every level, but published as a plain object: a recursive JSON
+// schema needs `$ref`, which some MCP clients refuse.
+const nestedRulesSchema = z.preprocess((rules, ctx) => {
+  const { success, data, error } = z
+    .record(z.string(), nestedRuleSchema)
+    .safeParse(rules)
+  if (success) return data
+  for (const issue of error.issues) {
+    ctx.addIssue({ code: 'custom', ...closestIssue(issue) })
+  }
+  return z.NEVER
+}, z.record(z.string(), z.unknown()))
+
+const attrSchema = objectLikeSchema(
+  unionOf(
+    [z.string().min(1), z.array(z.string().min(1)).min(1), nestedRulesSchema],
+    'expected text, a list of texts, or an object of nested rules such as { "title": { "selector": "h2", "attr": "text" } }'
+  )
+)
+
+const nestedRuleSchema = objectLikeSchema(
+  z
+    .object({
+      selector: z.string().min(1).optional(),
+      selectorAll: z.string().min(1).optional(),
+      attr: attrSchema.optional(),
+      type: typeSchema.optional()
+    })
+    .strict()
+    .refine(rule => rule.selector ?? rule.selectorAll, {
+      error: 'a nested rule needs `selector` or `selectorAll`'
+    })
+)
+
 // A single data-extraction rule: CSS selector(s) + optional attr/type/evaluate/nested data.
 const dataSingleRuleSchema = objectLikeSchema(
   z
     .object({
       selector: selectorSchema.optional(),
       selectorAll: selectorSchema.optional(),
-      attr: z.string().min(1).optional(),
-      type: z.string().min(1).optional(),
+      attr: attrSchema.optional(),
+      type: typeSchema.optional(),
       evaluate: z.string().min(1).optional(),
       data: z.record(z.string(), z.unknown()).optional()
     })
@@ -76,10 +147,10 @@ const dataSingleRuleSchema = objectLikeSchema(
 )
 
 // A rule can also be an array of rules used as ordered fallback selectors.
-const dataRuleSchema = z.union([
-  dataSingleRuleSchema,
-  z.array(dataSingleRuleSchema).min(1)
-])
+const dataRuleSchema = unionOf(
+  [dataSingleRuleSchema, z.array(dataSingleRuleSchema).min(1)],
+  'a rule is an object such as { "selector": "h1", "attr": "text" }, or a list of them'
+)
 
 const waitUntilEventSchema = z.enum([
   'auto',
@@ -401,6 +472,9 @@ export const extractInputSchema = baseSchema
   .extend(fullShape)
   .extend(visualSchema)
   .extend({
+    data: visualSchema.data.describe(
+      'Custom MQL data rules (selector, attr, type). For a list of items with several fields each, nest rules in `attr`: { "posts": { "selectorAll": "article", "attr": { "title": { "selector": "h2", "attr": "text" }, "href": { "selector": "a", "attr": "href", "type": "url" } } } }.'
+    ),
     audio: booleanSchema.optional(),
     video: booleanSchema.optional(),
     pdf: z.union([booleanSchema, pdfConfigSchema]).optional(),

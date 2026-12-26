@@ -1,0 +1,203 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+
+import { createMicrolinkServer } from '../src/index.js'
+
+const STORIES = {
+  selectorAll: '.athing',
+  attr: {
+    title: { selector: '.titleline > a', attr: 'text' },
+    href: { selector: '.titleline > a', attr: 'href', type: 'url' }
+  }
+}
+
+async function connect (t, data = {}) {
+  const requests = []
+  const server = createMicrolinkServer({
+    fetch: async input => {
+      requests.push(new URL(input instanceof Request ? input.url : input))
+      return Response.json({ status: 'success', data })
+    }
+  })
+  const client = new Client({ name: 'data-rules-test', version: '1.0.0' })
+  const [clientTransport, serverTransport] =
+    InMemoryTransport.createLinkedPair()
+  await Promise.all([
+    server.connect(serverTransport),
+    client.connect(clientTransport)
+  ])
+  t.after(() => client.close())
+  return {
+    client,
+    requests,
+    extract: data =>
+      client.callTool({
+        name: 'microlink_extract',
+        arguments: { url: 'https://news.ycombinator.com', data }
+      })
+  }
+}
+
+const rulesSent = ([request]) =>
+  Object.fromEntries(
+    [...request.searchParams].filter(([name]) => name.startsWith('data.'))
+  )
+
+test('a client gets a list of objects from nested rules in `attr`', async t => {
+  const stories = [{ title: 'Show HN', href: 'https://example.com/post' }]
+  const { extract, requests } = await connect(t, { stories })
+
+  const result = await extract({ stories: STORIES })
+
+  assert.deepEqual(result.structuredContent.data, { stories })
+  assert.deepEqual(rulesSent(requests), {
+    'data.stories.selectorAll': '.athing',
+    'data.stories.attr.title.selector': '.titleline > a',
+    'data.stories.attr.title.attr': 'text',
+    'data.stories.attr.href.selector': '.titleline > a',
+    'data.stories.attr.href.attr': 'href',
+    'data.stories.attr.href.type': 'url'
+  })
+})
+
+const ACCEPTED = {
+  'a list in `attr`': {
+    rule: { selector: 'a', attr: ['title', 'href'] },
+    sent: {
+      'data.field.selector': 'a',
+      'data.field.attr.0': 'title',
+      'data.field.attr.1': 'href'
+    }
+  },
+  'a type with a text option': {
+    rule: { selector: '.price', type: ['number', ','] },
+    sent: {
+      'data.field.selector': '.price',
+      'data.field.type.0': 'number',
+      'data.field.type.1': ','
+    }
+  },
+  'a type with an object option': {
+    rule: { selector: 'a', type: ['video', { ext: 'mp4' }] },
+    sent: {
+      'data.field.selector': 'a',
+      'data.field.type.0': 'video',
+      'data.field.type.1.ext': 'mp4'
+    }
+  },
+  'rules nested in nested rules': {
+    rule: {
+      selector: '.card',
+      attr: { author: { selector: '.by', attr: { name: { selector: 'b' } } } }
+    },
+    sent: {
+      'data.field.selector': '.card',
+      'data.field.attr.author.selector': '.by',
+      'data.field.attr.author.attr.name.selector': 'b'
+    }
+  },
+  'nested rules sent as JSON text': {
+    rule: {
+      selector: '.card',
+      attr: '{"author":{"selector":".by","attr":"{\\"name\\":{\\"selector\\":\\"b\\"}}"}}'
+    },
+    sent: {
+      'data.field.selector': '.card',
+      'data.field.attr.author.selector': '.by',
+      'data.field.attr.author.attr.name.selector': 'b'
+    }
+  },
+  'nested rules in a list of fallback rules': {
+    rule: [
+      { selector: '.new', attr: { name: { selector: 'b' } } },
+      { selector: '.old', attr: 'text' }
+    ],
+    sent: {
+      'data.field.0.selector': '.new',
+      'data.field.0.attr.name.selector': 'b',
+      'data.field.1.selector': '.old',
+      'data.field.1.attr': 'text'
+    }
+  }
+}
+
+for (const [name, { rule, sent }] of Object.entries(ACCEPTED)) {
+  test(`extract sends ${name}`, async t => {
+    const { extract, requests } = await connect(t)
+    const result = await extract({ field: rule })
+    assert.equal(result.isError, false, result.content[0].text)
+    assert.deepEqual(rulesSent(requests), sent)
+  })
+}
+
+const nested = attr => ({ selector: '.card', attr })
+
+const REFUSED = {
+  'a rule that is text': ['h1', /a rule is an object .* at data\.field$/],
+  'an `attr` of the wrong type': [
+    { selector: 'a', attr: 5 },
+    /`attr`: expected text, a list of texts, or an object of nested rules .* at data\.field$/
+  ],
+  'an empty `attr` list': [
+    { selector: 'a', attr: [] },
+    />=1 items at data\.field\.attr$/
+  ],
+  'a `type` of the wrong type': [
+    { selector: 'a', type: 5 },
+    /`type`: expected a type .*\["number", ","\] at data\.field$/
+  ],
+  'an empty `type` list': [
+    { selector: 'a', type: [] },
+    /`type`: expected a type/
+  ],
+  'a `type` list that starts with its option': [
+    { selector: 'a', type: [{ ext: 'mp4' }] },
+    /the first item is the name of the type.* at data\.field\.type\[0\]$/
+  ],
+  'a nested rule that is text': [
+    nested({ name: 'b' }),
+    /`attr\.name`: .*expected object, received string/
+  ],
+  'a nested rule without a selector': [
+    nested({ name: { attr: 'text' } }),
+    /`attr\.name`: a nested rule needs `selector` or `selectorAll`/
+  ],
+  'a nested list of selectors': [
+    nested({ name: { selector: ['b', 'i'] } }),
+    /`attr\.name\.selector`: .*expected string, received array/
+  ],
+  'a nested `evaluate`': [
+    nested({ name: { selector: 'b', evaluate: '1 + 1' } }),
+    /`attr\.name`: .*"evaluate"/
+  ],
+  'a wrong rule two levels down': [
+    nested({ author: { selector: '.by', attr: { name: { type: 'url' } } } }),
+    /`attr\.author\.attr\.name`: a nested rule needs `selector`/
+  ],
+  'a wrong rule in a list of rules': [
+    [{ selector: 'b' }, { selector: 'i', attr: 5 }],
+    /`1\.attr`: expected text, a list of texts/
+  ]
+}
+
+for (const [name, [rule, message]] of Object.entries(REFUSED)) {
+  test(`extract refuses ${name} and names the field`, async t => {
+    const { extract, requests } = await connect(t)
+    const result = await extract({ field: rule })
+    assert.equal(result.isError, true)
+    assert.match(result.content[0].text, message)
+    assert.equal(requests.length, 0)
+  })
+}
+
+test('no tool publishes a recursive input schema, which some clients refuse', async t => {
+  const { client } = await connect(t)
+  const { tools } = await client.listTools()
+  const recursive = tools
+    .filter(({ inputSchema }) => JSON.stringify(inputSchema).includes('"$ref"'))
+    .map(({ name }) => name)
+  assert.deepEqual(recursive, [])
+})
