@@ -1,6 +1,12 @@
 import { expectAssignable, expectError, expectType } from 'tsd'
 import create, { MicrolinkError } from '../src/index.js'
-import type { MarkdownChunk, NetworkResponse, Page } from '../src/index.js'
+import type {
+  MarkdownChunk,
+  MicrolinkHTTPResponse,
+  MicrolinkResponse,
+  NetworkResponse,
+  Page
+} from '../src/index.js'
 
 type FunctionResult = NonNullable<
   Awaited<ReturnType<ReturnType<typeof create>['function']>>
@@ -218,6 +224,27 @@ expectType<Promise<FunctionResult>>(
     { network: { enabled: true }, detach: true }
   )
 )
+expectType<string>(
+  client.apiUrl('https://example.com', {
+    function: '({ network }) => network.enabled',
+    network: { enabled: true }
+  })
+)
+expectType<Promise<MicrolinkResponse<Record<string, unknown>>>>(
+  client.request('https://example.com', {
+    function: '({ network }) => network.enabled',
+    network: { enabled: true }
+  })
+)
+expectType<Promise<MicrolinkHTTPResponse<ArrayBuffer>>>(
+  client.request('https://example.com', {
+    function: '({ network }) => network.enabled',
+    network: { enabled: true },
+    embed: 'function.value'
+  })
+)
+expectError(client.apiUrl('https://example.com', { network: { enabled: true } }))
+expectError(client.request('https://example.com', { network: { enabled: true } }))
 declare const functionOptions: {
   network: { enabled: boolean }
   detach: boolean | { webhook: string }

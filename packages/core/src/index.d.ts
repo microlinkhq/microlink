@@ -297,9 +297,11 @@ type Answer<C, O, T> = Promise<
   CanQueue<DetachOf<C, O>> extends true ? T | undefined : T
 >
 
-type BinaryOptions = Options & ({ embed: string } | { stream: string })
+type RequestOptions = Options | (FunctionOptions & { function: string })
 
-type JsonOptions = Options & { embed?: never; stream?: never }
+type BinaryOptions = RequestOptions & ({ embed: string } | { stream: string })
+
+type JsonOptions = RequestOptions & { embed?: never; stream?: never }
 
 interface MicrolinkClient<C extends Options | undefined = {}> {
   request (
@@ -322,7 +324,7 @@ interface MicrolinkClient<C extends Options | undefined = {}> {
     url: string,
     options: JsonOptions
   ): Promise<create.MicrolinkResponse<T> | create.MicrolinkPendingResponse>
-  apiUrl (url: string, options?: Options): string
+  apiUrl (url: string, options?: RequestOptions): string
   metadata<O extends Options = {}> (url: string, options?: O): Answer<C, O, Metadata>
   logo<O extends LogoOptions = {}> (url: string, options?: O): Answer<C, O, Asset | null>
   markdown (url: string): Answer<C, {}, MarkdownValue<C, {}>>
