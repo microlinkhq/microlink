@@ -44,8 +44,6 @@ const OPTION_FIELDS = [
   'video',
   'audio',
   'insights',
-  'palette',
-  'ping',
   'function',
   'screenshot',
   'pdf',
@@ -117,7 +115,7 @@ export function toPageRequest ({ data, ...input }) {
   const metadata = toMeta(meta, logo, Object.keys(rules))
   if (metadata !== undefined) options.meta = metadata
   if (embed) options.iframe = mergeConfigs(options.iframe, embed)
-  return { rules: isEmpty(rules) ? undefined : rules, options }
+  return { rules, options }
 }
 
 function uniqueLinks (links) {

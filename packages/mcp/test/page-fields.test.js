@@ -179,6 +179,7 @@ const LINKS_ANSWER = {
     { url: null, text: 'Menu' },
     { url: 'https://example.com/about', text: 'About' },
     { url: 'https://example.com/', text: 'Home' },
+    { url: 'https://example.com/', text: 'Back to home' },
     { url: 'https://example.com/icon' }
   ]
 }
@@ -296,8 +297,6 @@ test('an option returns its own field, never the rule with its name', async t =>
   const { extract, requests } = await connect(t, {})
   const options = {
     insights: true,
-    palette: true,
-    ping: true,
     function: '() => 1',
     screenshot: true,
     pdf: true,
@@ -318,8 +317,11 @@ test('an option returns its own field, never the rule with its name', async t =>
 
 test('a rule named as an option that is not a field stays', async t => {
   const { extract, requests } = await connect(t, {})
-  await extract({ device: 'iPhone 12', data: { device: { selector: 'b' } } })
-  assert.equal(query(requests[0])['data.device.selector'], 'b')
+  const options = { device: 'iPhone 12', palette: true, ping: true }
+  for (const [name, option] of Object.entries(options)) {
+    await extract({ [name]: option, data: { [name]: { selector: 'b' } } })
+    assert.equal(query(requests.at(-1))[`data.${name}.selector`], 'b')
+  }
 })
 
 test('a rule named as a metadata field is never left out', async t => {
@@ -379,6 +381,10 @@ test('a field the page does not have is `null`, also when the API leaves it out'
     (await extract({ logo: true, embed: true, text: true, links: true })).data,
     { url: PAGE, logo: null, embed: null, text: null, links: [] }
   )
+  assert.deepEqual((await extract({ logo: true })).data, {
+    url: PAGE,
+    logo: null
+  })
 })
 
 test('`text` and `html` share the space the other fields leave', async t => {
@@ -480,6 +486,22 @@ test('a report too large for any result is `null` with its flag, and the rest st
     links: manyLinks.slice(0, 100),
     text: 'Hello'
   })
+})
+
+test('a rule named `product` keeps its answer without the `product` option', async t => {
+  const product = { name: 'Mug', offers: [], numbers: [1, 2] }
+  const { extract } = await connect(t, { product, text: 'Hello' })
+  const { data } = await extract({
+    text: true,
+    data: { product: { selector: '.product' } }
+  })
+  assert.deepEqual(data.product, product)
+})
+
+test('`product` is `null` on a page without one', async t => {
+  const { extract } = await connect(t, { product: null, text: 'Hello' })
+  const { data } = await extract({ text: true, product: true })
+  assert.deepEqual(data, { product: null, text: 'Hello' })
 })
 
 test('the numbers read for `product` take no space from the other fields', async t => {

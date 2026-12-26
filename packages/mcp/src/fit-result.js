@@ -227,11 +227,7 @@ export function shareFields (value) {
       kept,
       dropped,
       left: spare
-    } = withoutOversized(
-      Object.entries(value)
-        .filter(([, content]) => !isOmitted(content))
-        .map(measureField)
-    )
+    } = withoutOversized(Object.entries(value).map(measureField))
     const result = { ...value }
     for (const { field, flag } of dropped) {
       Object.assign(result, { [field]: null }, flag)

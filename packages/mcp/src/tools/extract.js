@@ -15,9 +15,7 @@ async function readPage (client, { url, data, product, ...input }) {
   const answer = await client.extract(url, rules, options)
   if (!answer) return answer
   return toPageResult(
-    product && answer.product
-      ? { ...answer, product: withShelfPrices(answer.product) }
-      : answer,
+    product ? { ...answer, product: withShelfPrices(answer.product) } : answer,
     input
   )
 }

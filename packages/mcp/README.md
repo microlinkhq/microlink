@@ -296,7 +296,7 @@ This is one request, however many fields it asks for.
 - `links` has each absolute URL once, in page order, as the page writes it: redirects are not followed and dead links are not left out. `text` is `null` for a link with no text, such as an icon.
 - `images`, `videos` and `audios` are checked first: a redirect gives its final URL, and a file that does not answer is left out.
 - When the answer is over the size limit, the longest fields are cut and share the space the short ones leave. Each cut one comes with its flag, such as `textTruncated` or `linksTruncated`. A field that cannot be cut, such as a large audit report, is `null` with its flag.
-- An option takes the place of a `data` rule with the same name. With `embed`, a rule cannot be named `iframe`.
+- An option that returns a field takes the place of a `data` rule with the same name. With `embed`, a rule cannot be named `iframe`.
 - A `data` rule named like a metadata field, such as `title`, takes the place of that field. Next to `logo` or `meta`, a rule that matches nothing gives the metadata of the page instead of `null`.
 
 #### Coming from version 2

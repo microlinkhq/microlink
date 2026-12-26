@@ -1636,5 +1636,8 @@ test('page fields pass only in one answered extract call with all of them', () =
   assert.equal(passes(extract({ emails: true })), false)
   assert.equal(passes(extract({ emails: true, logo: false })), false)
   assert.equal(passes(extract(all), extract(all)), false)
+  assert.equal(passes(extract({ emails: true, logo: 'false' })), false)
+  assert.equal(passes({ ...extract(all), tool: 'microlink_metadata' }), false)
+  assert.equal(passes({ tool: 'WebFetch', input: {} }, extract(all)), true)
   assert.equal(passes(), false)
 })

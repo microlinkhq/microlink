@@ -750,3 +750,33 @@ test('proxy names its shapes and makes no CAPTCHA claim', () => {
   )
   assert.doesNotMatch(properties.proxy.description, /CAPTCHA/)
 })
+
+test('extract schema reads the options of `logo` and `embed`, and refuses others', () => {
+  const parse = options =>
+    extractInputSchema.safeParse({ url: 'https://microlink.io', ...options })
+  const accepted = [
+    [{ logo: { square: 'true' } }, { logo: { square: true } }],
+    [{ logo: '{"square":true}' }, { logo: { square: true } }],
+    [{ embed: 'true' }, { embed: true }],
+    [
+      { embed: { maxWidth: '350', maxHeight: 200 } },
+      { embed: { maxWidth: 350, maxHeight: 200 } }
+    ]
+  ]
+  for (const [options, expected] of accepted) {
+    const { url, ...parsed } = parse(options).data
+    assert.deepEqual(parsed, expected)
+  }
+  const refused = [
+    { logo: { round: true } },
+    { logo: 'square' },
+    { embed: 'html' },
+    { embed: { width: 350 } },
+    ...['maxWidth', 'maxHeight'].flatMap(side =>
+      [0, -1, 1.5, 'wide'].map(size => ({ embed: { [side]: size } }))
+    )
+  ]
+  for (const options of refused) {
+    assert.equal(parse(options).success, false, JSON.stringify(options))
+  }
+})
