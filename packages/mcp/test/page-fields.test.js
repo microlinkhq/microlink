@@ -496,6 +496,7 @@ const report = size =>
 
 const API = 'https://example.com/api/*'
 const STOCK = 'https://example.com/stock/*'
+const LONGEST_PATTERN = API.padEnd(2_048, 'a')
 
 const response = (body, fields) => ({
   url: 'https://example.com/api/1',
@@ -518,7 +519,10 @@ test('`network` sends one pattern or several, without asking for metadata', asyn
       [API, STOCK]
     ],
     [JSON.stringify([API]), [API]],
-    ['HTTPS://example.com/api/*', ['HTTPS://example.com/api/*']]
+    ['HTTPS://example.com/api/*', ['HTTPS://example.com/api/*']],
+    ['http://example.com/api/*', ['http://example.com/api/*']],
+    [Array(10).fill(API), Array(10).fill(API)],
+    [LONGEST_PATTERN, [LONGEST_PATTERN]]
   ]
   for (const [patterns, sent] of cases) {
     const { data } = await extract({ network: patterns })
@@ -563,8 +567,11 @@ test('a wrong `network` pattern is refused before any request, and says what to 
     [API, 'api/*'],
     'https://',
     'https:///api/*',
+    'https://?page=*',
+    'https://#*',
+    'https:// example.com/*',
     Array(11).fill(API),
-    `https://example.com/${'a'.repeat(2_048)}`
+    `${LONGEST_PATTERN}a`
   ]
   for (const network of wrong) {
     const { isError, content } = await client.callTool({
@@ -704,6 +711,18 @@ test('a report that cannot be cut goes before the list of responses', async t =>
   assert.equal(data.insights, null)
   assert.equal(data.insightsTruncated, true)
   assert.deepEqual(data.network, network)
+})
+
+test('a list of responses that cannot be kept is `null` with its flag', async t => {
+  const fields = Object.fromEntries(
+    Array.from({ length: 6_000 }, (_, index) => [`f${index}`, index])
+  )
+  const { extract } = await connect(t, {
+    ...fields,
+    network: responses(100, null, { headerLength: 1_000 })
+  })
+  const { data } = await extract({ network: API })
+  assert.deepEqual(data, { ...fields, network: null, networkTruncated: true })
 })
 
 test('a body that cannot be cut is `null` with its flag', async t => {

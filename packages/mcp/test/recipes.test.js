@@ -292,7 +292,10 @@ test('`network` without a key says that the free one works, how to sign in, and 
   assert.equal(error.code, 'ENETWORK')
   assert.equal(error.more, 'https://microlink.io/enetwork')
   assert.equal(error.reason, 'api_key_required')
-  assert.match(error.hint, /the free one works.*microlink_login/)
+  assert.match(
+    error.hint,
+    /the free one works.*dashboard\.microlink\.io\/signup.*microlink_login/
+  )
 })
 
 test('a function without a key asks for one, and says the SEO and X actions need a paid plan', async t => {
