@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.3.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%403.2.0...%40microlink%2Fmcp%403.3.0) (2026-12-26)
+
+### Features
+
+* **mcp:** read phone numbers with microlink_extract ([#165](https://github.com/microlinkhq/microlink/issues/165)) ([0f2a715](https://github.com/microlinkhq/microlink/commit/0f2a715bbe48f516e06835061a1c38b557956024)), closes [#162](https://github.com/microlinkhq/microlink/issues/162)
+
 ## [3.2.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%403.1.0...%40microlink%2Fmcp%403.2.0) (2026-12-26)
 
 ### Features
