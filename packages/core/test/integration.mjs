@@ -76,3 +76,77 @@ test('extract runs custom data rules end-to-end', async t => {
   t.truthy(image.url)
   t.truthy(image.size_pretty)
 })
+
+const testWithKey = apiKey ? test : test.skip
+
+const SCROLL_URL = 'https://quotes.toscrape.com/scroll'
+const QUOTES_PATTERN = 'https://quotes.toscrape.com/api/quotes*'
+const UNMATCHED_PATTERN = 'https://quotes.toscrape.com/nothing/*'
+
+testWithKey('network returns the responses that match one pattern', async t => {
+  const [response] = await microlink.network(SCROLL_URL, QUOTES_PATTERN)
+  t.true(response.url.startsWith('https://quotes.toscrape.com/api/quotes'))
+  t.is(response.status, 200)
+  t.is(response.headers['content-type'], 'application/json')
+  t.true(response.body.quotes.length > 0)
+})
+
+testWithKey('network takes several patterns in one request', async t => {
+  const client = create({ apiKey })
+  const responses = await client.network(SCROLL_URL, [
+    UNMATCHED_PATTERN,
+    QUOTES_PATTERN
+  ])
+  t.true(responses.length > 0)
+  t.is(
+    new URL(client.last.requestUrl).searchParams.getAll('network').length,
+    2
+  )
+})
+
+testWithKey('network returns an empty list when nothing matches', async t => {
+  t.deepEqual(await microlink.network(SCROLL_URL, UNMATCHED_PATTERN), [])
+})
+
+test('network without an API key rejects with the message of the API', async t => {
+  const error = await t.throwsAsync(() =>
+    create().network(SCROLL_URL, QUOTES_PATTERN)
+  )
+  t.is(error.code, 'ENETWORK')
+  t.is(error.statusCode, 400)
+  t.true(error.description.includes('API key'))
+})
+
+const INTERNATIONAL_PHONES_URL =
+  'https://www.rfc-editor.org/rfc/rfc1918.html'
+const LOCAL_PHONES_URL = 'https://www.rfc-editor.org/rfc/rfc1591.html'
+const LOCAL_PHONES = ['+13108221511', '+13108236714']
+
+test('phones returns the numbers written with +', async t => {
+  const phones = await microlink.phones(INTERNATIONAL_PHONES_URL)
+  t.true(phones.includes('+31205925065'))
+  t.is(phones.length, new Set(phones).size)
+})
+
+test('phones reads local numbers only with a country that accepts them', async t => {
+  t.deepEqual(await microlink.phones(LOCAL_PHONES_URL), [])
+  t.deepEqual(
+    await microlink.phones(LOCAL_PHONES_URL, { country: 'US' }),
+    LOCAL_PHONES
+  )
+  t.deepEqual(
+    await microlink.phones(LOCAL_PHONES_URL, { country: ['ES', 'US'] }),
+    LOCAL_PHONES
+  )
+})
+
+test('phones with a wrong country rejects with the message of the API', async t => {
+  for (const country of ['XX', ['US', 'ES', 'FR', 'IT', 'PT', 'DE']]) {
+    const error = await t.throwsAsync(() =>
+      microlink.phones(targetUrl, { country })
+    )
+    t.is(error.code, 'EINVALQUERY')
+    t.is(error.statusCode, 400)
+    t.true(error.data['data.phones.type'].includes('two-letter country codes'))
+  }
+})

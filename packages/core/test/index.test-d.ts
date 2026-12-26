@@ -1,6 +1,12 @@
 import { expectAssignable, expectError, expectType } from 'tsd'
 import create, { MicrolinkError } from '../src/index.js'
-import type { MarkdownChunk, Page } from '../src/index.js'
+import type {
+  MarkdownChunk,
+  MicrolinkHTTPResponse,
+  MicrolinkResponse,
+  NetworkResponse,
+  Page
+} from '../src/index.js'
 
 type FunctionResult = NonNullable<
   Awaited<ReturnType<ReturnType<typeof create>['function']>>
@@ -178,9 +184,97 @@ expectType<Promise<string | null>>(client.text('https://example.com'))
 
 expectType<Promise<string[]>>(client.links('https://example.com'))
 expectType<Promise<string[]>>(client.emails('https://example.com'))
+expectType<Promise<string[]>>(client.phones('https://example.com'))
+expectType<Promise<string[]>>(
+  client.phones('https://example.com', { country: 'US' })
+)
+expectType<Promise<string[]>>(
+  client.phones('https://example.com', { country: ['US', 'ES'], selector: 'footer' })
+)
+expectType<Promise<string[]>>(
+  client.phones('https://example.com', { country: null })
+)
+expectError(client.phones('https://example.com', { country: 5 }))
+expectError(client.phones('https://example.com', { country: ['US', 5] }))
 expectType<Promise<string[]>>(
   client.images('https://example.com', { selectorAll: 'article img' })
 )
+expectType<Promise<NetworkResponse[]>>(
+  client.network('https://example.com', 'https://example.com/api/*')
+)
+expectType<Promise<NetworkResponse[]>>(
+  client.network(
+    'https://example.com',
+    ['https://example.com/api/*', 'https://example.com/stock/*'],
+    { device: 'iPhone 11' }
+  )
+)
+expectError(client.network('https://example.com'))
+expectError(client.network('https://example.com', 5))
+expectError(client.markdown('https://example.com', { network: true }))
+expectType<Promise<FunctionResult>>(
+  client.function('https://example.com', ({ network }) => network.enabled, {
+    network: { enabled: true }
+  })
+)
+expectType<Promise<FunctionResult>>(
+  client.function('https://example.com', ({ network }) => network.enabled, {
+    network: { enabled: true },
+    detach: true
+  })
+)
+expectType<Promise<FunctionResult | undefined>>(
+  client.function('https://example.com', ({ network }) => network.enabled, {
+    network: { enabled: true },
+    detach: { webhook: 'https://example.com/microlink' }
+  })
+)
+expectType<Promise<FunctionResult>>(
+  create({ detach: { webhook: 'https://example.com/microlink' } }).function(
+    'https://example.com',
+    ({ network }) => network.enabled,
+    { network: { enabled: true }, detach: true }
+  )
+)
+expectType<string>(
+  client.apiUrl('https://example.com', {
+    function: '({ network }) => network.enabled',
+    network: { enabled: true }
+  })
+)
+expectType<Promise<MicrolinkResponse<Record<string, unknown>>>>(
+  client.request('https://example.com', {
+    function: '({ network }) => network.enabled',
+    network: { enabled: true }
+  })
+)
+expectType<Promise<MicrolinkHTTPResponse<ArrayBuffer>>>(
+  client.request('https://example.com', {
+    function: '({ network }) => network.enabled',
+    network: { enabled: true },
+    embed: 'function.value'
+  })
+)
+expectError(client.apiUrl('https://example.com', { network: { enabled: true } }))
+expectError(client.request('https://example.com', { network: { enabled: true } }))
+declare const functionOptions: {
+  network: { enabled: boolean }
+  detach: boolean | { webhook: string }
+}
+expectType<Promise<FunctionResult | undefined>>(
+  client.function('https://example.com', () => 1, functionOptions)
+)
+expectType<Promise<NetworkResponse[] | undefined>>(
+  client.network('https://example.com', 'https://example.com/api/*', {
+    detach: { webhook: 'https://example.com/microlink' }
+  })
+)
+declare const response: NetworkResponse
+expectType<string>(response.url)
+expectType<number>(response.status)
+expectType<Record<string, string>>(response.headers)
+expectType<unknown>(response.body)
+expectType<string | undefined>(response.error)
 expectType<Promise<string[]>>(client.videos('https://example.com'))
 expectType<Promise<string[]>>(client.audios('https://example.com'))
 

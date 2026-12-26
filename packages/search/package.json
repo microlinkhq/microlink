@@ -2,7 +2,7 @@
   "name": "@microlink/google",
   "description": "Structured Google data from 10 verticals through Microlink API",
   "homepage": "https://github.com/microlinkhq/microlink",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "types": "./src/index.d.ts",
   "exports": {
     "types": "./src/index.d.ts",

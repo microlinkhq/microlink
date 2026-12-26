@@ -258,6 +258,18 @@ expectError(mql('https://stripe.com', { brand: 'all' }))
 expectError(mql('https://stripe.com', { brand: { logo: 'no' } }))
 expectError(mql('https://stripe.com', { brand: { wordmark: false } }))
 
+/** network */
+
+;(async () => {
+  const { data } = await mql('https://example.com', {
+    network: ['https://example.com/api/*', 'https://example.com/stock/*'],
+    meta: false
+  })
+  expectType<mql.NetworkResponse[] | undefined>(data.network)
+})()
+mql('https://example.com', { network: 'https://example.com/api/*' })
+expectError(mql('https://example.com', { network: true }))
+
 /** others */
 
 mql('https://example.com', { click: ['div'] })

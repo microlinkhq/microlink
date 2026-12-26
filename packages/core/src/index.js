@@ -21,6 +21,8 @@ const MARKDOWN_ONLY_KEYS = MARKDOWN_KEYS.filter(
 
 const COLLECTION_KEYS = ['selector', 'selectorAll', 'attr', 'type']
 
+const PHONES_KEYS = [...COLLECTION_KEYS, 'country']
+
 const SCREENSHOT_KEYS = [
   'fullPage',
   'type',
@@ -90,6 +92,9 @@ const emptyChunkAsTrue = rule =>
   isPlainObject(rule.chunk) && hasNoValue(rule.chunk)
     ? { ...rule, chunk: true }
     : rule
+
+const countryAsTypeOption = ({ country, ...rule }) =>
+  country == null ? rule : { ...rule, type: ['phone', { country }] }
 
 const create = (ctx = {}) => {
   const googleClient = createGoogleClient()
@@ -163,15 +168,17 @@ const create = (ctx = {}) => {
         )
       }
 
-  const collection = (field, rule) => (url, options) => {
-    const { top, sub, got } = route(options, COLLECTION_KEYS)
-    return request(
-      url,
-      { ...top, meta: false, data: { [field]: { ...rule, ...sub } } },
-      got,
-      ({ data }) => data[field] ?? []
-    )
-  }
+  const collection =
+    (field, rule, keys = COLLECTION_KEYS, toRule = rule => rule) =>
+      (url, options) => {
+        const { top, sub, got } = route(options, keys)
+        return request(
+          url,
+          { ...top, meta: false, data: { [field]: toRule({ ...rule, ...sub }) } },
+          got,
+          ({ data }) => data[field] ?? []
+        )
+      }
 
   const capability = (field, nested) => (url, options) => {
     const { top, sub, got } = route(options, nested, field)
@@ -234,6 +241,12 @@ const create = (ctx = {}) => {
       attr: 'html',
       type: 'email'
     }),
+    phones: collection(
+      'phones',
+      { selector: 'body', type: 'phone' },
+      PHONES_KEYS,
+      countryAsTypeOption
+    ),
     extract: (url, rules, options) => {
       const { top, got } = route(options)
       return request(
@@ -253,6 +266,15 @@ const create = (ctx = {}) => {
         { ...top, meta: false, iframe: isEmpty(sub) ? true : sub },
         got,
         ({ data }) => data.iframe
+      )
+    },
+    network: (url, patterns, options) => {
+      const { top, got } = route(options)
+      return request(
+        url,
+        { ...top, meta: false, network: patterns ?? [] },
+        got,
+        ({ data }) => data.network
       )
     },
     technologies: (url, options) => {

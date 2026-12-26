@@ -414,6 +414,16 @@ declare namespace mql {
     components?: BrandComponents
   }
 
+  /** One `xhr` or `fetch` response of the page. */
+  interface NetworkResponse {
+    url: string
+    status: number
+    headers: Record<string, string>
+    /** Parsed when it is JSON, text otherwise, `null` when `error` says why it is missing. */
+    body: unknown
+    error?: string
+  }
+
   type ColorScheme = 'dark' | 'light' | 'no-preference'
 
   type MicrolinkApiOptions = {
@@ -443,6 +453,11 @@ declare namespace mql {
     mediaType?: string
     meta?: boolean | MetaOptions
     modules?: string | string[]
+    /**
+     * 1 to 10 full URL patterns, where `*` matches anything. Answers the `xhr`
+     * and `fetch` responses that match, and needs an API key.
+     */
+    network?: string | string[]
     palette?: boolean
     pdf?: boolean | PdfOptions
     ping?: boolean | object
@@ -475,6 +490,7 @@ declare namespace mql {
     image?: MediaInfo | null
     lang?: string | null
     logo?: MediaInfo | null
+    network?: NetworkResponse[]
     publisher?: string | null
     screenshot?: MediaInfo | null
     title?: string | null

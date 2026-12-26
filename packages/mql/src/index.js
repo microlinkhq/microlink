@@ -173,6 +173,13 @@ const fetchFromApi = async (apiUrl, opts = {}) => {
   }
 }
 
+const networkPatterns = ({ network, function: code }) => {
+  const isFunctionArgument = code != null
+  if (network == null || isFunctionArgument) return
+  const patterns = [network].flat()
+  return patterns.length > 0 ? patterns : ['']
+}
+
 const getApiUrl = (
   url,
   { data, apiKey, endpoint, ...opts } = {},
@@ -181,18 +188,17 @@ const getApiUrl = (
   const isPro = !!apiKey
   const apiEndpoint = endpoint || ENDPOINT[isPro ? 'PRO' : 'FREE']
 
-  const flat = flatten(opts)
+  const patterns = networkPatterns(opts)
+  const flat = flatten(patterns ? { ...opts, network: undefined } : opts)
   const emptyBrand =
     isObject(opts.brand) &&
     !Array.isArray(opts.brand) &&
     !Object.keys(flat).some(key => key.startsWith('brand.'))
   const query = emptyBrand ? { ...flat, brand: true } : flat
 
-  const apiUrl = `${apiEndpoint}?${new URLSearchParams({
-    url,
-    ...mapRules(data),
-    ...query
-  })}`
+  const searchParams = new URLSearchParams({ url, ...mapRules(data), ...query })
+  for (const pattern of patterns ?? []) searchParams.append('network', pattern)
+  const apiUrl = `${apiEndpoint}?${searchParams}`
 
   const headers = isPro ? { ...reqHeaders, 'x-api-key': apiKey } : reqHeaders
 

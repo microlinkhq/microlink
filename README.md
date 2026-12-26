@@ -69,12 +69,13 @@ Every [microlink.io](https://microlink.io) product maps to a client method:
 | Brand | `brand(url)` |
 | Embed | `embed(url)` |
 | Video / Audio | `video(url)` / `audio(url)` |
+| Network | `network(url, patterns)` |
 | Lighthouse | `lighthouse(url)` |
 | Technologies | `technologies(url)` |
 | Search | `search(query)` |
 | Function | `function(url, code)` |
 
-Plus library extras: `links` / `images` / `videos` / `audios` / `emails` collections and `extract` for custom data rules.
+Plus library extras: `links` / `images` / `videos` / `audios` / `emails` / `phones` collections and `extract` for custom data rules.
 
 ### metadata(url, options)
 
@@ -214,6 +215,21 @@ const emails = await microlink.emails('https://microlink.io')
 console.log(emails) // → ['hello@microlink.io']
 ```
 
+### phones(url, options)
+
+Every phone number present on the page, from `tel:` links and text alike, in international format and without duplicates. No numbers returns `[]`.
+
+A number written without `+` does not say its country, so it is skipped unless `country` says how to read it. `country` is a two-letter code or a list of up to 5, where the first country that accepts a number wins. A local number without separators, such as `6175425942`, is only read from a `tel:` link, since in text it looks like any other number:
+
+```mjs
+const phones = await microlink.phones('https://www.mit.edu/contact/', { country: ['US', 'ES'] })
+console.log(phones) // → ['+16172531000']
+```
+
+```bash
+npx microlink.io phones https://www.mit.edu/contact/ --country=US --country=ES
+```
+
 ### extract(url, rules, options)
 
 Custom data rules with full [MQL rule grammar](https://microlink.io/docs/mql/getting-started/overview) parity — the same `data` rules object you'd write for raw MQL, with the result unwrapped:
@@ -226,6 +242,34 @@ console.log(image) // → { url, type, size, size_pretty, width, height }
 ```
 
 Nested and array rules work the same way — every named product above is just a preset over this engine.
+
+### network(url, patterns, options)
+
+The data a page loads in the background: every `xhr` and `fetch` response whose URL matches a pattern, usually clean JSON from the site's own API. Requires an `apiKey`; the free one works.
+
+A pattern is a full `http(s)` URL where `*` matches anything. Pass one, or a list of up to 10, which is still one request:
+
+```mjs
+const [first] = await microlinkPro.network(
+  'https://quotes.toscrape.com/scroll',
+  'https://quotes.toscrape.com/api/quotes*'
+)
+console.log(first.body.quotes.length) // → 10
+
+const responses = await microlinkPro.network('https://shop.com/product/123', [
+  'https://shop.com/api/products/*',
+  'https://shop.com/api/stock/*'
+])
+const stock = responses.find(({ url }) => url.includes('/stock/'))?.body
+```
+
+Each response is `{ url, status, headers, body }`. `body` is parsed when it is JSON. When a body can't be answered, such as one over 2 MiB or a redirect, `body` is `null` and `error` says why. No match returns `[]`.
+
+```bash
+npx microlink.io network https://quotes.toscrape.com/scroll --network='https://quotes.toscrape.com/api/quotes*'
+```
+
+Repeat `--network` for several patterns. `metadata` and `extract` also take `network` as an option: `metadata(url, { network })` answers the metadata with the responses as `network`.
 
 ### technologies(url, options) / lighthouse(url, options)
 

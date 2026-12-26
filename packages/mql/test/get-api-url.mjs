@@ -103,3 +103,45 @@ test('stream resolves the response as binary', t => {
   })
   t.is(fetchOpts.responseType, 'arrayBuffer')
 })
+
+const networkParams = options => {
+  const [apiUrl] = mql.getApiUrl('https://example.com', options)
+  return [...new URL(apiUrl).searchParams].filter(([key]) =>
+    key.startsWith('network')
+  )
+}
+
+test('network repeats the parameter once per pattern', t => {
+  const products = 'https://shop.com/api/products/*?ids=1,2'
+  const stock = 'https://shop.com/api/stock/*'
+  t.deepEqual(networkParams({ network: products }), [['network', products]])
+  t.deepEqual(networkParams({ network: [products, stock] }), [
+    ['network', products],
+    ['network', stock]
+  ])
+})
+
+test('an empty network list is sent, so the API can refuse it', t => {
+  t.deepEqual(networkParams({ network: [] }), [['network', '']])
+})
+
+test('network is not sent when it is not set', t => {
+  t.deepEqual(networkParams({}), [])
+  t.deepEqual(networkParams({ network: undefined }), [])
+  t.deepEqual(networkParams({ network: null }), [])
+})
+
+test('network next to a function keeps its shape as an argument', t => {
+  t.deepEqual(networkParams({ function: 'code', network: ['a'] }), [
+    ['network.0', 'a']
+  ])
+})
+
+test('an unset function leaves network as a parameter', t => {
+  t.deepEqual(networkParams({ function: undefined, network: ['a'] }), [
+    ['network', 'a']
+  ])
+  t.deepEqual(networkParams({ function: null, network: ['a'] }), [
+    ['network', 'a']
+  ])
+})
