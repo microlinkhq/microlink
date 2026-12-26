@@ -116,3 +116,37 @@ test('network without an API key rejects with the message of the API', async t =
   t.is(error.statusCode, 400)
   t.true(error.description.includes('API key'))
 })
+
+const INTERNATIONAL_PHONES_URL =
+  'https://www.rfc-editor.org/rfc/rfc1918.html'
+const LOCAL_PHONES_URL = 'https://www.rfc-editor.org/rfc/rfc1591.html'
+const LOCAL_PHONES = ['+13108221511', '+13108236714']
+
+test('phones returns the numbers written with +', async t => {
+  const phones = await microlink.phones(INTERNATIONAL_PHONES_URL)
+  t.true(phones.includes('+31205925065'))
+  t.is(phones.length, new Set(phones).size)
+})
+
+test('phones reads local numbers only with a country that accepts them', async t => {
+  t.deepEqual(await microlink.phones(LOCAL_PHONES_URL), [])
+  t.deepEqual(
+    await microlink.phones(LOCAL_PHONES_URL, { country: 'US' }),
+    LOCAL_PHONES
+  )
+  t.deepEqual(
+    await microlink.phones(LOCAL_PHONES_URL, { country: ['ES', 'US'] }),
+    LOCAL_PHONES
+  )
+})
+
+test('phones with a wrong country rejects with the message of the API', async t => {
+  for (const country of ['XX', ['US', 'ES', 'FR', 'IT', 'PT', 'DE']]) {
+    const error = await t.throwsAsync(() =>
+      microlink.phones(targetUrl, { country })
+    )
+    t.is(error.code, 'EINVALQUERY')
+    t.is(error.statusCode, 400)
+    t.true(error.data['data.phones.type'].includes('two-letter country codes'))
+  }
+})

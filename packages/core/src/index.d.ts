@@ -163,6 +163,11 @@ interface CollectionOptions extends Options {
   type?: string
 }
 
+interface PhonesOptions extends CollectionOptions {
+  /** Two-letter code, or up to 5, to read numbers written without `+`. The first country that accepts a number wins. */
+  country?: string | string[]
+}
+
 interface ScreenshotOptions extends Options {
   fullPage?: boolean
   type?: 'jpeg' | 'png' | 'webp'
@@ -334,6 +339,8 @@ interface MicrolinkClient<C extends Options | undefined = {}> {
   video<O extends Options = {}> (url: string, options?: O): Answer<C, O, Asset | null>
   audio<O extends Options = {}> (url: string, options?: O): Answer<C, O, Asset | null>
   emails<O extends Options = {}> (url: string, options?: O): Answer<C, O, string[]>
+  /** The phone numbers of the page in international format, such as `+14155552671`. */
+  phones<O extends PhonesOptions = {}> (url: string, options?: O): Answer<C, O, string[]>
   links<O extends CollectionOptions = {}> (url: string, options?: O): Answer<C, O, string[]>
   images<O extends CollectionOptions = {}> (url: string, options?: O): Answer<C, O, string[]>
   videos<O extends CollectionOptions = {}> (url: string, options?: O): Answer<C, O, string[]>

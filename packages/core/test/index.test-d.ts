@@ -184,6 +184,15 @@ expectType<Promise<string | null>>(client.text('https://example.com'))
 
 expectType<Promise<string[]>>(client.links('https://example.com'))
 expectType<Promise<string[]>>(client.emails('https://example.com'))
+expectType<Promise<string[]>>(client.phones('https://example.com'))
+expectType<Promise<string[]>>(
+  client.phones('https://example.com', { country: 'US' })
+)
+expectType<Promise<string[]>>(
+  client.phones('https://example.com', { country: ['US', 'ES'], selector: 'footer' })
+)
+expectError(client.phones('https://example.com', { country: 5 }))
+expectError(client.phones('https://example.com', { country: ['US', 5] }))
 expectType<Promise<string[]>>(
   client.images('https://example.com', { selectorAll: 'article img' })
 )

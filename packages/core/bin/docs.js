@@ -9,6 +9,7 @@ const products = [
   'video',
   'audio',
   'emails',
+  'phones',
   'links',
   'images',
   'videos',

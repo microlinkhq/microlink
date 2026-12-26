@@ -91,6 +91,14 @@ const COLLECTION = [
   ['--type', 'Cast each value (url, image, email, ...)']
 ]
 
+const PHONES = [
+  ...COLLECTION,
+  [
+    '--country',
+    'Two-letter country to read local numbers (repeatable, up to 5)'
+  ]
+]
+
 const COMMANDS = {
   help: {
     usage: 'help [command]',
@@ -220,6 +228,17 @@ const PRODUCTS = {
     examples: [['audio https://example.com', 'primary audio asset']]
   },
   emails: collection('emails', 'Every email address present on the page'),
+  phones: {
+    ...collection('phones', 'Every phone number present on the page'),
+    flags: PHONES,
+    examples: [
+      ['phones https://example.com/contact', 'numbers written with + only'],
+      [
+        'phones https://example.com/contact --country=US --country=ES',
+        'also local numbers, the first country that accepts one wins'
+      ]
+    ]
+  },
   links: collection('links', 'Every absolute link URL on the page'),
   images: collection('images', 'Every absolute image URL on the page'),
   videos: collection('videos', 'Every absolute video URL on the page'),

@@ -75,7 +75,7 @@ Every [microlink.io](https://microlink.io) product maps to a client method:
 | Search | `search(query)` |
 | Function | `function(url, code)` |
 
-Plus library extras: `links` / `images` / `videos` / `audios` / `emails` collections and `extract` for custom data rules.
+Plus library extras: `links` / `images` / `videos` / `audios` / `emails` / `phones` collections and `extract` for custom data rules.
 
 ### metadata(url, options)
 
@@ -213,6 +213,21 @@ Every email address present on the page — from `mailto:` links and plain text 
 ```mjs
 const emails = await microlink.emails('https://microlink.io')
 console.log(emails) // → ['hello@microlink.io']
+```
+
+### phones(url, options)
+
+Every phone number present on the page, from `tel:` links and visible text alike, in international format and without duplicates. No numbers returns `[]`.
+
+A number written without `+` does not say its country, so it is skipped unless `country` says how to read it. `country` is a two-letter code or a list of up to 5, where the first country that accepts a number wins:
+
+```mjs
+const phones = await microlink.phones('https://www.mit.edu/contact/', { country: ['US', 'ES'] })
+console.log(phones) // → ['+16172531000']
+```
+
+```bash
+npx microlink.io phones https://www.mit.edu/contact/ --country=US --country=ES
 ```
 
 ### extract(url, rules, options)

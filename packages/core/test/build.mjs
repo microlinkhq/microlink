@@ -33,6 +33,7 @@ const PRODUCTS = [
   'metadata',
   'network',
   'pdf',
+  'phones',
   'screenshot',
   'search',
   'technologies',
