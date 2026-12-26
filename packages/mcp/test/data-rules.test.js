@@ -267,6 +267,85 @@ for (const [name, { rule, sent }] of Object.entries(ACCEPTED)) {
 
 const nested = attr => ({ selector: '.card', attr })
 
+const CHECKED_TYPES = [
+  { type: 'price', sent: { type: 'price' } },
+  { type: 'phone', sent: { type: 'phone' } },
+  {
+    type: ['phone', { country: 'US' }],
+    sent: { 'type.0': 'phone', 'type.1.country': 'US' }
+  },
+  {
+    type: ['phone', { country: ['US', 'ES'] }],
+    sent: {
+      'type.0': 'phone',
+      'type.1.country.0': 'US',
+      'type.1.country.1': 'ES'
+    }
+  },
+  {
+    type: ['enum', ['Poetry', 'Fiction']],
+    sent: { 'type.0': 'enum', 'type.1.0': 'Poetry', 'type.1.1': 'Fiction' }
+  },
+  {
+    type: ['enum', '["Poetry", "Fiction"]'],
+    sent: { 'type.0': 'enum', 'type.1.0': 'Poetry', 'type.1.1': 'Fiction' }
+  },
+  {
+    type: ['range', { min: 0, max: 5 }],
+    sent: { 'type.0': 'range', 'type.1.min': '0', 'type.1.max': '5' }
+  },
+  {
+    type: ['pattern', '^SKU-\\d+$'],
+    sent: { 'type.0': 'pattern', 'type.1': '^SKU-\\d+$' }
+  }
+]
+
+const sentUnder = (prefix, sent) =>
+  Object.fromEntries(
+    Object.entries(sent).map(([name, value]) => [`${prefix}.${name}`, value])
+  )
+
+for (const { type, sent } of CHECKED_TYPES) {
+  test(`extract sends the type ${JSON.stringify(
+    type
+  )} in every form of a rule`, async t => {
+    const { extract, requests } = await connect(t)
+    const rule = { selector: 'b', type }
+
+    const result = await extract({
+      single: rule,
+      list: [{ selector: 'i' }, rule],
+      parent: nested({ child: rule })
+    })
+
+    assert.equal(result.isError, false, result.content[0].text)
+    assert.deepEqual(rulesSent(requests), {
+      'data.single.selector': 'b',
+      ...sentUnder('data.single', sent),
+      'data.list.0.selector': 'i',
+      'data.list.1.selector': 'b',
+      ...sentUnder('data.list.1', sent),
+      'data.parent.selector': '.card',
+      'data.parent.attr.child.selector': 'b',
+      ...sentUnder('data.parent.attr.child', sent)
+    })
+  })
+}
+
+test('every checked type of the SDK README is sent by a test above', async () => {
+  const readme = await readFile(
+    new URL('../../../README.md', import.meta.url),
+    'utf8'
+  )
+  const [, table] = readme.match(/\| `type` \| Returns \|\n\|.*\n((?:\|.*\n)+)/)
+  const documented = table
+    .trim()
+    .split('\n')
+    .map(row => row.match(/'(\w+)'/)[1])
+  const tested = CHECKED_TYPES.map(({ type }) => [type].flat()[0])
+  assert.deepEqual(documented.sort(), [...new Set(tested)].sort())
+})
+
 const REFUSED = {
   'a rule that is text': ['h1', /a rule is an object .* at data\.field$/],
   'an `attr` of the wrong type': [
@@ -355,7 +434,31 @@ const REFUSED = {
   ],
   'a `type` option of the wrong type': [
     { selector: 'a', type: ['number', 5] },
-    /`type\.1`: expected text, or an object of options/
+    /`type\.1`: expected text, a list of texts such as \["S", "M"\], or an object of options/
+  ],
+  'an `enum` with no texts': [
+    { selector: 'a', type: ['enum', []] },
+    /`type\.1`: expected text, a list of texts such as \["S", "M"\]/
+  ],
+  'an `enum` with a number': [
+    { selector: 'a', type: ['enum', ['S', 5]] },
+    /`type\.1\.1`: .*expected string, received number/
+  ],
+  'an `enum` with an empty text': [
+    { selector: 'a', type: ['enum', ['S', '']] },
+    />=1 characters at data\.field\.type\[1\]\[1\]$/
+  ],
+  'an `enum` with no texts in a list of rules': [
+    [{ selector: 'b' }, { selector: 'a', type: ['enum', []] }],
+    /`1\.type\.1`: expected text, a list of texts/
+  ],
+  'a nested `enum` with no texts': [
+    nested({ size: { selector: 'b', type: ['enum', []] } }),
+    /`attr\.size\.type\.1`: expected text, a list of texts/
+  ],
+  'a `type` list that starts with a list': [
+    { selector: 'a', type: [['enum'], 'S'] },
+    /the first item is the name of the type/
   ],
   'a `type` list with two options': [
     { selector: 'a', type: ['number', ',', '.'] },
@@ -444,6 +547,19 @@ test('the example in the `data` description is a call that works', async t => {
   const result = await extract(JSON.parse(example))
   assert.equal(result.isError, false, result.content[0].text)
   assert.equal(rulesSent(requests)['data.posts.attr.title.selector'], 'h2')
+})
+
+test('the `enum` example in the `data` description is a call that works', async t => {
+  const { client, extract, requests } = await connect(t)
+  const { tools } = await client.listTools()
+  const { description } = tools.find(({ name }) => name === 'microlink_extract')
+    .inputSchema.properties.data
+  const [example] = description.match(/\["enum", \[.*?\]\]/)
+  const result = await extract({
+    size: { selector: 'b', type: JSON.parse(example) }
+  })
+  assert.equal(result.isError, false, result.content[0].text)
+  assert.equal(rulesSent(requests)['data.size.type.0'], 'enum')
 })
 
 test('the nested rules example in the README is a call that works', async t => {
