@@ -259,10 +259,12 @@ interface ExtractRules {
 
 type OptionName<TypeName> = keyof Extract<mql.RuleType, readonly [TypeName, unknown]>[1]
 
-type KnownOptionKeys<T> = T extends readonly [infer Name, infer O extends object]
-  ? O extends readonly unknown[]
-    ? T
-    : readonly [Name, { [K in keyof O]: K extends OptionName<Name> ? O[K] : never }]
+type KnownOptions<Name, O> = O extends readonly unknown[]
+  ? O
+  : { [K in keyof O]: K extends OptionName<Name> ? O[K] : never }
+
+type KnownOptionKeys<T> = T extends readonly [infer Name, infer O]
+  ? readonly [Name, KnownOptions<Name, O>]
   : T
 
 type KnownRuleKeys<R> = R extends readonly unknown[]
@@ -302,11 +304,12 @@ type FirstAttr<Attr> = Attr extends readonly unknown[] ? Attr[0] : Attr
 /** What makes the API answer without checking the `type`. */
 type UntypedSource<R> =
   | SettingOf<R, 'evaluate'>
-  | Extract<FirstAttr<SettingOf<R, 'attr'>>, ExtractRules | UntypedFormat>
+  | Extract<SettingOf<R, 'attr'>, ExtractRules>
+  | Extract<UntypedFormat, FirstAttr<SettingOf<R, 'attr'>>>
 
 type OneOrList<R, Value> = [SettingOf<R, 'selectorAll'>] extends [never]
   ? Value
-  : R extends { selectorAll: unknown }
+  : R extends { selectorAll: {} }
     ? Value[]
     : Value | Value[]
 
@@ -403,7 +406,7 @@ interface MicrolinkClient<C extends Options | undefined = {}> {
   images<O extends CollectionOptions = {}> (url: string, options?: O): Answer<C, O, string[]>
   videos<O extends CollectionOptions = {}> (url: string, options?: O): Answer<C, O, string[]>
   audios<O extends CollectionOptions = {}> (url: string, options?: O): Answer<C, O, string[]>
-  extract<const R extends ExtractRules, O extends Options = {}> (
+  extract<O extends Options = {}, const R extends ExtractRules = ExtractRules> (
     url: string,
     rules: R & KnownRulesKeys<R>,
     options?: O

@@ -1,5 +1,6 @@
 import { expectAssignable, expectError, expectType } from 'tsd'
 import create, { MicrolinkError } from '../src/index.js'
+import type { RuleType } from '@microlink/mql'
 import type {
   MarkdownChunk,
   MicrolinkHTTPResponse,
@@ -466,7 +467,9 @@ async function assertions (): Promise<void> {
     json: { attr: 'json', type: 'price' },
     jsonFirst: { attr: ['json', 'text'], type: ['pattern', '^SKU'] },
     maybeMarkdown: { selector: 'h1', attr: ['text' as 'markdown' | 'text'], type: 'price' },
-    maybeJson: { attr: [] as Array<'json' | 'text'>, type: 'price' }
+    maybeJson: { attr: [] as Array<'json' | 'text'>, type: 'price' },
+    anyAttr: { selector: 'h1', attr: 'text' as string, type: 'price' },
+    anyAttrs: { selector: 'h1', attr: ['text'] as string[], type: 'price' }
   })
   expectType<unknown>(unchecked.markdown)
   expectType<unknown>(unchecked.markdownFirst)
@@ -474,13 +477,20 @@ async function assertions (): Promise<void> {
   expectType<unknown>(unchecked.jsonFirst)
   expectType<unknown>(unchecked.maybeMarkdown)
   expectType<unknown>(unchecked.maybeJson)
+  expectType<unknown>(unchecked.anyAttr)
+  expectType<unknown>(unchecked.anyAttrs)
 
   const reused = await client.extract('https://shop.com', {
     oneOrList: {} as { selector?: string; selectorAll?: string; type: 'price' },
+    oneOrListUnset: {
+      selectorAll: '.price' as string | undefined,
+      type: 'price'
+    },
     maybeEvaluated: {} as { evaluate?: string; type: 'price' },
-    maybeNested: {} as { attr?: string | { a: { selector: string } }; type: 'price' }
+    maybeNested: {} as { attr?: 'text' | { a: { selector: string } }; type: 'price' }
   })
   expectType<Price | Price[] | null>(reused.oneOrList)
+  expectType<Price | Price[] | null>(reused.oneOrListUnset)
   expectType<unknown>(reused.maybeEvaluated)
   expectType<unknown>(reused.maybeNested)
 
@@ -495,6 +505,31 @@ async function assertions (): Promise<void> {
     size: { selector: '.size', type: ['enum', sizes] }
   })
   expectType<string | null>(size)
+
+  const anyLimits = { min: 1 } as { min: number; max?: number } | { min?: number; max: number }
+  const { rating } = await client.extract('https://shop.com', {
+    rating: { selector: '.rating', type: ['range', anyLimits] }
+  })
+  expectType<number | null>(rating)
+
+  type ExtractRule = Exclude<Parameters<typeof client.extract>[1][string], readonly unknown[]>
+  const rule: ExtractRule = { selector: '.price', type: 'price' }
+  const rulesByField: Record<string, ExtractRule> = { price: rule }
+  expectType<unknown>((await client.extract('https://shop.com', { price: rule })).price)
+  expectType<unknown>((await client.extract('https://shop.com', rulesByField)).price)
+  await client.function('https://shop.com', async ({ page }) => {
+    expectType<unknown>((await page.extract(rulesByField)).price)
+  })
+
+  const anyType = { type: 'price' } as { type: RuleType }
+  expectType<unknown>((await client.extract('https://shop.com', { a: anyType })).a)
+
+  const explicitOptions = await client.extract<{ timeout: number }>(
+    'https://shop.com',
+    { price: { selector: '.price', type: 'price' } },
+    { timeout: 1000 }
+  )
+  expectType<unknown>(explicitOptions.price)
 
   const untypedRules: Parameters<typeof client.extract>[1] = {
     price: { selector: '.price', type: 'price' }
