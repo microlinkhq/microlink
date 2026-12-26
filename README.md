@@ -217,9 +217,9 @@ console.log(emails) // → ['hello@microlink.io']
 
 ### phones(url, options)
 
-Every phone number present on the page, from `tel:` links and visible text alike, in international format and without duplicates. No numbers returns `[]`.
+Every phone number present on the page, from `tel:` links and text alike, in international format and without duplicates. No numbers returns `[]`.
 
-A number written without `+` does not say its country, so it is skipped unless `country` says how to read it. `country` is a two-letter code or a list of up to 5, where the first country that accepts a number wins:
+A number written without `+` does not say its country, so it is skipped unless `country` says how to read it. `country` is a two-letter code or a list of up to 5, where the first country that accepts a number wins. A local number without separators, such as `6175425942`, is only read from a `tel:` link, since in text it looks like any other number:
 
 ```mjs
 const phones = await microlink.phones('https://www.mit.edu/contact/', { country: ['US', 'ES'] })
