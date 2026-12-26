@@ -52,7 +52,7 @@ const OPTION_FIELDS = [
 
 const PAGE_FIELDS = Object.keys(PAGE_RULES)
 
-const isObject = value => value !== null && typeof value === 'object'
+const isObject = value => typeof value === 'object'
 
 const isEmpty = value => Object.keys(value).length === 0
 
