@@ -34,8 +34,11 @@ export function coerceJsonObjectString (value) {
   return value
 }
 
+// `[true]` is JSON and a CSS selector: only these starts are never CSS.
+const JSON_LIST_START = /^\s*\[\s*["{\]]/
+
 function coerceJsonListString (value) {
-  if (typeof value !== 'string' || !value.trim().startsWith('[')) return value
+  if (typeof value !== 'string' || !JSON_LIST_START.test(value)) return value
 
   try {
     return JSON.parse(value)

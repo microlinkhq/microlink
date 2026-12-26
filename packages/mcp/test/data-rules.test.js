@@ -169,7 +169,7 @@ const ACCEPTED = {
   'lists sent as JSON text': {
     rule: {
       selector: '["h1", "h2"]',
-      attr: ' ["title", "text"]',
+      attr: ' [ "title", "text"]',
       type: '["number", ","]'
     },
     sent: {
@@ -198,6 +198,17 @@ const ACCEPTED = {
       'data.field.selectorAll': '[itemprop="offer"]',
       'data.field.attr.price.selector': '[itemprop="price"]'
     }
+  },
+  'selectors that are also JSON': {
+    rule: { selector: '[true]', attr: { on: { selector: '[null]' } } },
+    sent: {
+      'data.field.selector': '[true]',
+      'data.field.attr.on.selector': '[null]'
+    }
+  },
+  'text that starts as a list and is not JSON': {
+    rule: { selector: 'a', attr: '["title"' },
+    sent: { 'data.field.selector': 'a', 'data.field.attr': '["title"' }
   },
   'an `attr` that is a number in text': {
     rule: { selector: 'a', attr: '5' },
@@ -256,6 +267,14 @@ const REFUSED = {
     / at data\.field\.selector\[1\]$/
   ],
   'an empty `attr`': [{ selector: 'a', attr: '' }, / at data\.field\.attr$/],
+  'an empty `attr` list sent as JSON text': [
+    { selector: 'a', attr: '[]' },
+    />=1 items at data\.field\.attr$/
+  ],
+  'a `type` list sent as JSON text that starts with its option': [
+    { selector: 'a', type: '[{"ext":"mp4"}]' },
+    /the first item is the name of the type/
+  ],
   'an empty text in an `attr` list': [
     { selector: 'a', attr: ['title', ''] },
     / at data\.field\.attr\[1\]$/
