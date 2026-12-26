@@ -403,6 +403,16 @@ test('agent wins over the client name and follows the slug rules', async t => {
 })
 
 const API_ERRORS = {
+  ENETWORK: {
+    status: 400,
+    body: {
+      status: 'fail',
+      code: 'ENETWORK',
+      message:
+        'You need an API key for using `network` query parameter. The free one works: https://dashboard.microlink.io/signup',
+      more: 'https://microlink.io/enetwork'
+    }
+  },
   EPROXYNEEDED: {
     status: 400,
     body: {
@@ -470,6 +480,8 @@ test('remote hints state the limit and point at the pricing page, never at an up
   const hints = await errorHints(t, REMOTE_OPTIONS)
 
   assert.deepEqual(hints, {
+    ENETWORK:
+      'This call asks for `network`, and it reached the API without the API key of the Microlink account. Retrying will not help: tell the user.',
     EPROXYNEEDED: `The target website is behind antibot protection and needs the Microlink proxy network, which the plan of this account does not include. The request is correct: tell the user. Plans are described at ${PRICING_URL}.`,
     EINTEGRATION: `This capability is not included in the plan of this account: tell the user. Plans are described at ${PRICING_URL}.`,
     EAUTH:
@@ -490,6 +502,7 @@ test('remote errors say not_in_plan only for capability errors', async t => {
       Object.entries(errors).map(([name, { reason }]) => [name, reason])
     ),
     {
+      ENETWORK: 'api_key_required',
       EPROXYNEEDED: 'not_in_plan',
       EINTEGRATION: 'not_in_plan',
       EAUTH: 'invalid_api_key',

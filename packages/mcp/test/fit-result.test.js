@@ -9,6 +9,7 @@ import {
   MAX_TEXT_RESULT_LENGTH,
   fitErrorPayload,
   fitResult,
+  isWithinLimit,
   shareFields,
   toResultText
 } from '../src/fit-result.js'
@@ -301,6 +302,7 @@ test('shareFields returns an answer too deep to measure as it came', () => {
   for (let level = 0; level < 100_000; level++) deep = [deep]
   const answer = { deep }
   assert.equal(shareFields(answer), answer)
+  assert.equal(isWithinLimit(answer), true)
 })
 
 test('shareFields fills a cut list with whole items, up to the limit', () => {
