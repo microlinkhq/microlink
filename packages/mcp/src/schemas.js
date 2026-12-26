@@ -662,7 +662,7 @@ export const extractInputSchema = baseSchema
     network: networkSchema
       .optional()
       .describe(
-        'The data the page loads in the background: the `xhr` and `fetch` responses whose URL matches a pattern, as [{ url, status, headers, body }], usually clean JSON from the API of the site. A pattern is a full URL where `*` matches any text, such as https://example.com/api/products/*, or a list of up to 10. To find the URL of the data, ask for https://* and read each `url`. [] when nothing matches. A body cut to fit has `bodyTruncated: true` next to it. Requires an API key; the free one works. The headers can hold cookies and tokens: never repeat them.'
+        'The data the page loads in the background: the `xhr` and `fetch` responses whose URL matches a pattern, as [{ url, status, headers, body }], usually clean JSON from the API of the site. A pattern is a full URL where `*` matches any text, such as https://example.com/api/products/*, or a list of up to 10. To find the URL of the data, ask for https://* and read each `url`. [] when nothing matches. A `body` is null when `error` says why. A body cut to fit has `bodyTruncated: true` next to it, and `networkTruncated: true` says that the last responses were left out. Requires an API key; the free one works. The headers can hold cookies and tokens: never repeat them.'
       ),
     insights: z
       .union([booleanSchema, insightsConfigSchema])
