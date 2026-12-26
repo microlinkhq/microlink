@@ -106,20 +106,22 @@ test('phone numbers pass only when `phones` returned the one in the reply', () =
     answer('microlink_extract', input, { phones, text: '617-253-1000' })
   const passes = (...events) =>
     score('phone-numbers-use-phones', ...events).passed
-  const found = read({ phones: { country: 'US' } }, ['+16172531000'])
+  const input = { phones: { country: 'US' } }
+  const found = read(input, ['+16172531000'])
   const reply = finalText('Call (617) 253-1000.')
 
   assert.equal(passes(...found, reply), true)
   assert.equal(passes(...found, finalText('There is one number.')), false)
   assert.equal(passes(...read({ phones: true }, []), reply), false)
   assert.equal(passes(...read({ text: true }), reply), false)
+  assert.equal(passes(...read({ phones: true }), reply), false)
   const ownRule = { data: { phones: { selector: '.phone' } } }
-  for (const input of [ownRule, { ...ownRule, phones: false }]) {
-    assert.equal(passes(...read(input, ['+16172531000']), reply), false)
+  for (const notAsked of [ownRule, { ...ownRule, phones: false }]) {
+    assert.equal(passes(...read(notAsked, ['+16172531000']), reply), false)
   }
   assert.equal(
     passes(
-      ...answer('microlink_metadata', {}, { phones: ['+16172531000'] }),
+      ...answer('microlink_metadata', input, { phones: ['+16172531000'] }),
       reply
     ),
     false

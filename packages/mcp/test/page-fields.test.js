@@ -225,6 +225,13 @@ test('`phones` is an empty list on a page without numbers', async t => {
   }
 })
 
+test('the server instructions name every page field', async t => {
+  const { client } = await connect(t, {})
+  const fields =
+    'emails, phones, links, images, videos, audios, text, html, logo, embed'
+  assert.ok(client.getInstructions().includes(fields))
+})
+
 test('`phones: false` asks for no phone number', async t => {
   const { extract, requests } = await connect(t, { emails: [] })
   assert.deepEqual((await extract({ emails: true, phones: false })).data, {
