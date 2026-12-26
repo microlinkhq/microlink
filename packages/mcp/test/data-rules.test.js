@@ -88,6 +88,46 @@ const ACCEPTED = {
       'data.field.type.1.ext': 'mp4'
     }
   },
+  'a type with no option': {
+    rule: { selector: '.price', type: ['number'] },
+    sent: { 'data.field.selector': '.price', 'data.field.type.0': 'number' }
+  },
+  'a whole-page rule with no selector': {
+    rule: { attr: 'markdown' },
+    sent: { 'data.field.attr': 'markdown' }
+  },
+  'a rule with only `evaluate`': {
+    rule: { evaluate: 'document.title' },
+    sent: { 'data.field.evaluate': 'document.title' }
+  },
+  'a markdown rule with its options': {
+    rule: { selector: 'main', attr: 'markdown', exclude: 'nav' },
+    sent: {
+      'data.field.selector': 'main',
+      'data.field.attr': 'markdown',
+      'data.field.exclude': 'nav'
+    }
+  },
+  'a nested `selectorAll` with lists in `attr` and `type`': {
+    rule: {
+      selectorAll: '.card',
+      attr: {
+        prices: {
+          selectorAll: 'b',
+          attr: ['title', 'text'],
+          type: ['number', ',']
+        }
+      }
+    },
+    sent: {
+      'data.field.selectorAll': '.card',
+      'data.field.attr.prices.selectorAll': 'b',
+      'data.field.attr.prices.attr.0': 'title',
+      'data.field.attr.prices.attr.1': 'text',
+      'data.field.attr.prices.type.0': 'number',
+      'data.field.attr.prices.type.1': ','
+    }
+  },
   'rules nested in nested rules': {
     rule: {
       selector: '.card',
@@ -148,6 +188,38 @@ const REFUSED = {
   'a `type` of the wrong type': [
     { selector: 'a', type: 5 },
     /`type`: expected a type .*\["number", ","\] at data\.field$/
+  ],
+  'a `selector` of the wrong type': [
+    { selector: 5 },
+    /`selector`: expected a CSS selector, or a list of them/
+  ],
+  'an `attr` with no nested rules': [
+    { selector: 'a', attr: {} },
+    /an object of nested rules needs at least one rule at data\.field\.attr$/
+  ],
+  'nested rules in a rule without a selector': [
+    { attr: { name: { selector: 'b' } } },
+    /a rule with nested rules in `attr` needs `selector` or `selectorAll` at data\.field$/
+  ],
+  'a `type` list with an empty name': [
+    { selector: 'a', type: [''] },
+    /the first item is the name of the type/
+  ],
+  'a `type` option of the wrong type': [
+    { selector: 'a', type: ['number', 5] },
+    /`type\.1`: expected text, or an object of options/
+  ],
+  'a `type` list with two options': [
+    { selector: 'a', type: ['number', ',', '.'] },
+    /`type`: expected a type/
+  ],
+  'a nested `attr` that reads markdown': [
+    nested({ name: { selector: 'b', attr: 'markdown' } }),
+    /`attr\.name\.attr`: a nested rule cannot read `markdown` or `json`/
+  ],
+  'a nested `attr` list with json': [
+    nested({ name: { selector: 'b', attr: ['text', 'json'] } }),
+    /`attr\.name\.attr`: a nested rule cannot read `markdown` or `json`/
   ],
   'an empty `type` list': [
     { selector: 'a', type: [] },

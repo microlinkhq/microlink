@@ -54,13 +54,6 @@ const proxySchema = objectLikeSchema(
   z.union([z.string().min(1), z.object({}).catchall(z.unknown())])
 )
 
-// A CSS selector or an array of selectors (ordered fallbacks / unioned matches),
-// matching what the Microlink API and the microlink.io library accept.
-const selectorSchema = z.union([
-  z.string().min(1),
-  z.array(z.string().min(1)).min(1)
-])
-
 const closestIssue = ({ code, path = [], message, errors }) => {
   const inner =
     code === 'invalid_union' &&
@@ -83,14 +76,26 @@ const unionOf = (options, expected) =>
     }
   })
 
+// A CSS selector or an array of selectors (ordered fallbacks / unioned matches),
+// matching what the Microlink API and the microlink.io library accept.
+const selectorSchema = unionOf(
+  [z.string().min(1), z.array(z.string().min(1)).min(1)],
+  'expected a CSS selector, or a list of them'
+)
+
+const typeItemSchema = unionOf(
+  [z.string(), z.record(z.string(), z.unknown())],
+  'expected text, or an object of options such as { "ext": "mp4" }'
+)
+
 const typeSchema = unionOf(
   [
     z.string().min(1),
     z
-      .array(z.union([z.string(), z.record(z.string(), z.unknown())]))
+      .array(typeItemSchema)
       .min(1, { abort: true })
       .max(2)
-      .refine(([type]) => typeof type === 'string', {
+      .refine(([type]) => typeof type === 'string' && type !== '', {
         error: 'the first item is the name of the type, such as "url"',
         path: [0]
       })
@@ -100,16 +105,23 @@ const typeSchema = unionOf(
 
 // Checked at every level, but published as a plain object: a recursive JSON
 // schema needs `$ref`, which some MCP clients refuse.
-const nestedRulesSchema = z.preprocess((rules, ctx) => {
-  const { success, data, error } = z
-    .record(z.string(), nestedRuleSchema)
-    .safeParse(rules)
-  if (success) return data
-  for (const issue of error.issues) {
-    ctx.addIssue({ code: 'custom', ...closestIssue(issue) })
-  }
-  return z.NEVER
-}, z.record(z.string(), z.unknown()))
+const nestedRulesSchema = z.preprocess(
+  (rules, ctx) => {
+    const { success, data, error } = z
+      .record(z.string(), nestedRuleSchema)
+      .safeParse(rules)
+    if (success) return data
+    for (const issue of error.issues) {
+      ctx.addIssue({ code: 'custom', ...closestIssue(issue) })
+    }
+    return z.NEVER
+  },
+  z
+    .record(z.string(), z.unknown())
+    .refine(rules => Object.keys(rules).length > 0, {
+      error: 'an object of nested rules needs at least one rule'
+    })
+)
 
 const attrSchema = objectLikeSchema(
   unionOf(
@@ -117,6 +129,14 @@ const attrSchema = objectLikeSchema(
     'expected text, a list of texts, or an object of nested rules such as { "title": { "selector": "h2", "attr": "text" } }'
   )
 )
+
+const hasSelector = ({ selector, selectorAll }) =>
+  selector !== undefined || selectorAll !== undefined
+
+const isNestedRules = attr => typeof attr === 'object' && !Array.isArray(attr)
+
+// The API renders these for a top-level rule only, and answers `null` in a nested one.
+const TOP_LEVEL_FORMATS = ['markdown', 'json']
 
 const nestedRuleSchema = objectLikeSchema(
   z
@@ -127,9 +147,17 @@ const nestedRuleSchema = objectLikeSchema(
       type: typeSchema.optional()
     })
     .strict()
-    .refine(rule => rule.selector ?? rule.selectorAll, {
+    .refine(hasSelector, {
       error: 'a nested rule needs `selector` or `selectorAll`'
     })
+    .refine(
+      ({ attr }) =>
+        ![attr].flat().some(name => TOP_LEVEL_FORMATS.includes(name)),
+      {
+        error: 'a nested rule cannot read `markdown` or `json`',
+        path: ['attr']
+      }
+    )
 )
 
 // A single data-extraction rule: CSS selector(s) + optional attr/type/evaluate/nested data.
@@ -144,6 +172,10 @@ const dataSingleRuleSchema = objectLikeSchema(
       data: z.record(z.string(), z.unknown()).optional()
     })
     .catchall(z.unknown())
+    .refine(rule => !isNestedRules(rule.attr) || hasSelector(rule), {
+      error:
+        'a rule with nested rules in `attr` needs `selector` or `selectorAll`'
+    })
 )
 
 // A rule can also be an array of rules used as ordered fallback selectors.

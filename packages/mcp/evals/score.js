@@ -963,12 +963,17 @@ export const siteActionAnswered = (site, action) => run =>
 const isObject = value =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
+const fromJsonText = value =>
+  typeof value === 'string' ? parseResult(value) : value
+
 const rulesOf = ({ input: { data } }) =>
-  Object.values((typeof data === 'string' ? parseResult(data) : data) ?? {})
+  Object.values(fromJsonText(data) ?? {})
+    .flat()
+    .map(fromJsonText)
 
 const nestsRules = call =>
   call.tool === 'microlink_extract' &&
-  rulesOf(call).some(rule => isObject(rule?.attr))
+  rulesOf(call).some(rule => isObject(fromJsonText(rule?.attr)))
 
 export const nestedRulesAnswered = run => {
   const call = run.calls.find(nestsRules)

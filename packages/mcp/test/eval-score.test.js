@@ -1591,6 +1591,45 @@ test('nested rules pass only when the first call that nests them is answered', (
   })
   assert.equal(nestedRulesAnswered(run(nested)), true)
   assert.equal(nestedRulesAnswered(run(JSON.stringify(nested))), true)
+  assert.equal(
+    nestedRulesAnswered(run({ stories: JSON.stringify(nested.stories) })),
+    true
+  )
+  assert.equal(
+    nestedRulesAnswered(
+      run({
+        stories: {
+          selectorAll: 'li',
+          attr: JSON.stringify(nested.stories.attr)
+        }
+      })
+    ),
+    true
+  )
+  assert.equal(
+    nestedRulesAnswered(
+      run({ stories: [{ selectorAll: 'ol', attr: 'text' }, nested.stories] })
+    ),
+    true
+  )
+  assert.equal(
+    nestedRulesAnswered(run({ stories: { selectorAll: 'li', attr: ['a'] } })),
+    false
+  )
+  assert.equal(
+    nestedRulesAnswered({
+      calls: [
+        { tool: 'microlink_links', input: { data: nested }, answeredAt: 2 }
+      ]
+    }),
+    false
+  )
+  assert.equal(
+    nestedRulesAnswered({
+      calls: [{ tool: 'microlink_extract', input: { data: nested } }]
+    }),
+    false
+  )
   assert.equal(nestedRulesAnswered(run(nested, true)), false)
   assert.equal(
     nestedRulesAnswered(run({ stories: { selectorAll: 'li', attr: 'text' } })),

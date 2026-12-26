@@ -270,7 +270,7 @@ For `screenshot`, `pdf`, and `insights`, use `true` for defaults or an object fo
 Each key of `data` is a field of the result, and its value is a rule, or a list of rules where the first one that yields a value wins. A rule takes:
 
 - `selector` or `selectorAll`: a CSS selector for the first match or for every match. A list of selectors is a fallback.
-- `attr`: what to read from the match, an HTML attribute or `text`, `html`, `outerHTML`, `markdown` or `val`. A list is a fallback: the first attribute present wins. An object nests rules under each match.
+- `attr`: what to read from the match, an HTML attribute or `text`, `html`, `outerHTML`, `markdown` or `val`. A list is a fallback: the first attribute with a value wins. An object nests rules under each match.
 - `type`: how to parse the value, such as `url`, `number`, `date` or `image`. A list is the type and its option, such as `["number", ","]`.
 - `evaluate`: JavaScript that runs on the page instead of a selector.
 
@@ -302,7 +302,7 @@ Nested rules turn a list of items into a list of objects in one request:
 }
 ```
 
-A nested rule needs `selector` or `selectorAll`, each one selector, and takes only `attr` and `type` besides. Its `attr` can nest rules again.
+A rule that nests rules needs `selector` or `selectorAll`, and so does each nested rule, there with one selector instead of a list. A nested rule takes only `attr` and `type` besides, and is one rule, not a list of them. Its `attr` can nest rules again, but cannot read `markdown`.
 
 #### Product data
 
