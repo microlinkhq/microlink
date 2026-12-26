@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.4.2](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%403.4.1...%40microlink%2Fmcp%403.4.2) (2026-12-26)
+
+### Bug Fixes
+
+* **mcp:** call a tool before asking for a sign-in ([#164](https://github.com/microlinkhq/microlink/issues/164)) ([44be41a](https://github.com/microlinkhq/microlink/commit/44be41ab4d8c87ed80c6c1c2fb0a4549ad7baa5a)), closes [#161](https://github.com/microlinkhq/microlink/issues/161)
+
 ## [3.4.1](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%403.4.0...%40microlink%2Fmcp%403.4.1) (2026-12-26)
 
 ### Bug Fixes
