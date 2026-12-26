@@ -35,15 +35,19 @@ export function coerceJsonObjectString (value) {
 }
 
 // `[true]` is JSON and a CSS selector: only these starts are never CSS.
-const JSON_LIST_START = /^\s*\[\s*["{\]]/
+const JSON_START = /^\s*(\[\s*["{\]]|\{\s*["}])/
 
-function coerceJsonListString (value) {
-  if (typeof value !== 'string' || !JSON_LIST_START.test(value)) return value
+function parseJsonText (value, ctx) {
+  if (typeof value !== 'string' || !JSON_START.test(value)) return value
 
   try {
     return JSON.parse(value)
   } catch {
-    return value
+    ctx.addIssue({
+      code: 'custom',
+      message: 'starts as a JSON list or object, but is not valid JSON'
+    })
+    return z.NEVER
   }
 }
 
@@ -59,7 +63,7 @@ function coerceBooleanString (value) {
 
 const booleanSchema = z.preprocess(coerceBooleanString, z.boolean())
 const objectLikeSchema = schema => z.preprocess(coerceJsonObjectString, schema)
-const listLikeSchema = schema => z.preprocess(coerceJsonListString, schema)
+const jsonTextSchema = schema => z.preprocess(parseJsonText, schema)
 const toggledObjectSchema = z.union([
   booleanSchema,
   objectLikeSchema(z.object({}).catchall(z.unknown()))
@@ -93,23 +97,23 @@ const unionOf = (options, expected) =>
 
 // A CSS selector or an array of selectors (ordered fallbacks / unioned matches),
 // matching what the Microlink API and the microlink.io library accept.
-const selectorSchema = listLikeSchema(
+const selectorSchema = jsonTextSchema(
   unionOf(
     [z.string().min(1), z.array(z.string().min(1)).min(1)],
     'expected a CSS selector, or a list of them'
   )
 )
 
-const nestedSelectorSchema = listLikeSchema(z.string().min(1))
+const nestedSelectorSchema = jsonTextSchema(z.string().min(1))
 
-const typeItemSchema = objectLikeSchema(
+const typeItemSchema = jsonTextSchema(
   unionOf(
     [z.string(), z.record(z.string(), z.unknown())],
     'expected text, or an object of options such as { "ext": "mp4" }'
   )
 )
 
-const typeSchema = listLikeSchema(
+const typeSchema = jsonTextSchema(
   unionOf(
     [
       z.string().min(1),
@@ -162,12 +166,10 @@ const nestedRulesSchema = z.preprocess(
     })
 )
 
-const attrSchema = objectLikeSchema(
-  listLikeSchema(
-    unionOf(
-      [z.string().min(1), z.array(z.string().min(1)).min(1), nestedRulesSchema],
-      'expected text, a list of texts, or an object of nested rules such as { "title": { "selector": "h2", "attr": "text" } }'
-    )
+const attrSchema = jsonTextSchema(
+  unionOf(
+    [z.string().min(1), z.array(z.string().min(1)).min(1), nestedRulesSchema],
+    'expected text, a list of texts, or an object of nested rules such as { "title": { "selector": "h2", "attr": "text" } }'
   )
 )
 

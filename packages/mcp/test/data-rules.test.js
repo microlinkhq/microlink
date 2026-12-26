@@ -206,10 +206,6 @@ const ACCEPTED = {
       'data.field.attr.on.selector': '[null]'
     }
   },
-  'text that starts as a list and is not JSON': {
-    rule: { selector: 'a', attr: '["title"' },
-    sent: { 'data.field.selector': 'a', 'data.field.attr': '["title"' }
-  },
   'a list inside other text or another list': {
     rule: [
       { selector: 'a', attr: '"[]"' },
@@ -231,6 +227,15 @@ const ACCEPTED = {
       'data.field.selector': 'a',
       'data.field.attr.1st.selector': 'b',
       'data.field.attr.sale-price 2.selector': 'i'
+    }
+  },
+  'text that starts with a brace or a bracket and is not JSON': {
+    rule: { selector: 'a', attr: '{x}', type: ['number', '['] },
+    sent: {
+      'data.field.selector': 'a',
+      'data.field.attr': '{x}',
+      'data.field.type.0': 'number',
+      'data.field.type.1': '['
     }
   },
   'an `attr` that is a number in text': {
@@ -297,6 +302,30 @@ const REFUSED = {
   'a `type` list sent as JSON text that starts with its option': [
     { selector: 'a', type: '[{"ext":"mp4"}]' },
     /the first item is the name of the type/
+  ],
+  'an `attr` list that is not valid JSON text': [
+    { selector: 'a', attr: '["title", "text"' },
+    /`attr`: starts as a JSON list or object, but is not valid JSON at data\.field$/
+  ],
+  'nested rules that are not valid JSON text': [
+    { selector: 'a', attr: '{"name":{"selector":"b"}' },
+    /`attr`: starts as a JSON list or object, but is not valid JSON at data\.field$/
+  ],
+  'a `selector` list that is not valid JSON text': [
+    { selector: '["h1", "h2"' },
+    /`selector`: starts as a JSON list or object/
+  ],
+  'a `type` option that is not valid JSON text': [
+    { selector: 'a', type: ['video', '{"ext":'] },
+    /not valid JSON/
+  ],
+  'a nested `selector` list that is not valid JSON text': [
+    nested({ name: { selector: '["b"' } }),
+    /`attr\.name\.selector`: starts as a JSON list or object/
+  ],
+  'an `attr` with no nested rules sent as JSON text': [
+    { selector: 'a', attr: ' { }' },
+    /an object of nested rules needs at least one rule/
   ],
   'an empty text in an `attr` list': [
     { selector: 'a', attr: ['title', ''] },
