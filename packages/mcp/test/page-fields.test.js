@@ -584,6 +584,32 @@ test('a wrong `network` pattern is refused before any request, and says what to 
   assert.equal(requests.length, 0)
 })
 
+test('`network` next to `function` is refused before any request, and each works alone', async t => {
+  const { client, requests } = await connect(t, { network: [] })
+  const read = options =>
+    client.callTool({
+      name: 'microlink_extract',
+      arguments: { url: PAGE, ...options }
+    })
+  const code = '({ page }) => page.title()'
+  const { isError, content } = await read({ network: [API], function: code })
+  assert.equal(isError, true)
+  assert.match(content[0].text, /in a call without `function`/)
+  assert.equal(requests.length, 0)
+  assert.equal((await read({ network: [API] })).isError, false)
+  assert.equal((await read({ function: code })).isError, false)
+})
+
+test('a field named like the ones of a response stays in a cut answer', async t => {
+  const { extract } = await connect(t, {
+    'network.total': 7,
+    network: [response('a'.repeat(MAX_TEXT_RESULT_LENGTH))]
+  })
+  const { data } = await extract({ network: API })
+  assert.equal(data['network.total'], 7)
+  assert.deepEqual(Object.keys(data).sort(), ['network', 'network.total'])
+})
+
 const resultLength = data => JSON.stringify(data, null, 2).length
 
 test('a long body is cut and says so, and the responses around it stay whole', async t => {

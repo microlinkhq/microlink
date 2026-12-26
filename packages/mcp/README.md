@@ -335,6 +335,7 @@ Many pages arrive almost empty and load their content from the API of the site. 
 - A pattern is a full URL where `*` matches any text. Send one, or a list of up to 10, which is still one request. `https://*` lists the responses of the page, to find the URL of the data.
 - `network` is `[]` when nothing matches. It has up to 100 responses, in the order they arrive, and up to 20 of them have a body. A `body` that is missing for that or any other reason is `null`, and `error` says why.
 - When the answer is over the size limit, the bodies share the space with the other fields. Each cut one has `bodyTruncated: true` next to it, and one that cannot be cut is `null` with that flag. The list of responses keeps at least half of the space: `networkTruncated: true` says that the last ones were left out.
+- `network` and `function` do not go in the same call: the function would get the patterns, and no response would come back.
 - `headers` are the ones the site sent, and can hold cookies and tokens: do not publish them.
 - It needs an API key, and the free one works. Without one, the call fails with `ENETWORK` and `reason: "api_key_required"`.
 

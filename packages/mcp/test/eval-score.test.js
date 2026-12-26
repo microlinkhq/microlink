@@ -211,6 +211,14 @@ test('background data passes only when `network` returned what the reply says', 
     assert.equal(passes(...read(input, answer), reply), false)
   }
   assert.equal(passes(...read({ text: true }, { text: 'humor' }), reply), false)
+  const ruleCall = toolUse('0', 'mcp__microlink__microlink_extract', {
+    data: { network: { selector: 'h1' } }
+  })
+  const ruleAnswer = toolResult('0', [
+    { type: 'text', text: JSON.stringify({ network: 'humor' }) }
+  ])
+  assert.equal(passes(ruleCall, ruleAnswer, reply), false)
+  assert.equal(passes(ruleCall, ruleAnswer, ...found, reply), true)
   const [call, answered] = found
   const [{ content }] = answered.message.content
   assert.equal(passes(call, failedResult('1', content), reply), false)

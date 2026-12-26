@@ -1032,6 +1032,7 @@ export const answersFromNetwork = value => run =>
     call =>
       call.tool === 'microlink_extract' &&
       returnsMicrolinkData(call) &&
+      isSet(call.input.network) &&
       networkBodiesOf(call.result).includes(value)
   ) && run.finalText.toLowerCase().includes(value)
 

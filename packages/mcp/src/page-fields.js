@@ -107,6 +107,11 @@ function withoutTakenNames (data = {}, options) {
 
 /** The rules and options of one API request that reads every field asked for. */
 export function toPageRequest ({ data, ...input }) {
+  if (input.function && input.network) {
+    throw new TypeError(
+      'Send `network` in a call without `function`: together, the function gets the patterns and no response comes back.'
+    )
+  }
   const { meta, logo, embed, ...rest } = input
   const options = omit(rest, PAGE_FIELDS)
   const rules = {
@@ -137,8 +142,8 @@ const toField = (field, value) => {
   return field === 'links' ? uniqueLinks(value ?? []) : value ?? []
 }
 
-const BODY_FIELD_PREFIX = 'network.'
-const bodyField = index => `${BODY_FIELD_PREFIX}${index}.body`
+const bodyField = index => `network.${index}.body`
+const toFlag = field => `${field}Truncated`
 
 const hasBody = ({ body }) => body !== null
 
@@ -163,16 +168,14 @@ function shareWithBodies (answer) {
   )
   const withBody = (response, index) => {
     const [cut] = shared[bodyField(index)] ?? []
-    const isCut = shared[`${bodyField(index)}Truncated`]
+    const isCut = shared[toFlag(bodyField(index))]
     return {
       ...response,
       body: cut?.body ?? null,
       ...(isCut && { bodyTruncated: true })
     }
   }
-  const bodyKeys = Object.keys(shared).filter(key =>
-    key.startsWith(BODY_FIELD_PREFIX)
-  )
+  const bodyKeys = bodies.flatMap(([field]) => [field, toFlag(field)])
   return {
     ...omit(shared, bodyKeys),
     network: shared.network?.map(withBody) ?? null
