@@ -311,11 +311,11 @@ const PRODUCTS = {
   },
   network: {
     usage: 'network <url> --network <pattern> [options]',
-    desc: 'Data the page loads in the background (xhr and fetch responses)',
+    desc: 'Data the page loads in the background (needs an API key)',
     flags: [
       [
         '--network',
-        'Full URL pattern where * matches anything (repeatable, up to 10)'
+        'Full URL pattern of the xhr and fetch responses, * matches anything (repeatable, up to 10)'
       ]
     ],
     browser: true,

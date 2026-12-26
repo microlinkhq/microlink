@@ -174,7 +174,7 @@ const fetchFromApi = async (apiUrl, opts = {}) => {
 }
 
 const networkPatterns = ({ network, function: code }) => {
-  const isFunctionArgument = code !== undefined
+  const isFunctionArgument = code != null
   if (network == null || isFunctionArgument) return
   const patterns = [network].flat()
   return patterns.length > 0 ? patterns : ['']

@@ -576,6 +576,12 @@ test('network asks for the responses only and unwraps them', async t => {
   })
 })
 
+test('network without patterns sends an empty list, so the API can refuse it', async t => {
+  const { create, calls } = setup()
+  await create({ network: 'https://example.com/other/*' }).network(URL)
+  t.deepEqual(calls[0].mqlOpts.network, [])
+})
+
 test('network patterns win over the ones set on the client', async t => {
   const { create, calls } = setup()
   await create({ network: 'https://example.com/other/*' }).network(

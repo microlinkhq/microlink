@@ -254,7 +254,7 @@ Each response is `{ url, status, headers, body }`. `body` is parsed when it is J
 npx microlink.io network https://quotes.toscrape.com/scroll --network='https://quotes.toscrape.com/api/quotes*'
 ```
 
-Repeat `--network` for several patterns. `network` is also an option of the other methods: `metadata(url, { network })` answers the metadata with the responses as `network`.
+Repeat `--network` for several patterns. `metadata` and `extract` also take `network` as an option: `metadata(url, { network })` answers the metadata with the responses as `network`.
 
 ### technologies(url, options) / lighthouse(url, options)
 

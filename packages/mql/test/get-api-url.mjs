@@ -136,3 +136,12 @@ test('network next to a function keeps its shape as an argument', t => {
     ['network.0', 'a']
   ])
 })
+
+test('an unset function leaves network as a parameter', t => {
+  t.deepEqual(networkParams({ function: undefined, network: ['a'] }), [
+    ['network', 'a']
+  ])
+  t.deepEqual(networkParams({ function: null, network: ['a'] }), [
+    ['network', 'a']
+  ])
+})
