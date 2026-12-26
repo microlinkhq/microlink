@@ -60,6 +60,23 @@ test('live: extract matches its output schema', run, async () => {
   })
 })
 
+test('live: extract reads the listed value of an `enum`', run, async () => {
+  const selector = '.breadcrumb li:nth-child(3)'
+  const data = await invoke('microlink_extract', {
+    url: 'https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html',
+    data: {
+      genre: { selector, attr: 'text', type: ['enum', ['Poetry', 'Fiction']] },
+      unlisted: {
+        selector,
+        attr: 'text',
+        type: ['enum', ['Fiction', 'Travel']]
+      }
+    }
+  })
+  assert.equal(data.genre, 'Poetry')
+  assert.equal(data.unlisted, null)
+})
+
 test('live: extract returns every page field in one call', run, async () => {
   const data = await invoke('microlink_extract', {
     url: 'https://microlink.io/contact',

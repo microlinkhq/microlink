@@ -983,6 +983,19 @@ export const nestedRulesAnswered = run => {
   return call?.answeredAt !== undefined && !call.isError
 }
 
+const listsValues = call =>
+  call.tool === 'microlink_extract' &&
+  rulesOf(call).some(rule => [fromJsonText(rule?.type)].flat()[0] === 'enum')
+
+export const answersFromEnum = value => run => {
+  const call = run.calls.find(listsValues)
+  return (
+    call !== undefined &&
+    returnsMicrolinkData(call) &&
+    call.result.includes(`"${value}"`)
+  )
+}
+
 const isSet = option =>
   option !== undefined && coerceBooleanString(option) !== false
 

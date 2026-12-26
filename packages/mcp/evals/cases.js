@@ -1,4 +1,5 @@
 import {
+  answersFromEnum,
   answersFromNetwork,
   blockedFetch,
   firstMicrolinkCall,
@@ -116,6 +117,15 @@ export const CASES = [
     apiKey: 'saved',
     checks: {
       nestedRulesAnswered
+    }
+  },
+  {
+    id: 'listed-values-use-enum',
+    prompt:
+      'Use a Microlink data rule of type enum to tell me if the genre in the breadcrumb of https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html is Poetry, Fiction or Travel.',
+    apiKey: 'saved',
+    checks: {
+      answersFromEnum: answersFromEnum('Poetry')
     }
   },
   {

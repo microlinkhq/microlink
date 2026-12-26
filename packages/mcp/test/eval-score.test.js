@@ -3,6 +3,7 @@ import test from 'node:test'
 
 import { CASES, PROTECTED_PRODUCT_URL } from '../evals/cases.js'
 import {
+  answersFromEnum,
   nestedRulesAnswered,
   parseRun,
   readsInOneCall,
@@ -1779,6 +1780,46 @@ test('nested rules pass only when the first call that nests them is answered', (
   assert.equal(answered(call(nested, { answeredAt: undefined })), false)
   assert.equal(answered(call(nested, { isError: true })), false)
   assert.equal(answered(call(nested, { isError: true }), call(nested)), false)
+})
+
+test('listed values pass only when the first call with an `enum` rule returns the value', () => {
+  const rule = { selector: 'li', type: ['enum', ['S', 'M']] }
+  const call = (data, overrides) => ({
+    tool: 'microlink_extract',
+    input: { data },
+    answeredAt: 2,
+    isError: false,
+    result: '{"data":{"size":"M"}}',
+    ...overrides
+  })
+  const answered = (...calls) => answersFromEnum('M')({ calls })
+
+  for (const data of [
+    { size: rule },
+    JSON.stringify({ size: rule }),
+    { size: { selector: 'li', type: JSON.stringify(rule.type) } },
+    { size: [{ selector: 'b' }, rule] }
+  ]) {
+    assert.equal(answered(call(data)), true, JSON.stringify(data))
+  }
+
+  for (const data of [
+    undefined,
+    { size: { selector: 'li' } },
+    { size: { selector: 'li', type: ['pattern', '^(S|M)$'] } }
+  ]) {
+    assert.equal(answered(call(data)), false, JSON.stringify(data))
+  }
+
+  const data = { size: rule }
+  assert.equal(answered(), false)
+  for (const overrides of [
+    { isError: true },
+    { answeredAt: undefined },
+    { result: '{"data":{"size":null}}' }
+  ]) {
+    assert.equal(answered(call(data, overrides), call(data)), false)
+  }
 })
 
 test('page fields pass only in one answered extract call with all of them', () => {
