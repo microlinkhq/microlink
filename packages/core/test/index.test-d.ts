@@ -423,12 +423,32 @@ async function assertions (): Promise<void> {
     price: { selector: ['.sale', '.price'], attr: ['content', 'text'], type: 'price' },
     prices: { selectorAll: ['.sale', '.price'], attr: ['content', 'text'], type: 'price' },
     fromHtml: { selector: '.price', attr: 'html', type: 'price' },
-    phones: { selector: 'body', type: ['phone', {}] }
+    phones: { selector: 'body', type: ['phone', {}] },
+    phonesOfOneCountry: { selector: 'body', type: ['phone', { country: 'US' }] }
   })
   expectType<Price | null>(listed.price)
   expectType<Price[] | null>(listed.prices)
   expectType<Price | null>(listed.fromHtml)
   expectType<string[] | null>(listed.phones)
+  expectType<string[] | null>(listed.phonesOfOneCountry)
+
+  const constantRules = {
+    price: { selector: ['.sale', '.price'], attr: ['content', 'text'], type: 'price' },
+    prices: { selectorAll: ['.sale', '.price'], type: 'price' },
+    fallback: [{ selector: '.sale', type: 'price' }],
+    size: { selector: '.size', type: ['enum', ['S', 'M']] }
+  } as const
+  const constants = await client.extract('https://shop.com', constantRules)
+  expectType<Price | null>(constants.price)
+  expectType<Price[] | null>(constants.prices)
+  expectType<Price | null>(constants.fallback)
+  expectType<'S' | 'M' | null>(constants.size)
+  constants.price = null
+
+  const unset = await client.extract('https://shop.com', {
+    price: { selector: '.price', selectorAll: undefined, evaluate: undefined, type: 'price' }
+  })
+  expectType<Price | null>(unset.price)
 
   const unchecked = await client.extract('https://shop.com', {
     markdown: { selector: 'h1', attr: 'markdown', type: 'price' },
