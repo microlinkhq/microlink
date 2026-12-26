@@ -1638,6 +1638,12 @@ test('nested rules pass only when the first call that nests them is answered', (
   )
   assert.equal(nestedRulesAnswered(run(nested, true)), false)
   assert.equal(
+    nestedRulesAnswered({
+      calls: [...run(nested, true).calls, ...run(nested).calls]
+    }),
+    false
+  )
+  assert.equal(
     nestedRulesAnswered(run({ stories: { selectorAll: 'li', attr: 'text' } })),
     false
   )

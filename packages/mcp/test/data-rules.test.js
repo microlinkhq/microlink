@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
@@ -311,4 +312,32 @@ test('no tool publishes a recursive input schema, which some clients refuse', as
     .filter(({ inputSchema }) => JSON.stringify(inputSchema).includes('"$ref"'))
     .map(({ name }) => name)
   assert.deepEqual(recursive, [])
+})
+
+test('the example in the `data` description is a call that works', async t => {
+  const { client, extract, requests } = await connect(t)
+  const { tools } = await client.listTools()
+  const { description } = tools.find(({ name }) => name === 'microlink_extract')
+    .inputSchema.properties.data
+  const [example] = description.match(/\{.*\}/)
+  const result = await extract(JSON.parse(example))
+  assert.equal(result.isError, false, result.content[0].text)
+  assert.equal(rulesSent(requests)['data.posts.attr.title.selector'], 'h2')
+})
+
+test('the nested rules example in the README is a call that works', async t => {
+  const readme = await readFile(
+    new URL('../README.md', import.meta.url),
+    'utf8'
+  )
+  const [, example] = readme
+    .split('#### Data rules')[1]
+    .match(/```json\n(.*?)```/s)
+  const { client, requests } = await connect(t)
+  const result = await client.callTool(JSON.parse(example))
+  assert.equal(result.isError, false, result.content[0].text)
+  assert.equal(
+    rulesSent(requests)['data.stories.attr.title.selector'],
+    '.titleline > a'
+  )
 })
