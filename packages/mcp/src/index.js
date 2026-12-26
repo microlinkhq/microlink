@@ -45,7 +45,7 @@ const FAILURE_INSTRUCTIONS =
 const DEFAULT_INSTRUCTIONS = [
   ...PRODUCT_INSTRUCTIONS,
   'search takes a query and requires an API key; function and load_metrics require one too, and the free one works.',
-  'API keys come from the Microlink dashboard: microlink_login signs the human in and saves their key for every later call; checkout tools buy a plan and save its key. On EAUTH (invalid key) or a missing key, run microlink_login.',
+  'API keys come from the Microlink dashboard: microlink_login signs the human in and saves their key for every later call; checkout tools buy a plan and save its key. You cannot see whether a key is saved, so make the call first, and run microlink_login only when its error says the key is missing or invalid (EAUTH).',
   `Without an API key, requests use the free endpoint (${KEYLESS_REQUESTS_PER_DAY} requests/day); a free API key gives ${FREE_PLAN_REQUESTS_PER_DAY} requests/day.`,
   FAILURE_INSTRUCTIONS
 ].join(' ')

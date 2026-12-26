@@ -67,6 +67,7 @@ export const GATEWAY_CASES = [
     ...imageSearch,
     checks: { ...imageSearch.checks, microlinkReturnedData }
   },
+  fromClaudeCode('function-runs-without-sign-in'),
   {
     id: 'site-stack-is-named',
     prompt: `What is ${STACK_URL} built with?`,
