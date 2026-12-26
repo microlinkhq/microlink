@@ -296,10 +296,13 @@ type SettingOf<R, Name> = Name extends keyof R ? Exclude<R[Name], undefined> : n
 
 type UntypedFormat = 'markdown' | 'json'
 
-type UntypedAttr = ExtractRules | UntypedFormat | readonly [UntypedFormat, ...unknown[]]
+/** The API reads only the first name of a list to know the format. */
+type FirstAttr<Attr> = Attr extends readonly unknown[] ? Attr[0] : Attr
 
 /** What makes the API answer without checking the `type`. */
-type UntypedSource<R> = SettingOf<R, 'evaluate'> | Extract<SettingOf<R, 'attr'>, UntypedAttr>
+type UntypedSource<R> =
+  | SettingOf<R, 'evaluate'>
+  | Extract<FirstAttr<SettingOf<R, 'attr'>>, ExtractRules | UntypedFormat>
 
 type OneOrList<R, Value> = [SettingOf<R, 'selectorAll'>] extends [never]
   ? Value

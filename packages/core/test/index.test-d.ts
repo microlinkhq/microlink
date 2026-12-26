@@ -422,7 +422,7 @@ async function assertions (): Promise<void> {
   const listed = await client.extract('https://shop.com', {
     price: { selector: ['.sale', '.price'], attr: ['content', 'text'], type: 'price' },
     prices: { selectorAll: ['.sale', '.price'], attr: ['content', 'text'], type: 'price' },
-    fromHtml: { selector: '.price', attr: 'html', type: 'price' },
+    fromHtml: { selector: '.price', attr: ['html', 'markdown'], type: 'price' },
     phones: { selector: 'body', type: ['phone', {}] },
     phonesOfOneCountry: { selector: 'body', type: ['phone', { country: 'US' }] }
   })
@@ -464,12 +464,16 @@ async function assertions (): Promise<void> {
     markdown: { selector: 'h1', attr: 'markdown', type: 'price' },
     markdownFirst: { selector: 'h1', attr: ['markdown', 'text'], type: 'phone' },
     json: { attr: 'json', type: 'price' },
-    jsonFirst: { attr: ['json', 'text'], type: ['pattern', '^SKU'] }
+    jsonFirst: { attr: ['json', 'text'], type: ['pattern', '^SKU'] },
+    maybeMarkdown: { selector: 'h1', attr: ['text' as 'markdown' | 'text'], type: 'price' },
+    maybeJson: { attr: [] as Array<'json' | 'text'>, type: 'price' }
   })
   expectType<unknown>(unchecked.markdown)
   expectType<unknown>(unchecked.markdownFirst)
   expectType<unknown>(unchecked.json)
   expectType<unknown>(unchecked.jsonFirst)
+  expectType<unknown>(unchecked.maybeMarkdown)
+  expectType<unknown>(unchecked.maybeJson)
 
   const reused = await client.extract('https://shop.com', {
     oneOrList: {} as { selector?: string; selectorAll?: string; type: 'price' },
