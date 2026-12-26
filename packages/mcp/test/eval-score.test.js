@@ -3,6 +3,7 @@ import test from 'node:test'
 
 import { CASES, PROTECTED_PRODUCT_URL } from '../evals/cases.js'
 import {
+  answersFromEnum,
   nestedRulesAnswered,
   parseRun,
   readsInOneCall,
@@ -1779,6 +1780,127 @@ test('nested rules pass only when the first call that nests them is answered', (
   assert.equal(answered(call(nested, { answeredAt: undefined })), false)
   assert.equal(answered(call(nested, { isError: true })), false)
   assert.equal(answered(call(nested, { isError: true }), call(nested)), false)
+})
+
+test('listed values pass only when the `enum` rule of the first call that has one returns the value', () => {
+  const page = 'https://example.com/shirt'
+  const rule = { selector: 'li', type: ['enum', ['S', 'M']] }
+  const call = (data, overrides) => ({
+    tool: 'microlink_extract',
+    input: { url: page, data },
+    answeredAt: 2,
+    isError: false,
+    result: '{"data":{"size":"M"}}',
+    ...overrides
+  })
+  const answered = (...calls) => answersFromEnum(page, 'M')({ calls })
+
+  for (const data of [
+    { size: rule },
+    JSON.stringify({ size: rule }),
+    { size: JSON.stringify(rule) },
+    { size: { selector: 'li', type: JSON.stringify(rule.type) } },
+    { size: [rule, { ...rule, selector: 'b' }] }
+  ]) {
+    assert.equal(answered(call(data)), true, JSON.stringify(data))
+  }
+
+  for (const data of [
+    undefined,
+    { size: null },
+    { size: [] },
+    { size: 'li' },
+    { size: { selector: 'li' } },
+    { size: { selector: 'li', attr: ['title', 'text'] } },
+    { size: { selector: 'li', type: ['pattern', '^(S|M)$'] } }
+  ]) {
+    assert.equal(answered(call(data)), false, JSON.stringify(data))
+  }
+
+  const nested = attr => ({ shirt: { selectorAll: '.shirt', attr } })
+  for (const attr of [{ size: rule }, JSON.stringify({ size: rule })]) {
+    for (const result of [
+      '{"data":{"shirt":{"size":"M"}}}',
+      '{"data":{"shirt":[{"size":null},{"size":"M"}]}}'
+    ]) {
+      assert.equal(answered(call(nested(attr), { result })), true, result)
+    }
+    for (const result of [
+      '{"data":{"shirt":{"size":null,"name":"M"}}}',
+      '{"data":{"shirt":[]}}',
+      '{"data":{"size":"M"}}'
+    ]) {
+      assert.equal(
+        answered(call(nested(attr), { result }), call({ size: rule })),
+        false,
+        result
+      )
+    }
+  }
+
+  const text = { selector: 'b', attr: 'text' }
+  const parents = (...attrs) => ({
+    shirt: attrs.map(attr => ({ selector: '.shirt', attr }))
+  })
+  for (const data of [
+    parents({ size: rule }, { size: rule }),
+    parents({ size: rule }, { name: text }),
+    parents({ name: text }, { size: rule })
+  ]) {
+    assert.equal(
+      answered(call(data, { result: '{"data":{"shirt":{"size":"M"}}}' })),
+      true,
+      JSON.stringify(data)
+    )
+  }
+  for (const [mixed, result] of [
+    [{ size: [text, rule] }, '{"data":{"size":"M"}}'],
+    [{ size: [rule, text] }, '{"data":{"size":"M"}}'],
+    [parents({ size: text }, { size: rule }), '{"data":{"shirt":{"size":"M"}}}']
+  ]) {
+    assert.equal(
+      answered(call(mixed, { result }), call({ size: rule })),
+      false,
+      JSON.stringify(mixed)
+    )
+  }
+
+  const data = { size: rule }
+  const raw = { size: rule, rawSize: { selector: 'li', attr: 'text' } }
+  assert.equal(
+    answered(call(raw, { result: '{"data":{"size":null,"rawSize":"M"}}' })),
+    false
+  )
+  assert.equal(
+    answered(call(data, { input: { url: 'https://example.com/hat', data } })),
+    false
+  )
+  assert.equal(answered(), false)
+  assert.equal(answered(call(data, { tool: 'microlink_metadata' })), false)
+  assert.equal(
+    answered(
+      call({ size: { selector: 'li', type: 'enum' } }, { isError: true }),
+      call(data)
+    ),
+    false
+  )
+  for (const overrides of [
+    { isError: true },
+    { answeredAt: undefined },
+    { result: '{"data":{"size":null}}' },
+    { result: 'not JSON' }
+  ]) {
+    assert.equal(answered(call(data, overrides), call(data)), false)
+  }
+
+  const { checks } = CASES.find(({ id }) => id === 'listed-values-use-enum')
+  const url =
+    'https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html'
+  const genre = call(undefined, {
+    input: { url, data: { genre: rule } },
+    result: '{"data":{"genre":"Poetry"}}'
+  })
+  assert.equal(checks.answersFromEnum({ calls: [genre] }), true)
 })
 
 test('page fields pass only in one answered extract call with all of them', () => {
