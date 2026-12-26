@@ -318,6 +318,8 @@ Version 3 removed the 12 tools that returned one field each. `microlink_extract`
 | `microlink_technologies` | `"insights": { "technologies": true, "lighthouse": false }` |
 | `microlink_logo` | `"logo": true`, or `"logo": { "square": true }` |
 
+A server that names one of these tools in the `exclude` option of `createMicrolinkServer` has to take the name out: an unknown name throws.
+
 Two things work in another way:
 
 - `selector`, `selectorAll`, `attr` and `type` of the removed tools are now a `data` rule: `"links": { "selectorAll": "nav a", "attr": "href", "type": "url" }` reads only the links of the menu.

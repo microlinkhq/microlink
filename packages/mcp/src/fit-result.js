@@ -230,8 +230,10 @@ export function shareFields (value) {
     if (toResultText(value).length <= MAX_TEXT_RESULT_LENGTH) return value
     const fields = withoutOversized(Object.entries(value).map(measureField))
     const result = { ...value }
+    const flags = {}
     for (const { field, flag } of fields.dropped) {
-      Object.assign(result, { [field]: null }, flag)
+      result[field] = null
+      Object.assign(flags, flag)
     }
     shareOut(
       fields.left,
@@ -242,10 +244,10 @@ export function shareFields (value) {
         result[field] = Array.isArray(cut)
           ? withoutPartialItem(cut, content)
           : cut
-        Object.assign(result, flag)
+        Object.assign(flags, flag)
       }
     )
-    return result
+    return Object.assign(result, flags)
   })
   return shared ?? value
 }

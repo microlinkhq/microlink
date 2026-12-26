@@ -333,6 +333,14 @@ test('shareFields fits a text in whatever space a field that cannot be cut leave
   }
 })
 
+test('shareFields keeps a flag over a field of the caller with its name', () => {
+  const { textTruncated } = shareFields({
+    text: 'a'.repeat(100_000),
+    textTruncated: 'b'.repeat(200_000)
+  })
+  assert.equal(textTruncated, true)
+})
+
 test('shareFields leaves whole a text that needs exactly its share', () => {
   const longest = 'b'.repeat(MAX_TEXT_RESULT_LENGTH)
   const share = size => shareFields({ a: 'a'.repeat(size), longest })
