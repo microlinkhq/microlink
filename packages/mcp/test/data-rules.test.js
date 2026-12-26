@@ -1,0 +1,464 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+
+import { createMicrolinkServer } from '../src/index.js'
+
+const STORIES = {
+  selectorAll: '.athing',
+  attr: {
+    title: { selector: '.titleline > a', attr: 'text' },
+    href: { selector: '.titleline > a', attr: 'href', type: 'url' }
+  }
+}
+
+async function connect (t, data = {}) {
+  const requests = []
+  const server = createMicrolinkServer({
+    fetch: async input => {
+      requests.push(new URL(input instanceof Request ? input.url : input))
+      return Response.json({ status: 'success', data })
+    }
+  })
+  const client = new Client({ name: 'data-rules-test', version: '1.0.0' })
+  const [clientTransport, serverTransport] =
+    InMemoryTransport.createLinkedPair()
+  await Promise.all([
+    server.connect(serverTransport),
+    client.connect(clientTransport)
+  ])
+  t.after(() => client.close())
+  return {
+    client,
+    requests,
+    extract: data =>
+      client.callTool({
+        name: 'microlink_extract',
+        arguments: { url: 'https://news.ycombinator.com', data }
+      })
+  }
+}
+
+const rulesSent = ([request]) =>
+  Object.fromEntries(
+    [...request.searchParams].filter(([name]) => name.startsWith('data.'))
+  )
+
+test('a client gets a list of objects from nested rules in `attr`', async t => {
+  const stories = [{ title: 'Show HN', href: 'https://example.com/post' }]
+  const { extract, requests } = await connect(t, { stories })
+
+  const result = await extract({ stories: STORIES })
+
+  assert.deepEqual(result.structuredContent.data, { stories })
+  assert.deepEqual(rulesSent(requests), {
+    'data.stories.selectorAll': '.athing',
+    'data.stories.attr.title.selector': '.titleline > a',
+    'data.stories.attr.title.attr': 'text',
+    'data.stories.attr.href.selector': '.titleline > a',
+    'data.stories.attr.href.attr': 'href',
+    'data.stories.attr.href.type': 'url'
+  })
+})
+
+const ACCEPTED = {
+  'a list in `attr`': {
+    rule: { selector: 'a', attr: ['title', 'href'] },
+    sent: {
+      'data.field.selector': 'a',
+      'data.field.attr.0': 'title',
+      'data.field.attr.1': 'href'
+    }
+  },
+  'a type with a text option': {
+    rule: { selector: '.price', type: ['number', ','] },
+    sent: {
+      'data.field.selector': '.price',
+      'data.field.type.0': 'number',
+      'data.field.type.1': ','
+    }
+  },
+  'a type with an object option': {
+    rule: { selector: 'a', type: ['video', { ext: 'mp4' }] },
+    sent: {
+      'data.field.selector': 'a',
+      'data.field.type.0': 'video',
+      'data.field.type.1.ext': 'mp4'
+    }
+  },
+  'a type with no option': {
+    rule: { selector: '.price', type: ['number'] },
+    sent: { 'data.field.selector': '.price', 'data.field.type.0': 'number' }
+  },
+  'a whole-page rule with no selector': {
+    rule: { attr: 'markdown' },
+    sent: { 'data.field.attr': 'markdown' }
+  },
+  'a whole-page rule with a list in `attr`': {
+    rule: { attr: ['markdown'] },
+    sent: { 'data.field.attr.0': 'markdown' }
+  },
+  'a whole-page rule that reads JSON': {
+    rule: { attr: 'json' },
+    sent: { 'data.field.attr': 'json' }
+  },
+  'a rule with only `evaluate`': {
+    rule: { evaluate: 'document.title' },
+    sent: { 'data.field.evaluate': 'document.title' }
+  },
+  'a markdown rule with its options': {
+    rule: { selector: 'main', attr: 'markdown', exclude: 'nav' },
+    sent: {
+      'data.field.selector': 'main',
+      'data.field.attr': 'markdown',
+      'data.field.exclude': 'nav'
+    }
+  },
+  'a nested `selectorAll` with lists in `attr` and `type`': {
+    rule: {
+      selectorAll: '.card',
+      attr: {
+        prices: {
+          selectorAll: 'b',
+          attr: ['title', 'text'],
+          type: ['number', ',']
+        }
+      }
+    },
+    sent: {
+      'data.field.selectorAll': '.card',
+      'data.field.attr.prices.selectorAll': 'b',
+      'data.field.attr.prices.attr.0': 'title',
+      'data.field.attr.prices.attr.1': 'text',
+      'data.field.attr.prices.type.0': 'number',
+      'data.field.attr.prices.type.1': ','
+    }
+  },
+  'rules nested in nested rules': {
+    rule: {
+      selector: '.card',
+      attr: { author: { selector: '.by', attr: { name: { selector: 'b' } } } }
+    },
+    sent: {
+      'data.field.selector': '.card',
+      'data.field.attr.author.selector': '.by',
+      'data.field.attr.author.attr.name.selector': 'b'
+    }
+  },
+  'nested rules sent as JSON text': {
+    rule: {
+      selector: '.card',
+      attr: '{"author":{"selector":".by","attr":"{\\"name\\":{\\"selector\\":\\"b\\"}}"}}'
+    },
+    sent: {
+      'data.field.selector': '.card',
+      'data.field.attr.author.selector': '.by',
+      'data.field.attr.author.attr.name.selector': 'b'
+    }
+  },
+  'one nested rule sent as JSON text': {
+    rule: { selector: '.card', attr: { name: '{"selector":"b"}' } },
+    sent: {
+      'data.field.selector': '.card',
+      'data.field.attr.name.selector': 'b'
+    }
+  },
+  'lists sent as JSON text': {
+    rule: {
+      selector: '["h1", "h2"]',
+      attr: ' [ "title", "text"]',
+      type: '["number", ","]'
+    },
+    sent: {
+      'data.field.selector.0': 'h1',
+      'data.field.selector.1': 'h2',
+      'data.field.attr.0': 'title',
+      'data.field.attr.1': 'text',
+      'data.field.type.0': 'number',
+      'data.field.type.1': ','
+    }
+  },
+  'a type option sent as JSON text': {
+    rule: { selector: 'a', type: ['video', '{"ext":"mp4"}'] },
+    sent: {
+      'data.field.selector': 'a',
+      'data.field.type.0': 'video',
+      'data.field.type.1.ext': 'mp4'
+    }
+  },
+  'selectors that start with a bracket': {
+    rule: {
+      selectorAll: '[itemprop="offer"]',
+      attr: { price: { selector: '[itemprop="price"]' } }
+    },
+    sent: {
+      'data.field.selectorAll': '[itemprop="offer"]',
+      'data.field.attr.price.selector': '[itemprop="price"]'
+    }
+  },
+  'selectors that are also JSON': {
+    rule: { selector: '[true]', attr: { on: { selector: '[null]' } } },
+    sent: {
+      'data.field.selector': '[true]',
+      'data.field.attr.on.selector': '[null]'
+    }
+  },
+  'a list inside other text or another list': {
+    rule: [
+      { selector: 'a', attr: '"[]"' },
+      { selector: 'a', attr: ['["title"]'] }
+    ],
+    sent: {
+      'data.field.0.selector': 'a',
+      'data.field.0.attr': '"[]"',
+      'data.field.1.selector': 'a',
+      'data.field.1.attr.0': '["title"]'
+    }
+  },
+  'nested names with spaces, dashes and digits': {
+    rule: {
+      selector: 'a',
+      attr: { '1st': { selector: 'b' }, 'sale-price 2': { selector: 'i' } }
+    },
+    sent: {
+      'data.field.selector': 'a',
+      'data.field.attr.1st.selector': 'b',
+      'data.field.attr.sale-price 2.selector': 'i'
+    }
+  },
+  'text that starts with a brace or a bracket and is not JSON': {
+    rule: { selector: 'a', attr: '{x}', type: ['number', '['] },
+    sent: {
+      'data.field.selector': 'a',
+      'data.field.attr': '{x}',
+      'data.field.type.0': 'number',
+      'data.field.type.1': '['
+    }
+  },
+  'an `attr` that is a number in text': {
+    rule: { selector: 'a', attr: '5' },
+    sent: { 'data.field.selector': 'a', 'data.field.attr': '5' }
+  },
+  'nested rules in a list of fallback rules': {
+    rule: [
+      { selector: '.new', attr: { name: { selector: 'b' } } },
+      { selector: '.old', attr: 'text' }
+    ],
+    sent: {
+      'data.field.0.selector': '.new',
+      'data.field.0.attr.name.selector': 'b',
+      'data.field.1.selector': '.old',
+      'data.field.1.attr': 'text'
+    }
+  }
+}
+
+for (const [name, { rule, sent }] of Object.entries(ACCEPTED)) {
+  test(`extract sends ${name}`, async t => {
+    const { extract, requests } = await connect(t)
+    const result = await extract({ field: rule })
+    assert.equal(result.isError, false, result.content[0].text)
+    assert.deepEqual(rulesSent(requests), sent)
+  })
+}
+
+const nested = attr => ({ selector: '.card', attr })
+
+const REFUSED = {
+  'a rule that is text': ['h1', /a rule is an object .* at data\.field$/],
+  'an `attr` of the wrong type': [
+    { selector: 'a', attr: 5 },
+    /`attr`: expected text, a list of texts, or an object of nested rules .* at data\.field$/
+  ],
+  'an empty `attr` list': [
+    { selector: 'a', attr: [] },
+    />=1 items at data\.field\.attr$/
+  ],
+  'a `type` of the wrong type': [
+    { selector: 'a', type: 5 },
+    /`type`: expected a type .*\["number", ","\] at data\.field$/
+  ],
+  'a `selector` of the wrong type': [
+    { selector: 5 },
+    /`selector`: expected a CSS selector, or a list of them/
+  ],
+  'an empty `selector`': [{ selector: '' }, / at data\.field\.selector$/],
+  'an empty `selector` list': [
+    { selector: [] },
+    />=1 items at data\.field\.selector$/
+  ],
+  'an empty text in a `selector` list': [
+    { selector: ['a', ''] },
+    / at data\.field\.selector\[1\]$/
+  ],
+  'an empty `attr`': [{ selector: 'a', attr: '' }, / at data\.field\.attr$/],
+  'an empty `attr` list sent as JSON text': [
+    { selector: 'a', attr: '[]' },
+    />=1 items at data\.field\.attr$/
+  ],
+  'a `type` list sent as JSON text that starts with its option': [
+    { selector: 'a', type: '[{"ext":"mp4"}]' },
+    /the first item is the name of the type/
+  ],
+  'an `attr` list that is not valid JSON text': [
+    { selector: 'a', attr: '["title", "text"' },
+    /`attr`: starts as a JSON list or object, but is not valid JSON at data\.field$/
+  ],
+  'nested rules that are not valid JSON text': [
+    { selector: 'a', attr: '{"name":{"selector":"b"}' },
+    /`attr`: starts as a JSON list or object, but is not valid JSON at data\.field$/
+  ],
+  'a `selector` list that is not valid JSON text': [
+    { selector: '["h1", "h2"' },
+    /`selector`: starts as a JSON list or object/
+  ],
+  'a `type` option that is not valid JSON text': [
+    { selector: 'a', type: ['video', '{"ext":'] },
+    /not valid JSON/
+  ],
+  'a nested `selector` list that is not valid JSON text': [
+    nested({ name: { selector: '["b"' } }),
+    /`attr\.name\.selector`: starts as a JSON list or object/
+  ],
+  'an `attr` with no nested rules sent as JSON text': [
+    { selector: 'a', attr: ' { }' },
+    /an object of nested rules needs at least one rule/
+  ],
+  'an empty text in an `attr` list': [
+    { selector: 'a', attr: ['title', ''] },
+    / at data\.field\.attr\[1\]$/
+  ],
+  'an empty `type`': [{ selector: 'a', type: '' }, / at data\.field\.type$/],
+  'an empty list of rules': [[], />=1 items at data\.field$/],
+  'an empty nested `selector`': [
+    nested({ name: { selector: '' } }),
+    /`attr\.name\.selector`: .*>=1 characters/
+  ],
+  'an empty nested `selectorAll`': [
+    nested({ name: { selectorAll: '' } }),
+    /`attr\.name\.selectorAll`: .*>=1 characters/
+  ],
+  'an `attr` with no nested rules': [
+    { selector: 'a', attr: {} },
+    /an object of nested rules needs at least one rule at data\.field\.attr$/
+  ],
+  'nested rules in a rule without a selector': [
+    { attr: { name: { selector: 'b' } } },
+    /a rule with nested rules in `attr` needs `selector` or `selectorAll` at data\.field$/
+  ],
+  'a `type` list with an empty name': [
+    { selector: 'a', type: [''] },
+    /the first item is the name of the type/
+  ],
+  'a `type` option of the wrong type': [
+    { selector: 'a', type: ['number', 5] },
+    /`type\.1`: expected text, or an object of options/
+  ],
+  'a `type` list with two options': [
+    { selector: 'a', type: ['number', ',', '.'] },
+    /`type`: expected a type/
+  ],
+  'a nested `attr` that reads markdown': [
+    nested({ name: { selector: 'b', attr: 'markdown' } }),
+    /`attr\.name\.attr`: a nested rule cannot read `markdown` or `json`/
+  ],
+  'a nested `attr` list with json': [
+    nested({ name: { selector: 'b', attr: ['text', 'json'] } }),
+    /`attr\.name\.attr`: a nested rule cannot read `markdown` or `json`/
+  ],
+  'an empty `type` list': [
+    { selector: 'a', type: [] },
+    /`type`: expected a type/
+  ],
+  'a `type` list that starts with its option': [
+    { selector: 'a', type: [{ ext: 'mp4' }] },
+    /the first item is the name of the type.* at data\.field\.type\[0\]$/
+  ],
+  'a nested rule that is text': [
+    nested({ name: 'b' }),
+    /`attr\.name`: .*expected object, received string/
+  ],
+  'a nested rule without a selector': [
+    nested({ name: { attr: 'text' } }),
+    /`attr\.name`: a nested rule needs `selector` or `selectorAll`/
+  ],
+  'a nested list of selectors': [
+    nested({ name: { selector: ['b', 'i'] } }),
+    /`attr\.name\.selector`: .*expected string, received array/
+  ],
+  'a nested list of selectors sent as JSON text': [
+    nested({ name: { selectorAll: '["b", "i"]' } }),
+    /`attr\.name\.selectorAll`: .*expected string, received array/
+  ],
+  ...Object.fromEntries(
+    ['a.b', '2024', '', 'prototype', 'constructor', 'toString'].map(name => [
+      `a nested rule named "${name}"`,
+      [
+        nested({ [name]: { selector: 'b' } }),
+        /: the name of a nested rule cannot be empty, a number, contain a dot or be reserved/
+      ]
+    ])
+  ),
+  'a nested `evaluate`': [
+    nested({ name: { selector: 'b', evaluate: '1 + 1' } }),
+    /`attr\.name`: .*"evaluate"/
+  ],
+  'a wrong rule two levels down': [
+    nested({ author: { selector: '.by', attr: { name: { type: 'url' } } } }),
+    /`attr\.author\.attr\.name`: a nested rule needs `selector`/
+  ],
+  'a wrong rule in a list of rules': [
+    [{ selector: 'b' }, { selector: 'i', attr: 5 }],
+    /`1\.attr`: expected text, a list of texts/
+  ]
+}
+
+for (const [name, [rule, message]] of Object.entries(REFUSED)) {
+  test(`extract refuses ${name} and names the field`, async t => {
+    const { extract, requests } = await connect(t)
+    const result = await extract({ field: rule })
+    assert.equal(result.isError, true)
+    assert.match(result.content[0].text, message)
+    assert.equal(requests.length, 0)
+  })
+}
+
+test('no tool publishes a recursive input schema, which some clients refuse', async t => {
+  const { client } = await connect(t)
+  const { tools } = await client.listTools()
+  const recursive = tools
+    .filter(({ inputSchema }) => JSON.stringify(inputSchema).includes('"$ref"'))
+    .map(({ name }) => name)
+  assert.deepEqual(recursive, [])
+})
+
+test('the example in the `data` description is a call that works', async t => {
+  const { client, extract, requests } = await connect(t)
+  const { tools } = await client.listTools()
+  const { description } = tools.find(({ name }) => name === 'microlink_extract')
+    .inputSchema.properties.data
+  const [example] = description.match(/\{.*\}/)
+  const result = await extract(JSON.parse(example))
+  assert.equal(result.isError, false, result.content[0].text)
+  assert.equal(rulesSent(requests)['data.posts.attr.title.selector'], 'h2')
+})
+
+test('the nested rules example in the README is a call that works', async t => {
+  const readme = await readFile(
+    new URL('../README.md', import.meta.url),
+    'utf8'
+  )
+  const [, example] = readme
+    .split('#### Data rules')[1]
+    .match(/```json\n(.*?)```/s)
+  const { client, requests } = await connect(t)
+  const result = await client.callTool(JSON.parse(example))
+  assert.equal(result.isError, false, result.content[0].text)
+  assert.equal(
+    rulesSent(requests)['data.stories.attr.title.selector'],
+    '.titleline > a'
+  )
+})

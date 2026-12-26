@@ -34,6 +34,23 @@ export function coerceJsonObjectString (value) {
   return value
 }
 
+// `[true]` is JSON and a CSS selector: only these starts are never CSS.
+const JSON_START = /^\s*(\[\s*["{\]]|\{\s*["}])/
+
+function parseJsonText (value, ctx) {
+  if (typeof value !== 'string' || !JSON_START.test(value)) return value
+
+  try {
+    return JSON.parse(value)
+  } catch {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'starts as a JSON list or object, but is not valid JSON'
+    })
+    return z.NEVER
+  }
+}
+
 function coerceBooleanString (value) {
   if (typeof value === 'string') {
     const normalized = value.trim().toLowerCase()
@@ -46,6 +63,7 @@ function coerceBooleanString (value) {
 
 const booleanSchema = z.preprocess(coerceBooleanString, z.boolean())
 const objectLikeSchema = schema => z.preprocess(coerceJsonObjectString, schema)
+const jsonTextSchema = schema => z.preprocess(parseJsonText, schema)
 const toggledObjectSchema = z.union([
   booleanSchema,
   objectLikeSchema(z.object({}).catchall(z.unknown()))
@@ -54,12 +72,136 @@ const proxySchema = objectLikeSchema(
   z.union([z.string().min(1), z.object({}).catchall(z.unknown())])
 )
 
+const closestIssue = ({ code, path = [], message, errors, issues }) => {
+  if (code === 'invalid_key') return { path, message: issues[0].message }
+  const inner =
+    code === 'invalid_union' &&
+    errors.flat().find(issue => issue.path.length > 0)
+  if (!inner) return { path, message }
+  const closest = closestIssue(inner)
+  return { ...closest, path: [...path, ...closest.path] }
+}
+
+// Zod answers a failed union with "Invalid input" and hides which key is wrong.
+const unionOf = (options, expected) =>
+  z.union(options, {
+    error: ({ code, errors }) => {
+      const { path, message } = closestIssue({
+        code,
+        errors,
+        message: expected
+      })
+      return path.length > 0 ? `\`${path.join('.')}\`: ${message}` : message
+    }
+  })
+
 // A CSS selector or an array of selectors (ordered fallbacks / unioned matches),
 // matching what the Microlink API and the microlink.io library accept.
-const selectorSchema = z.union([
-  z.string().min(1),
-  z.array(z.string().min(1)).min(1)
-])
+const selectorSchema = jsonTextSchema(
+  unionOf(
+    [z.string().min(1), z.array(z.string().min(1)).min(1)],
+    'expected a CSS selector, or a list of them'
+  )
+)
+
+const nestedSelectorSchema = jsonTextSchema(z.string().min(1))
+
+const typeItemSchema = jsonTextSchema(
+  unionOf(
+    [z.string(), z.record(z.string(), z.unknown())],
+    'expected text, or an object of options such as { "ext": "mp4" }'
+  )
+)
+
+const typeSchema = jsonTextSchema(
+  unionOf(
+    [
+      z.string().min(1),
+      z
+        .array(typeItemSchema)
+        .min(1, { abort: true })
+        .max(2)
+        .refine(([type]) => typeof type === 'string' && type !== '', {
+          error: 'the first item is the name of the type, such as "url"',
+          path: [0]
+        })
+    ],
+    'expected a type such as "url", or a list of a type and its option such as ["number", ","]'
+  )
+)
+
+// The API rebuilds the rules from query names such as `data.posts.attr.title`:
+// a dot splits a name, a number makes a list, and a name every object has is lost.
+const nestedNameSchema = z
+  .string()
+  .refine(
+    name =>
+      !name.includes('.') &&
+      Number.isNaN(Number(name)) &&
+      name !== 'prototype' &&
+      !(name in {}),
+    {
+      error:
+        'the name of a nested rule cannot be empty, a number, contain a dot or be reserved in JavaScript'
+    }
+  )
+
+// Checked at every level, but published as a plain object: a recursive JSON
+// schema needs `$ref`, which some MCP clients refuse.
+const nestedRulesSchema = z.preprocess(
+  (rules, ctx) => {
+    const { success, data, error } = z
+      .record(nestedNameSchema, nestedRuleSchema)
+      .safeParse(rules)
+    if (success) return data
+    for (const issue of error.issues) {
+      ctx.addIssue({ code: 'custom', ...closestIssue(issue) })
+    }
+    return z.NEVER
+  },
+  z
+    .record(z.string(), z.unknown())
+    .refine(rules => Object.keys(rules).length > 0, {
+      error: 'an object of nested rules needs at least one rule'
+    })
+)
+
+const attrSchema = jsonTextSchema(
+  unionOf(
+    [z.string().min(1), z.array(z.string().min(1)).min(1), nestedRulesSchema],
+    'expected text, a list of texts, or an object of nested rules such as { "title": { "selector": "h2", "attr": "text" } }'
+  )
+)
+
+const hasSelector = ({ selector, selectorAll }) =>
+  selector !== undefined || selectorAll !== undefined
+
+const isNestedRules = attr => typeof attr === 'object' && !Array.isArray(attr)
+
+// The API renders these for a top-level rule only, and answers `null` in a nested one.
+const TOP_LEVEL_FORMATS = ['markdown', 'json']
+
+const nestedRuleSchema = objectLikeSchema(
+  z
+    .object({
+      selector: nestedSelectorSchema.optional(),
+      selectorAll: nestedSelectorSchema.optional(),
+      attr: attrSchema.optional(),
+      type: typeSchema.optional()
+    })
+    .strict()
+    .refine(hasSelector, {
+      error: 'a nested rule needs `selector` or `selectorAll`'
+    })
+    .refine(
+      ({ attr }) =>
+        ![attr].flat().some(name => TOP_LEVEL_FORMATS.includes(name)),
+      {
+        error: 'a nested rule cannot read `markdown` or `json`',
+        path: ['attr']
+      }
+    )
+)
 
 // A single data-extraction rule: CSS selector(s) + optional attr/type/evaluate/nested data.
 const dataSingleRuleSchema = objectLikeSchema(
@@ -67,19 +209,23 @@ const dataSingleRuleSchema = objectLikeSchema(
     .object({
       selector: selectorSchema.optional(),
       selectorAll: selectorSchema.optional(),
-      attr: z.string().min(1).optional(),
-      type: z.string().min(1).optional(),
+      attr: attrSchema.optional(),
+      type: typeSchema.optional(),
       evaluate: z.string().min(1).optional(),
       data: z.record(z.string(), z.unknown()).optional()
     })
     .catchall(z.unknown())
+    .refine(rule => !isNestedRules(rule.attr) || hasSelector(rule), {
+      error:
+        'a rule with nested rules in `attr` needs `selector` or `selectorAll`'
+    })
 )
 
 // A rule can also be an array of rules used as ordered fallback selectors.
-const dataRuleSchema = z.union([
-  dataSingleRuleSchema,
-  z.array(dataSingleRuleSchema).min(1)
-])
+const dataRuleSchema = unionOf(
+  [dataSingleRuleSchema, z.array(dataSingleRuleSchema).min(1)],
+  'a rule is an object such as { "selector": "h1", "attr": "text" }, or a list of them'
+)
 
 const waitUntilEventSchema = z.enum([
   'auto',
@@ -401,6 +547,9 @@ export const extractInputSchema = baseSchema
   .extend(fullShape)
   .extend(visualSchema)
   .extend({
+    data: visualSchema.data.describe(
+      'Custom MQL data rules (selector, attr, type). For a list of items with several fields each, nest rules in `attr`: { "posts": { "selectorAll": "article", "attr": { "title": { "selector": "h2", "attr": "text" }, "href": { "selector": "a", "attr": "href", "type": "url" } } } }.'
+    ),
     audio: booleanSchema.optional(),
     video: booleanSchema.optional(),
     pdf: z.union([booleanSchema, pdfConfigSchema]).optional(),

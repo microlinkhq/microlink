@@ -3,6 +3,7 @@ import test from 'node:test'
 
 import { CASES, PROTECTED_PRODUCT_URL } from '../evals/cases.js'
 import {
+  nestedRulesAnswered,
   parseRun,
   scoreCase,
   scoreRun,
@@ -1577,4 +1578,44 @@ test('tweets pass only when they are the first Microlink call', () => {
     score('latest-tweets-use-x', ...markdown, ...tweets).passed,
     false
   )
+})
+
+test('nested rules pass only when the first call that nests them is answered', () => {
+  const attr = { t: { selector: 'a' } }
+  const rule = { selectorAll: 'li', attr }
+  const call = (data, overrides) => ({
+    tool: 'microlink_extract',
+    input: { data },
+    answeredAt: 2,
+    isError: false,
+    ...overrides
+  })
+  const answered = (...calls) => nestedRulesAnswered({ calls })
+
+  for (const data of [
+    { stories: rule },
+    JSON.stringify({ stories: rule }),
+    { stories: JSON.stringify(rule) },
+    { stories: { selectorAll: 'li', attr: JSON.stringify(attr) } },
+    { stories: [{ selectorAll: 'ol', attr: 'text' }, rule] }
+  ]) {
+    assert.equal(answered(call(data)), true, JSON.stringify(data))
+  }
+
+  for (const data of [
+    undefined,
+    { stories: 'li' },
+    { stories: { selectorAll: 'li', attr: 'text' } },
+    { stories: { selectorAll: 'li', attr: '5' } },
+    { stories: { selectorAll: 'li', attr: ['a'] } }
+  ]) {
+    assert.equal(answered(call(data)), false, JSON.stringify(data))
+  }
+
+  const nested = { stories: rule }
+  assert.equal(answered(), false)
+  assert.equal(answered(call(nested, { tool: 'microlink_links' })), false)
+  assert.equal(answered(call(nested, { answeredAt: undefined })), false)
+  assert.equal(answered(call(nested, { isError: true })), false)
+  assert.equal(answered(call(nested, { isError: true }), call(nested)), false)
 })

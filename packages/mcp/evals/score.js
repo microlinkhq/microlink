@@ -960,6 +960,26 @@ export const startsWithSiteAction = (site, action) => run =>
 export const siteActionAnswered = (site, action) => run =>
   answeredSiteCalls(run, site, action).length > 0
 
+const isObject = value =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+
+const fromJsonText = value =>
+  typeof value === 'string' ? parseResult(value) : value
+
+const rulesOf = ({ input: { data } }) =>
+  Object.values(fromJsonText(data) ?? {})
+    .flat()
+    .map(fromJsonText)
+
+const nestsRules = call =>
+  call.tool === 'microlink_extract' &&
+  rulesOf(call).some(rule => isObject(fromJsonText(rule?.attr)))
+
+export const nestedRulesAnswered = run => {
+  const call = run.calls.find(nestsRules)
+  return call?.answeredAt !== undefined && !call.isError
+}
+
 const NEXT_FIELD = /^\s*\{\s*(?:"data":\s*\{\s*)?"next":\s*/
 
 /** Read on its own: Claude Code can cut the pages that follow it. */
