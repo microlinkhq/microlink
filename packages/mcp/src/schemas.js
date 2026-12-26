@@ -454,7 +454,7 @@ const NETWORK_PATTERN_EXPECTED =
 
 const networkPatternSchema = z
   .string()
-  .regex(/^https?:\/\//i, NETWORK_PATTERN_EXPECTED)
+  .regex(/^[Hh][Tt][Tt][Pp][Ss]?:\/\/[^/?#\s]/, NETWORK_PATTERN_EXPECTED)
   .max(MAX_NETWORK_PATTERN_LENGTH)
 
 const networkSchema = jsonTextSchema(

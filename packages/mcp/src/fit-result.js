@@ -1,5 +1,7 @@
 export const MAX_TEXT_RESULT_LENGTH = 150_000
 
+const RESERVED_LENGTH = MAX_TEXT_RESULT_LENGTH / 2
+
 const INDENT = 2
 const ESCAPED_LENGTH = 2
 const UNICODE_ESCAPE_LENGTH = 6
@@ -185,6 +187,11 @@ export function shareSpace (value, texts) {
   })
 }
 
+/** Also true for a value too deep to measure, which `fitResult` refuses. */
+export const isWithinLimit = value =>
+  withDepthGuard(() => toResultText(value).length <= MAX_TEXT_RESULT_LENGTH) ??
+  true
+
 const isSameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 function withoutPartialItem (kept, items) {
@@ -194,21 +201,24 @@ function withoutPartialItem (kept, items) {
     : kept.slice(0, last)
 }
 
-function measureField ([field, content]) {
+function measureField ([field, content], reservedField) {
   const flag = { [`${field}Truncated`]: true }
   const flagWidth = toResultText(flag).length
   const width = toResultText({ [field]: content }).length
   const uncuttable =
     skeletonLength({ [field]: content }, 0, MAX_TEXT_RESULT_LENGTH) + flagWidth
-  const floor = Math.min(width, uncuttable)
-  return { field, content, flag, flagWidth, floor, cuttable: width - floor }
+  const leastWidth = Math.min(width, uncuttable)
+  const reserved = field === reservedField ? RESERVED_LENGTH : 0
+  const floor = Math.max(leastWidth, Math.min(width, reserved))
+  const cuttable = width - floor
+  return { field, content, flag, flagWidth, leastWidth, floor, cuttable }
 }
 
 const totalFloor = fields => fields.reduce((sum, { floor }) => sum + floor, 0)
 
 // Only text and lists get shorter: an object of numbers either fits or goes.
 function withoutOversized (fields) {
-  const kept = fields.toSorted((a, b) => a.floor - b.floor)
+  const kept = fields.toSorted((a, b) => a.leastWidth - b.leastWidth)
   const dropped = []
   let left = MAX_TEXT_RESULT_LENGTH - totalFloor(kept)
   while (left < 0 && kept.length > 0) {
@@ -224,11 +234,14 @@ function withoutOversized (fields) {
  * space, and one that needs less than its share leaves it to the others. A cut
  * one gets `<field>Truncated`. A cut list keeps whole items, or a part of the
  * first one when not even that fits, and a field that cannot be cut is `null`.
+ * The list in `reservedField` has half of the space before the rest is shared.
  */
-export function shareFields (value) {
+export function shareFields (value, reservedField) {
+  if (isWithinLimit(value)) return value
   const shared = withDepthGuard(() => {
-    if (toResultText(value).length <= MAX_TEXT_RESULT_LENGTH) return value
-    const fields = withoutOversized(Object.entries(value).map(measureField))
+    const fields = withoutOversized(
+      Object.entries(value).map(entry => measureField(entry, reservedField))
+    )
     const result = { ...value }
     const flags = {}
     for (const { field, flag } of fields.dropped) {

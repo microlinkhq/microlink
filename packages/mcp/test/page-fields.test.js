@@ -517,7 +517,8 @@ test('`network` sends one pattern or several, without asking for metadata', asyn
       [API, STOCK],
       [API, STOCK]
     ],
-    [JSON.stringify([API]), [API]]
+    [JSON.stringify([API]), [API]],
+    ['HTTPS://example.com/api/*', ['HTTPS://example.com/api/*']]
   ]
   for (const [patterns, sent] of cases) {
     const { data } = await extract({ network: patterns })
@@ -560,6 +561,8 @@ test('a wrong `network` pattern is refused before any request, and says what to 
     true,
     [],
     [API, 'api/*'],
+    'https://',
+    'https:///api/*',
     Array(11).fill(API),
     `https://example.com/${'a'.repeat(2_048)}`
   ]
@@ -619,6 +622,88 @@ test('long bodies share the space with the other fields', async t => {
     'text',
     'textTruncated'
   ])
+})
+
+test('the published `network` pattern accepts what the server accepts', async t => {
+  const { client } = await connect(t, {})
+  const { tools } = await client.listTools()
+  const { network } = tools.find(({ name }) => name === 'microlink_extract')
+    .inputSchema.properties
+  const [one, several] = network.anyOf
+  for (const { pattern } of [one, several.items]) {
+    assert.match('HTTPS://example.com/api/*', new RegExp(pattern))
+    assert.doesNotMatch('example.com/api/*', new RegExp(pattern))
+  }
+})
+
+const responses = (count, body, { headerLength = 0, ...fields } = {}) =>
+  Array.from({ length: count }, (_, index) =>
+    response(body, {
+      url: `https://example.com/api/${index}`,
+      headers: { csp: 'c'.repeat(headerLength) },
+      ...fields
+    })
+  )
+
+const readNetwork = async (t, network) => {
+  const { extract } = await connect(t, { network })
+  return extract({ network: 'https://*' })
+}
+
+test('an answer with many bodies that fits comes whole', async t => {
+  const network = responses(100, 'a'.repeat(1_340))
+  const length = resultLength({ network })
+  assert.ok(length > MAX_TEXT_RESULT_LENGTH * 0.95, String(length))
+  const { data } = await readNetwork(t, network)
+  assert.deepEqual(data, { network })
+})
+
+test('every response stays listed when many bodies are long', async t => {
+  const network = [
+    ...responses(20, 'a'.repeat(20_000), { headerLength: 500 }),
+    ...responses(80, null, { headerLength: 500, error: 'Over 20 bodies.' })
+  ]
+  const { data, truncated } = await readNetwork(t, network)
+  assert.equal(truncated, undefined)
+  assert.equal(data.networkTruncated, undefined)
+  assert.deepEqual(
+    data.network.map(({ body, bodyTruncated, ...rest }) => rest),
+    network.map(({ body, ...rest }) => rest)
+  )
+  assert.equal(data.network.filter(item => item.bodyTruncated).length, 20)
+  const length = resultLength(data)
+  assert.ok(length <= MAX_TEXT_RESULT_LENGTH, String(length))
+  assert.ok(length > MAX_TEXT_RESULT_LENGTH * 0.98, String(length))
+})
+
+test('a list of responses over half of the space keeps the first ones and says so', async t => {
+  const network = [
+    response(report(5_000)),
+    ...responses(20, 'a'.repeat(20_000), { headerLength: 5_000 }),
+    ...responses(80, null, { headerLength: 5_000 })
+  ]
+  const { data, truncated } = await readNetwork(t, network)
+  assert.equal(truncated, undefined)
+  assert.equal(data.networkTruncated, true)
+  assert.deepEqual(
+    data.network.map(({ url }) => url),
+    network.slice(0, data.network.length).map(({ url }) => url)
+  )
+  const listed = data.network.map(({ body, ...rest }) => rest)
+  assert.ok(resultLength(listed) > MAX_TEXT_RESULT_LENGTH * 0.45)
+  assert.ok(resultLength(data) <= MAX_TEXT_RESULT_LENGTH)
+})
+
+test('a report that cannot be cut goes before the list of responses', async t => {
+  const network = responses(60, null, { headerLength: 1_000 })
+  const { extract } = await connect(t, {
+    insights: { lighthouse: report(4_500) },
+    network
+  })
+  const { data } = await extract({ insights: true, network: API })
+  assert.equal(data.insights, null)
+  assert.equal(data.insightsTruncated, true)
+  assert.deepEqual(data.network, network)
 })
 
 test('a body that cannot be cut is `null` with its flag', async t => {

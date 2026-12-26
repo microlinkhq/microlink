@@ -1,4 +1,4 @@
-import { shareFields } from './fit-result.js'
+import { isWithinLimit, shareFields } from './fit-result.js'
 
 const PAGE_RULES = {
   emails: { selector: 'html', attr: 'html', type: 'email' },
@@ -140,19 +140,33 @@ const toField = (field, value) => {
 const BODY_FIELD_PREFIX = 'network.'
 const bodyField = index => `${BODY_FIELD_PREFIX}${index}.body`
 
-const hasBody = ({ body }) => body !== null && body !== undefined
+const hasBody = ({ body }) => body !== null
 
 // Each body is a field of its own while the space is shared, at the depth it has
-// in the answer, so a long one is cut without dropping the responses after it.
+// in the answer, so a long one is cut without dropping the other responses.
 function shareWithBodies ({ network, ...result }) {
-  const bodies = network.flatMap((response, index) =>
+  const answer = {
+    ...result,
+    network: network.map(response => ({
+      ...response,
+      body: response.body ?? null
+    }))
+  }
+  if (isWithinLimit(answer)) return answer
+
+  const bodies = answer.network.flatMap((response, index) =>
     hasBody(response) ? [[bodyField(index), [{ body: response.body }]]] : []
   )
-  const shared = shareFields({
-    ...result,
-    network: network.map(response => omit(response, ['body'])),
-    ...Object.fromEntries(bodies)
-  })
+  const withoutBody = response =>
+    hasBody(response) ? omit(response, ['body']) : response
+  const shared = shareFields(
+    {
+      ...result,
+      network: answer.network.map(withoutBody),
+      ...Object.fromEntries(bodies)
+    },
+    'network'
+  )
   const withBody = (response, index) => {
     const [cut] = shared[bodyField(index)] ?? []
     const isCut = shared[`${bodyField(index)}Truncated`]
