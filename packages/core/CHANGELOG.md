@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.15.0](https://github.com/microlinkhq/microlink/compare/microlink.io%401.14.0...microlink.io%401.15.0) (2026-12-26)
+
+### Features
+
+* **core:** add phones, with one or several countries ([#167](https://github.com/microlinkhq/microlink/issues/167)) ([3b0ae24](https://github.com/microlinkhq/microlink/commit/3b0ae245d713e147e171a2bfb7ba2a2368b604de)), closes [#157](https://github.com/microlinkhq/microlink/issues/157)
+
 ## [1.14.0](https://github.com/microlinkhq/microlink/compare/microlink.io%401.13.0...microlink.io%401.14.0) (2026-12-26)
 
 ### Features
