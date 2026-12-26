@@ -673,12 +673,14 @@ test('phones takes the collection options, and `country` replaces `type`', async
 })
 
 test('collections resolve to an empty array when nothing matches', async t => {
-  // the API omits the field entirely when the rule matches nothing
-  const mqlStub = () => Promise.resolve({ status: 'success', data: {} })
-  const create = proxyquire('../src/index.js', { '@microlink/mql': mqlStub })
-  t.deepEqual(await create().emails(URL), [])
-  t.deepEqual(await create().phones(URL), [])
-  t.deepEqual(await create().links(URL), [])
+  const nothing = { emails: null, phones: null, links: null }
+  for (const data of [nothing, {}]) {
+    const mqlStub = () => Promise.resolve({ status: 'success', data })
+    const create = proxyquire('../src/index.js', { '@microlink/mql': mqlStub })
+    t.deepEqual(await create().emails(URL), [])
+    t.deepEqual(await create().phones(URL), [])
+    t.deepEqual(await create().links(URL), [])
+  }
 })
 
 test('collections set the right default rules', async t => {
