@@ -188,4 +188,5 @@ test('a keyed 429 carries the API key quota hint', async t => {
   assert.equal(result.isError, true)
   assert.equal(error.reason, 'quota_exceeded')
   assert.match(error.hint, /Rate limit reached on your API key/)
+  assert.doesNotMatch(error.hint, /microlink_login/)
 })

@@ -163,8 +163,12 @@ const errorGuidance = (code, { hasApiKey, hints }) =>
 const QUOTA_GUIDANCE = {
   reason: 'quota_exceeded',
   hint: {
-    local: ({ hasApiKey }) =>
-      hasApiKey ? API_KEY_QUOTA_EXCEEDED_HINT : FREE_QUOTA_EXCEEDED_HINT,
+    local: context =>
+      context.hasApiKey
+        ? API_KEY_QUOTA_EXCEEDED_HINT
+        : `${FREE_QUOTA_EXCEEDED_HINT} If you already have a key, ${localRecovery(
+          context
+        )}`,
     remote: ACCOUNT_QUOTA_EXCEEDED_HINT
   }
 }

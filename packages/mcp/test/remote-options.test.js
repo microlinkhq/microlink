@@ -570,12 +570,16 @@ test('local hints keep the login advice', async t => {
   assert.match(hints.EINTEGRATION, /microlink_login/)
   assert.match(hints.EAUTH, /microlink_login/)
   assert.match(hints.QUOTA, /Free daily quota reached/)
+  assert.match(
+    hints.QUOTA,
+    /If you already have a key, save it with `microlink_login`/
+  )
 })
 
 test('headerApiKey: false tells local callers to pass apiKey', async t => {
   isolateFromHost(t)
   const hints = await errorHints(t, { headerApiKey: false })
-  for (const name of ['EPROXYNEEDED', 'EINTEGRATION', 'EAUTH']) {
+  for (const name of ['EPROXYNEEDED', 'EINTEGRATION', 'EAUTH', 'QUOTA']) {
     assert.doesNotMatch(hints[name], /microlink_login/, name)
     assert.match(
       hints[name],
