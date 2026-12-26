@@ -210,6 +210,18 @@ const ACCEPTED = {
     rule: { selector: 'a', attr: '["title"' },
     sent: { 'data.field.selector': 'a', 'data.field.attr': '["title"' }
   },
+  'a list inside other text or another list': {
+    rule: [
+      { selector: 'a', attr: '"[]"' },
+      { selector: 'a', attr: ['["title"]'] }
+    ],
+    sent: {
+      'data.field.0.selector': 'a',
+      'data.field.0.attr': '"[]"',
+      'data.field.1.selector': 'a',
+      'data.field.1.attr.0': '["title"]'
+    }
+  },
   'an `attr` that is a number in text': {
     rule: { selector: 'a', attr: '5' },
     sent: { 'data.field.selector': 'a', 'data.field.attr': '5' }
