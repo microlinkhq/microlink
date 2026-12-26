@@ -42,6 +42,14 @@ microlinkFn(({ response }) => response.ok())
 microlinkFn(({ headers }) => headers['user-agent'])
 microlinkFn(({ url }) => url)
 microlinkFn(({ name }) => `Greetings, ${name}`)
+microlinkFn(({ network }) => network.enabled, {
+  meta: false,
+  network: { enabled: true }
+})
+microlinkFn(({ network }) => network.enabled)('https://microlink.io', {
+  network: { enabled: true }
+})
+expectError(microlinkFn(() => 1)('https://microlink.io', { meta: 'no' }))
 
 {
   const queued = await microlinkFn(() => 1)('https://example.com', {

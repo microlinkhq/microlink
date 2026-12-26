@@ -255,6 +255,15 @@ const create = (ctx = {}) => {
         ({ data }) => data.iframe
       )
     },
+    network: (url, patterns, options) => {
+      const { top, got } = route(options)
+      return request(
+        url,
+        { ...top, meta: false, network: patterns ?? [] },
+        got,
+        ({ data }) => data.network
+      )
+    },
     technologies: (url, options) => {
       const { top, got } = route(options)
       return request(

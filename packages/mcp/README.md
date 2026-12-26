@@ -203,7 +203,7 @@ Call this before using a product tool whose parameters you do not know well.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `product` | `string` | Product name *(required)*. One of: `metadata`, `logo`, `markdown`, `html`, `text`, `video`, `audio`, `emails`, `links`, `images`, `videos`, `audios`, `extract`, `screenshot`, `pdf`, `brand`, `embed`, `technologies`, `lighthouse`, `search`, `function` |
+| `product` | `string` | Product name *(required)*. One of: `metadata`, `logo`, `markdown`, `html`, `text`, `video`, `audio`, `emails`, `links`, `images`, `videos`, `audios`, `extract`, `screenshot`, `pdf`, `brand`, `embed`, `network`, `technologies`, `lighthouse`, `search`, `function` |
 
 ---
 

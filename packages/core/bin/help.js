@@ -163,6 +163,10 @@ const PRODUCTS = {
     flags: [
       ['--palette', 'Also extract dominant colors from images'],
       ['--brand', 'Also extract the design of the site (see `brand`)'],
+      [
+        '--network',
+        'Also return the background data of the page (see `network`)'
+      ],
       ['--meta', 'Include metadata fields, or false to skip']
     ],
     browser: true,
@@ -304,6 +308,27 @@ const PRODUCTS = {
     ],
     browser: true,
     examples: [['embed https://example.com', 'embeddable iframe']]
+  },
+  network: {
+    usage: 'network <url> --network <pattern> [options]',
+    desc: 'Data the page loads in the background (needs an API key)',
+    flags: [
+      [
+        '--network',
+        'Full URL pattern of the xhr and fetch responses, * matches anything (repeatable, up to 10)'
+      ]
+    ],
+    browser: true,
+    examples: [
+      [
+        "network https://quotes.toscrape.com/scroll --network='https://quotes.toscrape.com/api/quotes*'",
+        "clean JSON from the site's own API"
+      ],
+      [
+        "network https://example.com --network='https://example.com/api/products/*' --network='https://example.com/api/stock/*'",
+        'several patterns, one request'
+      ]
+    ]
   },
   technologies: {
     usage: 'technologies <url> [options]',

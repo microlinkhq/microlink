@@ -76,3 +76,43 @@ test('extract runs custom data rules end-to-end', async t => {
   t.truthy(image.url)
   t.truthy(image.size_pretty)
 })
+
+const testWithKey = apiKey ? test : test.skip
+
+const SCROLL_URL = 'https://quotes.toscrape.com/scroll'
+const QUOTES_PATTERN = 'https://quotes.toscrape.com/api/quotes*'
+const UNMATCHED_PATTERN = 'https://quotes.toscrape.com/nothing/*'
+
+testWithKey('network returns the responses that match one pattern', async t => {
+  const [response] = await microlink.network(SCROLL_URL, QUOTES_PATTERN)
+  t.true(response.url.startsWith('https://quotes.toscrape.com/api/quotes'))
+  t.is(response.status, 200)
+  t.is(response.headers['content-type'], 'application/json')
+  t.true(response.body.quotes.length > 0)
+})
+
+testWithKey('network takes several patterns in one request', async t => {
+  const client = create({ apiKey })
+  const responses = await client.network(SCROLL_URL, [
+    UNMATCHED_PATTERN,
+    QUOTES_PATTERN
+  ])
+  t.true(responses.length > 0)
+  t.is(
+    new URL(client.last.requestUrl).searchParams.getAll('network').length,
+    2
+  )
+})
+
+testWithKey('network returns an empty list when nothing matches', async t => {
+  t.deepEqual(await microlink.network(SCROLL_URL, UNMATCHED_PATTERN), [])
+})
+
+test('network without an API key rejects with the message of the API', async t => {
+  const error = await t.throwsAsync(() =>
+    create().network(SCROLL_URL, QUOTES_PATTERN)
+  )
+  t.is(error.code, 'ENETWORK')
+  t.is(error.statusCode, 400)
+  t.true(error.description.includes('API key'))
+})

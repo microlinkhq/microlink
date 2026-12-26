@@ -13,9 +13,10 @@ type Brand = mql.Brand
 
 /**
  * Transport & top-level API query params. Unknown keys fall through
- * to the API query string, so an index signature is provided.
+ * to the API query string, or to the scope of a `function`, so an index
+ * signature is provided.
  */
-interface Options {
+interface FunctionOptions {
   apiKey?: string
   endpoint?: string
   headers?: Record<string, string>
@@ -52,6 +53,11 @@ interface Options {
   waitForTimeout?: number
   waitUntil?: string | string[]
   [key: string]: unknown
+}
+
+interface Options extends FunctionOptions {
+  /** 1 to 10 full URL patterns of the `xhr` and `fetch` responses to answer as `network`, where `*` matches anything. Needs an API key. */
+  network?: string | string[]
 }
 
 interface ContentOptions extends Options {
@@ -224,6 +230,7 @@ interface Metadata {
   image?: Asset | null
   logo?: Asset | null
   brand?: Brand | null
+  network?: mql.NetworkResponse[]
   [key: string]: unknown
 }
 
@@ -290,9 +297,11 @@ type Answer<C, O, T> = Promise<
   CanQueue<DetachOf<C, O>> extends true ? T | undefined : T
 >
 
-type BinaryOptions = Options & ({ embed: string } | { stream: string })
+type RequestOptions = Options | (FunctionOptions & { function: string })
 
-type JsonOptions = Options & { embed?: never; stream?: never }
+type BinaryOptions = RequestOptions & ({ embed: string } | { stream: string })
+
+type JsonOptions = RequestOptions & { embed?: never; stream?: never }
 
 interface MicrolinkClient<C extends Options | undefined = {}> {
   request (
@@ -315,7 +324,7 @@ interface MicrolinkClient<C extends Options | undefined = {}> {
     url: string,
     options: JsonOptions
   ): Promise<create.MicrolinkResponse<T> | create.MicrolinkPendingResponse>
-  apiUrl (url: string, options?: Options): string
+  apiUrl (url: string, options?: RequestOptions): string
   metadata<O extends Options = {}> (url: string, options?: O): Answer<C, O, Metadata>
   logo<O extends LogoOptions = {}> (url: string, options?: O): Answer<C, O, Asset | null>
   markdown (url: string): Answer<C, {}, MarkdownValue<C, {}>>
@@ -338,6 +347,12 @@ interface MicrolinkClient<C extends Options | undefined = {}> {
   pdf<O extends PdfOptions = {}> (url: string, options?: O): Answer<C, O, Asset>
   brand<O extends BrandOptions = {}> (url: string, options?: O): Answer<C, O, Brand | null>
   embed<O extends EmbedOptions = {}> (url: string, options?: O): Answer<C, O, Embed>
+  /** The `xhr` and `fetch` responses of the page that match a URL pattern, `[]` when none does. Needs an API key. */
+  network<O extends Options = {}> (
+    url: string,
+    patterns: string | string[],
+    options?: O
+  ): Answer<C, O, mql.NetworkResponse[]>
   technologies<O extends Options = {}> (url: string, options?: O): Answer<C, O, unknown[]>
   lighthouse<O extends LighthouseOptions = {}> (
     url: string,
@@ -347,22 +362,22 @@ interface MicrolinkClient<C extends Options | undefined = {}> {
   function<T = unknown> (
     url: string,
     code: create.FunctionInput | string,
-    options: Options & { detach: WebhookDetach }
+    options: FunctionOptions & { detach: WebhookDetach }
   ): Promise<FunctionResult<T> | undefined>
   function<T = unknown> (
     url: string,
     code: create.FunctionInput | string,
-    options: Options & { detach: boolean }
+    options: FunctionOptions & { detach: boolean }
   ): Promise<FunctionResult<T>>
   function<T = unknown> (
     url: string,
     code: create.FunctionInput | string,
-    options?: Options & { detach?: boolean }
+    options?: FunctionOptions & { detach?: boolean }
   ): Answer<C, {}, FunctionResult<T>>
   function<T = unknown> (
     url: string,
     code: create.FunctionInput | string,
-    options: Options
+    options: FunctionOptions
   ): Promise<FunctionResult<T> | undefined>
 }
 
@@ -384,6 +399,7 @@ declare namespace create {
   type ClientAnswer<C, O, T> = Answer<C, O, T>
   type MarkdownChunk = mql.MarkdownChunk
   type MarkdownChunkOptions = mql.MarkdownChunkOptions
+  type NetworkResponse = mql.NetworkResponse
   type HTTPResponse = PuppeteerHTTPResponse
   type Page = PuppeteerPage
 

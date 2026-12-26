@@ -31,6 +31,7 @@ const PRODUCTS = [
   'logo',
   'markdown',
   'metadata',
+  'network',
   'pdf',
   'screenshot',
   'search',
