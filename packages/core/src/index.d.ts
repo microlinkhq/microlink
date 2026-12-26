@@ -259,26 +259,28 @@ interface ExtractRules {
 
 type OptionName<TypeName> = keyof Extract<mql.RuleType, readonly [TypeName, unknown]>[1]
 
-type KnownOptions<Name, O> = O extends readonly unknown[]
-  ? O
-  : { [K in keyof O]: K extends OptionName<Name> ? O[K] : never }
+type KnownKeys<T, Name> = T extends readonly unknown[]
+  ? T
+  : { [K in keyof T]: K extends Name ? T[K] : never }
 
-type KnownOptionKeys<T> = T extends readonly [infer Name, infer O]
-  ? readonly [Name, KnownOptions<Name, O>]
+type KnownTypeOptions<T> = T extends readonly [infer Name, infer O]
+  ? readonly [Name, KnownKeys<O, OptionName<Name>>]
   : T
+
+type KnownAttr<Attr> = Attr extends ExtractRules ? KnownRulesKeys<Attr> : Attr
 
 type KnownRuleKeys<R> = R extends readonly unknown[]
   ? { [I in keyof R]: KnownRuleKeys<R[I]> }
   : {
       [K in keyof R]: K extends 'attr'
-        ? R[K] extends ExtractRules
-          ? KnownRulesKeys<R[K]>
-          : R[K]
+        ? KnownAttr<R[K]>
         : K extends 'type'
-          ? KnownOptionKeys<R[K]>
-          : K extends keyof ExtractRule
-            ? R[K]
-            : never
+          ? KnownTypeOptions<R[K]>
+          : K extends 'chunk'
+            ? KnownKeys<R[K], keyof mql.MarkdownChunkOptions>
+            : K extends keyof ExtractRule
+              ? R[K]
+              : never
     }
 
 /** A generic parameter skips the check for misspelled keys, so this one refuses them. */

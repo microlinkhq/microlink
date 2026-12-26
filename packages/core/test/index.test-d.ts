@@ -455,6 +455,25 @@ async function assertions (): Promise<void> {
     chunks: { attr: 'markdown', exclude: ['nav', 'footer'], chunk: { tokens: 256 } }
   })
   expectError(client.extract('https://shop.com', { a: { attr: 'markdown', chunk: 'yes' } }))
+  await client.extract('https://shop.com', {
+    chunks: { attr: 'markdown', chunk: { tokens: 512, overlap: 32 } },
+    whole: { attr: 'markdown', chunk: false }
+  })
+  expectError(
+    client.extract('https://shop.com', {
+      a: { attr: 'markdown', chunk: { tokens: 512, overlp: 32 } }
+    })
+  )
+
+  const isNested = Boolean(product.title)
+  await client.extract('https://shop.com', {
+    a: { selector: 'li', attr: isNested ? { b: { selector: 'h1', attr: 'text' } } : 'text' }
+  })
+  expectError(
+    client.extract('https://shop.com', {
+      a: { selector: 'li', attr: isNested ? { b: { selector: 'h1', atr: 'text' } } : 'text' }
+    })
+  )
 
   const unset = await client.extract('https://shop.com', {
     price: { selector: '.price', selectorAll: undefined, evaluate: undefined, type: 'price' }
