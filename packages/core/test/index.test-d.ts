@@ -445,6 +445,16 @@ async function assertions (): Promise<void> {
   expectType<'S' | 'M' | null>(constants.size)
   constants.price = null
 
+  const markdownRules = {
+    article: { selector: 'main', attr: 'markdown', exclude: 'nav', images: false, links: false },
+    chunks: { attr: 'markdown', chunk: true, toc: false }
+  }
+  expectType<unknown>((await client.extract('https://shop.com', markdownRules)).article)
+  await client.extract('https://shop.com', {
+    chunks: { attr: 'markdown', exclude: ['nav', 'footer'], chunk: { tokens: 256 } }
+  })
+  expectError(client.extract('https://shop.com', { a: { attr: 'markdown', chunk: 'yes' } }))
+
   const unset = await client.extract('https://shop.com', {
     price: { selector: '.price', selectorAll: undefined, evaluate: undefined, type: 'price' }
   })

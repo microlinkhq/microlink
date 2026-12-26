@@ -246,6 +246,11 @@ interface ExtractRule {
   selector?: string | readonly string[]
   selectorAll?: string | readonly string[]
   type?: mql.RuleType
+  chunk?: boolean | mql.MarkdownChunkOptions
+  exclude?: string | readonly string[]
+  images?: boolean
+  links?: boolean
+  toc?: boolean
 }
 
 interface ExtractRules {
@@ -289,9 +294,9 @@ type ItemOfType<T> = T extends 'price'
 
 type SettingOf<R, Name> = Name extends keyof R ? Exclude<R[Name], undefined> : never
 
-type WholePageFormat = 'markdown' | 'json'
+type UntypedFormat = 'markdown' | 'json'
 
-type UntypedAttr = ExtractRules | WholePageFormat | readonly [WholePageFormat, ...unknown[]]
+type UntypedAttr = ExtractRules | UntypedFormat | readonly [UntypedFormat, ...unknown[]]
 
 /** What makes the API answer without checking the `type`. */
 type UntypedSource<R> = SettingOf<R, 'evaluate'> | Extract<SettingOf<R, 'attr'>, UntypedAttr>
