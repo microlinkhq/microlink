@@ -223,17 +223,13 @@ function withoutOversized (fields) {
 export function shareFields (value) {
   const shared = withDepthGuard(() => {
     if (toResultText(value).length <= MAX_TEXT_RESULT_LENGTH) return value
-    const {
-      kept,
-      dropped,
-      left: spare
-    } = withoutOversized(Object.entries(value).map(measureField))
+    const fields = withoutOversized(Object.entries(value).map(measureField))
     const result = { ...value }
-    for (const { field, flag } of dropped) {
+    for (const { field, flag } of fields.dropped) {
       Object.assign(result, { [field]: null }, flag)
     }
-    let left = spare
-    kept.sort((a, b) => a.cuttable - b.cuttable)
+    let { left } = fields
+    const kept = fields.kept.toSorted((a, b) => a.cuttable - b.cuttable)
     kept.forEach(
       ({ field, content, flag, flagWidth, floor, cuttable }, index) => {
         const share = Math.floor(left / (kept.length - index))

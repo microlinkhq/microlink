@@ -676,17 +676,6 @@ export const metadataInputSchema = baseSchema
   })
   .strict()
 
-const contentSchema = baseSchema
-  .extend(browserSchema)
-  .extend({
-    selector: selectorSchema
-      .optional()
-      .describe('CSS selector to scope the extracted content.'),
-    selectorAll: selectorSchema.optional(),
-    type: z.string().min(1).optional()
-  })
-  .strict()
-
 const MAX_EXCLUDE_SELECTORS = 50
 
 const CHUNK_DEFAULTS = { tokens: 512, overlap: 64 }
@@ -722,8 +711,14 @@ const chunkSchema = z.union([
   objectLikeSchema(chunkOptionsSchema)
 ])
 
-const markdownShapeSchema = contentSchema
+const markdownShapeSchema = baseSchema
+  .extend(browserSchema)
   .extend({
+    selector: selectorSchema
+      .optional()
+      .describe('CSS selector to scope the extracted content.'),
+    selectorAll: selectorSchema.optional(),
+    type: z.string().min(1).optional(),
     exclude: z
       .union([
         z.string().min(1),
