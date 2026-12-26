@@ -1782,17 +1782,18 @@ test('nested rules pass only when the first call that nests them is answered', (
   assert.equal(answered(call(nested, { isError: true }), call(nested)), false)
 })
 
-test('listed values pass only when the first call with an `enum` rule returns the value', () => {
+test('listed values pass only when the `enum` rule of the first call that has one returns the value', () => {
+  const page = 'https://example.com/shirt'
   const rule = { selector: 'li', type: ['enum', ['S', 'M']] }
   const call = (data, overrides) => ({
     tool: 'microlink_extract',
-    input: { data },
+    input: { url: page, data },
     answeredAt: 2,
     isError: false,
     result: '{"data":{"size":"M"}}',
     ...overrides
   })
-  const answered = (...calls) => answersFromEnum('M')({ calls })
+  const answered = (...calls) => answersFromEnum(page, 'M')({ calls })
 
   for (const data of [
     { size: rule },
@@ -1811,7 +1812,37 @@ test('listed values pass only when the first call with an `enum` rule returns th
     assert.equal(answered(call(data)), false, JSON.stringify(data))
   }
 
+  const nested = attr => ({ shirt: { selectorAll: '.shirt', attr } })
+  for (const attr of [{ size: rule }, JSON.stringify({ size: rule })]) {
+    for (const result of [
+      '{"data":{"shirt":{"size":"M"}}}',
+      '{"data":{"shirt":[{"size":null},{"size":"M"}]}}'
+    ]) {
+      assert.equal(answered(call(nested(attr), { result })), true, result)
+    }
+    for (const result of [
+      '{"data":{"shirt":{"size":null,"name":"M"}}}',
+      '{"data":{"shirt":[]}}',
+      '{"data":{"size":"M"}}'
+    ]) {
+      assert.equal(
+        answered(call(nested(attr), { result }), call({ size: rule })),
+        false,
+        result
+      )
+    }
+  }
+
   const data = { size: rule }
+  const raw = { size: rule, rawSize: { selector: 'li', attr: 'text' } }
+  assert.equal(
+    answered(call(raw, { result: '{"data":{"size":null,"rawSize":"M"}}' })),
+    false
+  )
+  assert.equal(
+    answered(call(data, { input: { url: 'https://example.com/hat', data } })),
+    false
+  )
   assert.equal(answered(), false)
   assert.equal(answered(call(data, { tool: 'microlink_metadata' })), false)
   assert.equal(
@@ -1824,13 +1855,19 @@ test('listed values pass only when the first call with an `enum` rule returns th
   for (const overrides of [
     { isError: true },
     { answeredAt: undefined },
-    { result: '{"data":{"size":null}}' }
+    { result: '{"data":{"size":null}}' },
+    { result: 'not JSON' }
   ]) {
     assert.equal(answered(call(data, overrides), call(data)), false)
   }
 
   const { checks } = CASES.find(({ id }) => id === 'listed-values-use-enum')
-  const genre = call(data, { result: '{"data":{"genre":"Poetry"}}' })
+  const url =
+    'https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html'
+  const genre = call(undefined, {
+    input: { url, data: { genre: rule } },
+    result: '{"data":{"genre":"Poetry"}}'
+  })
   assert.equal(checks.answersFromEnum({ calls: [genre] }), true)
 })
 

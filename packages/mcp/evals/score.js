@@ -983,18 +983,33 @@ export const nestedRulesAnswered = run => {
   return call?.answeredAt !== undefined && !call.isError
 }
 
-const listsValues = call =>
-  call.tool === 'microlink_extract' &&
-  rulesOf(call).some(
-    rule => [fromJsonText(rule?.type) ?? rule?.type].flat()[0] === 'enum'
-  )
+const isEnumRule = rule =>
+  [fromJsonText(rule?.type) ?? rule?.type].flat()[0] === 'enum'
 
-export const answersFromEnum = value => run => {
-  const call = run.calls.find(listsValues)
+const enumAnswers = (rules, answers) =>
+  Object.entries(fromJsonText(rules) ?? {}).flatMap(([name, field]) => {
+    const fieldAnswers = answers.flatMap(answer => answer?.[name])
+    return [field].flat().flatMap(item => {
+      const rule = fromJsonText(item)
+      if (isEnumRule(rule)) return fieldAnswers
+      const attr = fromJsonText(rule?.attr)
+      return isObject(attr) ? enumAnswers(attr, fieldAnswers) : []
+    })
+  })
+
+const hasEnumRule = call =>
+  call.tool === 'microlink_extract' &&
+  enumAnswers(call.input.data, [undefined]).length > 0
+
+export const answersFromEnum = (page, value) => run => {
+  const call = run.calls.find(hasEnumRule)
   return (
     call !== undefined &&
     returnsMicrolinkData(call) &&
-    call.result.includes(`"${value}"`)
+    samePage(call.input.url, page) &&
+    enumAnswers(call.input.data, [parseResult(call.result)?.data]).includes(
+      value
+    )
   )
 }
 
