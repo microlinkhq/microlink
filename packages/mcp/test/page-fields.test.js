@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv'
 import createClient from 'microlink.io'
 import { z } from 'zod'
 
@@ -246,6 +247,25 @@ test('`phones` comes in the same request as the other fields', async t => {
   const { data } = await extract({ emails: true, phones: { country: 'US' } })
   assert.deepEqual(data, answer)
   assert.equal(requests.length, 1)
+})
+
+test('the published schema accepts the `phones` its description recommends', async t => {
+  const { client } = await connect(t, {})
+  const { tools } = await client.listTools()
+  const { inputSchema } = tools.find(({ name }) => name === 'microlink_extract')
+  const validate = new AjvJsonSchemaValidator().getValidator(inputSchema)
+  const accepts = phones => validate({ url: PAGE, phones }).valid
+
+  const { description } = inputSchema.properties.phones
+  const [, example] = description.match(/\{ country: (\[.+?\]) \}/)
+  const countries = JSON.parse(example)
+  assert.equal(accepts({ country: countries }), true, example)
+  for (const country of [...countries, 'us', 'Us']) {
+    assert.equal(accepts({ country }), true, country)
+  }
+  for (const country of ['USA', 'U', '1', 'U1', '', []]) {
+    assert.equal(accepts({ country }), false, JSON.stringify(country))
+  }
 })
 
 test('a wrong `phones` is refused before any request, and says what to send', async t => {

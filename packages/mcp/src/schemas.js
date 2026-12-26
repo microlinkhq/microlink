@@ -429,7 +429,7 @@ const MAX_PHONE_COUNTRIES = 5
 
 const countryCodeSchema = z
   .string()
-  .regex(/^[a-z]{2}$/i, 'expected a two-letter country code, such as `US`')
+  .regex(/^[A-Za-z]{2}$/, 'expected a two-letter country code, such as `US`')
 
 const phonesConfigSchema = objectLikeSchema(
   z
