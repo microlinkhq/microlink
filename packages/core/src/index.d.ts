@@ -252,12 +252,12 @@ interface ExtractRules {
   [field: string]: ExtractRule | readonly ExtractRule[]
 }
 
-type TypeOptionName = 'country' | 'min' | 'max'
+type OptionName<TypeName> = keyof Extract<mql.RuleType, readonly [TypeName, unknown]>[1]
 
 type KnownOptionKeys<T> = T extends readonly [infer Name, infer O extends object]
   ? O extends readonly unknown[]
     ? T
-    : readonly [Name, { [K in keyof O]: K extends TypeOptionName ? O[K] : never }]
+    : readonly [Name, { [K in keyof O]: K extends OptionName<Name> ? O[K] : never }]
   : T
 
 type KnownRuleKeys<R> = R extends readonly unknown[]
@@ -287,19 +287,34 @@ type ItemOfType<T> = T extends 'price'
         ? string
         : unknown
 
+type SettingOf<R, Name> = Name extends keyof R ? Exclude<R[Name], undefined> : never
+
+type WholePageFormat = 'markdown' | 'json'
+
+type UntypedAttr = ExtractRules | WholePageFormat | readonly [WholePageFormat, ...unknown[]]
+
+/** What makes the API answer without checking the `type`. */
+type UntypedSource<R> = SettingOf<R, 'evaluate'> | Extract<SettingOf<R, 'attr'>, UntypedAttr>
+
+type OneOrList<R, Value> = [SettingOf<R, 'selectorAll'>] extends [never]
+  ? Value
+  : R extends { selectorAll: unknown }
+    ? Value[]
+    : Value | Value[]
+
+type TypedValue<R> = R extends { type: 'phone' | readonly ['phone', unknown] }
+  ? string[] | null
+  : R extends { type: infer T }
+    ? unknown extends ItemOfType<T>
+      ? unknown
+      : OneOrList<R, ItemOfType<T>> | null
+    : unknown
+
 type RuleValue<R> = R extends readonly (infer Alternative)[]
   ? RuleValue<Alternative>
-  : R extends { evaluate: unknown } | { attr: ExtractRules }
-    ? unknown
-    : R extends { type: 'phone' | readonly ['phone', unknown] }
-      ? string[] | null
-      : R extends { type: infer T }
-        ? unknown extends ItemOfType<T>
-          ? unknown
-          : R extends { selectorAll: unknown }
-            ? ItemOfType<T>[] | null
-            : ItemOfType<T> | null
-        : unknown
+  : [UntypedSource<R>] extends [never]
+    ? TypedValue<R>
+    : unknown
 
 /** `phone`, `price`, `enum`, `range` and `pattern` rules say what they answer; every other field is `unknown`. */
 type ExtractData<R> = Record<string, unknown> & {
@@ -449,7 +464,7 @@ declare namespace create {
   type FunctionArgs = {
     page: Page & {
       metadata(): Promise<Metadata>
-      extract(rules: ExtractRules): Promise<Record<string, unknown>>
+      extract<const R extends ExtractRules>(rules: R & KnownRulesKeys<R>): Promise<ExtractData<R>>
     }
     response: HTTPResponse
     headers: Record<string, string>

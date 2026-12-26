@@ -419,6 +419,43 @@ async function assertions (): Promise<void> {
   expectType<unknown>(others.evaluated)
   expectType<unknown>(others.nested)
 
+  const listed = await client.extract('https://shop.com', {
+    price: { selector: ['.sale', '.price'], attr: ['content', 'text'], type: 'price' },
+    prices: { selectorAll: ['.sale', '.price'], attr: ['content', 'text'], type: 'price' },
+    fromHtml: { selector: '.price', attr: 'html', type: 'price' },
+    phones: { selector: 'body', type: ['phone', {}] }
+  })
+  expectType<Price | null>(listed.price)
+  expectType<Price[] | null>(listed.prices)
+  expectType<Price | null>(listed.fromHtml)
+  expectType<string[] | null>(listed.phones)
+
+  const unchecked = await client.extract('https://shop.com', {
+    markdown: { selector: 'h1', attr: 'markdown', type: 'price' },
+    markdownFirst: { selector: 'h1', attr: ['markdown', 'text'], type: 'phone' },
+    json: { attr: 'json', type: 'price' },
+    jsonFirst: { attr: ['json', 'text'], type: ['pattern', '^SKU'] }
+  })
+  expectType<unknown>(unchecked.markdown)
+  expectType<unknown>(unchecked.markdownFirst)
+  expectType<unknown>(unchecked.json)
+  expectType<unknown>(unchecked.jsonFirst)
+
+  const reused = await client.extract('https://shop.com', {
+    oneOrList: {} as { selector?: string; selectorAll?: string; type: 'price' },
+    maybeEvaluated: {} as { evaluate?: string; type: 'price' },
+    maybeNested: {} as { attr?: string | { a: { selector: string } }; type: 'price' }
+  })
+  expectType<Price | Price[] | null>(reused.oneOrList)
+  expectType<unknown>(reused.maybeEvaluated)
+  expectType<unknown>(reused.maybeNested)
+
+  await client.function('https://shop.com', async ({ page }) => {
+    const { price } = await page.extract({ price: { selector: '.price', type: 'price' } })
+    expectType<Price | null>(price)
+    expectError(page.extract({ a: { selector: 'h1', atr: 'text' } }))
+  })
+
   const sizes: string[] = ['S', 'M']
   const { size } = await client.extract('https://shop.com', {
     size: { selector: '.size', type: ['enum', sizes] }
@@ -444,6 +481,12 @@ async function assertions (): Promise<void> {
   expectError(client.extract('https://shop.com', { a: { type: ['range', { min: 0, mx: 5 }] } }))
   expectError(
     client.extract('https://shop.com', { a: { type: ['phone', { country: 'US', region: 'CA' }] } })
+  )
+  expectError(
+    client.extract('https://shop.com', { a: { type: ['phone', { country: 'US', min: 1 }] } })
+  )
+  expectError(
+    client.extract('https://shop.com', { a: { type: ['range', { min: 0, country: 'US' }] } })
   )
   expectError(client.extract('https://shop.com', { a: { type: ['enum', [5]] } }))
   expectError(client.extract('https://shop.com', { a: { type: ['price', {}] } }))
@@ -478,7 +521,7 @@ async function assertions (): Promise<void> {
       expectType<string>(url)
       const metadata = await page.metadata()
       expectType<string | null | undefined>(metadata.title)
-      expectType<Record<string, unknown>>(
+      expectAssignable<Record<string, unknown>>(
         await page.extract({
           title: { selector: 'h1', type: 'string' },
           avatar: [

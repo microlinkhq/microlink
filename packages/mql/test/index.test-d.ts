@@ -1,4 +1,4 @@
-import { expectError, expectType } from 'tsd'
+import { expectAssignable, expectError, expectType } from 'tsd'
 import mql, { MicrolinkError, version } from '@microlink/mql'
 import type {
   MarkdownChunk,
@@ -134,7 +134,33 @@ mql('https://shop.com/product/123', {
     allPhones: { selector: 'body', type: 'phone' }
   }
 })
+expectAssignable<mql.RuleType[]>([
+  'audio',
+  'author',
+  'auto',
+  'boolean',
+  'date',
+  'description',
+  'email',
+  'image',
+  'ip',
+  'lang',
+  'logo',
+  'number',
+  'object',
+  'phone',
+  'price',
+  'publisher',
+  'regexp',
+  'string',
+  'title',
+  'url',
+  'video'
+])
 expectError(mql('https://shop.com', { data: { a: { type: ['phone', { country: 5 }] } } }))
+expectError(
+  mql('https://shop.com', { data: { a: { type: ['phone', { country: 'US', min: 1 }] } } })
+)
 expectError(mql('https://shop.com', { data: { a: { type: ['range', { min: 'a' }] } } }))
 expectError(mql('https://shop.com', { data: { a: { type: ['range', {}] } } }))
 expectError(mql('https://shop.com', { data: { a: { type: 'enum' } } }))
