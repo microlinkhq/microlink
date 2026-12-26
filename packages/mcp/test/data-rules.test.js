@@ -96,6 +96,14 @@ const ACCEPTED = {
     rule: { attr: 'markdown' },
     sent: { 'data.field.attr': 'markdown' }
   },
+  'a whole-page rule with a list in `attr`': {
+    rule: { attr: ['markdown'] },
+    sent: { 'data.field.attr.0': 'markdown' }
+  },
+  'a whole-page rule that reads JSON': {
+    rule: { attr: 'json' },
+    sent: { 'data.field.attr': 'json' }
+  },
   'a rule with only `evaluate`': {
     rule: { evaluate: 'document.title' },
     sent: { 'data.field.evaluate': 'document.title' }
@@ -150,6 +158,13 @@ const ACCEPTED = {
       'data.field.attr.author.attr.name.selector': 'b'
     }
   },
+  'one nested rule sent as JSON text': {
+    rule: { selector: '.card', attr: { name: '{"selector":"b"}' } },
+    sent: {
+      'data.field.selector': '.card',
+      'data.field.attr.name.selector': 'b'
+    }
+  },
   'nested rules in a list of fallback rules': {
     rule: [
       { selector: '.new', attr: { name: { selector: 'b' } } },
@@ -192,6 +207,30 @@ const REFUSED = {
   'a `selector` of the wrong type': [
     { selector: 5 },
     /`selector`: expected a CSS selector, or a list of them/
+  ],
+  'an empty `selector`': [{ selector: '' }, / at data\.field\.selector$/],
+  'an empty `selector` list': [
+    { selector: [] },
+    />=1 items at data\.field\.selector$/
+  ],
+  'an empty text in a `selector` list': [
+    { selector: ['a', ''] },
+    / at data\.field\.selector\[1\]$/
+  ],
+  'an empty `attr`': [{ selector: 'a', attr: '' }, / at data\.field\.attr$/],
+  'an empty text in an `attr` list': [
+    { selector: 'a', attr: ['title', ''] },
+    / at data\.field\.attr\[1\]$/
+  ],
+  'an empty `type`': [{ selector: 'a', type: '' }, / at data\.field\.type$/],
+  'an empty list of rules': [[], />=1 items at data\.field$/],
+  'an empty nested `selector`': [
+    nested({ name: { selector: '' } }),
+    /`attr\.name\.selector`: .*>=1 characters/
+  ],
+  'an empty nested `selectorAll`': [
+    nested({ name: { selectorAll: '' } }),
+    /`attr\.name\.selectorAll`: .*>=1 characters/
   ],
   'an `attr` with no nested rules': [
     { selector: 'a', attr: {} },
