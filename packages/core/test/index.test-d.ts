@@ -5,7 +5,8 @@ import type {
   MicrolinkHTTPResponse,
   MicrolinkResponse,
   NetworkResponse,
-  Page
+  Page,
+  Price
 } from '../src/index.js'
 
 type FunctionResult = NonNullable<
@@ -361,6 +362,93 @@ async function assertions (): Promise<void> {
         { selector: 'meta[property="og:image"]', attr: 'content', type: 'image' },
         { selector: 'img', attr: 'src', type: 'image' }
       ]
+    })
+  )
+
+  const product = await client.extract('https://shop.com/product/123', {
+    price: { selector: '.price', attr: 'text', type: 'price' },
+    size: { selector: '.size', attr: 'text', type: ['enum', ['S', 'M', 'L', 'XL']] },
+    rating: { selector: '.rating', attr: 'text', type: ['range', { min: 0, max: 5 }] },
+    phones: { selector: 'body', type: ['phone', { country: ['US', 'ES'] }] },
+    title: { selector: 'h1', attr: 'text' }
+  })
+  expectType<Price | null>(product.price)
+  expectType<'S' | 'M' | 'L' | 'XL' | null>(product.size)
+  expectType<number | null>(product.rating)
+  expectType<string[] | null>(product.phones)
+  expectType<unknown>(product.title)
+  expectType<unknown>(product.url)
+  expectType<number | undefined>(product.price?.amount)
+  expectType<string | null | undefined>(product.price?.currency)
+  expectType<string | null | undefined>(product.price?.symbol)
+
+  const lists = await client.extract('https://shop.com', {
+    prices: { selectorAll: '.price', attr: 'text', type: 'price' },
+    sizes: { selectorAll: '.size', attr: 'text', type: ['enum', ['S', 'M']] },
+    ratings: { selectorAll: '.rating', attr: 'text', type: ['range', { min: 1 }] },
+    phones: { selectorAll: 'li', type: 'phone' },
+    links: { selectorAll: 'a', attr: 'href', type: 'url' }
+  })
+  expectType<Price[] | null>(lists.prices)
+  expectType<Array<'S' | 'M'> | null>(lists.sizes)
+  expectType<number[] | null>(lists.ratings)
+  expectType<string[] | null>(lists.phones)
+  expectType<unknown>(lists.links)
+
+  const others = await client.extract('https://shop.com', {
+    fallback: [
+      { selector: '.sale', type: 'price' },
+      { selector: '.stock', type: ['range', { max: 9 }] }
+    ],
+    fallbackToText: [
+      { selector: '.sale', type: 'price' },
+      { selector: '.price', type: 'string' }
+    ],
+    evaluated: { evaluate: 'window.price', type: 'price' },
+    nested: {
+      selectorAll: 'article',
+      attr: { price: { selector: '.price', type: 'price' } }
+    }
+  })
+  expectType<Price | number | null>(others.fallback)
+  expectType<unknown>(others.fallbackToText)
+  expectType<unknown>(others.evaluated)
+  expectType<unknown>(others.nested)
+
+  const sizes: string[] = ['S', 'M']
+  const { size } = await client.extract('https://shop.com', {
+    size: { selector: '.size', type: ['enum', sizes] }
+  })
+  expectType<string | null>(size)
+
+  const untypedRules: Parameters<typeof client.extract>[1] = {
+    price: { selector: '.price', type: 'price' }
+  }
+  expectType<unknown>((await client.extract('https://shop.com', untypedRules)).price)
+
+  const queuedPrice = await client.extract(
+    'https://shop.com',
+    { price: { selector: '.price', type: 'price' } },
+    { detach: { webhook: 'https://example.com/microlink' } }
+  )
+  expectType<Price | null | undefined>(queuedPrice?.price)
+
+  expectError(client.extract('https://shop.com', { a: { type: ['phone', { country: 5 }] } }))
+  expectError(client.extract('https://shop.com', { a: { type: ['range', { min: 'a' }] } }))
+  expectError(client.extract('https://shop.com', { a: { type: ['range', {}] } }))
+  expectError(client.extract('https://shop.com', { a: { type: 'range' } }))
+  expectError(client.extract('https://shop.com', { a: { type: ['range', { min: 0, mx: 5 }] } }))
+  expectError(
+    client.extract('https://shop.com', { a: { type: ['phone', { country: 'US', region: 'CA' }] } })
+  )
+  expectError(client.extract('https://shop.com', { a: { type: ['enum', [5]] } }))
+  expectError(client.extract('https://shop.com', { a: { type: ['price', {}] } }))
+  expectError(client.extract('https://shop.com', { a: { type: 'prices' } }))
+  expectError(client.extract('https://shop.com', { a: { selector: 'h1', atr: 'text' } }))
+  expectError(client.extract('https://shop.com', { a: [{ selector: 'h1', atr: 'text' }] }))
+  expectError(
+    client.extract('https://shop.com', {
+      a: { selector: 'li', attr: { b: { selector: 'h1', atr: 'text' } } }
     })
   )
 

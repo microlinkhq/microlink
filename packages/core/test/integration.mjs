@@ -150,3 +150,43 @@ test('phones with a wrong country rejects with the message of the API', async t 
     t.true(error.data['data.phones.type'].includes('two-letter country codes'))
   }
 })
+
+const BOOK_URL =
+  'https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html'
+
+test('price, enum and range rules return what their types say', async t => {
+  const book = await microlink.extract(BOOK_URL, {
+    price: { selector: '.price_color', attr: 'text', type: 'price' },
+    prices: { selectorAll: '.price_color', attr: 'text', type: 'price' },
+    label: { selector: 'th', attr: 'text', type: ['enum', ['UPC', 'SKU']] },
+    stock: {
+      selector: '.instock',
+      attr: 'text',
+      type: ['range', { min: 0, max: 100 }]
+    },
+    noPrice: { selector: 'h1', attr: 'text', type: 'price' },
+    noLabel: { selector: 'th', attr: 'text', type: ['enum', ['SKU']] },
+    noStock: { selector: '.instock', attr: 'text', type: ['range', { max: 1 }] }
+  })
+  const price = { amount: 51.77, currency: 'GBP', symbol: '£' }
+  t.deepEqual(book.price, price)
+  t.deepEqual(book.prices[0], price)
+  t.is(book.label, 'UPC')
+  t.is(typeof book.stock, 'number')
+  t.is(book.noPrice, null)
+  t.is(book.noLabel, null)
+  t.is(book.noStock, null)
+})
+
+test('phone rules return a list, or null without numbers', async t => {
+  const type = ['phone', { country: ['ES', 'US'] }]
+  const { phones } = await microlink.extract(
+    'https://www.rfc-editor.org/rfc/rfc1591.html',
+    { phones: { selector: 'body', type } }
+  )
+  t.deepEqual(phones, ['+13108221511', '+13108236714'])
+  const empty = await microlink.extract(targetUrl, {
+    phones: { selector: 'body', type }
+  })
+  t.is(empty.phones, null)
+})

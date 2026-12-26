@@ -122,6 +122,23 @@ mql('https://example.com', {
   data: { markdown: { attr: 'markdown', exclude: 'nav' } }
 })
 
+/** types with options */
+
+mql('https://shop.com/product/123', {
+  data: {
+    price: { selector: '.price', attr: 'text', type: 'price' },
+    size: { selector: '.size', attr: 'text', type: ['enum', ['S', 'M', 'L', 'XL']] },
+    rating: { selector: '.rating', attr: 'text', type: ['range', { min: 0, max: 5 }] },
+    phones: { selector: 'body', type: ['phone', { country: ['US', 'ES'] }] },
+    allPhones: { selector: 'body', type: 'phone' }
+  }
+})
+expectError(mql('https://shop.com', { data: { a: { type: ['phone', { country: 5 }] } } }))
+expectError(mql('https://shop.com', { data: { a: { type: ['range', { min: 'a' }] } } }))
+expectError(mql('https://shop.com', { data: { a: { type: ['range', {}] } } }))
+expectError(mql('https://shop.com', { data: { a: { type: 'enum' } } }))
+expectError(mql('https://shop.com', { data: { a: { type: ['range', { min: 0, mx: 5 }] } } }))
+
 /** markdown chunk */
 
 mql('https://docs.stripe.com/api', {

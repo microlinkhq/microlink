@@ -122,29 +122,47 @@ type MarkdownOptionName = keyof MarkdownTrimOptions | 'chunk' | 'toc'
 
 type NoMarkdownOptions = { [K in MarkdownOptionName]?: never }
 
+type PhoneOptions = {
+  /** Two-letter code, or up to 5, to read numbers written without `+`. The first country that accepts a number wins. */
+  country?: string | readonly string[]
+}
+
+type RangeOptions =
+  | { min: number; max?: number }
+  | { min?: number; max: number }
+
+type PlainRuleType =
+  | 'audio'
+  | 'author'
+  | 'auto'
+  | 'boolean'
+  | 'date'
+  | 'description'
+  | 'email'
+  | 'image'
+  | 'ip'
+  | 'lang'
+  | 'logo'
+  | 'number'
+  | 'object'
+  | 'phone'
+  | 'price'
+  | 'publisher'
+  | 'regexp'
+  | 'string'
+  | 'title'
+  | 'url'
+  | 'video'
+
+type CheckedRuleType =
+  | readonly ['phone', PhoneOptions]
+  | readonly ['enum', readonly string[]]
+  | readonly ['range', RangeOptions]
+
 type MqlRuleBase = {
   selector?: string | string[]
   selectorAll?: string | string[]
-  type?:
-    | 'audio'
-    | 'author'
-    | 'auto'
-    | 'boolean'
-    | 'date'
-    | 'description'
-    | 'email'
-    | 'image'
-    | 'ip'
-    | 'lang'
-    | 'logo'
-    | 'number'
-    | 'object'
-    | 'publisher'
-    | 'regexp'
-    | 'string'
-    | 'title'
-    | 'url'
-    | 'video'
+  type?: mql.RuleType
 }
 
 type MarkdownRule = MqlRuleBase &
@@ -531,6 +549,18 @@ declare namespace mql {
 
   type MqlError = MqlErrorProps & MqlErrorGeneratedProps
   type MqlRule = Rule
+
+  /** The value of a `type: 'price'` rule. */
+  interface Price {
+    amount: number
+    /** ISO 4217 code, `null` when several currencies share the symbol, such as `$`. */
+    currency: string | null
+    /** As the page writes it, `null` when it writes only the code. */
+    symbol: string | null
+  }
+
+  /** A type name, or `[type, options]` for the types that take options. */
+  type RuleType = PlainRuleType | CheckedRuleType
   type MarkdownOptions = MarkdownRuleOptions
   type MarkdownChunk = Chunk
   type MarkdownChunkOptions = ChunkOptions
