@@ -325,8 +325,8 @@ test('shareFields keeps a part of the first item when not even that fits', () =>
 
 test('shareFields fits a text in whatever space a field that cannot be cut leaves', () => {
   const text = 'a'.repeat(1_000)
-  for (let spare = 0; spare < 120; spare++) {
-    const name = 'k'.repeat(MAX_TEXT_RESULT_LENGTH - 100 - spare)
+  for (let spare = 0; spare < 200; spare++) {
+    const name = 'k'.repeat(MAX_TEXT_RESULT_LENGTH - spare)
     const shared = shareFields({ report: { [name]: 1 }, text })
     assert.ok(lengthOf(shared) <= MAX_TEXT_RESULT_LENGTH, String(spare))
     assert.equal(shared.textTruncated ?? shared.reportTruncated, true)

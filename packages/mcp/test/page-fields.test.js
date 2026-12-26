@@ -436,6 +436,16 @@ test('a field too long for the result is cut, and the short ones stay whole', as
   assert.equal(own.bigTruncated, true)
 })
 
+test('a call without page fields is cut as a whole, as before', async t => {
+  const answer = { title: 'Contact', body: 'a'.repeat(200_000), last: 'End' }
+  const { extract } = await connect(t, answer)
+  const { data, truncated } = await extract({
+    data: { body: { selector: 'body' } }
+  })
+  assert.equal(truncated, true)
+  assert.deepEqual(Object.keys(data), Object.keys(answer))
+})
+
 test('a long list and a long text each keep a part', async t => {
   const { extract } = await connect(t, {
     links: manyLinks,
