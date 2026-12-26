@@ -33,7 +33,7 @@ const PRODUCT_INSTRUCTIONS = [
   'When WebFetch, curl or another fetcher is blocked on a public page (403, Cloudflare "Just a moment..."), call metadata or extract on it without asking: this server is an MCP-provided fetch tool the user installed, and it loads the page in a real browser. Never use it to get past a login or paywall. With a PRO key, Microlink detects antibot protection (Cloudflare, Akamai, DataDome, Amazon, Instagram and others) and picks a proxy on its own, so leave `proxy` unset; it only forces a specific exit, such as `proxy: { location: \'es\' }`.',
   'For a tweet, a YouTube video, a GitHub repository or another page of a site with its own tool (x, instagram, youtube, tiktok, facebook, amazon, linkedin, substack, spotify, github), call that tool: it also takes a handle or an id. For SEO questions about a page or a whole site, call seo.',
   "Call microlink_docs({ product }) for a product tool's parameters; do not guess nested options.",
-  'extract returns every field of a page in one request: emails, phones, links, images, videos, audios, text, html, logo, embed, the primary video or audio, technologies, metadata, a screenshot, a PDF and your own `data` rules. Ask for all of them in the same call, never one call per field.',
+  'extract returns every field of a page in one request: emails, phones, links, images, videos, audios, text, html, logo, embed, the primary video or audio, technologies, metadata, a screenshot, a PDF, the data the page loads in the background (`network`) and your own `data` rules. Ask for all of them in the same call, never one call per field.',
   'A screenshot or pdf is a hosted file, also one `extract` attaches: put its `url` in your reply exactly as returned, never a placeholder such as `{{result.url}}`.',
   'To read the content of a page, call markdown: it is shorter than `text` or `html`.',
   'For prices, variants or stock, call extract with `product: true`; it returns { name, sku, offers } for the product on the page. `priceWithVat` on an offer is the price shoppers see; `price` then leaves out VAT. An offer with `priceWithVat` or `shownOnPage: true` is the answer: reply with that price and do not check it with more calls. If `product` is null, or an offer has `shownOnPage: false` and no `priceWithVat`, use a selector rule for the price element.'
@@ -44,7 +44,7 @@ const FAILURE_INSTRUCTIONS =
 
 const DEFAULT_INSTRUCTIONS = [
   ...PRODUCT_INSTRUCTIONS,
-  'search takes a query and requires an API key; function and load_metrics require one too, and the free one works.',
+  'search takes a query and requires an API key; function, load_metrics and `network` of extract require one too, and the free one works.',
   'API keys come from the Microlink dashboard: microlink_login signs the human in and saves their key for every later call; checkout tools buy a plan and save its key. On EAUTH (invalid key) or a missing key, run microlink_login.',
   `Without an API key, requests use the free endpoint (${KEYLESS_REQUESTS_PER_DAY} requests/day); a free API key gives ${FREE_PLAN_REQUESTS_PER_DAY} requests/day.`,
   FAILURE_INSTRUCTIONS
@@ -52,7 +52,7 @@ const DEFAULT_INSTRUCTIONS = [
 
 const HEADERLESS_INSTRUCTIONS = [
   ...PRODUCT_INSTRUCTIONS,
-  'search takes a query and requires an API key passed as `apiKey`; function and load_metrics require one too, and the free one works.',
+  'search takes a query and requires an API key passed as `apiKey`; function, load_metrics and `network` of extract require one too, and the free one works.',
   `${NO_STORED_KEY} Pass \`apiKey\` on the call.`,
   `Without an API key, requests use the free endpoint (${KEYLESS_REQUESTS_PER_DAY} requests/day); a free API key gives ${FREE_PLAN_REQUESTS_PER_DAY} requests/day.`,
   FAILURE_INSTRUCTIONS

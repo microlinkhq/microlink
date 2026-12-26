@@ -241,34 +241,97 @@ interface Metadata {
 
 /** Same shape as `?data=` / `microlink.extract` rules. */
 interface ExtractRule {
-  attr?: string | string[] | ExtractRules
+  attr?: string | readonly string[] | ExtractRules
   evaluate?: string | (() => unknown)
-  selector?: string | string[]
-  selectorAll?: string | string[]
-  type?:
-    | 'audio'
-    | 'author'
-    | 'auto'
-    | 'boolean'
-    | 'date'
-    | 'description'
-    | 'email'
-    | 'image'
-    | 'ip'
-    | 'lang'
-    | 'logo'
-    | 'number'
-    | 'object'
-    | 'publisher'
-    | 'regexp'
-    | 'string'
-    | 'title'
-    | 'url'
-    | 'video'
+  selector?: string | readonly string[]
+  selectorAll?: string | readonly string[]
+  type?: mql.RuleType
+  chunk?: boolean | mql.MarkdownChunkOptions
+  exclude?: string | readonly string[]
+  images?: boolean
+  links?: boolean
+  toc?: boolean
 }
 
 interface ExtractRules {
-  [field: string]: ExtractRule | ExtractRule[]
+  [field: string]: ExtractRule | readonly ExtractRule[]
+}
+
+type OptionName<TypeName> = keyof Extract<mql.RuleType, readonly [TypeName, unknown]>[1]
+
+type KnownKeys<T, Name> = T extends readonly unknown[]
+  ? T
+  : { [K in keyof T]: K extends Name ? T[K] : never }
+
+type KnownTypeOptions<T> = T extends readonly [infer Name, infer O]
+  ? readonly [Name, KnownKeys<O, OptionName<Name>>]
+  : T
+
+type KnownAttr<Attr> = Attr extends ExtractRules ? KnownRulesKeys<Attr> : Attr
+
+type KnownRuleKeys<R> = R extends readonly unknown[]
+  ? { [I in keyof R]: KnownRuleKeys<R[I]> }
+  : {
+      [K in keyof R]: K extends 'attr'
+        ? KnownAttr<R[K]>
+        : K extends 'type'
+          ? KnownTypeOptions<R[K]>
+          : K extends 'chunk'
+            ? KnownKeys<R[K], keyof mql.MarkdownChunkOptions>
+            : K extends keyof ExtractRule
+              ? R[K]
+              : never
+    }
+
+/** A generic parameter skips the check for misspelled keys, so this one refuses them. */
+type KnownRulesKeys<R> = { [Field in keyof R]: KnownRuleKeys<R[Field]> }
+
+type ItemOfType<T> = T extends 'price'
+  ? mql.Price
+  : T extends readonly ['enum', readonly (infer Value)[]]
+    ? Value
+    : T extends readonly ['range', unknown]
+      ? number
+      : T extends readonly ['pattern', unknown]
+        ? string
+        : unknown
+
+type SettingOf<R, Name> = Name extends keyof R ? Exclude<R[Name], undefined> : never
+
+type UntypedFormat = 'markdown' | 'json'
+
+/** The API reads only the first name of a list to know the format. */
+type FirstAttr<Attr> = Attr extends readonly unknown[] ? Attr[0] : Attr
+
+/** What makes the API answer without checking the `type`. */
+type UntypedSource<R> =
+  | SettingOf<R, 'evaluate'>
+  | Extract<SettingOf<R, 'attr'>, ExtractRules>
+  | Extract<UntypedFormat, FirstAttr<SettingOf<R, 'attr'>>>
+
+type OneOrList<R, Value> = [SettingOf<R, 'selectorAll'>] extends [never]
+  ? Value
+  : R extends { selectorAll: {} }
+    ? Value[]
+    : Value | Value[]
+
+type TypedValue<R> = R extends { type: 'phone' | readonly ['phone', unknown] }
+  ? string[] | null
+  : R extends { type: infer T }
+    ? unknown extends ItemOfType<T>
+      ? unknown
+      : OneOrList<R, ItemOfType<T>> | null
+    : unknown
+
+type RuleValue<R> = R extends readonly (infer Alternative)[]
+  ? RuleValue<Alternative>
+  : [UntypedSource<R>] extends [never]
+    ? TypedValue<R>
+    : unknown
+
+/** `phone`, `price`, `enum`, `range` and `pattern` rules say what they answer; every other field is `unknown`. */
+type ExtractData<R> = Record<string, unknown> & {
+  -readonly [Field in keyof R]: RuleValue<R[Field]>
 }
 
 interface Embed {
@@ -345,11 +408,11 @@ interface MicrolinkClient<C extends Options | undefined = {}> {
   images<O extends CollectionOptions = {}> (url: string, options?: O): Answer<C, O, string[]>
   videos<O extends CollectionOptions = {}> (url: string, options?: O): Answer<C, O, string[]>
   audios<O extends CollectionOptions = {}> (url: string, options?: O): Answer<C, O, string[]>
-  extract<O extends Options = {}> (
+  extract<O extends Options = {}, const R extends ExtractRules = ExtractRules> (
     url: string,
-    rules: ExtractRules,
+    rules: R & KnownRulesKeys<R>,
     options?: O
-  ): Answer<C, O, Record<string, unknown>>
+  ): Answer<C, O, ExtractData<R>>
   screenshot<O extends ScreenshotOptions = {}> (url: string, options?: O): Answer<C, O, Asset>
   pdf<O extends PdfOptions = {}> (url: string, options?: O): Answer<C, O, Asset>
   brand<O extends BrandOptions = {}> (url: string, options?: O): Answer<C, O, Brand | null>
@@ -407,13 +470,14 @@ declare namespace create {
   type MarkdownChunk = mql.MarkdownChunk
   type MarkdownChunkOptions = mql.MarkdownChunkOptions
   type NetworkResponse = mql.NetworkResponse
+  type Price = mql.Price
   type HTTPResponse = PuppeteerHTTPResponse
   type Page = PuppeteerPage
 
   type FunctionArgs = {
     page: Page & {
       metadata(): Promise<Metadata>
-      extract(rules: ExtractRules): Promise<Record<string, unknown>>
+      extract<const R extends ExtractRules>(rules: R & KnownRulesKeys<R>): Promise<ExtractData<R>>
     }
     response: HTTPResponse
     headers: Record<string, string>

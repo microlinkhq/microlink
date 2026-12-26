@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.16.0](https://github.com/microlinkhq/microlink/compare/microlink.io%401.15.0...microlink.io%401.16.0) (2026-12-26)
+
+### Features
+
+* **core:** type the phone, price, enum, range and pattern rules ([#168](https://github.com/microlinkhq/microlink/issues/168)) ([c11311e](https://github.com/microlinkhq/microlink/commit/c11311ea508d4dda40ddeec5adc832bcb793e037)), closes [#158](https://github.com/microlinkhq/microlink/issues/158)
+
 ## [1.15.0](https://github.com/microlinkhq/microlink/compare/microlink.io%401.14.0...microlink.io%401.15.0) (2026-12-26)
 
 ### Features

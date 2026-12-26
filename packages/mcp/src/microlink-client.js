@@ -16,6 +16,7 @@ import {
 
 const UPGRADE_URL = 'https://microlink.io/#pricing'
 const PRICING_URL = 'https://microlink.io/pricing'
+const SIGNUP_URL = 'https://dashboard.microlink.io/signup'
 
 const LOGIN_STEPS =
   'call `microlink_login` without arguments, give its `connectUrl` to the human to sign in at the dashboard, and poll it with `sessionId` until `ready`'
@@ -87,6 +88,17 @@ const ERROR_GUIDANCE = {
         )}`,
       remote:
         'This call runs a function, and it reached the API without the API key of the Microlink account. Retrying will not help: tell the user.'
+    }
+  },
+  ENETWORK: {
+    reason: 'api_key_required',
+    hint: {
+      local: context =>
+        `\`network\` needs an API key, and the free one works. Get it at ${SIGNUP_URL}, ${localRecovery(
+          context
+        )}`,
+      remote:
+        'This call asks for `network`, and it reached the API without the API key of the Microlink account. Retrying will not help: tell the user.'
     }
   },
   CodeSizeError: PAID_FUNCTION_GUIDANCE,
