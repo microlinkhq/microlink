@@ -69,9 +69,8 @@ const mergeConfigs = (...options) => {
   return isEmpty(config) ? true : config
 }
 
-// The API answers an include list (`meta.logo=true`) with those fields alone and
-// drops every other one asked for, so it gets the fields to leave out instead.
-// Leaving out a field also drops the rule with its name.
+// The API picks only fields set to `true`, which `logo: { square: true }` is not,
+// so the other fields are left out by name. That also drops a rule with its name.
 function toMeta (meta, logo, ruleNames) {
   if (!logo && !isObject(meta)) return meta
   const choices = { ...(isObject(meta) && meta) }

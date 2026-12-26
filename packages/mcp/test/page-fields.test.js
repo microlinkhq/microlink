@@ -4,9 +4,11 @@ import assert from 'node:assert/strict'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import createClient from 'microlink.io'
+import { z } from 'zod'
 
 import { MAX_TEXT_RESULT_LENGTH } from '../src/fit-result.js'
 import { createMicrolinkServer } from '../src/index.js'
+import { metaConfigSchema } from '../src/schemas.js'
 
 const PAGE = 'https://example.com/contact'
 const ACCOUNT_TOOLS = [
@@ -51,16 +53,8 @@ async function connect (t, data) {
 
 const query = ({ searchParams }) => Object.fromEntries(searchParams)
 
-const METADATA_FIELDS = [
-  'author',
-  'date',
-  'description',
-  'image',
-  'lang',
-  'logo',
-  'publisher',
-  'title'
-]
+const { url, ...META_OPTIONS } = z.toJSONSchema(metaConfigSchema).properties
+const METADATA_FIELDS = Object.keys(META_OPTIONS)
 
 const without = (...kept) =>
   Object.fromEntries(
@@ -140,7 +134,7 @@ test('"logo": true returns the logo of the removed logo tool, without the other 
   }
 })
 
-test('metadata is asked for by what to leave out, since an include list drops every other field', async t => {
+test('the metadata fields not asked for are left out by name', async t => {
   const { extract, requests } = await connect(t, { logo: asset })
   const sentWith = async options => {
     await extract(options)
