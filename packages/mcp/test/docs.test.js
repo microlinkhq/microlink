@@ -1,5 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+import { products } from 'microlink.io/docs'
 
 import { docs } from '../src/tools/docs.js'
 
@@ -44,6 +47,14 @@ test('microlink_docs rejects unknown products with the valid choices', async () 
   assert.match(error.issues[0].message, /Unknown product/)
   assert.match(error.issues[0].message, /metadata/)
   assert.match(error.issues[0].message, /function/)
+})
+
+test('the README lists every product of microlink_docs', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
+  const [, listed] = readme.match(
+    /^\| `product` \| `string` \|.*One of: (.*) \|$/m
+  )
+  assert.deepEqual(listed.replaceAll('`', '').split(', '), products)
 })
 
 test('microlink_docs surfaces fetch failures', async t => {

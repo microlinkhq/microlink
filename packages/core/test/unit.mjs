@@ -641,6 +641,37 @@ test('phones sends `country` inside the rule, never on its own', async t => {
   t.deepEqual(calls[2].mqlOpts.data.phones.type, ['phone', { country: 'FR' }])
 })
 
+test('phones without a `country` value sends the plain `phone` type', async t => {
+  const { create, calls } = setup()
+  await create({ country: 'FR' }).phones(URL, { country: null })
+  await create().phones(URL, { country: undefined })
+  for (const { mqlOpts } of calls) {
+    t.deepEqual(mqlOpts.data.phones, { selector: 'body', type: 'phone' })
+  }
+})
+
+test('phones takes the collection options, and `country` replaces `type`', async t => {
+  const { create, calls } = setup()
+  const options = { selectorAll: 'a', attr: 'href', type: 'string' }
+  await create().phones(URL, options)
+  await create().phones(URL, { ...options, country: 'US' })
+  const [withoutCountry, withCountry] = calls.map(({ mqlOpts }) => mqlOpts)
+  t.deepEqual(withoutCountry, {
+    meta: false,
+    data: { phones: { selector: 'body', ...options } }
+  })
+  t.deepEqual(withCountry, {
+    meta: false,
+    data: {
+      phones: {
+        selector: 'body',
+        ...options,
+        type: ['phone', { country: 'US' }]
+      }
+    }
+  })
+})
+
 test('collections resolve to an empty array when nothing matches', async t => {
   // the API omits the field entirely when the rule matches nothing
   const mqlStub = () => Promise.resolve({ status: 'success', data: {} })

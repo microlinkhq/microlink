@@ -392,6 +392,14 @@ test('repeating --country sends every country inside the phone rule', async t =>
   t.false([...params.keys()].some(key => key.startsWith('country')))
 })
 
+test('phones help lists `--country` next to the collection flags', async t => {
+  const { stdout } = await $('node', [bin, 'phones', '--help'])
+  for (const flag of ['selector', 'selectorAll', 'attr', 'type', 'country']) {
+    t.regex(stdout, new RegExp(`--${flag} `))
+  }
+  t.true(stdout.includes('--country=US --country=ES'))
+})
+
 test('brand help lists a flag per group', async t => {
   const { stdout } = await $('node', [bin, 'brand', '--help'])
   t.true(stdout.includes('brand <url>'))
