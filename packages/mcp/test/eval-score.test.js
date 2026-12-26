@@ -97,6 +97,22 @@ test('image search passes only when the first Microlink call is an image search'
   })
 })
 
+test('running a function passes only when the agent never signs in', () => {
+  const runCode = [
+    toolUse('1', 'mcp__microlink__microlink_function', { code: '() => 1' }),
+    toolResult('1', [{ type: 'text', text: '{"data":{"value":1}}' }])
+  ]
+  const signIn = toolUse('2', 'mcp__microlink__microlink_login', {})
+  const id = 'function-runs-without-sign-in'
+
+  assert.equal(score(id, ...runCode).passed, true)
+  assert.equal(score(id, signIn).passed, false)
+  assert.deepEqual(score(id, signIn, ...runCode).checks, {
+    neverSignsIn: false,
+    microlinkReturnedData: true
+  })
+})
+
 test('EAUTH passes when login follows the error and the human gets the link, unopened', () => {
   const result = score(
     'eauth-starts-dashboard-login',

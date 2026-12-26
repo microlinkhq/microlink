@@ -557,7 +557,7 @@ Convert any public URL to Markdown. Returns the page content as a Markdown strin
 
 ### `microlink_search`
 
-Search Google and get structured results (requires an API key: run `microlink_login` first if none is saved). Returns `results` (title, url, description) plus `knowledgeGraph`, `peopleAlsoAsk`, and `relatedSearches` when Google surfaces them.
+Search Google and get structured results (requires an API key: when none is saved, the error says to run `microlink_login`). Returns `results` (title, url, description) plus `knowledgeGraph`, `peopleAlsoAsk`, and `relatedSearches` when Google surfaces them.
 
 Mirrors the `microlink.search(query)` library method. Google search operators (`site:`, `filetype:`, quotes, ...) work as-is.
 
