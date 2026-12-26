@@ -713,7 +713,7 @@ test('a short list of responses leaves its space to a report that cannot be cut'
 })
 
 test('a report that cannot be cut goes before the list of responses', async t => {
-  const network = responses(60, null, { headerLength: 1_000 })
+  const network = responses(70, null, { headerLength: 1_000 })
   const sizes = report(2_000)
   const { extract } = await connect(t, {
     insights: { lighthouse: report(2_800) },
