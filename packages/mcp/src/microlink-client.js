@@ -145,6 +145,21 @@ const ERROR_GUIDANCE = {
   }
 }
 
+const INTEGRATION_WITHOUT_KEY_GUIDANCE = {
+  reason: 'api_key_required',
+  hint: {
+    local: context =>
+      `This call needs an API key, and none was sent. Get one at ${UPGRADE_URL}, ${localRecovery(
+        context
+      )}`
+  }
+}
+
+const errorGuidance = (code, { hasApiKey, hints }) =>
+  code === 'EINTEGRATION' && !hasApiKey && hints !== 'remote'
+    ? INTEGRATION_WITHOUT_KEY_GUIDANCE
+    : ERROR_GUIDANCE[code]
+
 const QUOTA_GUIDANCE = {
   reason: 'quota_exceeded',
   hint: {
@@ -331,7 +346,7 @@ function toErrorPayload (error, context = {}) {
     return payload
   }
 
-  const guidance = isMql && ERROR_GUIDANCE[error.code]
+  const guidance = isMql && errorGuidance(error.code, context)
   if (guidance) {
     payload.reason =
       remote && guidance.capability ? 'not_in_plan' : guidance.reason

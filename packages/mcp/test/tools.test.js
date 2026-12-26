@@ -13,6 +13,7 @@ import { extract } from '../src/tools/extract.js'
 import { PRODUCT_RULE } from '../src/product-rule.js'
 import { search } from '../src/tools/search.js'
 import { fn } from '../src/tools/function.js'
+import { signIn } from '../src/tools/login.js'
 import { tools } from '../src/tools/index.js'
 
 // Capture the handler each tool registers so we can invoke it directly, then
@@ -619,26 +620,64 @@ test('errors are surfaced as MCP isError with code/message', async t => {
   )
 })
 
-test('microlink_function says it needs an API key, and how to get one', () => {
-  const describe = settings => {
-    let description
-    fn(
-      {
-        registerTool: (name, config) => {
-          description = config.description
-        }
-      },
-      settings
+const describeTool = (tool, settings) => {
+  let description
+  tool(
+    {
+      registerTool: (name, config) => {
+        description = config.description
+      }
+    },
+    settings
+  )
+  return description
+}
+
+test('search and function say to call them before signing in', () => {
+  for (const tool of [search, fn]) {
+    const local = describeTool(tool, { hints: 'local' })
+    assert.match(
+      local,
+      /Call it first, without signing in: it uses the API key of `apiKey`, a saved login, or MICROLINK_API_KEY, and you cannot see whether one is saved/
     )
-    return description
+    assert.match(
+      local,
+      /Only when it answers that the key is missing or invalid, call `microlink_login`/
+    )
+    for (const settings of [
+      { hints: 'remote' },
+      { hints: 'local', headerApiKey: false }
+    ]) {
+      assert.doesNotMatch(describeTool(tool, settings), /microlink_login/)
+    }
   }
+  assert.match(
+    describeTool(search, { hints: 'local' }),
+    /or the checkout tools \(to buy a plan\)/
+  )
+})
+
+test('microlink_login says when to sign in, and what needs a key first', () => {
+  const local = describeTool(signIn, { hints: 'local' })
+  assert.match(
+    local,
+    /after a tool answers that its API key is missing or invalid \(`EAUTH`\), or when the human asks to sign in/
+  )
+  assert.match(local, /`network` in `microlink_extract`/)
+  assert.match(
+    local,
+    /never call this before trying them, since a key may be saved already and you cannot see it/
+  )
+})
+
+test('microlink_function says it needs an API key, and how to get one', () => {
+  const describe = settings => describeTool(fn, settings)
 
   const local = describe({ hints: 'local' })
   assert.match(
     local,
-    /Requires an API key from `apiKey`, a saved login, or MICROLINK_API_KEY; the free one works/
+    /sign up for a free key, which works, at https:\/\/dashboard\.microlink\.io\/signup/
   )
-  assert.match(local, /https:\/\/dashboard\.microlink\.io\/signup/)
 
   const explicit = describe({ hints: 'local', headerApiKey: false })
   assert.match(

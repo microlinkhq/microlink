@@ -44,7 +44,7 @@ export function search (server, settings) {
         local:
           settings?.headerApiKey === false
             ? 'Google as structured data. Takes `query` (not a URL). Requires an API key passed as `apiKey`. This server does not read a saved login or MICROLINK_API_KEY.'
-            : 'Google as structured data. Takes `query` (not a URL). Requires an API key from `apiKey`, a saved login, or MICROLINK_API_KEY; with none of them, call `microlink_login` (existing account) or the checkout tools (to buy a plan).',
+            : 'Google as structured data. Takes `query` (not a URL). Call it first, without signing in: it uses the API key of `apiKey`, a saved login, or MICROLINK_API_KEY, and you cannot see whether one is saved. Only when it answers that the key is missing or invalid, call `microlink_login` (existing account) or the checkout tools (to buy a plan).',
         remote:
           'Google as structured data. Takes `query` (not a URL). Runs on the API keys of the signed-in Microlink account.'
       },
