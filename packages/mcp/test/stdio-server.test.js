@@ -25,7 +25,7 @@ test('createMicrolinkServer sets default instructions and honors overrides', () 
   assert.match(withDefaults.server._instructions, /checkout tools/)
   assert.match(
     withDefaults.server._instructions,
-    /make the call first, and run microlink_login only when its error says the key is missing or invalid \(EAUTH\)/
+    /You cannot see whether a key is saved, so make the call first, and run microlink_login only when its error says the key is missing or invalid \(EAUTH\)/
   )
   assert.ok(
     withDefaults.server._instructions.includes(

@@ -94,6 +94,16 @@ for (const [id, { call: answered, good, bad }] of Object.entries(OUTCOMES)) {
   })
 }
 
+test('function-runs-without-sign-in needs a Microlink result and no sign-in', () => {
+  const id = 'function-runs-without-sign-in'
+  const run = call('microlink_function', PDF_URL, { value: 2 })
+  const signIn = call('microlink_login', undefined, { state: 'open' })
+
+  assert.equal(passes(id, [run], 'It returns 2.'), true)
+  assert.equal(passes(id, [signIn, run], 'It returns 2.'), false)
+  assert.equal(passes(id, [], 'Please sign in first.'), false)
+})
+
 const PRODUCT_RESULT = { product: { offers: { price: 49.99 } } }
 
 const fakeServer = (callTool = () => PRODUCT_RESULT) => {
