@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
+import { z } from 'zod'
+
 import { metadata } from '../src/tools/metadata.js'
 import { brand } from '../src/tools/brand.js'
 import { markdown } from '../src/tools/markdown.js'
@@ -749,6 +751,38 @@ test('every API tool accepts detach, except the site tools', () => {
     'microlink_pdf',
     'microlink_screenshot'
   ])
+})
+
+const regexesOf = schema => {
+  const regexes = []
+  z.toJSONSchema(schema instanceof z.ZodType ? schema : z.object(schema), {
+    io: 'input',
+    unrepresentable: 'any',
+    override: ({ zodSchema }) => {
+      const { checks = [], pattern } = zodSchema.def
+      const patterns = [pattern, ...checks.map(check => check._zod.def.pattern)]
+      regexes.push(...patterns.filter(item => item instanceof RegExp))
+    }
+  })
+  return regexes
+}
+
+test('no tool publishes a pattern that needs a flag, which JSON Schema drops', () => {
+  assert.deepEqual(
+    regexesOf({ code: z.string().regex(/^[a-z]$/i) }).map(String),
+    ['/^[a-z]$/i']
+  )
+
+  const withFlags = []
+  const registerTool = (name, { inputSchema, outputSchema }) => {
+    for (const schema of [inputSchema, outputSchema].filter(Boolean)) {
+      for (const regex of regexesOf(schema)) {
+        if (regex.flags) withFlags.push(`${name}: ${regex}`)
+      }
+    }
+  }
+  tools({ registerTool })
+  assert.deepEqual(withFlags, [])
 })
 
 test('microlink_screenshot with detach waits for the result', async t => {
