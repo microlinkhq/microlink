@@ -35,3 +35,7 @@ test('README states no other daily quota', async () => {
     )
   }
 })
+
+test('a free API key is quoted at the daily limit the gateway gives a new key', () => {
+  assert.equal(FREE_PLAN_REQUESTS_PER_DAY, 5)
+})
