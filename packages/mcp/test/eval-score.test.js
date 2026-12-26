@@ -1800,7 +1800,7 @@ test('listed values pass only when the `enum` rule of the first call that has on
     JSON.stringify({ size: rule }),
     { size: JSON.stringify(rule) },
     { size: { selector: 'li', type: JSON.stringify(rule.type) } },
-    { size: [{ selector: 'b' }, rule] }
+    { size: [rule, { ...rule, selector: 'b' }] }
   ]) {
     assert.equal(answered(call(data)), true, JSON.stringify(data))
   }
@@ -1833,6 +1833,27 @@ test('listed values pass only when the `enum` rule of the first call that has on
         result
       )
     }
+  }
+
+  const text = { selector: 'b', attr: 'text' }
+  for (const [mixed, result] of [
+    [{ size: [text, rule] }, '{"data":{"size":"M"}}'],
+    [{ size: [rule, text] }, '{"data":{"size":"M"}}'],
+    [
+      {
+        shirt: [
+          { selector: '.shirt', attr: { size: text } },
+          { selector: '.shirt', attr: { size: rule } }
+        ]
+      },
+      '{"data":{"shirt":{"size":"M"}}}'
+    ]
+  ]) {
+    assert.equal(
+      answered(call(mixed, { result }), call({ size: rule })),
+      false,
+      JSON.stringify(mixed)
+    )
   }
 
   const data = { size: rule }

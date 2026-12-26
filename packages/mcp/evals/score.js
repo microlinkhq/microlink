@@ -988,13 +988,14 @@ const isEnumRule = rule =>
 
 const enumAnswers = (rules, answers) =>
   Object.entries(fromJsonText(rules) ?? {}).flatMap(([name, field]) => {
-    const fieldAnswers = answers.flatMap(answer => answer?.[name])
-    return [field].flat().flatMap(item => {
-      const rule = fromJsonText(item)
-      return isEnumRule(rule)
-        ? fieldAnswers
-        : enumAnswers(rule?.attr, fieldAnswers)
-    })
+    const fallbacks = [field].flat().map(fromJsonText)
+    const hasOneSource = fallbacks.length === 1 || fallbacks.every(isEnumRule)
+    const fieldAnswers = hasOneSource
+      ? answers.flatMap(answer => answer?.[name])
+      : [undefined]
+    return fallbacks.flatMap(rule =>
+      isEnumRule(rule) ? fieldAnswers : enumAnswers(rule?.attr, fieldAnswers)
+    )
   })
 
 const hasEnumRule = call =>
