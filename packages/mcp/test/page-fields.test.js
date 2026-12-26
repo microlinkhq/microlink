@@ -701,16 +701,32 @@ test('a list of responses over half of the space keeps the first ones and says s
   assert.ok(resultLength(data) <= MAX_TEXT_RESULT_LENGTH)
 })
 
+test('a short list of responses leaves its space to a report that cannot be cut', async t => {
+  const insights = { lighthouse: report(4_500) }
+  const { extract } = await connect(t, {
+    insights,
+    network: [response('a'.repeat(MAX_TEXT_RESULT_LENGTH))]
+  })
+  const { data } = await extract({ insights: true, network: API })
+  assert.deepEqual(data.insights, insights)
+  assert.equal(data.network[0].bodyTruncated, true)
+})
+
 test('a report that cannot be cut goes before the list of responses', async t => {
   const network = responses(60, null, { headerLength: 1_000 })
+  const sizes = report(2_000)
   const { extract } = await connect(t, {
-    insights: { lighthouse: report(4_500) },
+    insights: { lighthouse: report(2_800) },
+    sizes,
     network
   })
   const { data } = await extract({ insights: true, network: API })
-  assert.equal(data.insights, null)
-  assert.equal(data.insightsTruncated, true)
-  assert.deepEqual(data.network, network)
+  assert.deepEqual(data, {
+    insights: null,
+    insightsTruncated: true,
+    sizes,
+    network
+  })
 })
 
 test('a list of responses that cannot be kept is `null` with its flag', async t => {

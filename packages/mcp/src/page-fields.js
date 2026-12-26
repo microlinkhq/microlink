@@ -144,17 +144,11 @@ const hasBody = ({ body }) => body !== null
 
 // Each body is a field of its own while the space is shared, at the depth it has
 // in the answer, so a long one is cut without dropping the other responses.
-function shareWithBodies ({ network, ...result }) {
-  const answer = {
-    ...result,
-    network: network.map(response => ({
-      ...response,
-      body: response.body ?? null
-    }))
-  }
+function shareWithBodies (answer) {
   if (isWithinLimit(answer)) return answer
 
-  const bodies = answer.network.flatMap((response, index) =>
+  const { network, ...result } = answer
+  const bodies = network.flatMap((response, index) =>
     hasBody(response) ? [[bodyField(index), [{ body: response.body }]]] : []
   )
   const withoutBody = response =>
@@ -162,7 +156,7 @@ function shareWithBodies ({ network, ...result }) {
   const shared = shareFields(
     {
       ...result,
-      network: answer.network.map(withoutBody),
+      network: network.map(withoutBody),
       ...Object.fromEntries(bodies)
     },
     'network'
