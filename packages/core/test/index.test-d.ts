@@ -211,6 +211,20 @@ expectType<Promise<FunctionResult | undefined>>(
     detach: { webhook: 'https://example.com/microlink' }
   })
 )
+expectType<Promise<FunctionResult>>(
+  create({ detach: { webhook: 'https://example.com/microlink' } }).function(
+    'https://example.com',
+    ({ network }) => network.enabled,
+    { network: { enabled: true }, detach: true }
+  )
+)
+declare const functionOptions: {
+  network: { enabled: boolean }
+  detach: boolean | { webhook: string }
+}
+expectType<Promise<FunctionResult | undefined>>(
+  client.function('https://example.com', () => 1, functionOptions)
+)
 expectType<Promise<NetworkResponse[] | undefined>>(
   client.network('https://example.com', 'https://example.com/api/*', {
     detach: { webhook: 'https://example.com/microlink' }
