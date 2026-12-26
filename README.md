@@ -248,7 +248,7 @@ const responses = await microlink.network('https://shop.com/product/123', [
 const stock = responses.find(({ url }) => url.includes('/stock/'))?.body
 ```
 
-Each response is `{ url, status, headers, body }`. `body` is parsed when it is JSON. When a limit leaves a body out, `body` is `null` and `error` says why. No match returns `[]`.
+Each response is `{ url, status, headers, body }`. `body` is parsed when it is JSON. When a body can't be answered, such as one over 2 MiB or a redirect, `body` is `null` and `error` says why. No match returns `[]`.
 
 ```bash
 npx microlink.io network https://quotes.toscrape.com/scroll --network='https://quotes.toscrape.com/api/quotes*'
