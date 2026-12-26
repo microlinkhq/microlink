@@ -134,6 +134,7 @@ Once the server is configured, talk to your assistant in plain language. It pick
 - *"Convert https://news.ycombinator.com to Markdown."* → `microlink_markdown`
 - *"Get the emails, links and images of this contact page."* → `microlink_extract` with `emails`, `links` and `images`
 - *"Which phone numbers are on https://web.mit.edu/contact/?"* → `microlink_extract` with `phones`
+- *"Get the JSON that https://quotes.toscrape.com/scroll loads from its own API."* → `microlink_extract` with `network`
 - *"What is https://vercel.com built with?"* → `microlink_extract` with `insights`
 - *"Run a Lighthouse performance audit on https://example.com."* → `microlink_lighthouse`
 - *"Get the colors, fonts and button styles of https://stripe.com."* → `microlink_brand`
@@ -178,7 +179,7 @@ URL-processing tools are thin wrappers over a [`microlink.io`](https://github.co
 - `microlink_function`: run a JavaScript function in Microlink's server-side browser sandbox (requires an API key; the free one works).
 - `microlink_load_metrics`: how a page loads in a real browser: requests, bytes, TTFB, FCP and load time (requires an API key; the free one works).
 - `microlink_seo`, `microlink_x`, `microlink_instagram`, `microlink_youtube`, `microlink_tiktok`, `microlink_facebook`, `microlink_amazon`, `microlink_linkedin`, `microlink_substack`, `microlink_spotify`, `microlink_github`: one tool per site, with an `action`. See [Site tools](#site-tools).
-- `microlink_extract`: every field of a page in one request: `emails`, `phones`, `links`, `images`, `videos`, `audios`, `text`, `html`, `logo`, `embed`, `video`, `audio`, technologies (`insights`), metadata (`meta`), product data (`product`), a screenshot, a PDF, and your own rules (`data`).
+- `microlink_extract`: every field of a page in one request: `emails`, `phones`, `links`, `images`, `videos`, `audios`, `text`, `html`, `logo`, `embed`, `video`, `audio`, technologies (`insights`), metadata (`meta`), product data (`product`), the data the page loads in the background (`network`), a screenshot, a PDF, and your own rules (`data`).
 - Cross-cutting request capabilities: device/viewport emulation, click/scroll actions, JS/CSS injection, modules, wait conditions, cache controls (`ttl`, `staleTtl`, `force`), background requests (`detach`, stopped when the client cancels the call), retries/timeouts, media mode, headers/proxy, and endpoint/auth routing.
 
 ### Response shape
@@ -186,8 +187,8 @@ URL-processing tools are thin wrappers over a [`microlink.io`](https://github.co
 - URL-processing tools return the library's **direct result** under `structuredContent.data` (and the same value as pretty-printed JSON text). For example `microlink_markdown` → `{ data: "# Title\n..." }`, `microlink_screenshot` → `{ data: { url, type, width, height, size } }`, `microlink_extract` with `emails` → `{ data: { emails: ["hello@example.com"] } }`. Onboarding tools return dashboard login and Checkout payloads under the same envelope. `microlink_docs` returns the product markdown string.
 - Every tool also declares an MCP `outputSchema` describing its `structuredContent.data`. URL-processing schemas mirror the TypeScript types shipped by the library (`Asset`, `Metadata`, `FunctionResult`, ...); onboarding schemas mirror the dashboard login and Checkout API; `docs` is a markdown string. Error results are exempt from output validation. Fields that can legitimately be absent are nullable (for example `logo` when no brand logo is detected, or `markdown` when the selector matches nothing).
 - Every tool declares a `title` and sets `readOnlyHint`, `destructiveHint` and `openWorldHint` explicitly. Tools are annotated `readOnlyHint: true` when they only read remote state. `microlink_function` executes user-supplied code, `microlink_create_checkout_session` creates remote Checkout state, and `microlink_login` and `microlink_get_checkout_session` save a key on this machine, so they are `readOnlyHint: false`. None of them deletes or overwrites anything, so every tool is `destructiveHint: false`.
-- A result whose JSON text is longer than 150,000 characters, the tool result size Claude accepts, is cut to fit. The limit applies to the text the client receives, escaping included. The result is kept in reading order until the limit runs out: every object keeps all its keys, a string keeps its beginning, an array its first items, and whatever comes after the cut point is left as an empty string or array. Error payloads are cut the same way, with `details` last so it is cut first. `structuredContent` then carries `truncated: true` next to `data`, and a second text block gives the full length. If a result can't be cut to fit (its keys alone are over the limit, or it is nested too deep to serialize) or the cut no longer matches the tool's output schema, the tool returns an error with `reason: "result_too_large"`. Narrow the request, for example with `selector`, to get the part you need. When a `microlink_extract` call asks for a page field, `logo` or `embed`, the fields are cut one by one instead, each with its own flag: see [Page fields](#page-fields).
-- On failure the tool sets MCP `isError` and returns `{ error: { message, code?, status?, statusCode?, url?, more?, details? } }`, where `message` carries the specific cause reported by the API. An invalid key (`EAUTH`) includes `reason: "invalid_api_key"` and a `hint` to run `microlink_login`. A function called without a key (`EFUNCTION`) includes `reason: "api_key_required"`. Capability errors that retrying cannot fix (for example `EPROXYNEEDED` or `EINTEGRATION`) also include machine-readable `reason` (`upgrade_required`), `capability`, an `upgrade` object with the plan and pricing URL, and an agent-facing `hint` with the next step. With `hints: 'remote'`, `reason` is `not_in_plan`, a `pricing` URL replaces the `upgrade` object, and `message` and `details` keep the limit the API states but drop its upgrade prompt ("Upgrade to a PRO plan."). A `403` from the firewall in front of the API (known trigger: `catch (err) {` inside an `evaluate` rule) includes `reason: "firewall_blocked"` and a `hint`, without the HTML block page. A `429` includes `reason: "quota_exceeded"` and a `hint`: the keyless daily quota without an API key, or the quota on your key with one.
+- A result whose JSON text is longer than 150,000 characters, the tool result size Claude accepts, is cut to fit. The limit applies to the text the client receives, escaping included. The result is kept in reading order until the limit runs out: every object keeps all its keys, a string keeps its beginning, an array its first items, and whatever comes after the cut point is left as an empty string or array. Error payloads are cut the same way, with `details` last so it is cut first. `structuredContent` then carries `truncated: true` next to `data`, and a second text block gives the full length. If a result can't be cut to fit (its keys alone are over the limit, or it is nested too deep to serialize) or the cut no longer matches the tool's output schema, the tool returns an error with `reason: "result_too_large"`. Narrow the request, for example with `selector`, to get the part you need. When a `microlink_extract` call asks for a page field, `logo`, `embed` or `network`, the fields are cut one by one instead, each with its own flag: see [Page fields](#page-fields).
+- On failure the tool sets MCP `isError` and returns `{ error: { message, code?, status?, statusCode?, url?, more?, details? } }`, where `message` carries the specific cause reported by the API. An invalid key (`EAUTH`) includes `reason: "invalid_api_key"` and a `hint` to run `microlink_login`. A function or `network` called without a key (`EFUNCTION`, `ENETWORK`) includes `reason: "api_key_required"`. Capability errors that retrying cannot fix (for example `EPROXYNEEDED` or `EINTEGRATION`) also include machine-readable `reason` (`upgrade_required`), `capability`, an `upgrade` object with the plan and pricing URL, and an agent-facing `hint` with the next step. With `hints: 'remote'`, `reason` is `not_in_plan`, a `pricing` URL replaces the `upgrade` object, and `message` and `details` keep the limit the API states but drop its upgrade prompt ("Upgrade to a PRO plan."). A `403` from the firewall in front of the API (known trigger: `catch (err) {` inside an `evaluate` rule) includes `reason: "firewall_blocked"` and a `hint`, without the HTML block page. A `429` includes `reason: "quota_exceeded"` and a `hint`: the keyless daily quota without an API key, or the quota on your key with one.
 
 Parameters that require a paid plan are labeled `PRO` in their own schema descriptions, mirroring the official Microlink docs.
 For compatibility with some MCP clients:
@@ -240,6 +241,7 @@ For `screenshot`, `pdf`, and `insights`, use `true` for defaults or an object fo
 | `pdf` | `boolean \| object` | Generate a PDF |
 | `video` | `boolean` | The primary playable video, or `null` |
 | `audio` | `boolean` | The primary playable audio, or `null` |
+| `network` | `string \| string[]` | The responses the page loads in the background whose URL matches a pattern (see [Background data](#background-data)). Requires an API key; the free one works |
 | `insights` | `boolean \| object` | `{ technologies: true, lighthouse: false }` returns the technologies of the site. `true` also runs Lighthouse |
 | `palette` | `boolean` | Extract color palette |
 | `adblock` | `boolean` | Enable ad blocking |
@@ -298,9 +300,44 @@ This is one request, however many fields it asks for.
 - `phones` finds the numbers written with `+`, in `tel:` links and in the text of the page. To also find local numbers, such as `617-253-1000`, set `country` to a two-letter code or to a list of up to 5, in order of preference: `"phones": { "country": ["US", "ES"] }`.
 - `links` has each absolute URL once, in page order, as the page writes it: redirects are not followed and dead links are not left out. `text` is `null` for a link with no text, such as an icon.
 - `images`, `videos` and `audios` are checked first: a redirect gives its final URL, and a file that does not answer is left out.
-- When a call asks for a page field, `logo` or `embed` and the answer is over the size limit, the longest fields are cut and share the space the short ones leave. Each cut one comes with its flag, such as `textTruncated` or `linksTruncated`, which replaces a `data` rule with that name. A field that cannot be cut, such as a large audit report, is `null` with its flag. A call without those options is cut as a whole, as [Response shape](#response-shape) says.
+- When a call asks for a page field, `logo`, `embed` or `network` and the answer is over the size limit, the longest fields are cut and share the space the short ones leave. Each cut one comes with its flag, such as `textTruncated` or `linksTruncated`, which replaces a `data` rule with that name. A field that cannot be cut, such as a large audit report, is `null` with its flag. A call without those options is cut as a whole, as [Response shape](#response-shape) says.
 - An option that returns a field takes the place of a `data` rule with the same name. With `embed`, a rule cannot be named `iframe`.
 - A `data` rule named like a metadata field, such as `title`, takes the place of that field. Next to `logo` or `meta`, a rule that matches nothing gives the metadata of the page instead of `null`.
+
+#### Background data
+
+Many pages arrive almost empty and load their content from the API of the site. `network` returns those answers, usually clean JSON, so there are no selectors to write:
+
+```json
+{
+  "name": "microlink_extract",
+  "arguments": {
+    "url": "https://quotes.toscrape.com/scroll",
+    "network": "https://quotes.toscrape.com/api/*"
+  }
+}
+```
+
+```json
+{
+  "url": "https://quotes.toscrape.com/scroll",
+  "network": [
+    {
+      "url": "https://quotes.toscrape.com/api/quotes?page=1",
+      "status": 200,
+      "headers": { "content-type": "application/json" },
+      "body": { "has_next": true, "page": 1, "quotes": [{ "author": { "name": "Albert Einstein" } }] }
+    }
+  ]
+}
+```
+
+- A pattern is a full URL where `*` matches any text. Send one, or a list of up to 10, which is still one request. `https://*` lists the responses of the page, to find the URL of the data.
+- `network` is `[]` when nothing matches. It has up to 100 responses, in the order they arrive, and up to 20 of them have a body. A `body` that is missing for that or any other reason is `null`, and `error` says why.
+- When the answer is over the size limit, the bodies share the space with the other fields. Each cut one has `bodyTruncated: true` next to it, and one that cannot be cut is `null` with that flag. The list of responses keeps at least half of the space: `networkTruncated: true` says that the last ones were left out.
+- `network` and `function` do not go in the same call: the function would get the patterns, and no response would come back.
+- `headers` are the ones the site sent, and can hold cookies and tokens: do not publish them.
+- It needs an API key, and the free one works. Without one, the call fails with `ENETWORK` and `reason: "api_key_required"`.
 
 #### Coming from version 2
 

@@ -1,4 +1,4 @@
-import { shareFields } from './fit-result.js'
+import { isWithinLimit, shareFields } from './fit-result.js'
 
 const PAGE_RULES = {
   emails: { selector: 'html', attr: 'html', type: 'email' },
@@ -48,7 +48,8 @@ const OPTION_FIELDS = [
   'function',
   'screenshot',
   'pdf',
-  'iframe'
+  'iframe',
+  'network'
 ]
 
 const PAGE_FIELDS = Object.keys(PAGE_RULES)
@@ -106,6 +107,11 @@ function withoutTakenNames (data = {}, options) {
 
 /** The rules and options of one API request that reads every field asked for. */
 export function toPageRequest ({ data, ...input }) {
+  if (input.function && input.network) {
+    throw new TypeError(
+      'Send `network` in a call without `function`: together, the function gets the patterns and no response comes back.'
+    )
+  }
   const { meta, logo, embed, ...rest } = input
   const options = omit(rest, PAGE_FIELDS)
   const rules = {
@@ -136,10 +142,51 @@ const toField = (field, value) => {
   return field === 'links' ? uniqueLinks(value ?? []) : value ?? []
 }
 
+const bodyField = index => `network.${index}.body`
+const toFlag = field => `${field}Truncated`
+
+const hasBody = ({ body }) => body !== null
+
+// Each body is a field of its own while the space is shared, at the depth it has
+// in the answer, so a long one is cut without dropping the other responses.
+function shareWithBodies (answer) {
+  if (isWithinLimit(answer)) return answer
+
+  const { network, ...result } = answer
+  const bodies = network.flatMap((response, index) =>
+    hasBody(response) ? [[bodyField(index), [{ body: response.body }]]] : []
+  )
+  const withoutBody = response =>
+    hasBody(response) ? omit(response, ['body']) : response
+  const shared = shareFields(
+    {
+      ...result,
+      network: network.map(withoutBody),
+      ...Object.fromEntries(bodies)
+    },
+    'network'
+  )
+  const withBody = (response, index) => {
+    const [cut] = shared[bodyField(index)] ?? []
+    const isCut = shared[toFlag(bodyField(index))]
+    return {
+      ...response,
+      body: cut?.body ?? null,
+      ...(isCut && { bodyTruncated: true })
+    }
+  }
+  const bodyKeys = bodies.flatMap(([field]) => [field, toFlag(field)])
+  return {
+    ...omit(shared, bodyKeys),
+    network: shared.network?.map(withBody) ?? null
+  }
+}
+
 /** What the caller asked for, from the answer to that request. */
 export function toPageResult (answer, { logo, embed, iframe, ...input }) {
   const fields = askedFields(input)
-  if (fields.length === 0 && !logo && !embed) return answer
+  const { network } = input
+  if (fields.length === 0 && !logo && !embed && !network) return answer
 
   const result = embed && !iframe ? omit(answer, ['iframe']) : { ...answer }
   if (embed) result.embed = answer.iframe ?? null
@@ -147,5 +194,7 @@ export function toPageResult (answer, { logo, embed, iframe, ...input }) {
   for (const field of fields) {
     result[field] = toField(field, answer[field])
   }
-  return shareFields(result)
+  return network
+    ? shareWithBodies({ ...result, network: answer.network ?? [] })
+    : shareFields(result)
 }

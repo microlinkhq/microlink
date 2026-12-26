@@ -1,4 +1,5 @@
 import {
+  answersFromNetwork,
   blockedFetch,
   firstMicrolinkCall,
   firstWorkCall,
@@ -144,6 +145,15 @@ export const CASES = [
         countryCode: '1',
         nationalNumber: '6172531000'
       })
+    }
+  },
+  {
+    id: 'background-data-uses-network',
+    prompt:
+      'https://quotes.toscrape.com/scroll gets its quotes from an API in the background. In the answer of that API, which is the fourth of the top ten tags?',
+    apiKey: 'saved',
+    checks: {
+      answersFromNetwork: answersFromNetwork('humor')
     }
   }
 ]
