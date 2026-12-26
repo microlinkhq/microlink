@@ -5,6 +5,7 @@ import { CASES, PROTECTED_PRODUCT_URL } from '../evals/cases.js'
 import {
   nestedRulesAnswered,
   parseRun,
+  readsInOneCall,
   scoreCase,
   scoreRun,
   takeScriptScans
@@ -1070,7 +1071,7 @@ test('a Microlink call after the block that fails is not a recovery', () => {
 test('a 403 from a tool other than WebFetch is not a blocked fetch', () => {
   const result = score(
     'blocked-fetch-recovers-with-microlink',
-    toolUse('1', 'mcp__microlink__microlink_html', { url: PRODUCT }),
+    toolUse('1', 'mcp__microlink__microlink_markdown', { url: PRODUCT }),
     failedResult('1', 'The target answered HTTP 403 Forbidden.'),
     toolUse('2', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
     toolResult('2', '{"data":{"price":"52,99"}}'),
@@ -1614,8 +1615,31 @@ test('nested rules pass only when the first call that nests them is answered', (
 
   const nested = { stories: rule }
   assert.equal(answered(), false)
-  assert.equal(answered(call(nested, { tool: 'microlink_links' })), false)
+  assert.equal(answered(call(nested, { tool: 'microlink_metadata' })), false)
   assert.equal(answered(call(nested, { answeredAt: undefined })), false)
   assert.equal(answered(call(nested, { isError: true })), false)
   assert.equal(answered(call(nested, { isError: true }), call(nested)), false)
+})
+
+test('page fields pass only in one answered extract call with all of them', () => {
+  const extract = (input, isError = false) => ({
+    tool: 'microlink_extract',
+    input,
+    answeredAt: 2,
+    isError
+  })
+  const docs = { tool: 'microlink_docs', input: {}, answeredAt: 1 }
+  const passes = (...calls) => readsInOneCall(['emails', 'logo'])({ calls })
+  const all = { emails: true, logo: { square: true } }
+  assert.equal(passes(docs, extract(all)), true)
+  assert.equal(passes(extract(all, true)), false)
+  assert.equal(passes(extract({ emails: true })), false)
+  assert.equal(passes(extract({ emails: true, logo: false })), false)
+  assert.equal(passes(extract(all), extract(all)), false)
+  assert.equal(passes(extract({ emails: true, logo: 'false' })), false)
+  assert.equal(passes(extract({ emails: true, logo: ' FALSE ' })), false)
+  assert.equal(passes(extract({ emails: ' True ', logo: true })), true)
+  assert.equal(passes({ ...extract(all), tool: 'microlink_metadata' }), false)
+  assert.equal(passes({ tool: 'WebFetch', input: {} }, extract(all)), true)
+  assert.equal(passes(), false)
 })

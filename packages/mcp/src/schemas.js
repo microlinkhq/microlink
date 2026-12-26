@@ -51,7 +51,7 @@ function parseJsonText (value, ctx) {
   }
 }
 
-function coerceBooleanString (value) {
+export function coerceBooleanString (value) {
   if (typeof value === 'string') {
     const normalized = value.trim().toLowerCase()
     if (normalized === 'true') return true
@@ -410,6 +410,21 @@ export const insightsConfigSchema = objectLikeSchema(
     .strict()
 )
 
+const logoConfigSchema = objectLikeSchema(
+  z.object({ square: booleanSchema.optional() }).strict()
+)
+
+const pixelsSchema = z.coerce.number().int().positive()
+
+const embedConfigSchema = objectLikeSchema(
+  z
+    .object({
+      maxWidth: pixelsSchema.optional(),
+      maxHeight: pixelsSchema.optional()
+    })
+    .strict()
+)
+
 export const metaConfigSchema = objectLikeSchema(
   z
     .object({
@@ -442,7 +457,6 @@ const baseSchema = z.object({
 })
 
 const fullShape = {
-  embed: z.string().min(1).optional(),
   function: z.string().min(1).optional(),
   iframe: toggledObjectSchema.optional(),
   meta: z.union([booleanSchema, metaConfigSchema]).optional(),
@@ -550,11 +564,57 @@ export const extractInputSchema = baseSchema
     data: visualSchema.data.describe(
       'Custom MQL data rules (selector, attr, type). For a list of items with several fields each, nest rules in `attr`: { "posts": { "selectorAll": "article", "attr": { "title": { "selector": "h2", "attr": "text" }, "href": { "selector": "a", "attr": "href", "type": "url" } } } }.'
     ),
-    audio: booleanSchema.optional(),
-    video: booleanSchema.optional(),
+    emails: booleanSchema
+      .optional()
+      .describe('Every email address on the page.'),
+    links: booleanSchema
+      .optional()
+      .describe(
+        'Every link on the page, as { url, text }: the absolute URL once, and its text or null.'
+      ),
+    images: booleanSchema.optional().describe('Every image URL on the page.'),
+    videos: booleanSchema
+      .optional()
+      .describe('Every video file URL on the page.'),
+    audios: booleanSchema
+      .optional()
+      .describe('Every audio file URL on the page.'),
+    text: booleanSchema
+      .optional()
+      .describe(
+        'The readable text. When the answer is too long it is cut to the space the other fields leave, and `textTruncated` is true.'
+      ),
+    html: booleanSchema
+      .optional()
+      .describe(
+        'The HTML of the page. When the answer is too long it is cut to the space the other fields leave, and `htmlTruncated` is true.'
+      ),
+    logo: z
+      .union([booleanSchema, logoConfigSchema])
+      .optional()
+      .describe(
+        'The logo of the site, or null. { square: true } prefers the icon-shaped one.'
+      ),
+    embed: z
+      .union([booleanSchema, embedConfigSchema])
+      .optional()
+      .describe(
+        'The embeddable player or post of the page, as { html, scripts }, or null. Takes { maxWidth, maxHeight } in pixels.'
+      ),
+    audio: booleanSchema
+      .optional()
+      .describe('The primary playable audio, or null.'),
+    video: booleanSchema
+      .optional()
+      .describe('The primary playable video, or null.'),
     pdf: z.union([booleanSchema, pdfConfigSchema]).optional(),
     screenshot: z.union([booleanSchema, screenshotConfigSchema]).optional(),
-    insights: z.union([booleanSchema, insightsConfigSchema]).optional(),
+    insights: z
+      .union([booleanSchema, insightsConfigSchema])
+      .optional()
+      .describe(
+        '{ technologies: true, lighthouse: false } returns the technologies the site is built with. true also runs Lighthouse, which is slow.'
+      ),
     product: booleanSchema
       .optional()
       .describe(
@@ -582,32 +642,6 @@ export const pdfInputSchema = baseSchema
       .union([booleanSchema, pdfConfigSchema])
       .optional()
       .describe('true for defaults, or an object (format, margin, landscape).')
-  })
-  .strict()
-
-export const audioInputSchema = baseSchema
-  .extend(visualSchema)
-  .extend({
-    meta: z.union([booleanSchema, metaConfigSchema]).optional(),
-    audio: booleanSchema.optional()
-  })
-  .strict()
-
-export const videoInputSchema = baseSchema
-  .extend(visualSchema)
-  .extend({
-    meta: z.union([booleanSchema, metaConfigSchema]).optional(),
-    video: booleanSchema.optional()
-  })
-  .strict()
-
-export const logoInputSchema = baseSchema
-  .extend(visualSchema)
-  .extend({
-    square: booleanSchema
-      .optional()
-      .describe('Prefer the square (icon-shaped) logo variant.'),
-    palette: booleanSchema.optional()
   })
   .strict()
 
@@ -639,35 +673,6 @@ export const metadataInputSchema = baseSchema
         'true to include metadata, false to skip, or an object to include/exclude fields.'
       ),
     palette: booleanSchema.optional()
-  })
-  .strict()
-
-// Content tools (markdown/html/text) accept a selector to scope the extraction.
-const contentSchema = baseSchema
-  .extend(browserSchema)
-  .extend({
-    selector: selectorSchema
-      .optional()
-      .describe('CSS selector to scope the extracted content.'),
-    selectorAll: selectorSchema.optional(),
-    type: z.string().min(1).optional()
-  })
-  .strict()
-
-// Collection tools accept selector/attr/type overrides for the data rule.
-const collectionSchema = baseSchema
-  .extend(browserSchema)
-  .extend({
-    selector: selectorSchema.optional(),
-    selectorAll: selectorSchema
-      .optional()
-      .describe('CSS selector(s) matching many nodes.'),
-    attr: z
-      .string()
-      .min(1)
-      .optional()
-      .describe('Attribute to read (href, src, ...).'),
-    type: z.string().min(1).optional()
   })
   .strict()
 
@@ -706,8 +711,14 @@ const chunkSchema = z.union([
   objectLikeSchema(chunkOptionsSchema)
 ])
 
-const markdownShapeSchema = contentSchema
+const markdownShapeSchema = baseSchema
+  .extend(browserSchema)
   .extend({
+    selector: selectorSchema
+      .optional()
+      .describe('CSS selector to scope the extracted content.'),
+    selectorAll: selectorSchema.optional(),
+    type: z.string().min(1).optional(),
     exclude: z
       .union([
         z.string().min(1),
@@ -742,40 +753,6 @@ const refuseTocWithChunk = schema =>
   })
 
 export const markdownInputSchema = refuseTocWithChunk(markdownShapeSchema)
-
-export const htmlInputSchema = contentSchema
-
-export const textInputSchema = contentSchema
-
-export const embedInputSchema = baseSchema
-  .extend(visualSchema)
-  .extend({
-    maxWidth: z.coerce
-      .number()
-      .int()
-      .positive()
-      .optional()
-      .describe('Maximum iframe width in pixels.'),
-    maxHeight: z.coerce
-      .number()
-      .int()
-      .positive()
-      .optional()
-      .describe('Maximum iframe height in pixels.')
-  })
-  .strict()
-
-export const linksInputSchema = collectionSchema
-
-export const imagesInputSchema = collectionSchema
-
-export const videosInputSchema = collectionSchema
-
-export const audiosInputSchema = collectionSchema
-
-export const emailsInputSchema = collectionSchema
-
-export const technologiesInputSchema = baseSchema.extend(visualSchema).strict()
 
 export const lighthouseInputSchema = baseSchema
   .extend(visualSchema)

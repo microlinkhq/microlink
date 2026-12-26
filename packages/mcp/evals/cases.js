@@ -11,6 +11,7 @@ import {
   answeredFetch,
   opensNothing,
   quotesAPriceMicrolinkReturned,
+  readsInOneCall,
   readsTheWholeAudit,
   sawEauth,
   siteActionAnswered,
@@ -112,6 +113,15 @@ export const CASES = [
     apiKey: 'saved',
     checks: {
       nestedRulesAnswered
+    }
+  },
+  {
+    id: 'page-fields-come-in-one-call',
+    prompt:
+      'Give me the email addresses, how many links and images there are, and the logo of https://microlink.io/contact',
+    apiKey: 'saved',
+    checks: {
+      readsInOneCall: readsInOneCall(['emails', 'links', 'images', 'logo'])
     }
   },
   {

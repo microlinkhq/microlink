@@ -152,6 +152,15 @@ function withDepthGuard (fit) {
   }
 }
 
+function shareOut (left, entries, cut) {
+  const ascending = entries.toSorted((a, b) => a.cuttable - b.cuttable)
+  ascending.forEach((entry, index) => {
+    const share = Math.floor(left / (ascending.length - index))
+    left -= Math.min(entry.cuttable, share)
+    if (entry.cuttable > share) cut(entry, share)
+  })
+}
+
 /**
  * Cut the long `texts` of a value, each a `[object, key]` in it, until its JSON
  * fits: they share the space the rest leaves, and one that needs less than its
@@ -160,24 +169,87 @@ function withDepthGuard (fit) {
 export function shareSpace (value, texts) {
   const length = toResultText(value).length
   if (length <= MAX_TEXT_RESULT_LENGTH) return
-  const entries = texts
-    .map(([object, key]) => {
-      const { width } = prefixWithin(object[key], Infinity)
-      const flag = `${key}Truncated`
-      return { object, key, flag, width }
-    })
-    .sort((a, b) => a.width - b.width)
+  const entries = texts.map(([object, key]) => {
+    const { width: cuttable } = prefixWithin(object[key], Infinity)
+    const flag = `${key}Truncated`
+    return { object, key, flag, cuttable }
+  })
   let left = MAX_TEXT_RESULT_LENGTH - length
-  for (const { flag, width } of entries) {
-    left += width - toResultText({ [flag]: true }).length - FLAG_NESTING_LENGTH
+  for (const { flag, cuttable } of entries) {
+    left +=
+      cuttable - toResultText({ [flag]: true }).length - FLAG_NESTING_LENGTH
   }
-  entries.forEach(({ object, key, flag, width }, index) => {
-    const share = Math.floor(left / (entries.length - index))
-    left -= Math.min(width, share)
-    if (width <= share) return
+  shareOut(left, entries, ({ object, key, flag }, share) => {
     object[key] = prefixWithin(object[key], share).text
     object[flag] = true
   })
+}
+
+const isSameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+
+function withoutPartialItem (kept, items) {
+  const last = kept.length - 1
+  return last < 1 || isSameJson(kept[last], items[last])
+    ? kept
+    : kept.slice(0, last)
+}
+
+function measureField ([field, content]) {
+  const flag = { [`${field}Truncated`]: true }
+  const flagWidth = toResultText(flag).length
+  const width = toResultText({ [field]: content }).length
+  const uncuttable =
+    skeletonLength({ [field]: content }, 0, MAX_TEXT_RESULT_LENGTH) + flagWidth
+  const floor = Math.min(width, uncuttable)
+  return { field, content, flag, flagWidth, floor, cuttable: width - floor }
+}
+
+const totalFloor = fields => fields.reduce((sum, { floor }) => sum + floor, 0)
+
+// Only text and lists get shorter: an object of numbers either fits or goes.
+function withoutOversized (fields) {
+  const kept = fields.toSorted((a, b) => a.floor - b.floor)
+  const dropped = []
+  let left = MAX_TEXT_RESULT_LENGTH - totalFloor(kept)
+  while (left < 0 && kept.length > 0) {
+    const { field, flag, floor } = kept.pop()
+    dropped.push({ field, flag })
+    left += floor - toResultText({ [field]: null, ...flag }).length
+  }
+  return { kept, dropped, left }
+}
+
+/**
+ * Cut the longest fields of an object until its JSON fits: the fields share the
+ * space, and one that needs less than its share leaves it to the others. A cut
+ * one gets `<field>Truncated`. A cut list keeps whole items, or a part of the
+ * first one when not even that fits, and a field that cannot be cut is `null`.
+ */
+export function shareFields (value) {
+  const shared = withDepthGuard(() => {
+    if (toResultText(value).length <= MAX_TEXT_RESULT_LENGTH) return value
+    const fields = withoutOversized(Object.entries(value).map(measureField))
+    const result = { ...value }
+    const flags = {}
+    for (const { field, flag } of fields.dropped) {
+      result[field] = null
+      Object.assign(flags, flag)
+    }
+    shareOut(
+      fields.left,
+      fields.kept,
+      ({ field, content, flag, flagWidth, floor }, share) => {
+        const budget = floor + share - flagWidth
+        const cut = fitWithin({ [field]: content }, budget).data[field]
+        result[field] = Array.isArray(cut)
+          ? withoutPartialItem(cut, content)
+          : cut
+        Object.assign(flags, flag)
+      }
+    )
+    return Object.assign(result, flags)
+  })
+  return shared ?? value
 }
 
 export const truncationNote = fullLength =>
