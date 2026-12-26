@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.23.4](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.23.3...%40microlink%2Fmcp%402.23.4) (2026-12-26)
+
+### Bug Fixes
+
+* **mcp:** accept nested rules and lists in attr and type ([#154](https://github.com/microlinkhq/microlink/issues/154)) ([ee93481](https://github.com/microlinkhq/microlink/commit/ee93481286f05c809981e7fda9f004803f7b40d9)), closes [#152](https://github.com/microlinkhq/microlink/issues/152)
+
 ## [2.23.3](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.23.2...%40microlink%2Fmcp%402.23.3) (2026-12-25)
 
 ### Bug Fixes
