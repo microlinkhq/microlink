@@ -104,16 +104,28 @@ test('EAUTH tells the agent to remove the header only when the key came from one
   assert.match(error.hint, /microlink_login/)
 })
 
-test('EINTEGRATION points to the PRO plan requirement', () => {
-  const result = asErrorResult(
-    apiError({
-      status: 'fail',
-      data: { url: 'You need a pro plan for using integrations.' },
-      more: 'https://microlink.io/eintegration',
-      code: 'EINTEGRATION',
-      message: GENERIC_API_MESSAGE
-    })
-  )
+const EINTEGRATION_BODY = {
+  status: 'fail',
+  data: { url: 'You need a pro plan for using integrations.' },
+  more: 'https://microlink.io/eintegration',
+  code: 'EINTEGRATION',
+  message: GENERIC_API_MESSAGE
+}
+
+test('EINTEGRATION without a key says the key is missing, and how to sign in', () => {
+  const result = asErrorResult(apiError(EINTEGRATION_BODY), {
+    hasApiKey: false
+  })
+  const { hint } = JSON.parse(result.content[0].text)
+
+  assert.match(hint, /needs an API key, and none was sent.*microlink_login/)
+  assert.doesNotMatch(hint, /PRO plan/)
+})
+
+test('EINTEGRATION with a key points to the PRO plan requirement', () => {
+  const result = asErrorResult(apiError(EINTEGRATION_BODY), {
+    hasApiKey: true
+  })
   const error = JSON.parse(result.content[0].text)
 
   assert.equal(error.message, 'You need a pro plan for using integrations.')
@@ -121,7 +133,7 @@ test('EINTEGRATION points to the PRO plan requirement', () => {
   assert.equal(error.reason, 'upgrade_required')
   assert.equal(error.capability, 'integration')
   assert.equal(error.upgrade.url, 'https://microlink.io/#pricing')
-  assert.match(error.hint, /PRO plan/)
+  assert.match(error.hint, /requires a PRO plan/)
 })
 
 test('codes without guidance keep the specific message and no upgrade fields', () => {

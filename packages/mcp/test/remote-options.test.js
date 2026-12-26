@@ -572,6 +572,24 @@ test('local hints keep the login advice', async t => {
   assert.match(hints.QUOTA, /Free daily quota reached/)
 })
 
+const NEEDS_API_KEY =
+  /requires an API key|required for this tool|needs? a paid plan/i
+
+test('microlink_login names every tool that needs a key', async t => {
+  const client = await connect(t, {})
+  const { tools } = await client.listTools()
+  const login = tools.find(tool => tool.name === 'microlink_login')
+  const needKey = tools.filter(({ description, inputSchema }) =>
+    NEEDS_API_KEY.test(description + JSON.stringify(inputSchema))
+  )
+
+  assert.ok(needKey.length > 0)
+  for (const { name } of needKey) {
+    assert.ok(login.description.includes(`\`${name}\``), name)
+  }
+  assert.match(login.description, /`network` in `microlink_extract`/)
+})
+
 test('headerApiKey: false tells local callers to pass apiKey', async t => {
   isolateFromHost(t)
   const hints = await errorHints(t, { headerApiKey: false })
@@ -610,7 +628,7 @@ test('headerApiKey: false tells local callers to pass apiKey', async t => {
   )
   assert.doesNotMatch(
     byName.microlink_login.description,
-    /when `microlink_search` needs a key/
+    /a key may be saved already/
   )
   assert.match(byName.microlink_login.description, /cannot supply `apiKey`/)
   for (const name of [

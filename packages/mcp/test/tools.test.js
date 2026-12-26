@@ -631,7 +631,7 @@ const describeTool = (tool, settings) => {
   return description
 }
 
-test('the tools that need a key say to call them before signing in', () => {
+test('search and function say to call them before signing in', () => {
   for (const tool of [search, fn]) {
     const local = describeTool(tool, { hints: 'local' })
     assert.match(local, /Call it first, without signing in/)
@@ -649,10 +649,6 @@ test('the tools that need a key say to call them before signing in', () => {
   assert.match(
     describeTool(signIn, { hints: 'local' }),
     /never call this before trying them, since a key may be saved already/
-  )
-  assert.match(
-    describeTool(signIn, { hints: 'local' }),
-    /`network` in `microlink_extract`/
   )
 })
 

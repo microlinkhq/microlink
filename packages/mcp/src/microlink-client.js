@@ -119,9 +119,11 @@ const ERROR_GUIDANCE = {
     capability: 'integration',
     hint: {
       local: context =>
-        `This capability requires a PRO plan. Get an API key at ${UPGRADE_URL}, ${localRecovery(
-          context
-        )}`,
+        `${
+          context.hasApiKey
+            ? 'This capability requires a PRO plan.'
+            : 'This call needs an API key, and none was sent.'
+        } Get an API key at ${UPGRADE_URL}, ${localRecovery(context)}`,
       remote: `This capability is not included in the plan of this account: tell the user. Plans are described at ${PRICING_URL}.`
     }
   },
