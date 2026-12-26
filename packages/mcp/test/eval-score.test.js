@@ -5,6 +5,7 @@ import { CASES, PROTECTED_PRODUCT_URL } from '../evals/cases.js'
 import {
   nestedRulesAnswered,
   parseRun,
+  readsInOneCall,
   scoreCase,
   scoreRun,
   takeScriptScans
@@ -1618,4 +1619,22 @@ test('nested rules pass only when the first call that nests them is answered', (
   assert.equal(answered(call(nested, { answeredAt: undefined })), false)
   assert.equal(answered(call(nested, { isError: true })), false)
   assert.equal(answered(call(nested, { isError: true }), call(nested)), false)
+})
+
+test('page fields pass only in one answered extract call with all of them', () => {
+  const extract = (input, isError = false) => ({
+    tool: 'microlink_extract',
+    input,
+    answeredAt: 2,
+    isError
+  })
+  const docs = { tool: 'microlink_docs', input: {}, answeredAt: 1 }
+  const passes = (...calls) => readsInOneCall(['emails', 'logo'])({ calls })
+  const all = { emails: true, logo: { square: true } }
+  assert.equal(passes(docs, extract(all)), true)
+  assert.equal(passes(extract(all, true)), false)
+  assert.equal(passes(extract({ emails: true })), false)
+  assert.equal(passes(extract({ emails: true, logo: false })), false)
+  assert.equal(passes(extract(all), extract(all)), false)
+  assert.equal(passes(), false)
 })

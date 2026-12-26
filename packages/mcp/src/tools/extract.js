@@ -1,3 +1,4 @@
+import { toPageRequest, toPageResult } from '../page-fields.js'
 import { PRODUCT_RULE } from '../product-rule.js'
 import { extractInputSchema } from '../schemas.js'
 import { withShelfPrices } from '../shelf-price.js'
@@ -6,24 +7,30 @@ import { register } from './register.js'
 const rulesFor = (data, product) =>
   product ? { ...data, product: { evaluate: PRODUCT_RULE } } : data
 
+async function readPage (client, { url, data, product, ...input }) {
+  const { rules, options } = toPageRequest({
+    ...input,
+    data: rulesFor(data, product)
+  })
+  const answer = await client.extract(url, rules, options)
+  if (!answer) return answer
+  return toPageResult(
+    product && answer.product
+      ? { ...answer, product: withShelfPrices(answer.product) }
+      : answer,
+    input
+  )
+}
+
 export function extract (server, settings) {
   return register(
     server,
     {
       name: 'microlink_extract',
       description:
-        'Custom MQL data rules on a URL. Not full-page markdown/html/text. Can attach screenshot/pdf/insights on the same request. With `product: true`, returns `product`: the name, sku and offers (price, currency, stock) of the product on the page. Inside `evaluate`, write `catch {` with no binding: the API firewall blocks a catch with a binding such as `catch (err) {`.',
+        'Every field you need from a page, in one request: `emails`, `links`, `images`, `videos`, `audios`, `text`, `html`, `logo`, `embed` (the player of a video, song or post), the primary `video` or `audio`, the technologies it is built with (`insights`), metadata (`meta`), a screenshot or a PDF. `data` adds your own fields with CSS selectors. With `product: true`, returns `product`: the name, sku and offers (price, currency, stock) of the product on the page. Ask for all of them in the same call. For the content of a page to read, Markdown is shorter than `text` or `html`. Inside `evaluate`, write `catch {` with no binding: the API firewall blocks a catch with a binding such as `catch (err) {`.',
       inputSchema: extractInputSchema,
-      invoke: async (client, { url, data, product, ...options }) => {
-        const result = await client.extract(
-          url,
-          rulesFor(data, product),
-          options
-        )
-        return product && result?.product
-          ? { ...result, product: withShelfPrices(result.product) }
-          : result
-      }
+      invoke: readPage
     },
     settings
   )

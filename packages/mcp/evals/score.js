@@ -980,6 +980,23 @@ export const nestedRulesAnswered = run => {
   return call?.answeredAt !== undefined && !call.isError
 }
 
+const isSet = option =>
+  option !== undefined && option !== false && option !== 'false'
+
+/** Every field came from one Microlink call, and no other was made. */
+export const readsInOneCall = fields => run => {
+  const calls = run.calls.filter(
+    call => isMicrolinkCall(call) && call.tool !== DOCS_TOOL
+  )
+  const [call] = calls
+  return (
+    calls.length === 1 &&
+    returnsMicrolinkData(call) &&
+    call.tool === 'microlink_extract' &&
+    fields.every(field => isSet(call.input[field]))
+  )
+}
+
 const NEXT_FIELD = /^\s*\{\s*(?:"data":\s*\{\s*)?"next":\s*/
 
 /** Read on its own: Claude Code can cut the pages that follow it. */

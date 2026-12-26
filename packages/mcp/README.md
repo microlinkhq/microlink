@@ -132,7 +132,8 @@ Once the server is configured, talk to your assistant in plain language. It pick
 - *"Generate a Letter-size PDF of https://example.com."* → `microlink_pdf`
 - *"Get the title, description, and image for https://example.com."* → `microlink_metadata`
 - *"Convert https://news.ycombinator.com to Markdown."* → `microlink_markdown`
-- *"Find the playable video in this YouTube link."* → `microlink_video`
+- *"Get the emails, links and images of this contact page."* → `microlink_extract` with `emails`, `links` and `images`
+- *"What is https://vercel.com built with?"* → `microlink_extract` with `insights`
 - *"Run a Lighthouse performance audit on https://example.com."* → `microlink_lighthouse`
 - *"Get the colors, fonts and button styles of https://stripe.com."* → `microlink_brand`
 - *"Scrape every article title from this page using the `.title` selector."* → `microlink_extract` with `data`
@@ -167,29 +168,24 @@ URL-processing tools are thin wrappers over a [`microlink.io`](https://github.co
 - `microlink_get_checkout_session`: poll until `checkoutUrl` appears (give that to the human to pay), then until `ready` or `expired`. For a session this server created (`hs_…`), `ready` saves the new key for this server (`saved: true`); a raw Stripe checkout id can report `ready` but saves nothing. Only `saved: true` confirms the save. On `saved: false` (`reason: "config_write_failed"`) follow `hint` and poll again. A `ready` with no `saved` field means the dashboard has not handed over a usable key yet: poll again, and if it stays that way, run `microlink_login` to fetch the key from the dashboard. The secret is never returned.
 - `microlink_docs`: canonical parameter docs for a product. Call this before a product tool whose parameters you do not know well.
 - `microlink_metadata`: normalized metadata extraction with include/exclude config.
-- `microlink_logo`: brand logo extraction.
 - `microlink_brand`: the design of a site (logo variants, colors, typography, layout, components) to replicate it.
-- `microlink_markdown` / `microlink_html` / `microlink_text`: URL to Markdown / HTML / plain text.
+- `microlink_markdown`: URL to Markdown.
 - `microlink_screenshot`: screenshot generation with element/full-page/animated modes and browser controls.
 - `microlink_pdf`: PDF generation with page/layout controls.
-- `microlink_embed`: oEmbed-style embeddable iframe (`{ html, scripts }`).
-- `microlink_video` / `microlink_audio`: primary playable video / audio source.
-- `microlink_links` / `microlink_images` / `microlink_videos` / `microlink_audios` / `microlink_emails`: collect every link / image / video / audio / email on the page.
-- `microlink_technologies`: technology-stack detection (Wappalyzer).
 - `microlink_lighthouse`: Google Lighthouse audit.
 - `microlink_search`: Google as structured data (requires an API key).
 - `microlink_function`: run a JavaScript function in Microlink's server-side browser sandbox (requires an API key; the free one works).
 - `microlink_load_metrics`: how a page loads in a real browser: requests, bytes, TTFB, FCP and load time (requires an API key; the free one works).
 - `microlink_seo`, `microlink_x`, `microlink_instagram`, `microlink_youtube`, `microlink_tiktok`, `microlink_facebook`, `microlink_amazon`, `microlink_linkedin`, `microlink_substack`, `microlink_spotify`, `microlink_github`: one tool per site, with an `action`. See [Site tools](#site-tools).
-- `microlink_extract`: custom scraping rules (`data`), product data (`product`) + multi-capability composition in one call.
+- `microlink_extract`: every field of a page in one request: `emails`, `links`, `images`, `videos`, `audios`, `text`, `html`, `logo`, `embed`, `video`, `audio`, technologies (`insights`), metadata (`meta`), product data (`product`), a screenshot, a PDF, and your own rules (`data`).
 - Cross-cutting request capabilities: device/viewport emulation, click/scroll actions, JS/CSS injection, modules, wait conditions, cache controls (`ttl`, `staleTtl`, `force`), background requests (`detach`, stopped when the client cancels the call), retries/timeouts, media mode, headers/proxy, and endpoint/auth routing.
 
 ### Response shape
 
-- URL-processing tools return the library's **direct result** under `structuredContent.data` (and the same value as pretty-printed JSON text). For example `microlink_markdown` → `{ data: "# Title\n..." }`, `microlink_screenshot` → `{ data: { url, type, width, height, size } }`, `microlink_links` → `{ data: ["https://...", ...] }`. Onboarding tools return dashboard login and Checkout payloads under the same envelope. `microlink_docs` returns the product markdown string.
+- URL-processing tools return the library's **direct result** under `structuredContent.data` (and the same value as pretty-printed JSON text). For example `microlink_markdown` → `{ data: "# Title\n..." }`, `microlink_screenshot` → `{ data: { url, type, width, height, size } }`, `microlink_extract` with `emails` → `{ data: { emails: ["hello@example.com"] } }`. Onboarding tools return dashboard login and Checkout payloads under the same envelope. `microlink_docs` returns the product markdown string.
 - Every tool also declares an MCP `outputSchema` describing its `structuredContent.data`. URL-processing schemas mirror the TypeScript types shipped by the library (`Asset`, `Metadata`, `Embed`, `FunctionResult`, ...); onboarding schemas mirror the dashboard login and Checkout API; `docs` is a markdown string. Error results are exempt from output validation. Fields that can legitimately be absent are nullable (for example `logo` when no brand logo is detected, or `markdown` when the selector matches nothing).
 - Every tool declares a `title` and sets `readOnlyHint`, `destructiveHint` and `openWorldHint` explicitly. Tools are annotated `readOnlyHint: true` when they only read remote state. `microlink_function` executes user-supplied code, `microlink_create_checkout_session` creates remote Checkout state, and `microlink_login` and `microlink_get_checkout_session` save a key on this machine, so they are `readOnlyHint: false`. None of them deletes or overwrites anything, so every tool is `destructiveHint: false`.
-- A result whose JSON text is longer than 150,000 characters, the tool result size Claude accepts, is cut to fit. The limit applies to the text the client receives, escaping included. The result is kept in reading order until the limit runs out: every object keeps all its keys, a string keeps its beginning, an array its first items, and whatever comes after the cut point is left as an empty string or array. Error payloads are cut the same way, with `details` last so it is cut first. `structuredContent` then carries `truncated: true` next to `data`, and a second text block gives the full length. If a result can't be cut to fit (its keys alone are over the limit, or it is nested too deep to serialize) or the cut no longer matches the tool's output schema, the tool returns an error with `reason: "result_too_large"`. Narrow the request, for example with `selector`, to get the part you need.
+- A result whose JSON text is longer than 150,000 characters, the tool result size Claude accepts, is cut to fit. The limit applies to the text the client receives, escaping included. The result is kept in reading order until the limit runs out: every object keeps all its keys, a string keeps its beginning, an array its first items, and whatever comes after the cut point is left as an empty string or array. Error payloads are cut the same way, with `details` last so it is cut first. `structuredContent` then carries `truncated: true` next to `data`, and a second text block gives the full length. If a result can't be cut to fit (its keys alone are over the limit, or it is nested too deep to serialize) or the cut no longer matches the tool's output schema, the tool returns an error with `reason: "result_too_large"`. Narrow the request, for example with `selector`, to get the part you need. The page fields of `microlink_extract` are cut one by one instead, each with its own flag: see [Page fields](#page-fields).
 - On failure the tool sets MCP `isError` and returns `{ error: { message, code?, status?, statusCode?, url?, more?, details? } }`, where `message` carries the specific cause reported by the API. An invalid key (`EAUTH`) includes `reason: "invalid_api_key"` and a `hint` to run `microlink_login`. A function called without a key (`EFUNCTION`) includes `reason: "api_key_required"`. Capability errors that retrying cannot fix (for example `EPROXYNEEDED` or `EINTEGRATION`) also include machine-readable `reason` (`upgrade_required`), `capability`, an `upgrade` object with the plan and pricing URL, and an agent-facing `hint` with the next step. With `hints: 'remote'`, `reason` is `not_in_plan`, a `pricing` URL replaces the `upgrade` object, and `message` and `details` keep the limit the API states but drop its upgrade prompt ("Upgrade to a PRO plan."). A `403` from the firewall in front of the API (known trigger: `catch (err) {` inside an `evaluate` rule) includes `reason: "firewall_blocked"` and a `hint`, without the HTML block page. A `429` includes `reason: "quota_exceeded"` and a `hint`: the keyless daily quota without an API key, or the quota on your key with one.
 
 Parameters that require a paid plan are labeled `PRO` in their own schema descriptions, mirroring the official Microlink docs.
@@ -213,9 +209,8 @@ Call this before using a product tool whose parameters you do not know well.
 
 ### `microlink_extract`
 
-Extract structured metadata from any public URL. Returns normalized fields (`title`, `description`, `author`, `publisher`, `date`, `image`, `logo`, `lang`, `url`) plus any custom fields defined via CSS selectors.
+Get every field you need from a page in one request. Set each field to `true`, and add your own with CSS selectors in `data`.
 
-Supports combining multiple features in a single request: screenshot, PDF, video, audio, insights, and palette.
 For `screenshot`, `pdf`, and `insights`, use `true` for defaults or an object for options. Empty objects (`{}`) are treated as `true`.
 
 **Key parameters:**
@@ -225,17 +220,25 @@ For `screenshot`, `pdf`, and `insights`, use `true` for defaults or an object fo
 | `url` | `string` | The URL to extract data from *(required)* |
 | `apiKey` | `string` | Microlink API key *(optional; see [Authentication](#authentication))* |
 | `data` | `object` | Custom CSS-selector extraction rules (see [Data rules](#data-rules)) |
+| `emails` | `boolean` | Every email address on the page |
+| `links` | `boolean` | Every link, as `{ url, text }` (see [Page fields](#page-fields)) |
+| `images` | `boolean` | Every image URL |
+| `videos` | `boolean` | Every video file URL |
+| `audios` | `boolean` | Every audio file URL |
+| `text` | `boolean` | The readable text |
+| `html` | `boolean` | The HTML of the page |
+| `logo` | `boolean \| object` | The logo of the site. `{ square: true }` prefers the icon-shaped one |
+| `embed` | `boolean \| object` | The embeddable player or post, as `{ html, scripts }`. Takes `maxWidth` and `maxHeight` |
 | `product` | `boolean` | Return the page's product as `product: { name, sku, offers }` (see [Product data](#product-data)) |
 | `meta` | `boolean \| object` | Include/exclude normalized metadata fields |
-| `embed` | `string` | Microlink embed mode |
 | `iframe` | `boolean \| object` | Include iframe payload options |
 | `function` | `string` | Custom Microlink function hook |
 | `ping` | `boolean \| object` | Enable ping checks |
 | `screenshot` | `boolean \| object` | Capture a screenshot |
 | `pdf` | `boolean \| object` | Generate a PDF |
-| `video` | `boolean` | Extract video source |
-| `audio` | `boolean` | Extract audio source |
-| `insights` | `boolean \| object` | Run Lighthouse / tech detection |
+| `video` | `boolean` | The primary playable video, or `null` |
+| `audio` | `boolean` | The primary playable audio, or `null` |
+| `insights` | `boolean \| object` | `{ technologies: true, lighthouse: false }` returns the technologies of the site. `true` also runs Lighthouse |
 | `palette` | `boolean` | Extract color palette |
 | `adblock` | `boolean` | Enable ad blocking |
 | `animations` | `boolean` | Enable/disable animations |
@@ -264,6 +267,60 @@ For `screenshot`, `pdf`, and `insights`, use `true` for defaults or an object fo
 | `waitForSelector` | `string` | Wait for element before capture |
 | `waitForTimeout` | `string \| number` | Wait an additional timeout before capture |
 | `waitUntil` | `string \| string[]` | Navigation event(s): `auto`, `load`, `domcontentloaded`, `networkidle0`, `networkidle2` |
+
+#### Page fields
+
+```json
+{
+  "name": "microlink_extract",
+  "arguments": {
+    "url": "https://example.com/contact",
+    "emails": true,
+    "links": true,
+    "images": true
+  }
+}
+```
+
+```json
+{
+  "emails": ["hello@example.com"],
+  "links": [{ "url": "https://example.com/about", "text": "About" }],
+  "images": ["https://example.com/team.jpg"]
+}
+```
+
+This is one request, however many fields it asks for.
+
+- `emails`, `links`, `images`, `videos` and `audios` are `[]` when the page has none. The other fields are `null`.
+- `links` has each absolute URL once, in page order, as the page writes it: redirects are not followed and dead links are not left out. `text` is `null` for a link with no text, such as an icon.
+- `images`, `videos` and `audios` are checked first: a redirect gives its final URL, and a file that does not answer is left out.
+- When the answer is over the size limit, the longest fields are cut and share the space the short ones leave. Each cut one comes with its flag, such as `textTruncated` or `linksTruncated`. A field that cannot be cut, such as a large audit report, is `null` with its flag.
+- An option takes the place of a `data` rule with the same name. With `embed`, a rule cannot be named `iframe`.
+
+#### Coming from version 2
+
+Version 3 removed the 12 tools that returned one field each. `microlink_extract` returns the same data, except for `links`:
+
+| Removed tool | Option of `microlink_extract` |
+|---|---|
+| `microlink_emails` | `"emails": true` |
+| `microlink_links` | `"links": true`, now with the text of each link, and with the links that redirect or do not answer |
+| `microlink_images` | `"images": true` |
+| `microlink_videos` | `"videos": true` |
+| `microlink_audios` | `"audios": true` |
+| `microlink_text` | `"text": true` |
+| `microlink_html` | `"html": true` |
+| `microlink_video` | `"video": true` |
+| `microlink_audio` | `"audio": true` |
+| `microlink_embed` | `"embed": true`, or `"embed": { "maxWidth": 350 }` |
+| `microlink_technologies` | `"insights": { "technologies": true, "lighthouse": false }` |
+| `microlink_logo` | `"logo": true`, or `"logo": { "square": true }` |
+
+Two things work in another way:
+
+- `selector`, `selectorAll`, `attr` and `type` of the removed tools are now a `data` rule: `"links": { "selectorAll": "nav a", "attr": "href", "type": "url" }` reads only the links of the menu.
+- The `embed` option of `microlink_extract` no longer takes text: that form returned nothing.
 
 #### Data rules
 
@@ -430,53 +487,6 @@ Set `pdf` to `true` for defaults, or pass `pdf: { ... }` for options. `pdf: {}` 
 
 ---
 
-### `microlink_video`
-
-Detect and extract a playable video source from any URL. Returns the video asset object: `url`, `type`, `duration`, `size`, `width`, `height`, `duration_pretty`, and `size_pretty`.
-
-Supports YouTube, Vimeo, Twitter/X, TikTok, Instagram, Dailymotion, and hundreds of other platforms.
-
-**Key parameters:**
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `url` | `string` | The URL containing a video *(required)* |
-| `proxy` | `string \| object` | Forces a specific exit: a country (`{ location: 'es' }`) or your own proxy. Leave it unset otherwise: Microlink detects antibot protection and picks a proxy on its own *(PRO)* |
-| `meta` | `boolean \| object` | Include/suppress page metadata |
-
----
-
-### `microlink_audio`
-
-Detect and extract a playable audio source from any URL. Returns the audio asset object: `url`, `type`, `duration`, `size`, `duration_pretty`, and `size_pretty`.
-
-Supports SoundCloud, Spotify, Mixcloud, and other audio platforms.
-
-**Key parameters:**
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `url` | `string` | The URL containing audio *(required)* |
-| `proxy` | `string \| object` | Forces a specific exit: a country (`{ location: 'es' }`) or your own proxy. Leave it unset otherwise: Microlink detects antibot protection and picks a proxy on its own *(PRO)* |
-| `meta` | `boolean \| object` | Include/suppress page metadata |
-
----
-
-### `microlink_technologies`
-
-Detect the technology stack behind any URL (frameworks, CDNs, analytics, e-commerce, ...) via Wappalyzer. Returns the array of detected technologies.
-
-Mirrors the `microlink.technologies(url)` library method.
-
-**Key parameters:**
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `url` | `string` | The URL to analyze *(required)* |
-| `apiKey` | `string` | Microlink API key *(optional)* |
-
----
-
 ### `microlink_lighthouse`
 
 Run a Google Lighthouse audit (performance, accessibility, best-practices, SEO) for any URL. Returns the Lighthouse report.
@@ -504,21 +514,6 @@ Mirrors the `microlink.metadata(url)` library method.
 |-----------|------|-------------|
 | `url` | `string` | The URL to inspect *(required)* |
 | `meta` | `boolean \| object` | `false` to skip all metadata; object to include/exclude specific fields (e.g. `{ logo: true, title: true }`) |
-
----
-
-### `microlink_logo`
-
-Extract the brand logo of any public URL. Returns the logo asset: `url`, `type`, `width`, `height`, `size`, and `size_pretty`.
-
-Mirrors the `microlink.logo(url, { square })` library method. Useful for building link previews, favicons, or brand cards.
-
-**Key parameters:**
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `url` | `string` | The URL to analyze *(required)* |
-| `square` | `boolean` | Prefer a square (icon-shaped) logo variant |
 
 ---
 
@@ -553,64 +548,6 @@ Convert any public URL to Markdown. Returns the page content as a Markdown strin
 | `images` | `boolean` | `false` removes images |
 | `links` | `boolean` | `false` keeps link text and drops the URLs |
 | `chunk` | `boolean \| { tokens?, overlap? }` | Split into chunks for embeddings. `true` uses 512 tokens with 64 of overlap; `tokens` from 256 to 8192, `overlap` from 0 to 1024 and at most half of `tokens`. Not with `toc: true` |
-| `apiKey` | `string` | Microlink API key *(optional)* |
-
----
-
-### `microlink_html`
-
-Extract the HTML content of any public URL. Returns the page HTML as a string.
-
-Mirrors the `microlink.html(url)` library method.
-
-**Key parameters:**
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `url` | `string` | The URL to convert *(required)* |
-| `apiKey` | `string` | Microlink API key *(optional)* |
-
----
-
-### `microlink_text`
-
-Extract plain text from any public URL. Returns the readable page text as a string.
-
-**Key parameters:**
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `url` | `string` | The URL to extract text from *(required)* |
-| `apiKey` | `string` | Microlink API key *(optional)* |
-
----
-
-### `microlink_embed`
-
-Get the oEmbed-style embeddable iframe for any URL (YouTube, Tweet, CodePen, ...). Returns `{ html, scripts }` — the markup plus the script URLs it needs.
-
-Mirrors the `microlink.embed(url)` library method.
-
-**Key parameters:**
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `url` | `string` | The URL to embed *(required)* |
-| `apiKey` | `string` | Microlink API key *(optional)* |
-
----
-
-### `microlink_links` / `microlink_images` / `microlink_videos` / `microlink_audios` / `microlink_emails`
-
-Collect every link, image, video source, audio source, or email address on a page. Each returns a clean, absolute, deduped array under `data`.
-
-Mirror the `microlink.links(url)` / `.images(url)` / `.videos(url)` / `.audios(url)` / `.emails(url)` library methods. For the single primary playable media, use `microlink_video` / `microlink_audio`.
-
-**Key parameters:**
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `url` | `string` | The URL to scan *(required)* |
 | `apiKey` | `string` | Microlink API key *(optional)* |
 
 ---

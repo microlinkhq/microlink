@@ -4,19 +4,14 @@ import assert from 'node:assert/strict'
 import { z } from 'zod'
 
 import {
-  audioInputSchema,
   brandInputSchema,
   extractInputSchema,
   functionInputSchema,
   markdownInputSchema,
   metadataInputSchema,
-  logoInputSchema,
   pdfInputSchema,
   screenshotInputSchema,
-  searchInputSchema,
-  textInputSchema,
-  htmlInputSchema,
-  videoInputSchema
+  searchInputSchema
 } from '../src/schemas.js'
 
 test('extract schema accepts minimal valid payload', () => {
@@ -338,56 +333,6 @@ test('metadata schema rejects unknown fields in config object', () => {
   assert.equal(result.success, false)
 })
 
-test('logo schema accepts minimal valid payload', () => {
-  const result = logoInputSchema.safeParse({
-    url: 'https://microlink.io'
-  })
-
-  assert.equal(result.success, true)
-})
-
-test('logo schema accepts square: true', () => {
-  const result = logoInputSchema.safeParse({
-    url: 'https://microlink.io',
-    square: true
-  })
-
-  assert.equal(result.success, true)
-})
-
-test('logo schema coerces string boolean square', () => {
-  const result = logoInputSchema.safeParse({
-    url: 'https://microlink.io',
-    square: 'true'
-  })
-
-  assert.equal(result.success, true)
-  assert.equal(result.data.square, true)
-})
-
-test('logo schema rejects non-boolean square value', () => {
-  const result = logoInputSchema.safeParse({
-    url: 'https://microlink.io',
-    square: 'yes'
-  })
-
-  assert.equal(result.success, false)
-})
-
-test('logo schema rejects unknown top-level keys', () => {
-  const result = logoInputSchema.safeParse({
-    url: 'https://microlink.io',
-    square: true,
-    unknownParam: 'nope'
-  })
-
-  assert.equal(result.success, false)
-  assert.match(
-    result.error.issues[0].message,
-    /Unrecognized key|unrecognized key/i
-  )
-})
-
 test('brand schema accepts every group as a boolean next to the reused options', () => {
   const result = brandInputSchema.safeParse({
     url: 'https://stripe.com',
@@ -489,8 +434,8 @@ test('extract schema (insights) parses stringified object config', () => {
   assert.equal(result.data.insights.technologies, false)
 })
 
-test('video schema accepts proxy configuration', () => {
-  const result = videoInputSchema.safeParse({
+test('extract schema accepts proxy configuration', () => {
+  const result = extractInputSchema.safeParse({
     url: 'https://microlink.io',
     proxy: {
       endpoint: 'https://proxy.example.com'
@@ -500,8 +445,8 @@ test('video schema accepts proxy configuration', () => {
   assert.equal(result.success, true)
 })
 
-test('video schema parses stringified proxy object', () => {
-  const result = videoInputSchema.safeParse({
+test('extract schema parses stringified proxy object', () => {
+  const result = extractInputSchema.safeParse({
     url: 'https://microlink.io',
     proxy: '{"endpoint":"https://proxy.example.com"}'
   })
@@ -509,15 +454,6 @@ test('video schema parses stringified proxy object', () => {
   assert.equal(result.success, true)
   assert.equal(typeof result.data.proxy, 'object')
   assert.equal(result.data.proxy.endpoint, 'https://proxy.example.com')
-})
-
-test('audio schema accepts proxy configuration', () => {
-  const result = audioInputSchema.safeParse({
-    url: 'https://microlink.io',
-    proxy: 'residential'
-  })
-
-  assert.equal(result.success, true)
 })
 
 test('extract schema coerces string booleans for boolean attributes', () => {
@@ -632,13 +568,6 @@ test('markdown schema refuses more than 50 exclude selectors', () => {
   assert.equal(result.success, false)
 })
 
-test('html and text schemas refuse markdown trim options', () => {
-  for (const schema of [htmlInputSchema, textInputSchema]) {
-    const result = schema.safeParse({ url: 'https://microlink.io', toc: false })
-    assert.equal(result.success, false)
-  }
-})
-
 test('markdown schema accepts chunk as true or { tokens, overlap }', () => {
   for (const [chunk, expected] of [
     [true, true],
@@ -710,15 +639,6 @@ test('markdown schema refuses toc: true with chunk, as the API does', () => {
   }
 })
 
-test('html and text schemas refuse chunk', () => {
-  for (const schema of [htmlInputSchema, textInputSchema]) {
-    assert.equal(
-      schema.safeParse({ url: 'https://microlink.io', chunk: true }).success,
-      false
-    )
-  }
-})
-
 test('markdown schema rejects top-level data (content helpers overwrite it)', () => {
   const result = markdownInputSchema.safeParse({
     url: 'https://microlink.io',
@@ -767,36 +687,6 @@ test('metadata schema accepts palette and waitUntil', () => {
 
   assert.equal(result.success, true)
   assert.equal(result.data.palette, true)
-})
-
-test('text schema accepts minimal valid payload', () => {
-  const result = textInputSchema.safeParse({
-    url: 'https://microlink.io'
-  })
-
-  assert.equal(result.success, true)
-})
-
-test('text schema accepts optional apiKey', () => {
-  const result = textInputSchema.safeParse({
-    url: 'https://microlink.io',
-    apiKey: 'my-key'
-  })
-
-  assert.equal(result.success, true)
-})
-
-test('text schema rejects unknown top-level keys', () => {
-  const result = textInputSchema.safeParse({
-    url: 'https://microlink.io',
-    unknownParam: true
-  })
-
-  assert.equal(result.success, false)
-  assert.match(
-    result.error.issues[0].message,
-    /Unrecognized key|unrecognized key/i
-  )
 })
 
 test('screenshot schema documents fullPage for MCP clients', () => {

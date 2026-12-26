@@ -180,6 +180,77 @@ export function shareSpace (value, texts) {
   })
 }
 
+const isSameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+
+function withoutPartialItem (kept, items) {
+  const last = kept.length - 1
+  return last < 1 || isSameJson(kept[last], items[last])
+    ? kept
+    : kept.slice(0, last)
+}
+
+function measureField ([field, content]) {
+  const flag = { [`${field}Truncated`]: true }
+  const flagWidth = toResultText(flag).length
+  const width = toResultText({ [field]: content }).length
+  const uncuttable =
+    skeletonLength({ [field]: content }, 0, MAX_TEXT_RESULT_LENGTH) + flagWidth
+  const floor = Math.min(width, uncuttable)
+  return { field, content, flag, flagWidth, floor, cuttable: width - floor }
+}
+
+const totalFloor = fields => fields.reduce((sum, { floor }) => sum + floor, 0)
+
+// Only text and lists get shorter: an object of numbers either fits or goes.
+function withoutOversized (fields) {
+  const kept = fields.toSorted((a, b) => a.floor - b.floor)
+  const dropped = []
+  while (totalFloor([...kept, ...dropped]) > MAX_TEXT_RESULT_LENGTH) {
+    const { field, flag } = kept.pop()
+    const floor = toResultText({ [field]: null, ...flag }).length
+    dropped.push({ field, flag, floor })
+  }
+  return { kept, dropped }
+}
+
+/**
+ * Cut the longest fields of an object until its JSON fits: the fields share the
+ * space, and one that needs less than its share leaves it to the others. A cut
+ * one gets `<field>Truncated`. A cut list keeps whole items, or a part of the
+ * first one when not even that fits, and a field that cannot be cut is `null`.
+ */
+export function shareFields (value) {
+  const shared = withDepthGuard(() => {
+    if (toResultText(value).length <= MAX_TEXT_RESULT_LENGTH) return value
+    const { kept, dropped } = withoutOversized(
+      Object.entries(value)
+        .filter(([, content]) => !isOmitted(content))
+        .map(measureField)
+    )
+    const result = { ...value }
+    for (const { field, flag } of dropped) {
+      Object.assign(result, { [field]: null }, flag)
+    }
+    let left = MAX_TEXT_RESULT_LENGTH - totalFloor([...kept, ...dropped])
+    kept.sort((a, b) => a.cuttable - b.cuttable)
+    kept.forEach(
+      ({ field, content, flag, flagWidth, floor, cuttable }, index) => {
+        const share = Math.floor(left / (kept.length - index))
+        left -= Math.min(cuttable, share)
+        if (cuttable <= share) return
+        const budget = floor + share - flagWidth
+        const cut = fitWithin({ [field]: content }, budget).data[field]
+        result[field] = Array.isArray(cut)
+          ? withoutPartialItem(cut, content)
+          : cut
+        Object.assign(result, flag)
+      }
+    )
+    return result
+  })
+  return shared ?? value
+}
+
 export const truncationNote = fullLength =>
   `Truncated: the full result was ${fullLength} characters as JSON, cut to fit the ${MAX_TEXT_RESULT_LENGTH}-character tool result limit. Narrow the request, for example with \`selector\` or a lower \`limit\`, to get the part you need.`
 

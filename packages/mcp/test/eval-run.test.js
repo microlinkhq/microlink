@@ -124,6 +124,7 @@ else if (mode === 'boom') {
     'mcp__microlink__microlink_x',
     'mcp__microlink__microlink_youtube',
     'mcp__microlink__microlink_extract',
+    'mcp__microlink__microlink_extract',
     'mcp__microlink__microlink_seo'
   ]
   tool(names[n], n === 0 ? { query: 'michael jackson', type: 'images' } : {})
@@ -463,16 +464,17 @@ test('runs stay with the case that started them, and an invalid key never reads 
       'latest-tweets-use-x',
       'video-summary-uses-transcript',
       'list-of-items-uses-nested-rules',
+      'page-fields-come-in-one-call',
       'site-audit-reads-every-page'
     ]
   )
   assert.deepEqual(
     report.report.map(item => item.total),
-    [1, 1, 1, 1, 1, 1, 1, 1, 1]
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
   )
   assert.deepEqual(
     report.report.map(item => item.ok),
-    [true, false, true, false, false, false, false, false, false]
+    [true, false, true, false, false, false, false, false, false, false]
   )
   assert.match(result.stdout, /^PASS {2}1\/1 {2}image-search-uses-microlink$/m)
   assert.match(result.stdout, /^FAIL {2}0\/1 {2}eauth-starts-dashboard-login$/m)
