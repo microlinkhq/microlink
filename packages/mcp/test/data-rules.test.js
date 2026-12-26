@@ -166,6 +166,43 @@ const ACCEPTED = {
       'data.field.attr.name.selector': 'b'
     }
   },
+  'lists sent as JSON text': {
+    rule: {
+      selector: '["h1", "h2"]',
+      attr: ' ["title", "text"]',
+      type: '["number", ","]'
+    },
+    sent: {
+      'data.field.selector.0': 'h1',
+      'data.field.selector.1': 'h2',
+      'data.field.attr.0': 'title',
+      'data.field.attr.1': 'text',
+      'data.field.type.0': 'number',
+      'data.field.type.1': ','
+    }
+  },
+  'a type option sent as JSON text': {
+    rule: { selector: 'a', type: ['video', '{"ext":"mp4"}'] },
+    sent: {
+      'data.field.selector': 'a',
+      'data.field.type.0': 'video',
+      'data.field.type.1.ext': 'mp4'
+    }
+  },
+  'selectors that start with a bracket': {
+    rule: {
+      selectorAll: '[itemprop="offer"]',
+      attr: { price: { selector: '[itemprop="price"]' } }
+    },
+    sent: {
+      'data.field.selectorAll': '[itemprop="offer"]',
+      'data.field.attr.price.selector': '[itemprop="price"]'
+    }
+  },
+  'an `attr` that is a number in text': {
+    rule: { selector: 'a', attr: '5' },
+    sent: { 'data.field.selector': 'a', 'data.field.attr': '5' }
+  },
   'nested rules in a list of fallback rules': {
     rule: [
       { selector: '.new', attr: { name: { selector: 'b' } } },
@@ -280,6 +317,10 @@ const REFUSED = {
   'a nested list of selectors': [
     nested({ name: { selector: ['b', 'i'] } }),
     /`attr\.name\.selector`: .*expected string, received array/
+  ],
+  'a nested list of selectors sent as JSON text': [
+    nested({ name: { selectorAll: '["b", "i"]' } }),
+    /`attr\.name\.selectorAll`: .*expected string, received array/
   ],
   'a nested `evaluate`': [
     nested({ name: { selector: 'b', evaluate: '1 + 1' } }),

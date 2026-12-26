@@ -34,6 +34,16 @@ export function coerceJsonObjectString (value) {
   return value
 }
 
+function coerceJsonListString (value) {
+  if (typeof value !== 'string' || !value.trim().startsWith('[')) return value
+
+  try {
+    return JSON.parse(value)
+  } catch {
+    return value
+  }
+}
+
 function coerceBooleanString (value) {
   if (typeof value === 'string') {
     const normalized = value.trim().toLowerCase()
@@ -46,6 +56,7 @@ function coerceBooleanString (value) {
 
 const booleanSchema = z.preprocess(coerceBooleanString, z.boolean())
 const objectLikeSchema = schema => z.preprocess(coerceJsonObjectString, schema)
+const listLikeSchema = schema => z.preprocess(coerceJsonListString, schema)
 const toggledObjectSchema = z.union([
   booleanSchema,
   objectLikeSchema(z.object({}).catchall(z.unknown()))
@@ -78,29 +89,37 @@ const unionOf = (options, expected) =>
 
 // A CSS selector or an array of selectors (ordered fallbacks / unioned matches),
 // matching what the Microlink API and the microlink.io library accept.
-const selectorSchema = unionOf(
-  [z.string().min(1), z.array(z.string().min(1)).min(1)],
-  'expected a CSS selector, or a list of them'
+const selectorSchema = listLikeSchema(
+  unionOf(
+    [z.string().min(1), z.array(z.string().min(1)).min(1)],
+    'expected a CSS selector, or a list of them'
+  )
 )
 
-const typeItemSchema = unionOf(
-  [z.string(), z.record(z.string(), z.unknown())],
-  'expected text, or an object of options such as { "ext": "mp4" }'
+const nestedSelectorSchema = listLikeSchema(z.string().min(1))
+
+const typeItemSchema = objectLikeSchema(
+  unionOf(
+    [z.string(), z.record(z.string(), z.unknown())],
+    'expected text, or an object of options such as { "ext": "mp4" }'
+  )
 )
 
-const typeSchema = unionOf(
-  [
-    z.string().min(1),
-    z
-      .array(typeItemSchema)
-      .min(1, { abort: true })
-      .max(2)
-      .refine(([type]) => typeof type === 'string' && type !== '', {
-        error: 'the first item is the name of the type, such as "url"',
-        path: [0]
-      })
-  ],
-  'expected a type such as "url", or a list of a type and its option such as ["number", ","]'
+const typeSchema = listLikeSchema(
+  unionOf(
+    [
+      z.string().min(1),
+      z
+        .array(typeItemSchema)
+        .min(1, { abort: true })
+        .max(2)
+        .refine(([type]) => typeof type === 'string' && type !== '', {
+          error: 'the first item is the name of the type, such as "url"',
+          path: [0]
+        })
+    ],
+    'expected a type such as "url", or a list of a type and its option such as ["number", ","]'
+  )
 )
 
 // Checked at every level, but published as a plain object: a recursive JSON
@@ -124,9 +143,11 @@ const nestedRulesSchema = z.preprocess(
 )
 
 const attrSchema = objectLikeSchema(
-  unionOf(
-    [z.string().min(1), z.array(z.string().min(1)).min(1), nestedRulesSchema],
-    'expected text, a list of texts, or an object of nested rules such as { "title": { "selector": "h2", "attr": "text" } }'
+  listLikeSchema(
+    unionOf(
+      [z.string().min(1), z.array(z.string().min(1)).min(1), nestedRulesSchema],
+      'expected text, a list of texts, or an object of nested rules such as { "title": { "selector": "h2", "attr": "text" } }'
+    )
   )
 )
 
@@ -141,8 +162,8 @@ const TOP_LEVEL_FORMATS = ['markdown', 'json']
 const nestedRuleSchema = objectLikeSchema(
   z
     .object({
-      selector: z.string().min(1).optional(),
-      selectorAll: z.string().min(1).optional(),
+      selector: nestedSelectorSchema.optional(),
+      selectorAll: nestedSelectorSchema.optional(),
       attr: attrSchema.optional(),
       type: typeSchema.optional()
     })
