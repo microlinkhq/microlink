@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
+import { z } from 'zod'
+
 import { metadata } from '../src/tools/metadata.js'
 import { brand } from '../src/tools/brand.js'
 import { markdown } from '../src/tools/markdown.js'
@@ -749,6 +751,54 @@ test('every API tool accepts detach, except the site tools', () => {
     'microlink_pdf',
     'microlink_screenshot'
   ])
+})
+
+const regexesOf = (schema, io) => {
+  const regexes = []
+  z.toJSONSchema(schema instanceof z.ZodType ? schema : z.object(schema), {
+    io,
+    unrepresentable: 'any',
+    override: ({ zodSchema }) => {
+      const { checks = [], pattern } = zodSchema.def
+      const patterns = [pattern, ...checks.map(check => check._zod.def.pattern)]
+      regexes.push(...patterns.filter(Boolean))
+    }
+  })
+  return regexes
+}
+
+const flaggedPatternsOf = register => {
+  const flagged = []
+  register({
+    registerTool: (name, { inputSchema, outputSchema }) => {
+      const published = { input: inputSchema, output: outputSchema }
+      for (const [io, schema] of Object.entries(published)) {
+        for (const regex of regexesOf(schema, io)) {
+          if (regex.flags) flagged.push(`${name} ${io}: ${regex}`)
+        }
+      }
+    }
+  })
+  return flagged
+}
+
+test('no tool publishes a pattern that needs a flag, which JSON Schema drops', () => {
+  const flagged = z.string().regex(/^[a-z]$/i)
+  const probe = server =>
+    server.registerTool('probe', {
+      inputSchema: z.object({
+        code: flagged,
+        email: z.email({ pattern: /^a@b$/i })
+      }),
+      outputSchema: { code: z.string().pipe(flagged) }
+    })
+  assert.deepEqual(flaggedPatternsOf(probe), [
+    'probe input: /^a@b$/i',
+    'probe input: /^[a-z]$/i',
+    'probe output: /^[a-z]$/i'
+  ])
+
+  assert.deepEqual(flaggedPatternsOf(tools), [])
 })
 
 test('microlink_screenshot with detach waits for the result', async t => {
