@@ -173,8 +173,7 @@ const run = async (argvInput, host) => {
       return client.function(target, code, options)
     }
     if (command === 'network') {
-      const { network: patterns, ...rest } = options
-      return client.network(target, patterns, rest)
+      return client.network(target, options.network, options)
     }
     if (command === 'search') {
       return client.search(target, {
