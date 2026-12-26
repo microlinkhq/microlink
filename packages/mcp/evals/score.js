@@ -997,21 +997,31 @@ export const readsInOneCall = fields => run => {
   )
 }
 
-const digitsOf = text => text.replace(/\D/g, '')
+const phonesOf = result => {
+  const answer = parseResult(result)
+  return (answer?.data ?? answer)?.phones ?? []
+}
 
-const PHONES_FIELD = /"phones":\s*(\[[^\]]*\])/
+const PHONE_SEPARATORS = '[\\s().\\-\\u2010-\\u2013]*'
 
-const phonesOf = result => result.match(PHONES_FIELD)?.[1] ?? ''
+const writtenAs = digits => [...digits].join(PHONE_SEPARATORS)
 
 /** The number came from `phones`, and the reply gives it in any format. */
-export const givesThePhone = nationalNumber => run =>
-  run.calls.some(
-    call =>
-      call.tool === 'microlink_extract' &&
-      returnsMicrolinkData(call) &&
-      isSet(call.input.phones) &&
-      digitsOf(phonesOf(call.result)).includes(nationalNumber)
-  ) && digitsOf(run.finalText).includes(nationalNumber)
+export const givesThePhone = ({ countryCode, nationalNumber }) => {
+  const country = writtenAs(countryCode)
+  const national = writtenAs(nationalNumber)
+  const inReply = new RegExp(
+    `(?<!\\d)(?:${country}${PHONE_SEPARATORS})?${national}(?!\\d)`
+  )
+  return run =>
+    run.calls.some(
+      call =>
+        call.tool === 'microlink_extract' &&
+        returnsMicrolinkData(call) &&
+        isSet(call.input.phones) &&
+        phonesOf(call.result).includes(`+${countryCode}${nationalNumber}`)
+    ) && inReply.test(run.finalText)
+}
 
 const NEXT_FIELD = /^\s*\{\s*(?:"data":\s*\{\s*)?"next":\s*/
 

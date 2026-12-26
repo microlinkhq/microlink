@@ -140,7 +140,10 @@ export const CASES = [
     prompt: 'Which phone numbers are on https://web.mit.edu/contact/?',
     apiKey: 'saved',
     checks: {
-      givesThePhone: givesThePhone('6172531000')
+      givesThePhone: givesThePhone({
+        countryCode: '1',
+        nationalNumber: '6172531000'
+      })
     }
   }
 ]

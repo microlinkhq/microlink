@@ -295,7 +295,7 @@ For `screenshot`, `pdf`, and `insights`, use `true` for defaults or an object fo
 This is one request, however many fields it asks for.
 
 - `emails`, `phones`, `links`, `images`, `videos` and `audios` are `[]` when the page has none. The other fields are `null`.
-- `phones` finds the numbers written with `+`, in `tel:` links and in the text of the page, hidden text included. To also find local numbers, such as `617-253-1000`, set `country` to a two-letter code or to a list of up to 5, in order of preference: `"phones": { "country": ["US", "ES"] }`.
+- `phones` finds the numbers written with `+`, in `tel:` links and in the text of the page. To also find local numbers, such as `617-253-1000`, set `country` to a two-letter code or to a list of up to 5, in order of preference: `"phones": { "country": ["US", "ES"] }`.
 - `links` has each absolute URL once, in page order, as the page writes it: redirects are not followed and dead links are not left out. `text` is `null` for a link with no text, such as an icon.
 - `images`, `videos` and `audios` are checked first: a redirect gives its final URL, and a file that does not answer is left out.
 - When a call asks for a page field, `logo` or `embed` and the answer is over the size limit, the longest fields are cut and share the space the short ones leave. Each cut one comes with its flag, such as `textTruncated` or `linksTruncated`, which replaces a `data` rule with that name. A field that cannot be cut, such as a large audit report, is `null` with its flag. A call without those options is cut as a whole, as [Response shape](#response-shape) says.
