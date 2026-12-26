@@ -753,10 +753,10 @@ test('every API tool accepts detach, except the site tools', () => {
   ])
 })
 
-const regexesOf = schema => {
+const regexesOf = (schema, io) => {
   const regexes = []
   z.toJSONSchema(schema instanceof z.ZodType ? schema : z.object(schema), {
-    io: 'input',
+    io,
     unrepresentable: 'any',
     override: ({ zodSchema }) => {
       const { checks = [], pattern } = zodSchema.def
@@ -767,22 +767,34 @@ const regexesOf = schema => {
   return regexes
 }
 
-test('no tool publishes a pattern that needs a flag, which JSON Schema drops', () => {
-  assert.deepEqual(
-    regexesOf({ code: z.string().regex(/^[a-z]$/i) }).map(String),
-    ['/^[a-z]$/i']
-  )
-
-  const withFlags = []
-  const registerTool = (name, { inputSchema, outputSchema }) => {
-    for (const schema of [inputSchema, outputSchema].filter(Boolean)) {
-      for (const regex of regexesOf(schema)) {
-        if (regex.flags) withFlags.push(`${name}: ${regex}`)
+const flaggedPatternsOf = register => {
+  const flagged = []
+  register({
+    registerTool: (name, { inputSchema, outputSchema }) => {
+      const published = { input: inputSchema, output: outputSchema }
+      for (const [io, schema] of Object.entries(published)) {
+        for (const regex of regexesOf(schema, io)) {
+          if (regex.flags) flagged.push(`${name} ${io}: ${regex}`)
+        }
       }
     }
-  }
-  tools({ registerTool })
-  assert.deepEqual(withFlags, [])
+  })
+  return flagged
+}
+
+test('no tool publishes a pattern that needs a flag, which JSON Schema drops', () => {
+  const flagged = z.string().regex(/^[a-z]$/i)
+  const probe = server =>
+    server.registerTool('probe', {
+      inputSchema: z.object({ code: flagged }),
+      outputSchema: { code: z.string().pipe(flagged) }
+    })
+  assert.deepEqual(flaggedPatternsOf(probe), [
+    'probe input: /^[a-z]$/i',
+    'probe output: /^[a-z]$/i'
+  ])
+
+  assert.deepEqual(flaggedPatternsOf(tools), [])
 })
 
 test('microlink_screenshot with detach waits for the result', async t => {
