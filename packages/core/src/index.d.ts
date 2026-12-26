@@ -283,7 +283,9 @@ type ItemOfType<T> = T extends 'price'
     ? Value
     : T extends readonly ['range', unknown]
       ? number
-      : unknown
+      : T extends readonly ['pattern', unknown]
+        ? string
+        : unknown
 
 type RuleValue<R> = R extends readonly (infer Alternative)[]
   ? RuleValue<Alternative>
@@ -299,7 +301,7 @@ type RuleValue<R> = R extends readonly (infer Alternative)[]
             : ItemOfType<T> | null
         : unknown
 
-/** `phone`, `price`, `enum` and `range` rules say what they answer; every other field is `unknown`. */
+/** `phone`, `price`, `enum`, `range` and `pattern` rules say what they answer; every other field is `unknown`. */
 type ExtractData<R> = Record<string, unknown> & {
   -readonly [Field in keyof R]: RuleValue<R[Field]>
 }

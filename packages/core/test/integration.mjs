@@ -154,7 +154,7 @@ test('phones with a wrong country rejects with the message of the API', async t 
 const BOOK_URL =
   'https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html'
 
-test('price, enum and range rules return what their types say', async t => {
+test('price, enum, range and pattern rules return what their types say', async t => {
   const book = await microlink.extract(BOOK_URL, {
     price: { selector: '.price_color', attr: 'text', type: 'price' },
     prices: { selectorAll: '.price_color', attr: 'text', type: 'price' },
@@ -164,6 +164,12 @@ test('price, enum and range rules return what their types say', async t => {
       attr: 'text',
       type: ['range', { min: 0, max: 100 }]
     },
+    code: {
+      selector: 'td',
+      attr: 'text',
+      type: ['pattern', '^[a-f0-9]{16}$']
+    },
+    noCode: { selector: 'td', attr: 'text', type: ['pattern', '^SKU-\\d+$'] },
     noPrice: { selector: 'h1', attr: 'text', type: 'price' },
     noLabel: { selector: 'th', attr: 'text', type: ['enum', ['SKU']] },
     noStock: { selector: '.instock', attr: 'text', type: ['range', { max: 1 }] }
@@ -173,6 +179,8 @@ test('price, enum and range rules return what their types say', async t => {
   t.deepEqual(book.prices[0], price)
   t.is(book.label, 'UPC')
   t.is(typeof book.stock, 'number')
+  t.is(book.code, 'a897fe39b1053632')
+  t.is(book.noCode, null)
   t.is(book.noPrice, null)
   t.is(book.noLabel, null)
   t.is(book.noStock, null)

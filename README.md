@@ -241,13 +241,14 @@ const { image } = await microlink.extract('https://microlink.io', {
 console.log(image) // → { url, type, size, size_pretty, width, height }
 ```
 
-Four types check or parse the value and, in TypeScript, set the type of the field:
+Five types check or parse the value and, in TypeScript, set the type of the field:
 
 | `type` | Returns |
 |---|---|
 | `'price'` | `{ amount, currency, symbol }`, where `currency` is `null` when several share the symbol, such as `$` |
 | `['enum', ['S', 'M', 'L']]` | the listed value the page shows |
 | `['range', { min, max }]` | a number within the limits, one or both |
+| `['pattern', '^SKU-\\d+$']` | the text, when the regular expression matches it. Write it as text in RE2 syntax, not as a `RegExp` |
 | `'phone'` or `['phone', { country }]` | a list of phone numbers in international format |
 
 The field is `null` when the value does not match, and a list when the rule uses `selectorAll`:

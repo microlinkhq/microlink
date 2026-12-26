@@ -370,12 +370,14 @@ async function assertions (): Promise<void> {
     size: { selector: '.size', attr: 'text', type: ['enum', ['S', 'M', 'L', 'XL']] },
     rating: { selector: '.rating', attr: 'text', type: ['range', { min: 0, max: 5 }] },
     phones: { selector: 'body', type: ['phone', { country: ['US', 'ES'] }] },
+    sku: { selector: '.sku', attr: 'text', type: ['pattern', '^SKU-\\d+$'] },
     title: { selector: 'h1', attr: 'text' }
   })
   expectType<Price | null>(product.price)
   expectType<'S' | 'M' | 'L' | 'XL' | null>(product.size)
   expectType<number | null>(product.rating)
   expectType<string[] | null>(product.phones)
+  expectType<string | null>(product.sku)
   expectType<unknown>(product.title)
   expectType<unknown>(product.url)
   expectType<number | undefined>(product.price?.amount)
@@ -387,12 +389,14 @@ async function assertions (): Promise<void> {
     sizes: { selectorAll: '.size', attr: 'text', type: ['enum', ['S', 'M']] },
     ratings: { selectorAll: '.rating', attr: 'text', type: ['range', { min: 1 }] },
     phones: { selectorAll: 'li', type: 'phone' },
+    skus: { selectorAll: '.sku', type: ['pattern', '^SKU'] },
     links: { selectorAll: 'a', attr: 'href', type: 'url' }
   })
   expectType<Price[] | null>(lists.prices)
   expectType<Array<'S' | 'M'> | null>(lists.sizes)
   expectType<number[] | null>(lists.ratings)
   expectType<string[] | null>(lists.phones)
+  expectType<string[] | null>(lists.skus)
   expectType<unknown>(lists.links)
 
   const others = await client.extract('https://shop.com', {
@@ -444,6 +448,9 @@ async function assertions (): Promise<void> {
   expectError(client.extract('https://shop.com', { a: { type: ['enum', [5]] } }))
   expectError(client.extract('https://shop.com', { a: { type: ['price', {}] } }))
   expectError(client.extract('https://shop.com', { a: { type: 'prices' } }))
+  expectError(client.extract('https://shop.com', { a: { type: 'text' } }))
+  expectError(client.extract('https://shop.com', { a: { type: 'pattern' } }))
+  expectError(client.extract('https://shop.com', { a: { type: ['pattern', /^SKU/] } }))
   expectError(client.extract('https://shop.com', { a: { selector: 'h1', atr: 'text' } }))
   expectError(client.extract('https://shop.com', { a: [{ selector: 'h1', atr: 'text' }] }))
   expectError(

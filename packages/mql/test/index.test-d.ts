@@ -130,6 +130,7 @@ mql('https://shop.com/product/123', {
     size: { selector: '.size', attr: 'text', type: ['enum', ['S', 'M', 'L', 'XL']] },
     rating: { selector: '.rating', attr: 'text', type: ['range', { min: 0, max: 5 }] },
     phones: { selector: 'body', type: ['phone', { country: ['US', 'ES'] }] },
+    sku: { selector: '.sku', attr: 'text', type: ['pattern', '^SKU-\\d+$'] },
     allPhones: { selector: 'body', type: 'phone' }
   }
 })
@@ -137,6 +138,7 @@ expectError(mql('https://shop.com', { data: { a: { type: ['phone', { country: 5 
 expectError(mql('https://shop.com', { data: { a: { type: ['range', { min: 'a' }] } } }))
 expectError(mql('https://shop.com', { data: { a: { type: ['range', {}] } } }))
 expectError(mql('https://shop.com', { data: { a: { type: 'enum' } } }))
+expectError(mql('https://shop.com', { data: { a: { type: ['pattern', /^SKU/] } } }))
 expectError(mql('https://shop.com', { data: { a: { type: ['range', { min: 0, mx: 5 }] } } }))
 
 /** markdown chunk */

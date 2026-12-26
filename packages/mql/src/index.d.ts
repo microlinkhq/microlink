@@ -158,6 +158,7 @@ type CheckedRuleType =
   | readonly ['phone', PhoneOptions]
   | readonly ['enum', readonly string[]]
   | readonly ['range', RangeOptions]
+  | readonly ['pattern', string]
 
 type MqlRuleBase = {
   selector?: string | string[]
