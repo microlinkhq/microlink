@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.1.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%403.0.0...%40microlink%2Fmcp%403.1.0) (2026-12-26)
+
+### Features
+
+* **core:** add network, the data a page loads in the background ([#159](https://github.com/microlinkhq/microlink/issues/159)) ([94404cf](https://github.com/microlinkhq/microlink/commit/94404cf711dd3a8b981372a04d10bc50ba23e21b)), closes [#156](https://github.com/microlinkhq/microlink/issues/156)
+
 ## [3.0.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.23.4...%40microlink%2Fmcp%403.0.0) (2026-12-26)
 
 ### ⚠ BREAKING CHANGES
