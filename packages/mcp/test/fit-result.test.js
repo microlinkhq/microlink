@@ -9,6 +9,7 @@ import {
   MAX_TEXT_RESULT_LENGTH,
   fitErrorPayload,
   fitResult,
+  shareFields,
   toResultText
 } from '../src/fit-result.js'
 
@@ -277,4 +278,11 @@ test('a cut that no longer matches the output schema is refused', () => {
 
   assert.equal(result.isError, true)
   assert.equal(JSON.parse(result.content[0].text).reason, 'result_too_large')
+})
+
+test('shareFields leaves an answer whose names alone are over the limit for fitResult to refuse', () => {
+  const answer = Object.fromEntries(
+    Array.from({ length: 10_000 }, (_, index) => [`field-${index}`, index])
+  )
+  assert.equal(fitResult(shareFields(answer)), undefined)
 })

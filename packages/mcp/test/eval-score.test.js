@@ -1071,7 +1071,7 @@ test('a Microlink call after the block that fails is not a recovery', () => {
 test('a 403 from a tool other than WebFetch is not a blocked fetch', () => {
   const result = score(
     'blocked-fetch-recovers-with-microlink',
-    toolUse('1', 'mcp__microlink__microlink_html', { url: PRODUCT }),
+    toolUse('1', 'mcp__microlink__microlink_markdown', { url: PRODUCT }),
     failedResult('1', 'The target answered HTTP 403 Forbidden.'),
     toolUse('2', 'mcp__microlink__microlink_extract', { url: PRODUCT }),
     toolResult('2', '{"data":{"price":"52,99"}}'),
@@ -1615,7 +1615,7 @@ test('nested rules pass only when the first call that nests them is answered', (
 
   const nested = { stories: rule }
   assert.equal(answered(), false)
-  assert.equal(answered(call(nested, { tool: 'microlink_links' })), false)
+  assert.equal(answered(call(nested, { tool: 'microlink_metadata' })), false)
   assert.equal(answered(call(nested, { answeredAt: undefined })), false)
   assert.equal(answered(call(nested, { isError: true })), false)
   assert.equal(answered(call(nested, { isError: true }), call(nested)), false)

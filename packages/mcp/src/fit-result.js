@@ -205,12 +205,13 @@ const totalFloor = fields => fields.reduce((sum, { floor }) => sum + floor, 0)
 function withoutOversized (fields) {
   const kept = fields.toSorted((a, b) => a.floor - b.floor)
   const dropped = []
-  while (totalFloor([...kept, ...dropped]) > MAX_TEXT_RESULT_LENGTH) {
-    const { field, flag } = kept.pop()
-    const floor = toResultText({ [field]: null, ...flag }).length
-    dropped.push({ field, flag, floor })
+  let left = MAX_TEXT_RESULT_LENGTH - totalFloor(kept)
+  while (left < 0 && kept.length > 0) {
+    const { field, flag, floor } = kept.pop()
+    dropped.push({ field, flag })
+    left += floor - toResultText({ [field]: null, ...flag }).length
   }
-  return { kept, dropped }
+  return { kept, dropped, left }
 }
 
 /**
@@ -222,7 +223,11 @@ function withoutOversized (fields) {
 export function shareFields (value) {
   const shared = withDepthGuard(() => {
     if (toResultText(value).length <= MAX_TEXT_RESULT_LENGTH) return value
-    const { kept, dropped } = withoutOversized(
+    const {
+      kept,
+      dropped,
+      left: spare
+    } = withoutOversized(
       Object.entries(value)
         .filter(([, content]) => !isOmitted(content))
         .map(measureField)
@@ -231,7 +236,7 @@ export function shareFields (value) {
     for (const { field, flag } of dropped) {
       Object.assign(result, { [field]: null }, flag)
     }
-    let left = MAX_TEXT_RESULT_LENGTH - totalFloor([...kept, ...dropped])
+    let left = spare
     kept.sort((a, b) => a.cuttable - b.cuttable)
     kept.forEach(
       ({ field, content, flag, flagWidth, floor, cuttable }, index) => {

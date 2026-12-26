@@ -197,9 +197,11 @@ test('"links": true returns each URL of the removed links tool once, with its te
   const old = query(sdk.requests[0])
   const sent = query(requests[0])
   assert.equal(sent['data.links.selectorAll'], old['data.links.selectorAll'])
+  assert.equal(sent['data.links.type'], 'string', 'keeps a text such as 1998')
   assert.equal(sent['data.links.attr.url.attr'], old['data.links.attr'])
   assert.equal(sent['data.links.attr.url.type'], old['data.links.type'])
   assert.equal(sent['data.links.attr.url.selector'], ':scope')
+  assert.equal(sent['data.links.attr.text.attr'], 'text')
   assert.equal(sent['data.links.attr.text.selector'], ':scope')
 })
 
@@ -288,6 +290,62 @@ test('a field asked for takes the place of a rule with its name', async t => {
       field
     )
   }
+})
+
+test('an option returns its own field, never the rule with its name', async t => {
+  const { extract, requests } = await connect(t, {})
+  const options = {
+    insights: true,
+    palette: true,
+    ping: true,
+    function: '() => 1',
+    screenshot: true,
+    pdf: true,
+    iframe: true
+  }
+  for (const [field, option] of Object.entries(options)) {
+    const data = { [field]: { selector: '.mine' }, title: { selector: 'h1' } }
+    await extract({ [field]: option, data })
+    const sent = query(requests.at(-1))
+    assert.equal(sent[`data.${field}.selector`], undefined, field)
+    assert.equal(sent[field], String(option), field)
+    assert.equal(sent['data.title.selector'], 'h1')
+
+    await extract({ data })
+    assert.equal(query(requests.at(-1))[`data.${field}.selector`], '.mine')
+  }
+})
+
+test('a rule named as an option that is not a field stays', async t => {
+  const { extract, requests } = await connect(t, {})
+  await extract({ device: 'iPhone 12', data: { device: { selector: 'b' } } })
+  assert.equal(query(requests[0])['data.device.selector'], 'b')
+})
+
+test('a rule named as a metadata field is never left out', async t => {
+  const { extract, requests } = await connect(t, {})
+  const rule = { selector: '.mine' }
+  const sentWith = async options => {
+    await extract(options)
+    const sent = Object.entries(query(requests.at(-1)))
+    return Object.fromEntries(sent.filter(([name]) => name.startsWith('meta')))
+  }
+  for (const field of METADATA_FIELDS.filter(name => name !== 'logo')) {
+    assert.deepEqual(
+      await sentWith({ logo: true, data: { [field]: rule } }),
+      without('logo', field),
+      field
+    )
+  }
+  assert.deepEqual(
+    await sentWith({ meta: { title: true }, data: { logo: rule } }),
+    without('title', 'logo')
+  )
+  assert.deepEqual(
+    await sentWith({ meta: { title: false }, data: { title: rule } }),
+    { meta: 'true' }
+  )
+  assert.deepEqual(await sentWith({ data: { title: rule } }), { meta: 'false' })
 })
 
 test('a rule named `iframe` is refused next to `embed`, which would replace it', async t => {

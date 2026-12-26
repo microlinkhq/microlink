@@ -71,10 +71,9 @@ const OUTCOMES = {
     bad: 'Your PDF is ready.'
   },
   'site-stack-is-named': {
-    call: call('microlink_technologies', STACK_URL, [
-      { name: 'React' },
-      { name: 'Next.js' }
-    ]),
+    call: call('microlink_extract', STACK_URL, {
+      insights: { technologies: [{ name: 'React' }, { name: 'Next.js' }] }
+    }),
     good: 'It runs on react and Next.js.',
     bad: 'It runs on React.'
   },

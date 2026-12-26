@@ -38,7 +38,19 @@ const METADATA_FIELDS = [
 
 const LONG_TEXTS = ['text', 'html']
 
-const DETECTED_FIELDS = ['logo', 'embed', 'video', 'audio']
+const OPTION_FIELDS = [
+  'logo',
+  'embed',
+  'video',
+  'audio',
+  'insights',
+  'palette',
+  'ping',
+  'function',
+  'screenshot',
+  'pdf',
+  'iframe'
+]
 
 const PAGE_FIELDS = Object.keys(PAGE_RULES)
 
@@ -61,7 +73,8 @@ const mergeConfigs = (...options) => {
 
 // The API answers an include list (`meta.logo=true`) with those fields alone and
 // drops every other one asked for, so it gets the fields to leave out instead.
-function toMeta (meta, logo) {
+// Leaving out a field also drops the rule with its name.
+function toMeta (meta, logo, ruleNames) {
   if (!logo && !isObject(meta)) return meta
   const choices = { ...(isObject(meta) && meta) }
   const isPicking = Object.values(choices).includes(true)
@@ -74,13 +87,13 @@ function toMeta (meta, logo) {
     if (choice === true) delete config[field]
     else config[field] = choice
   }
-  return mergeConfigs(config)
+  return mergeConfigs(omit(config, ruleNames))
 }
 
 const askedFields = input => PAGE_FIELDS.filter(field => input[field])
 
-// A rule named as a field the API detects by itself replaces it with the text
-// of the rule, or with nothing.
+// Sent together, the API answers some of these options with the rule of the same
+// name, and others with nothing.
 function withoutTakenNames (data = {}, options) {
   if (options.embed && Object.hasOwn(data, 'iframe')) {
     throw new TypeError(
@@ -89,7 +102,7 @@ function withoutTakenNames (data = {}, options) {
   }
   return omit(
     data,
-    DETECTED_FIELDS.filter(field => options[field])
+    OPTION_FIELDS.filter(field => options[field])
   )
 }
 
@@ -97,13 +110,13 @@ function withoutTakenNames (data = {}, options) {
 export function toPageRequest ({ data, ...input }) {
   const { meta, logo, embed, ...rest } = input
   const options = omit(rest, PAGE_FIELDS)
-  const metadata = toMeta(meta, logo)
-  if (metadata !== undefined) options.meta = metadata
-  if (embed) options.iframe = mergeConfigs(options.iframe, embed)
   const rules = {
     ...withoutTakenNames(data, input),
     ...pick(PAGE_RULES, askedFields(input))
   }
+  const metadata = toMeta(meta, logo, Object.keys(rules))
+  if (metadata !== undefined) options.meta = metadata
+  if (embed) options.iframe = mergeConfigs(options.iframe, embed)
   return { rules: isEmpty(rules) ? undefined : rules, options }
 }
 
