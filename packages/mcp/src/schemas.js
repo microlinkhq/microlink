@@ -68,7 +68,8 @@ const proxySchema = objectLikeSchema(
   z.union([z.string().min(1), z.object({}).catchall(z.unknown())])
 )
 
-const closestIssue = ({ code, path = [], message, errors }) => {
+const closestIssue = ({ code, path = [], message, errors, issues }) => {
+  if (code === 'invalid_key') return { path, message: issues[0].message }
   const inner =
     code === 'invalid_union' &&
     errors.flat().find(issue => issue.path.length > 0)
@@ -125,12 +126,28 @@ const typeSchema = listLikeSchema(
   )
 )
 
+// The API rebuilds the rules from query names such as `data.posts.attr.title`:
+// a dot splits a name, a number makes a list, and a name every object has is lost.
+const nestedNameSchema = z
+  .string()
+  .refine(
+    name =>
+      !name.includes('.') &&
+      Number.isNaN(Number(name)) &&
+      name !== 'prototype' &&
+      !(name in {}),
+    {
+      error:
+        'the name of a nested rule cannot be empty, a number, contain a dot or be reserved in JavaScript'
+    }
+  )
+
 // Checked at every level, but published as a plain object: a recursive JSON
 // schema needs `$ref`, which some MCP clients refuse.
 const nestedRulesSchema = z.preprocess(
   (rules, ctx) => {
     const { success, data, error } = z
-      .record(z.string(), nestedRuleSchema)
+      .record(nestedNameSchema, nestedRuleSchema)
       .safeParse(rules)
     if (success) return data
     for (const issue of error.issues) {

@@ -302,7 +302,7 @@ Nested rules turn a list of items into a list of objects in one request:
 }
 ```
 
-A rule that nests rules needs `selector` or `selectorAll`, and so does each nested rule, there with one selector instead of a list. A nested rule takes only `attr` and `type` besides, and is one rule, not a list of them. Its `attr` can nest rules again, but cannot read `markdown`.
+A rule that nests rules needs `selector` or `selectorAll`, and so does each nested rule, there with one selector instead of a list. A nested rule takes only `attr` and `type` besides, and is one rule, not a list of them. Its name cannot be a number or contain a dot. Its `attr` can nest rules again, but cannot read `markdown`.
 
 #### Product data
 

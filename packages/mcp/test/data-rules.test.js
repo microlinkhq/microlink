@@ -222,6 +222,17 @@ const ACCEPTED = {
       'data.field.1.attr.0': '["title"]'
     }
   },
+  'nested names with spaces, dashes and digits': {
+    rule: {
+      selector: 'a',
+      attr: { '1st': { selector: 'b' }, 'sale-price 2': { selector: 'i' } }
+    },
+    sent: {
+      'data.field.selector': 'a',
+      'data.field.attr.1st.selector': 'b',
+      'data.field.attr.sale-price 2.selector': 'i'
+    }
+  },
   'an `attr` that is a number in text': {
     rule: { selector: 'a', attr: '5' },
     sent: { 'data.field.selector': 'a', 'data.field.attr': '5' }
@@ -353,6 +364,15 @@ const REFUSED = {
     nested({ name: { selectorAll: '["b", "i"]' } }),
     /`attr\.name\.selectorAll`: .*expected string, received array/
   ],
+  ...Object.fromEntries(
+    ['a.b', '2024', '', 'prototype', 'constructor', 'toString'].map(name => [
+      `a nested rule named "${name}"`,
+      [
+        nested({ [name]: { selector: 'b' } }),
+        /: the name of a nested rule cannot be empty, a number, contain a dot or be reserved/
+      ]
+    ])
+  ),
   'a nested `evaluate`': [
     nested({ name: { selector: 'b', evaluate: '1 + 1' } }),
     /`attr\.name`: .*"evaluate"/
