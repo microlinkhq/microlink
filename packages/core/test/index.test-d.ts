@@ -1,6 +1,6 @@
 import { expectAssignable, expectError, expectType } from 'tsd'
 import create, { MicrolinkError } from '../src/index.js'
-import type { MarkdownChunk, Page } from '../src/index.js'
+import type { MarkdownChunk, NetworkResponse, Page } from '../src/index.js'
 
 type FunctionResult = NonNullable<
   Awaited<ReturnType<ReturnType<typeof create>['function']>>
@@ -181,6 +181,30 @@ expectType<Promise<string[]>>(client.emails('https://example.com'))
 expectType<Promise<string[]>>(
   client.images('https://example.com', { selectorAll: 'article img' })
 )
+expectType<Promise<NetworkResponse[]>>(
+  client.network('https://example.com', 'https://example.com/api/*')
+)
+expectType<Promise<NetworkResponse[]>>(
+  client.network(
+    'https://example.com',
+    ['https://example.com/api/*', 'https://example.com/stock/*'],
+    { device: 'iPhone 11' }
+  )
+)
+expectError(client.network('https://example.com'))
+expectError(client.network('https://example.com', 5))
+expectError(client.markdown('https://example.com', { network: true }))
+expectType<Promise<NetworkResponse[] | undefined>>(
+  client.network('https://example.com', 'https://example.com/api/*', {
+    detach: { webhook: 'https://example.com/microlink' }
+  })
+)
+declare const response: NetworkResponse
+expectType<string>(response.url)
+expectType<number>(response.status)
+expectType<Record<string, string>>(response.headers)
+expectType<unknown>(response.body)
+expectType<string | undefined>(response.error)
 expectType<Promise<string[]>>(client.videos('https://example.com'))
 expectType<Promise<string[]>>(client.audios('https://example.com'))
 

@@ -37,6 +37,8 @@ interface Options {
   mediaType?: string
   meta?: boolean | { logo?: boolean | { square: boolean } }
   modules?: string | string[]
+  /** 1 to 10 full URL patterns of the `xhr` and `fetch` responses to answer as `network`, where `*` matches anything. Needs an API key. */
+  network?: string | string[]
   prerender?: boolean | 'auto'
   proxy?: string | { url: string } | { location: string }
   retry?: number
@@ -224,6 +226,7 @@ interface Metadata {
   image?: Asset | null
   logo?: Asset | null
   brand?: Brand | null
+  network?: mql.NetworkResponse[]
   [key: string]: unknown
 }
 
@@ -338,6 +341,12 @@ interface MicrolinkClient<C extends Options | undefined = {}> {
   pdf<O extends PdfOptions = {}> (url: string, options?: O): Answer<C, O, Asset>
   brand<O extends BrandOptions = {}> (url: string, options?: O): Answer<C, O, Brand | null>
   embed<O extends EmbedOptions = {}> (url: string, options?: O): Answer<C, O, Embed>
+  /** The `xhr` and `fetch` responses of the page that match a URL pattern, `[]` when none does. Needs an API key. */
+  network<O extends Options = {}> (
+    url: string,
+    patterns: string | string[],
+    options?: O
+  ): Answer<C, O, mql.NetworkResponse[]>
   technologies<O extends Options = {}> (url: string, options?: O): Answer<C, O, unknown[]>
   lighthouse<O extends LighthouseOptions = {}> (
     url: string,
@@ -384,6 +393,7 @@ declare namespace create {
   type ClientAnswer<C, O, T> = Answer<C, O, T>
   type MarkdownChunk = mql.MarkdownChunk
   type MarkdownChunkOptions = mql.MarkdownChunkOptions
+  type NetworkResponse = mql.NetworkResponse
   type HTTPResponse = PuppeteerHTTPResponse
   type Page = PuppeteerPage
 

@@ -16,6 +16,14 @@ const DATA = {
   brand: { colorScheme: 'light', colors: { primary: '#533AFD' } },
   iframe: { html: '<iframe></iframe>', scripts: [] },
   insights: { technologies: ['react'], lighthouse: { performance: 1 } },
+  network: [
+    {
+      url: 'https://example.com/api/stock/1',
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+      body: { units: 3 }
+    }
+  ],
   links: ['https://example.com/'],
   images: ['https://example.com/image.png'],
   video: { url: 'https://example.com/video.mp4', type: 'mp4' },
@@ -552,6 +560,31 @@ test('lighthouse disables technologies and unwraps the report', async t => {
   })
 })
 
+test('network asks for the responses only and unwraps them', async t => {
+  const { create, calls } = setup()
+  const patterns = ['https://example.com/api/a/*', 'https://example.com/api/b/*']
+  const responses = await create({ apiKey: 'secret' }).network(URL, patterns, {
+    meta: true,
+    device: 'iPhone 11'
+  })
+  t.deepEqual(responses, DATA.network)
+  t.deepEqual(calls[0].mqlOpts, {
+    apiKey: 'secret',
+    device: 'iPhone 11',
+    meta: false,
+    network: patterns
+  })
+})
+
+test('network patterns win over the ones set on the client', async t => {
+  const { create, calls } = setup()
+  await create({ network: 'https://example.com/other/*' }).network(
+    URL,
+    'https://example.com/api/*'
+  )
+  t.is(calls[0].mqlOpts.network, 'https://example.com/api/*')
+})
+
 test('video/audio detect the primary media and unwrap the field', async t => {
   const { create, calls } = setup()
   const client = create()
@@ -767,6 +800,8 @@ const PRODUCT_CALLS = {
   pdf: (client, options) => client.pdf(URL, options),
   brand: (client, options) => client.brand(URL, options),
   embed: (client, options) => client.embed(URL, options),
+  network: (client, options) =>
+    client.network(URL, 'https://example.com/api/*', options),
   technologies: (client, options) => client.technologies(URL, options),
   lighthouse: (client, options) => client.lighthouse(URL, options),
   function: (client, options) => client.function(URL, () => 1, options),

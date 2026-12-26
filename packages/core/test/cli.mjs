@@ -303,6 +303,65 @@ test('brand prints data.brand and turns group flags into brand.<group>', async t
   t.is(metadata.get('meta'), null)
 })
 
+const NETWORK_RESPONSES = [
+  {
+    url: 'https://example.com/api/stock/1',
+    status: 200,
+    headers: {},
+    body: { units: 3 }
+  }
+]
+
+test('repeating --network sends every pattern and prints the responses', async t => {
+  const requests = []
+  const server = http.createServer((req, res) => {
+    requests.push(new URL(req.url, 'http://localhost').searchParams)
+    res.setHeader('content-type', 'application/json')
+    res.end(
+      JSON.stringify({ status: 'success', data: { network: NETWORK_RESPONSES } })
+    )
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.teardown(() => server.close())
+  const endpoint = `http://127.0.0.1:${server.address().port}`
+  const cli = args => $('node', [bin, ...args, '--endpoint', endpoint])
+  const products = 'https://example.com/api/products/*?ids=1,2'
+  const stock = 'https://example.com/api/stock/*'
+
+  const { stdout } = await cli([
+    'network',
+    'https://example.com',
+    `--network=${products}`,
+    '--network',
+    stock,
+    '--device=iPhone 11'
+  ])
+  await cli(['https://example.com', `--network=${stock}`])
+
+  t.deepEqual(
+    JSON.parse(stdout.slice(stdout.indexOf('{'), stdout.lastIndexOf('}') + 1))
+      .data,
+    NETWORK_RESPONSES
+  )
+  const [network, metadata] = requests
+  t.deepEqual(network.getAll('network'), [products, stock])
+  t.is(network.get('meta'), 'false')
+  t.is(network.get('device'), 'iPhone 11')
+  t.deepEqual(metadata.getAll('network'), [stock])
+  t.is(metadata.get('meta'), null)
+})
+
+test('network without a pattern says which flag is missing', async t => {
+  const missing = await t.throwsAsync(() =>
+    $('node', [bin, 'network', 'https://example.com'])
+  )
+  const empty = await t.throwsAsync(() =>
+    $('node', [bin, 'network', 'https://example.com', '--network'])
+  )
+  t.true(missing.stderr.includes('Missing `--network`'))
+  t.true(empty.stderr.includes('Missing `--network`'))
+})
+
 test('brand help lists a flag per group', async t => {
   const { stdout } = await $('node', [bin, 'brand', '--help'])
   t.true(stdout.includes('brand <url>'))

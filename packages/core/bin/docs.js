@@ -18,6 +18,7 @@ const products = [
   'pdf',
   'brand',
   'embed',
+  'network',
   'technologies',
   'lighthouse',
   'search',

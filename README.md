@@ -69,6 +69,7 @@ Every [microlink.io](https://microlink.io) product maps to a client method:
 | Brand | `brand(url)` |
 | Embed | `embed(url)` |
 | Video / Audio | `video(url)` / `audio(url)` |
+| Network | `network(url, patterns)` |
 | Lighthouse | `lighthouse(url)` |
 | Technologies | `technologies(url)` |
 | Search | `search(query)` |
@@ -226,6 +227,34 @@ console.log(image) // → { url, type, size, size_pretty, width, height }
 ```
 
 Nested and array rules work the same way — every named product above is just a preset over this engine.
+
+### network(url, patterns, options)
+
+The data a page loads in the background: every `xhr` and `fetch` response whose URL matches a pattern, usually clean JSON from the site's own API. Requires an `apiKey`; the free one works.
+
+A pattern is a full `http(s)` URL where `*` matches anything. Pass one, or a list of up to 10, which is still one request:
+
+```mjs
+const [first] = await microlink.network(
+  'https://quotes.toscrape.com/scroll',
+  'https://quotes.toscrape.com/api/quotes*'
+)
+console.log(first.body.quotes.length) // → 10
+
+const responses = await microlink.network('https://shop.com/product/123', [
+  'https://shop.com/api/products/*',
+  'https://shop.com/api/stock/*'
+])
+const stock = responses.find(({ url }) => url.includes('/stock/'))?.body
+```
+
+Each response is `{ url, status, headers, body }`. `body` is parsed when it is JSON. When a limit leaves a body out, `body` is `null` and `error` says why. No match returns `[]`.
+
+```bash
+npx microlink.io network https://quotes.toscrape.com/scroll --network='https://quotes.toscrape.com/api/quotes*'
+```
+
+Repeat `--network` for several patterns. `network` is also an option of the other methods: `metadata(url, { network })` answers the metadata with the responses as `network`.
 
 ### technologies(url, options) / lighthouse(url, options)
 

@@ -7,5 +7,14 @@ module.exports = argvInput =>
   mri(argvInput, {
     alias: { H: 'header' },
     boolean: ['trace', 'trace-full', 'help', 'html', 'markdown', 'detach'],
-    string: ['header', 'api-key', 'data', 'file', 'endpoint', 'email', 'plan']
+    string: [
+      'header',
+      'api-key',
+      'data',
+      'file',
+      'endpoint',
+      'email',
+      'network',
+      'plan'
+    ]
   })

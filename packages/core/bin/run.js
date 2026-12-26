@@ -159,6 +159,11 @@ const run = async (argvInput, host) => {
     return finish(1)
   }
 
+  if (command === 'network' && !options.network) {
+    printFail({ message: 'Missing `--network` with a URL pattern' })
+    return finish(1)
+  }
+
   const invoke = () => {
     if (command === 'extract') {
       return client.extract(target, rules, options)
@@ -166,6 +171,10 @@ const run = async (argvInput, host) => {
     if (command === 'function') {
       const code = host.readFile(file)
       return client.function(target, code, options)
+    }
+    if (command === 'network') {
+      const { network: patterns, ...rest } = options
+      return client.network(target, patterns, rest)
     }
     if (command === 'search') {
       return client.search(target, {
