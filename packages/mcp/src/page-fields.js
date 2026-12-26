@@ -65,7 +65,7 @@ const omit = (object, keys) =>
   )
 
 const mergeConfigs = (...options) => {
-  const config = Object.assign({}, ...options.filter(isObject))
+  const config = Object.assign({}, ...options)
   return isEmpty(config) ? true : config
 }
 
