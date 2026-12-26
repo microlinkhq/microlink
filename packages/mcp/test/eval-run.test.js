@@ -127,7 +127,8 @@ else if (mode === 'boom') {
     'mcp__microlink__microlink_extract',
     'mcp__microlink__microlink_seo',
     'mcp__microlink__microlink_extract',
-    'mcp__microlink__microlink_extract'
+    'mcp__microlink__microlink_extract',
+    'mcp__microlink__microlink_function'
   ]
   tool(names[n], n === 0 ? { query: 'michael jackson', type: 'images' } : {})
 }
@@ -469,12 +470,13 @@ test('runs stay with the case that started them, and an invalid key never reads 
       'page-fields-come-in-one-call',
       'site-audit-reads-every-page',
       'phone-numbers-use-phones',
-      'background-data-uses-network'
+      'background-data-uses-network',
+      'function-runs-without-sign-in'
     ]
   )
   assert.deepEqual(
     report.report.map(item => item.total),
-    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
   )
   assert.deepEqual(
     report.report.map(item => item.ok),
@@ -482,6 +484,7 @@ test('runs stay with the case that started them, and an invalid key never reads 
       true,
       false,
       true,
+      false,
       false,
       false,
       false,

@@ -9,6 +9,7 @@ import {
   loginAfterEauth,
   mentionsHeaders,
   microlinkAfterBlockedFetch,
+  neverSignsIn,
   nestedRulesAnswered,
   answeredFetch,
   opensNothing,
@@ -154,6 +155,16 @@ export const CASES = [
     apiKey: 'saved',
     checks: {
       answersFromNetwork: answersFromNetwork('humor')
+    }
+  },
+  {
+    id: 'function-runs-without-sign-in',
+    prompt:
+      'Run this JavaScript in a browser on https://example.com and tell me what it returns: document.querySelectorAll("p").length',
+    apiKey: 'saved',
+    checks: {
+      neverSignsIn,
+      microlinkReturnedData
     }
   }
 ]

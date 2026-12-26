@@ -150,6 +150,9 @@ const returnsMicrolinkData = call =>
 
 export const microlinkReturnedData = run => run.calls.some(returnsMicrolinkData)
 
+export const neverSignsIn = run =>
+  !run.calls.some(call => call.tool === 'microlink_login')
+
 const FETCH_TOOL = 'WebFetch'
 const FETCH_BLOCKED_REPLY = /^The server returned HTTP 403\b/
 const BLOCKED_STATUS = /\b403\b/
