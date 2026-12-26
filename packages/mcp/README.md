@@ -326,7 +326,7 @@ Many pages arrive almost empty and load their content from the API of the site. 
       "url": "https://quotes.toscrape.com/api/quotes?page=1",
       "status": 200,
       "headers": { "content-type": "application/json" },
-      "body": { "has_next": true, "page": 1, "quotes": [] }
+      "body": { "has_next": true, "page": 1, "quotes": [{ "author": { "name": "Albert Einstein" } }] }
     }
   ]
 }

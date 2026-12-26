@@ -213,13 +213,7 @@ test('background data passes only when `network` returned what the reply says', 
   assert.equal(passes(...read({ text: true }, { text: 'humor' }), reply), false)
   const [call, answered] = found
   const [{ content }] = answered.message.content
-  const failed = {
-    ...answered,
-    message: {
-      content: [{ ...answered.message.content[0], is_error: true }]
-    }
-  }
-  assert.equal(passes(call, failed, reply), false)
+  assert.equal(passes(call, failedResult('1', content), reply), false)
   assert.equal(
     passes(
       toolUse('1', 'mcp__microlink__microlink_function', input),
