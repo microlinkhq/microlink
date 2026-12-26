@@ -167,6 +167,114 @@ test('the metadata fields not asked for are left out by name', async t => {
   }
 })
 
+test('`phones` reads the numbers with `+`, and the local ones of each `country`', async t => {
+  const phones = ['+16172531000', '+34912345678']
+  const { extract, requests } = await connect(t, { phones })
+  const cases = [
+    [true, { 'data.phones.type': 'phone' }],
+    ['true', { 'data.phones.type': 'phone' }],
+    [{}, { 'data.phones.type': 'phone' }],
+    [
+      { country: 'us' },
+      { 'data.phones.type.0': 'phone', 'data.phones.type.1.country': 'us' }
+    ],
+    [
+      { country: ['US'] },
+      { 'data.phones.type.0': 'phone', 'data.phones.type.1.country.0': 'US' }
+    ],
+    [
+      { country: ['US', 'ES', 'FR', 'IT', 'PT'] },
+      {
+        'data.phones.type.0': 'phone',
+        'data.phones.type.1.country.0': 'US',
+        'data.phones.type.1.country.1': 'ES',
+        'data.phones.type.1.country.2': 'FR',
+        'data.phones.type.1.country.3': 'IT',
+        'data.phones.type.1.country.4': 'PT'
+      }
+    ],
+    ...[
+      { country: ['US', 'ES'] },
+      { country: '["US", "ES"]' },
+      '{ "country": ["US", "ES"] }'
+    ].map(option => [
+      option,
+      {
+        'data.phones.type.0': 'phone',
+        'data.phones.type.1.country.0': 'US',
+        'data.phones.type.1.country.1': 'ES'
+      }
+    ])
+  ]
+  for (const [option, type] of cases) {
+    const { data } = await extract({ phones: option })
+    assert.deepEqual(data, { phones })
+    assert.deepEqual(query(requests.at(-1)), {
+      url: PAGE,
+      meta: 'false',
+      'data.phones.selector': 'body',
+      ...type
+    })
+  }
+})
+
+test('`phones` is an empty list on a page without numbers', async t => {
+  for (const answer of [{ phones: null }, {}]) {
+    const { extract } = await connect(t, answer)
+    assert.deepEqual((await extract({ phones: true })).data, { phones: [] })
+  }
+})
+
+test('the server instructions name every page field', async t => {
+  const { client } = await connect(t, {})
+  const fields =
+    'emails, phones, links, images, videos, audios, text, html, logo, embed'
+  assert.ok(client.getInstructions().includes(fields))
+})
+
+test('`phones: false` asks for no phone number', async t => {
+  const { extract, requests } = await connect(t, { emails: [] })
+  assert.deepEqual((await extract({ emails: true, phones: false })).data, {
+    emails: []
+  })
+  assert.equal(requests[0].searchParams.has('data.phones.type'), false)
+})
+
+test('`phones` comes in the same request as the other fields', async t => {
+  const answer = { emails: ['hello@example.com'], phones: ['+16172531000'] }
+  const { extract, requests } = await connect(t, answer)
+  const { data } = await extract({ emails: true, phones: { country: 'US' } })
+  assert.deepEqual(data, answer)
+  assert.equal(requests.length, 1)
+})
+
+test('a wrong `phones` is refused before any request, and says what to send', async t => {
+  const { client, requests } = await connect(t, {})
+  const wrongCode =
+    /expected a two-letter country code, such as `US`.* at phones\.country/
+  const wrong = [
+    [{ country: 'Spain' }, wrongCode],
+    [{ country: 'USA' }, wrongCode],
+    [{ country: 'U' }, wrongCode],
+    [{ country: 'U1' }, wrongCode],
+    [{ country: '' }, wrongCode],
+    [{ country: ['US', 'Spain'] }, wrongCode],
+    [{ country: [] }, />=1 items at phones\.country/],
+    [{ country: ['US', 'ES', 'FR', 'IT', 'PT', 'DE'] }, /a list of up to 5/],
+    [{ countries: 'US' }, /Unrecognized key: "countries"/],
+    ['US', /expected true, or an object with `country`/]
+  ]
+  for (const [phones, message] of wrong) {
+    const { isError, content } = await client.callTool({
+      name: 'microlink_extract',
+      arguments: { url: PAGE, phones }
+    })
+    assert.equal(isError, true, JSON.stringify(phones))
+    assert.match(content[0].text, message)
+  }
+  assert.equal(requests.length, 0)
+})
+
 const LINKS_ANSWER = {
   links: [
     { url: 'https://example.com/', text: null },
