@@ -130,6 +130,11 @@ test('phone numbers pass only when `phones` returned the one in the reply', () =
     answer('microlink_extract', input, { contact: { phones: inner }, phones })
   assert.equal(passes(...nested(['+16172531000'], []), reply), false)
   assert.equal(passes(...nested([], ['+16172531000']), reply), true)
+  const besideRule = (data, phones) =>
+    answer('microlink_extract', input, { data, phones })
+  const ruleWithPhones = { phones: ['+16172531000'] }
+  assert.equal(passes(...besideRule(ruleWithPhones, []), reply), false)
+  assert.equal(passes(...besideRule('Contact', ['+16172531000']), reply), true)
   const structured = { data: { phones: ['+16172531000'] } }
   assert.equal(
     passes(...answer('microlink_extract', input, structured), reply),

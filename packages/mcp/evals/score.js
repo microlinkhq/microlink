@@ -999,7 +999,7 @@ export const readsInOneCall = fields => run => {
 
 const phonesOf = result => {
   const answer = parseResult(result)
-  return (answer?.data ?? answer)?.phones ?? []
+  return answer?.phones ?? answer?.data?.phones ?? []
 }
 
 const PHONE_SEPARATORS = '[\\s().\\-\\u2010-\\u2013]*'
