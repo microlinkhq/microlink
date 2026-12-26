@@ -761,7 +761,7 @@ const regexesOf = (schema, io) => {
     override: ({ zodSchema }) => {
       const { checks = [], pattern } = zodSchema.def
       const patterns = [pattern, ...checks.map(check => check._zod.def.pattern)]
-      regexes.push(...patterns.filter(item => item instanceof RegExp))
+      regexes.push(...patterns.filter(Boolean))
     }
   })
   return regexes
