@@ -178,16 +178,33 @@ test('`phones` reads the numbers with `+`, and the local ones of each `country`'
       { country: 'us' },
       { 'data.phones.type.0': 'phone', 'data.phones.type.1.country': 'us' }
     ],
-    ...[{ country: ['US', 'ES'] }, '{ "country": ["US", "ES"] }'].map(
-      option => [
-        option,
-        {
-          'data.phones.type.0': 'phone',
-          'data.phones.type.1.country.0': 'US',
-          'data.phones.type.1.country.1': 'ES'
-        }
-      ]
-    )
+    [
+      { country: ['US'] },
+      { 'data.phones.type.0': 'phone', 'data.phones.type.1.country.0': 'US' }
+    ],
+    [
+      { country: ['US', 'ES', 'FR', 'IT', 'PT'] },
+      {
+        'data.phones.type.0': 'phone',
+        'data.phones.type.1.country.0': 'US',
+        'data.phones.type.1.country.1': 'ES',
+        'data.phones.type.1.country.2': 'FR',
+        'data.phones.type.1.country.3': 'IT',
+        'data.phones.type.1.country.4': 'PT'
+      }
+    ],
+    ...[
+      { country: ['US', 'ES'] },
+      { country: '["US", "ES"]' },
+      '{ "country": ["US", "ES"] }'
+    ].map(option => [
+      option,
+      {
+        'data.phones.type.0': 'phone',
+        'data.phones.type.1.country.0': 'US',
+        'data.phones.type.1.country.1': 'ES'
+      }
+    ])
   ]
   for (const [option, type] of cases) {
     const { data } = await extract({ phones: option })
@@ -208,6 +225,14 @@ test('`phones` is an empty list on a page without numbers', async t => {
   }
 })
 
+test('`phones: false` asks for no phone number', async t => {
+  const { extract, requests } = await connect(t, { emails: [] })
+  assert.deepEqual((await extract({ emails: true, phones: false })).data, {
+    emails: []
+  })
+  assert.equal(requests[0].searchParams.has('data.phones.type'), false)
+})
+
 test('`phones` comes in the same request as the other fields', async t => {
   const answer = { emails: ['hello@example.com'], phones: ['+16172531000'] }
   const { extract, requests } = await connect(t, answer)
@@ -216,22 +241,29 @@ test('`phones` comes in the same request as the other fields', async t => {
   assert.equal(requests.length, 1)
 })
 
-test('a wrong `country` is refused before any request, and says what to send', async t => {
+test('a wrong `phones` is refused before any request, and says what to send', async t => {
   const { client, requests } = await connect(t, {})
+  const wrongCode =
+    /expected a two-letter country code, such as `US`.* at phones\.country/
   const wrong = [
-    'Spain',
-    '',
-    [],
-    ['US', 'Spain'],
-    ['US', 'ES', 'FR', 'IT', 'PT', 'DE']
+    [{ country: 'Spain' }, wrongCode],
+    [{ country: 'USA' }, wrongCode],
+    [{ country: 'U' }, wrongCode],
+    [{ country: 'U1' }, wrongCode],
+    [{ country: '' }, wrongCode],
+    [{ country: ['US', 'Spain'] }, wrongCode],
+    [{ country: [] }, />=1 items at phones\.country/],
+    [{ country: ['US', 'ES', 'FR', 'IT', 'PT', 'DE'] }, /a list of up to 5/],
+    [{ countries: 'US' }, /Unrecognized key: "countries"/],
+    ['US', /expected true, or an object with `country`/]
   ]
-  for (const country of wrong) {
+  for (const [phones, message] of wrong) {
     const { isError, content } = await client.callTool({
       name: 'microlink_extract',
-      arguments: { url: PAGE, phones: { country } }
+      arguments: { url: PAGE, phones }
     })
-    assert.equal(isError, true, JSON.stringify(country))
-    assert.match(content[0].text, /two-letter country code|at phones\.country/)
+    assert.equal(isError, true, JSON.stringify(phones))
+    assert.match(content[0].text, message)
   }
   assert.equal(requests.length, 0)
 })

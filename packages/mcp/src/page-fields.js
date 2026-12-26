@@ -86,9 +86,7 @@ function toMeta (meta, logo, ruleNames) {
 }
 
 const toRule = (rule, option) =>
-  isObject(option) && !isEmpty(option)
-    ? { ...rule, type: [rule.type, option] }
-    : rule
+  isEmpty(option) ? rule : { ...rule, type: [rule.type, option] }
 
 const askedFields = input => PAGE_FIELDS.filter(field => input[field])
 

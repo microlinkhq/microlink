@@ -98,10 +98,12 @@ test('image search passes only when the first Microlink call is an image search'
 })
 
 test('phone numbers pass only when `phones` returned the one in the reply', () => {
-  const read = (input, phones) => [
-    toolUse('1', 'mcp__microlink__microlink_extract', input),
-    toolResult('1', [{ type: 'text', text: JSON.stringify({ phones }) }])
+  const answer = (name, input, data) => [
+    toolUse('1', `mcp__microlink__${name}`, input),
+    toolResult('1', [{ type: 'text', text: JSON.stringify(data) }])
   ]
+  const read = (input, phones) =>
+    answer('microlink_extract', input, { phones, text: '617-253-1000' })
   const passes = (...events) =>
     score('phone-numbers-use-phones', ...events).passed
   const found = read({ phones: { country: 'US' } }, ['+16172531000'])
@@ -110,7 +112,21 @@ test('phone numbers pass only when `phones` returned the one in the reply', () =
   assert.equal(passes(...found, reply), true)
   assert.equal(passes(...found, finalText('There is one number.')), false)
   assert.equal(passes(...read({ phones: true }, []), reply), false)
-  assert.equal(passes(...read({ text: true }, ['+16172531000']), reply), false)
+  assert.equal(passes(...read({ text: true }), reply), false)
+  const ownRule = { data: { phones: { selector: '.phone' } } }
+  for (const input of [ownRule, { ...ownRule, phones: false }]) {
+    assert.equal(passes(...read(input, ['+16172531000']), reply), false)
+  }
+  assert.equal(
+    passes(
+      ...answer('microlink_metadata', {}, { phones: ['+16172531000'] }),
+      reply
+    ),
+    false
+  )
+  const [call, result] = found
+  result.message.content[0].is_error = true
+  assert.equal(passes(call, result, reply), false)
   assert.equal(passes(reply), false)
 })
 

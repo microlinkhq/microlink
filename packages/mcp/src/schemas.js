@@ -595,7 +595,7 @@ export const extractInputSchema = baseSchema
     )
       .optional()
       .describe(
-        'Every phone number on the page, in international format such as +16172531000. true finds only the numbers written with `+`. Set `country` to also find local numbers: a two-letter code, or a list of up to 5 in order of preference, as in { country: ["US", "ES"] }.'
+        `Every phone number on the page, in international format such as +16172531000. true finds only the numbers written with \`+\`. Set \`country\` to also find local numbers: a two-letter code, or a list of up to ${MAX_PHONE_COUNTRIES} in order of preference, as in { country: ["US", "ES"] }.`
       ),
     links: booleanSchema
       .optional()

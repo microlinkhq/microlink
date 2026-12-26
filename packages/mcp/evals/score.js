@@ -999,6 +999,10 @@ export const readsInOneCall = fields => run => {
 
 const digitsOf = text => text.replace(/\D/g, '')
 
+const PHONES_FIELD = /"phones":\s*(\[[^\]]*\])/
+
+const phonesOf = result => result.match(PHONES_FIELD)?.[1] ?? ''
+
 /** The number came from `phones`, and the reply gives it in any format. */
 export const givesThePhone = nationalNumber => run =>
   run.calls.some(
@@ -1006,7 +1010,7 @@ export const givesThePhone = nationalNumber => run =>
       call.tool === 'microlink_extract' &&
       returnsMicrolinkData(call) &&
       isSet(call.input.phones) &&
-      digitsOf(call.result).includes(nationalNumber)
+      digitsOf(phonesOf(call.result)).includes(nationalNumber)
   ) && digitsOf(run.finalText).includes(nationalNumber)
 
 const NEXT_FIELD = /^\s*\{\s*(?:"data":\s*\{\s*)?"next":\s*/
