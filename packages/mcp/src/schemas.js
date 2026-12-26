@@ -51,7 +51,7 @@ function parseJsonText (value, ctx) {
   }
 }
 
-function coerceBooleanString (value) {
+export function coerceBooleanString (value) {
   if (typeof value === 'string') {
     const normalized = value.trim().toLowerCase()
     if (normalized === 'true') return true
