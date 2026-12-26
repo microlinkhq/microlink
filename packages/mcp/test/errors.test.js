@@ -116,10 +116,16 @@ test('EINTEGRATION without a key says the key is missing, and how to sign in', (
   const result = asErrorResult(apiError(EINTEGRATION_BODY), {
     hasApiKey: false
   })
-  const { hint } = JSON.parse(result.content[0].text)
+  const error = JSON.parse(result.content[0].text)
 
-  assert.match(hint, /needs an API key, and none was sent.*microlink_login/)
-  assert.doesNotMatch(hint, /PRO plan/)
+  assert.equal(error.reason, 'api_key_required')
+  assert.equal(error.capability, undefined)
+  assert.equal(error.upgrade, undefined)
+  assert.match(
+    error.hint,
+    /needs an API key, and none was sent.*microlink_login/
+  )
+  assert.doesNotMatch(error.hint, /PRO plan/)
 })
 
 test('EINTEGRATION with a key points to the PRO plan requirement', () => {
