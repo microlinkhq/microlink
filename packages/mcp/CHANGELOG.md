@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.4.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%403.3.1...%40microlink%2Fmcp%403.4.0) (2026-12-26)
+
+### Features
+
+* **mcp:** read the background data of a page with microlink_extract ([#166](https://github.com/microlinkhq/microlink/issues/166)) ([c20b90f](https://github.com/microlinkhq/microlink/commit/c20b90f1dc6f0e1c97a5c72677d196e02c7e3753)), closes [#163](https://github.com/microlinkhq/microlink/issues/163)
+
 ## [3.3.1](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%403.3.0...%40microlink%2Fmcp%403.3.1) (2026-12-26)
 
 **Note:** Version bump only for package @microlink/mcp
