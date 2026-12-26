@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.0.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.23.4...%40microlink%2Fmcp%403.0.0) (2026-12-26)
+
+### ⚠ BREAKING CHANGES
+
+* **mcp:** microlink_emails, microlink_links, microlink_images,
+  microlink_videos, microlink_audios, microlink_text, microlink_html,
+  microlink_video, microlink_audio, microlink_embed, microlink_technologies
+  and microlink_logo are removed. The README lists the option of
+  microlink_extract that replaces each one. Its `embed` option no longer takes
+  text.
+
+### Features
+
+* **mcp:** read every page field in one microlink_extract call ([#155](https://github.com/microlinkhq/microlink/issues/155)) ([a13280b](https://github.com/microlinkhq/microlink/commit/a13280b4e0056e2468e78e2c29e4c22f1956af5b)), closes [#153](https://github.com/microlinkhq/microlink/issues/153)
+
 ## [2.23.4](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%402.23.3...%40microlink%2Fmcp%402.23.4) (2026-12-26)
 
 ### Bug Fixes
