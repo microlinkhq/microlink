@@ -567,7 +567,7 @@ test('the `enum` examples in the `data` description and the README are calls tha
     description,
     readme.split('\n').find(line => line.startsWith('- `type`:'))
   ]) {
-    assert.match(docs, /"attr": "text"/)
+    assert.match(docs, /with `?"attr": "text"/i)
     const [example] = docs.match(/\["enum", \[.*?\]\]/)
     const result = await extract({
       size: { selector: 'b', attr: 'text', type: JSON.parse(example) }
