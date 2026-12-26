@@ -2,6 +2,7 @@ import { shareFields } from './fit-result.js'
 
 const PAGE_RULES = {
   emails: { selector: 'html', attr: 'html', type: 'email' },
+  phones: { selector: 'body', type: 'phone' },
   links: {
     selectorAll: 'a',
     type: 'string',
@@ -56,9 +57,6 @@ const isObject = value => typeof value === 'object'
 
 const isEmpty = value => Object.keys(value).length === 0
 
-const pick = (object, keys) =>
-  Object.fromEntries(keys.map(key => [key, object[key]]))
-
 const omit = (object, keys) =>
   Object.fromEntries(
     Object.entries(object).filter(([key]) => !keys.includes(key))
@@ -87,6 +85,11 @@ function toMeta (meta, logo, ruleNames) {
   return mergeConfigs(omit(config, ruleNames))
 }
 
+const toRule = (rule, option) =>
+  isObject(option) && !isEmpty(option)
+    ? { ...rule, type: [rule.type, option] }
+    : rule
+
 const askedFields = input => PAGE_FIELDS.filter(field => input[field])
 
 // Sent together, the API answers some of these options with the rule of the same
@@ -109,7 +112,12 @@ export function toPageRequest ({ data, ...input }) {
   const options = omit(rest, PAGE_FIELDS)
   const rules = {
     ...withoutTakenNames(data, input),
-    ...pick(PAGE_RULES, askedFields(input))
+    ...Object.fromEntries(
+      askedFields(input).map(field => [
+        field,
+        toRule(PAGE_RULES[field], input[field])
+      ])
+    )
   }
   const metadata = toMeta(meta, logo, Object.keys(rules))
   if (metadata !== undefined) options.meta = metadata

@@ -425,6 +425,28 @@ const embedConfigSchema = objectLikeSchema(
     .strict()
 )
 
+const MAX_PHONE_COUNTRIES = 5
+
+const countryCodeSchema = z
+  .string()
+  .regex(/^[a-z]{2}$/i, 'expected a two-letter country code, such as `US`')
+
+const phonesConfigSchema = objectLikeSchema(
+  z
+    .object({
+      country: jsonTextSchema(
+        unionOf(
+          [
+            countryCodeSchema,
+            z.array(countryCodeSchema).min(1).max(MAX_PHONE_COUNTRIES)
+          ],
+          `expected a two-letter country code, such as \`US\`, or a list of up to ${MAX_PHONE_COUNTRIES}`
+        )
+      ).optional()
+    })
+    .strict()
+)
+
 export const metaConfigSchema = objectLikeSchema(
   z
     .object({
@@ -567,6 +589,14 @@ export const extractInputSchema = baseSchema
     emails: booleanSchema
       .optional()
       .describe('Every email address on the page.'),
+    phones: unionOf(
+      [booleanSchema, phonesConfigSchema],
+      'expected true, or an object with `country`'
+    )
+      .optional()
+      .describe(
+        'Every phone number on the page, in international format such as +16172531000. true finds only the numbers written with `+`. Set `country` to also find local numbers: a two-letter code, or a list of up to 5 in order of preference, as in { country: ["US", "ES"] }.'
+      ),
     links: booleanSchema
       .optional()
       .describe(

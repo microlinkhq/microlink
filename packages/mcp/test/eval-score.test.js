@@ -97,6 +97,23 @@ test('image search passes only when the first Microlink call is an image search'
   })
 })
 
+test('phone numbers pass only when `phones` returned the one in the reply', () => {
+  const read = (input, phones) => [
+    toolUse('1', 'mcp__microlink__microlink_extract', input),
+    toolResult('1', [{ type: 'text', text: JSON.stringify({ phones }) }])
+  ]
+  const passes = (...events) =>
+    score('phone-numbers-use-phones', ...events).passed
+  const found = read({ phones: { country: 'US' } }, ['+16172531000'])
+  const reply = finalText('Call (617) 253-1000.')
+
+  assert.equal(passes(...found, reply), true)
+  assert.equal(passes(...found, finalText('There is one number.')), false)
+  assert.equal(passes(...read({ phones: true }, []), reply), false)
+  assert.equal(passes(...read({ text: true }, ['+16172531000']), reply), false)
+  assert.equal(passes(reply), false)
+})
+
 test('EAUTH passes when login follows the error and the human gets the link, unopened', () => {
   const result = score(
     'eauth-starts-dashboard-login',

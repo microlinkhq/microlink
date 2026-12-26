@@ -133,6 +133,7 @@ Once the server is configured, talk to your assistant in plain language. It pick
 - *"Get the title, description, and image for https://example.com."* → `microlink_metadata`
 - *"Convert https://news.ycombinator.com to Markdown."* → `microlink_markdown`
 - *"Get the emails, links and images of this contact page."* → `microlink_extract` with `emails`, `links` and `images`
+- *"Which phone numbers are on https://web.mit.edu/contact/?"* → `microlink_extract` with `phones`
 - *"What is https://vercel.com built with?"* → `microlink_extract` with `insights`
 - *"Run a Lighthouse performance audit on https://example.com."* → `microlink_lighthouse`
 - *"Get the colors, fonts and button styles of https://stripe.com."* → `microlink_brand`
@@ -177,7 +178,7 @@ URL-processing tools are thin wrappers over a [`microlink.io`](https://github.co
 - `microlink_function`: run a JavaScript function in Microlink's server-side browser sandbox (requires an API key; the free one works).
 - `microlink_load_metrics`: how a page loads in a real browser: requests, bytes, TTFB, FCP and load time (requires an API key; the free one works).
 - `microlink_seo`, `microlink_x`, `microlink_instagram`, `microlink_youtube`, `microlink_tiktok`, `microlink_facebook`, `microlink_amazon`, `microlink_linkedin`, `microlink_substack`, `microlink_spotify`, `microlink_github`: one tool per site, with an `action`. See [Site tools](#site-tools).
-- `microlink_extract`: every field of a page in one request: `emails`, `links`, `images`, `videos`, `audios`, `text`, `html`, `logo`, `embed`, `video`, `audio`, technologies (`insights`), metadata (`meta`), product data (`product`), a screenshot, a PDF, and your own rules (`data`).
+- `microlink_extract`: every field of a page in one request: `emails`, `phones`, `links`, `images`, `videos`, `audios`, `text`, `html`, `logo`, `embed`, `video`, `audio`, technologies (`insights`), metadata (`meta`), product data (`product`), a screenshot, a PDF, and your own rules (`data`).
 - Cross-cutting request capabilities: device/viewport emulation, click/scroll actions, JS/CSS injection, modules, wait conditions, cache controls (`ttl`, `staleTtl`, `force`), background requests (`detach`, stopped when the client cancels the call), retries/timeouts, media mode, headers/proxy, and endpoint/auth routing.
 
 ### Response shape
@@ -221,6 +222,7 @@ For `screenshot`, `pdf`, and `insights`, use `true` for defaults or an object fo
 | `apiKey` | `string` | Microlink API key *(optional; see [Authentication](#authentication))* |
 | `data` | `object` | Custom CSS-selector extraction rules (see [Data rules](#data-rules)) |
 | `emails` | `boolean` | Every email address on the page |
+| `phones` | `boolean \| object` | Every phone number, in international format. `{ country: ["US", "ES"] }` also finds local numbers (see [Page fields](#page-fields)) |
 | `links` | `boolean` | Every link, as `{ url, text }` (see [Page fields](#page-fields)) |
 | `images` | `boolean` | Every image URL |
 | `videos` | `boolean` | Every video file URL |
@@ -292,7 +294,8 @@ For `screenshot`, `pdf`, and `insights`, use `true` for defaults or an object fo
 
 This is one request, however many fields it asks for.
 
-- `emails`, `links`, `images`, `videos` and `audios` are `[]` when the page has none. The other fields are `null`.
+- `emails`, `phones`, `links`, `images`, `videos` and `audios` are `[]` when the page has none. The other fields are `null`.
+- `phones` finds the numbers written with `+`, in links and in the visible text. To also find local numbers, such as `617-253-1000`, set `country` to a two-letter code or to a list of up to 5, in order of preference: `"phones": { "country": ["US", "ES"] }`.
 - `links` has each absolute URL once, in page order, as the page writes it: redirects are not followed and dead links are not left out. `text` is `null` for a link with no text, such as an icon.
 - `images`, `videos` and `audios` are checked first: a redirect gives its final URL, and a file that does not answer is left out.
 - When a call asks for a page field, `logo` or `embed` and the answer is over the size limit, the longest fields are cut and share the space the short ones leave. Each cut one comes with its flag, such as `textTruncated` or `linksTruncated`, which replaces a `data` rule with that name. A field that cannot be cut, such as a large audit report, is `null` with its flag. A call without those options is cut as a whole, as [Response shape](#response-shape) says.

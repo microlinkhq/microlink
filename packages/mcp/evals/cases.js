@@ -4,6 +4,7 @@ import {
   firstWorkCall,
   microlinkReturnedData,
   givesConnectUrl,
+  givesThePhone,
   loginAfterEauth,
   mentionsHeaders,
   microlinkAfterBlockedFetch,
@@ -132,6 +133,14 @@ export const CASES = [
     checks: {
       picksTheAudit: startsWithSiteAction('seo', 'audit'),
       readsTheWholeAudit
+    }
+  },
+  {
+    id: 'phone-numbers-use-phones',
+    prompt: 'Which phone numbers are on https://web.mit.edu/contact/?',
+    apiKey: 'saved',
+    checks: {
+      givesThePhone: givesThePhone('6172531000')
     }
   }
 ]
