@@ -164,8 +164,8 @@ interface CollectionOptions extends Options {
 }
 
 interface PhonesOptions extends CollectionOptions {
-  /** Two-letter code, or up to 5, to read numbers written without `+`. The first country that accepts a number wins. `country` replaces `type`. */
-  country?: string | string[]
+  /** Two-letter code, or up to 5, to read numbers written without `+`. The first country that accepts a number wins. `country` replaces `type`. `null` turns off the country of the client. */
+  country?: string | string[] | null
 }
 
 interface ScreenshotOptions extends Options {

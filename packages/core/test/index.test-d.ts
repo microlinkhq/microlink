@@ -191,6 +191,9 @@ expectType<Promise<string[]>>(
 expectType<Promise<string[]>>(
   client.phones('https://example.com', { country: ['US', 'ES'], selector: 'footer' })
 )
+expectType<Promise<string[]>>(
+  client.phones('https://example.com', { country: null })
+)
 expectError(client.phones('https://example.com', { country: 5 }))
 expectError(client.phones('https://example.com', { country: ['US', 5] }))
 expectType<Promise<string[]>>(
