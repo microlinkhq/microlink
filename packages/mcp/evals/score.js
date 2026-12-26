@@ -991,9 +991,9 @@ const enumAnswers = (rules, answers) =>
     const fieldAnswers = answers.flatMap(answer => answer?.[name])
     return [field].flat().flatMap(item => {
       const rule = fromJsonText(item)
-      if (isEnumRule(rule)) return fieldAnswers
-      const attr = fromJsonText(rule?.attr)
-      return isObject(attr) ? enumAnswers(attr, fieldAnswers) : []
+      return isEnumRule(rule)
+        ? fieldAnswers
+        : enumAnswers(rule?.attr, fieldAnswers)
     })
   })
 

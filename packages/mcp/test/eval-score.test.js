@@ -1798,6 +1798,7 @@ test('listed values pass only when the `enum` rule of the first call that has on
   for (const data of [
     { size: rule },
     JSON.stringify({ size: rule }),
+    { size: JSON.stringify(rule) },
     { size: { selector: 'li', type: JSON.stringify(rule.type) } },
     { size: [{ selector: 'b' }, rule] }
   ]) {
@@ -1807,6 +1808,7 @@ test('listed values pass only when the `enum` rule of the first call that has on
   for (const data of [
     undefined,
     { size: { selector: 'li' } },
+    { size: { selector: 'li', attr: ['title', 'text'] } },
     { size: { selector: 'li', type: ['pattern', '^(S|M)$'] } }
   ]) {
     assert.equal(answered(call(data)), false, JSON.stringify(data))
