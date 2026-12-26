@@ -1,4 +1,4 @@
-import { expectError, expectType } from 'tsd'
+import { expectAssignable, expectError, expectType } from 'tsd'
 import mql, { MicrolinkError, version } from '@microlink/mql'
 import type {
   MarkdownChunk,
@@ -121,6 +121,51 @@ mql('https://docs.stripe.com/api', {
 mql('https://example.com', {
   data: { markdown: { attr: 'markdown', exclude: 'nav' } }
 })
+
+/** types with options */
+
+mql('https://shop.com/product/123', {
+  data: {
+    price: { selector: '.price', attr: 'text', type: 'price' },
+    size: { selector: '.size', attr: 'text', type: ['enum', ['S', 'M', 'L', 'XL']] },
+    rating: { selector: '.rating', attr: 'text', type: ['range', { min: 0, max: 5 }] },
+    phones: { selector: 'body', type: ['phone', { country: ['US', 'ES'] }] },
+    sku: { selector: '.sku', attr: 'text', type: ['pattern', '^SKU-\\d+$'] },
+    allPhones: { selector: 'body', type: 'phone' }
+  }
+})
+expectAssignable<mql.RuleType[]>([
+  'audio',
+  'author',
+  'auto',
+  'boolean',
+  'date',
+  'description',
+  'email',
+  'image',
+  'ip',
+  'lang',
+  'logo',
+  'number',
+  'object',
+  'phone',
+  'price',
+  'publisher',
+  'regexp',
+  'string',
+  'title',
+  'url',
+  'video'
+])
+expectError(mql('https://shop.com', { data: { a: { type: ['phone', { country: 5 }] } } }))
+expectError(
+  mql('https://shop.com', { data: { a: { type: ['phone', { country: 'US', min: 1 }] } } })
+)
+expectError(mql('https://shop.com', { data: { a: { type: ['range', { min: 'a' }] } } }))
+expectError(mql('https://shop.com', { data: { a: { type: ['range', {}] } } }))
+expectError(mql('https://shop.com', { data: { a: { type: 'enum' } } }))
+expectError(mql('https://shop.com', { data: { a: { type: ['pattern', /^SKU/] } } }))
+expectError(mql('https://shop.com', { data: { a: { type: ['range', { min: 0, mx: 5 }] } } }))
 
 /** markdown chunk */
 
