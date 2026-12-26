@@ -194,6 +194,23 @@ expectType<Promise<NetworkResponse[]>>(
 expectError(client.network('https://example.com'))
 expectError(client.network('https://example.com', 5))
 expectError(client.markdown('https://example.com', { network: true }))
+expectType<Promise<FunctionResult>>(
+  client.function('https://example.com', ({ network }) => network.enabled, {
+    network: { enabled: true }
+  })
+)
+expectType<Promise<FunctionResult>>(
+  client.function('https://example.com', ({ network }) => network.enabled, {
+    network: { enabled: true },
+    detach: true
+  })
+)
+expectType<Promise<FunctionResult | undefined>>(
+  client.function('https://example.com', ({ network }) => network.enabled, {
+    network: { enabled: true },
+    detach: { webhook: 'https://example.com/microlink' }
+  })
+)
 expectType<Promise<NetworkResponse[] | undefined>>(
   client.network('https://example.com', 'https://example.com/api/*', {
     detach: { webhook: 'https://example.com/microlink' }

@@ -2,36 +2,40 @@ import microlinkMql = require('@microlink/mql')
 // @ts-ignore puppeteer-core is an optional peer dependency: without it, Page and HTTPResponse are any
 import type { HTTPResponse, Page } from 'puppeteer-core' with { 'resolution-mode': 'import' }
 
+type FunctionOptions = Omit<microlinkMql.MqlOptions, 'network'> & {
+  network?: unknown
+}
+
 type WebhookDetach = { webhook: string }
 
 type QueuedBy<M> = 'detach' extends keyof M
   ? [Extract<M['detach'], object>] extends [never] ? never : undefined
   : never
 
-declare function microlinkFunction<M extends microlinkMql.MqlOptions = {}>(
+declare function microlinkFunction<M extends FunctionOptions = {}>(
   fn: microlinkFunction.FunctionInput,
   mqlOpts?: M,
   gotOpts?: object
 ): microlinkFunction.FunctionRunner<M>
 
 declare namespace microlinkFunction {
-  interface FunctionRunner<M extends microlinkMql.MqlOptions = {}> {
+  interface FunctionRunner<M extends FunctionOptions = {}> {
     /** Resolves `undefined` once the run is queued: its result goes to the webhook. */
     (
       url: string,
-      mqlOpts: microlinkMql.MqlOptions & { detach: WebhookDetach }
+      mqlOpts: FunctionOptions & { detach: WebhookDetach }
     ): Promise<FunctionResponse | undefined>
     (
       url: string,
-      mqlOpts: microlinkMql.MqlOptions & { detach: boolean }
+      mqlOpts: FunctionOptions & { detach: boolean }
     ): Promise<FunctionResponse>
     (
       url: string,
-      mqlOpts?: microlinkMql.MqlOptions & { detach?: boolean }
+      mqlOpts?: FunctionOptions & { detach?: boolean }
     ): Promise<FunctionResponse | QueuedBy<M>>
     (
       url: string,
-      mqlOpts: microlinkMql.MqlOptions
+      mqlOpts: FunctionOptions
     ): Promise<FunctionResponse | undefined>
   }
 

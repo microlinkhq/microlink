@@ -235,13 +235,13 @@ The data a page loads in the background: every `xhr` and `fetch` response whose 
 A pattern is a full `http(s)` URL where `*` matches anything. Pass one, or a list of up to 10, which is still one request:
 
 ```mjs
-const [first] = await microlink.network(
+const [first] = await microlinkPro.network(
   'https://quotes.toscrape.com/scroll',
   'https://quotes.toscrape.com/api/quotes*'
 )
 console.log(first.body.quotes.length) // → 10
 
-const responses = await microlink.network('https://shop.com/product/123', [
+const responses = await microlinkPro.network('https://shop.com/product/123', [
   'https://shop.com/api/products/*',
   'https://shop.com/api/stock/*'
 ])

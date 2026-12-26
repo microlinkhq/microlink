@@ -13,9 +13,10 @@ type Brand = mql.Brand
 
 /**
  * Transport & top-level API query params. Unknown keys fall through
- * to the API query string, so an index signature is provided.
+ * to the API query string, or to the scope of a `function`, so an index
+ * signature is provided.
  */
-interface Options {
+interface FunctionOptions {
   apiKey?: string
   endpoint?: string
   headers?: Record<string, string>
@@ -37,8 +38,6 @@ interface Options {
   mediaType?: string
   meta?: boolean | { logo?: boolean | { square: boolean } }
   modules?: string | string[]
-  /** 1 to 10 full URL patterns of the `xhr` and `fetch` responses to answer as `network`, where `*` matches anything. Needs an API key. */
-  network?: string | string[]
   prerender?: boolean | 'auto'
   proxy?: string | { url: string } | { location: string }
   retry?: number
@@ -54,6 +53,11 @@ interface Options {
   waitForTimeout?: number
   waitUntil?: string | string[]
   [key: string]: unknown
+}
+
+interface Options extends FunctionOptions {
+  /** 1 to 10 full URL patterns of the `xhr` and `fetch` responses to answer as `network`, where `*` matches anything. Needs an API key. */
+  network?: string | string[]
 }
 
 interface ContentOptions extends Options {
@@ -356,22 +360,22 @@ interface MicrolinkClient<C extends Options | undefined = {}> {
   function<T = unknown> (
     url: string,
     code: create.FunctionInput | string,
-    options: Options & { detach: WebhookDetach }
+    options: FunctionOptions & { detach: WebhookDetach }
   ): Promise<FunctionResult<T> | undefined>
   function<T = unknown> (
     url: string,
     code: create.FunctionInput | string,
-    options: Options & { detach: boolean }
+    options: FunctionOptions & { detach: boolean }
   ): Promise<FunctionResult<T>>
   function<T = unknown> (
     url: string,
     code: create.FunctionInput | string,
-    options?: Options & { detach?: boolean }
+    options?: FunctionOptions & { detach?: boolean }
   ): Answer<C, {}, FunctionResult<T>>
   function<T = unknown> (
     url: string,
     code: create.FunctionInput | string,
-    options: Options
+    options: FunctionOptions
   ): Promise<FunctionResult<T> | undefined>
 }
 
