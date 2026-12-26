@@ -97,6 +97,82 @@ test('image search passes only when the first Microlink call is an image search'
   })
 })
 
+test('phone numbers pass only when `phones` returned the one in the reply', () => {
+  const answer = (name, input, data) => [
+    toolUse('1', `mcp__microlink__${name}`, input),
+    toolResult('1', [{ type: 'text', text: JSON.stringify(data) }])
+  ]
+  const read = (input, phones) =>
+    answer('microlink_extract', input, { phones, text: '617-253-1000' })
+  const passes = (...events) =>
+    score('phone-numbers-use-phones', ...events).passed
+  const input = { phones: { country: 'US' } }
+  const found = read(input, ['+16172531000'])
+  const reply = finalText('Call (617) 253-1000.')
+
+  assert.equal(passes(...found, reply), true)
+  assert.equal(passes(...found, finalText('There is one number.')), false)
+  assert.equal(passes(...read({ phones: true }, []), reply), false)
+  assert.equal(passes(...read({ text: true }), reply), false)
+  assert.equal(passes(...read({ phones: true }), reply), false)
+  const ownRule = { data: { phones: { selector: '.phone' } } }
+  for (const notAsked of [ownRule, { ...ownRule, phones: false }]) {
+    assert.equal(passes(...read(notAsked, ['+16172531000']), reply), false)
+  }
+  assert.equal(
+    passes(
+      ...answer('microlink_metadata', input, { phones: ['+16172531000'] }),
+      reply
+    ),
+    false
+  )
+  const nested = (inner, phones) =>
+    answer('microlink_extract', input, { contact: { phones: inner }, phones })
+  assert.equal(passes(...nested(['+16172531000'], []), reply), false)
+  assert.equal(passes(...nested([], ['+16172531000']), reply), true)
+  const besideRule = (data, phones) =>
+    answer('microlink_extract', input, { data, phones })
+  const ruleWithPhones = { phones: ['+16172531000'] }
+  assert.equal(passes(...besideRule(ruleWithPhones, []), reply), false)
+  assert.equal(passes(...besideRule('Contact', ['+16172531000']), reply), true)
+  const structured = { data: { phones: ['+16172531000'] } }
+  assert.equal(
+    passes(...answer('microlink_extract', input, structured), reply),
+    true
+  )
+  const split = ['+14155550617', '+25310001234']
+  assert.equal(passes(...read(input, split), reply), false)
+  assert.equal(
+    passes(
+      toolUse('1', 'mcp__microlink__microlink_extract', input),
+      toolResult('1', 'not JSON'),
+      reply
+    ),
+    false
+  )
+
+  const replies = {
+    '+16172531000': true,
+    '+1 617-253-1000': true,
+    '1 (617) 253-1000': true,
+    '617.253.1000': true,
+    '617\u2011253\u20111000': true,
+    'Call 212-555-0617 or 253-100-0123.': false,
+    '212-555-0617 253-100-0123': false,
+    'Codes 617 and 253, extension 1000.': false,
+    '617-253-10001': false,
+    '9617-253-1000': false
+  }
+  for (const [text, expected] of Object.entries(replies)) {
+    assert.equal(passes(...found, finalText(text)), expected, text)
+  }
+
+  const [call, result] = found
+  result.message.content[0].is_error = true
+  assert.equal(passes(call, result, reply), false)
+  assert.equal(passes(reply), false)
+})
+
 test('EAUTH passes when login follows the error and the human gets the link, unopened', () => {
   const result = score(
     'eauth-starts-dashboard-login',

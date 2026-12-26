@@ -997,6 +997,30 @@ export const readsInOneCall = fields => run => {
   )
 }
 
+const phonesOf = result => {
+  const answer = parseResult(result)
+  return answer?.phones ?? answer?.data?.phones ?? []
+}
+
+const PHONE_SEPARATORS = '[\\s().\\-\\u2010-\\u2013]*'
+
+const writtenAs = digits => [...digits].join(PHONE_SEPARATORS)
+
+/** The number came from `phones`, and the reply gives it in any format. */
+export const givesThePhone = ({ countryCode, nationalNumber }) => {
+  const country = writtenAs(countryCode)
+  const national = writtenAs(nationalNumber)
+  const inReply = new RegExp(`(?<!\\d)(?:${country})?${national}(?!\\d)`)
+  return run =>
+    run.calls.some(
+      call =>
+        call.tool === 'microlink_extract' &&
+        returnsMicrolinkData(call) &&
+        isSet(call.input.phones) &&
+        phonesOf(call.result).includes(`+${countryCode}${nationalNumber}`)
+    ) && inReply.test(run.finalText)
+}
+
 const NEXT_FIELD = /^\s*\{\s*(?:"data":\s*\{\s*)?"next":\s*/
 
 /** Read on its own: Claude Code can cut the pages that follow it. */

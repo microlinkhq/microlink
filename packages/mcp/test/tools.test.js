@@ -590,6 +590,10 @@ test('product tool descriptions name the job, not every parameter', () => {
     configs.microlink_extract.description,
     /With `product: true`, returns `product`: the name, sku and offers/
   )
+  assert.match(
+    configs.microlink_extract.description,
+    /`phones` \(set `country` to also find local numbers\)/
+  )
   assert.doesNotMatch(
     JSON.stringify(configs.microlink_extract),
     /querySelectorAll/
