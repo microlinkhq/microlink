@@ -1581,71 +1581,41 @@ test('tweets pass only when they are the first Microlink call', () => {
 })
 
 test('nested rules pass only when the first call that nests them is answered', () => {
-  const nested = {
-    stories: { selectorAll: 'li', attr: { t: { selector: 'a' } } }
-  }
-  const run = (data, isError = false) => ({
-    calls: [
-      { tool: 'microlink_extract', input: { data }, answeredAt: 2, isError }
-    ]
+  const attr = { t: { selector: 'a' } }
+  const rule = { selectorAll: 'li', attr }
+  const call = (data, overrides) => ({
+    tool: 'microlink_extract',
+    input: { data },
+    answeredAt: 2,
+    isError: false,
+    ...overrides
   })
-  assert.equal(nestedRulesAnswered(run(nested)), true)
-  assert.equal(nestedRulesAnswered(run(JSON.stringify(nested))), true)
-  assert.equal(
-    nestedRulesAnswered(run({ stories: JSON.stringify(nested.stories) })),
-    true
-  )
-  assert.equal(
-    nestedRulesAnswered(
-      run({
-        stories: {
-          selectorAll: 'li',
-          attr: JSON.stringify(nested.stories.attr)
-        }
-      })
-    ),
-    true
-  )
-  assert.equal(
-    nestedRulesAnswered(
-      run({ stories: [{ selectorAll: 'ol', attr: 'text' }, nested.stories] })
-    ),
-    true
-  )
-  assert.equal(
-    nestedRulesAnswered(run({ stories: { selectorAll: 'li', attr: ['a'] } })),
-    false
-  )
-  assert.equal(
-    nestedRulesAnswered(run({ stories: { selectorAll: 'li', attr: '5' } })),
-    false
-  )
-  assert.equal(nestedRulesAnswered(run({ stories: 'li' })), false)
-  assert.equal(nestedRulesAnswered(run(undefined)), false)
-  assert.equal(
-    nestedRulesAnswered({
-      calls: [
-        { tool: 'microlink_links', input: { data: nested }, answeredAt: 2 }
-      ]
-    }),
-    false
-  )
-  assert.equal(
-    nestedRulesAnswered({
-      calls: [{ tool: 'microlink_extract', input: { data: nested } }]
-    }),
-    false
-  )
-  assert.equal(nestedRulesAnswered(run(nested, true)), false)
-  assert.equal(
-    nestedRulesAnswered({
-      calls: [...run(nested, true).calls, ...run(nested).calls]
-    }),
-    false
-  )
-  assert.equal(
-    nestedRulesAnswered(run({ stories: { selectorAll: 'li', attr: 'text' } })),
-    false
-  )
-  assert.equal(nestedRulesAnswered({ calls: [] }), false)
+  const answered = (...calls) => nestedRulesAnswered({ calls })
+
+  for (const data of [
+    { stories: rule },
+    JSON.stringify({ stories: rule }),
+    { stories: JSON.stringify(rule) },
+    { stories: { selectorAll: 'li', attr: JSON.stringify(attr) } },
+    { stories: [{ selectorAll: 'ol', attr: 'text' }, rule] }
+  ]) {
+    assert.equal(answered(call(data)), true, JSON.stringify(data))
+  }
+
+  for (const data of [
+    undefined,
+    { stories: 'li' },
+    { stories: { selectorAll: 'li', attr: 'text' } },
+    { stories: { selectorAll: 'li', attr: '5' } },
+    { stories: { selectorAll: 'li', attr: ['a'] } }
+  ]) {
+    assert.equal(answered(call(data)), false, JSON.stringify(data))
+  }
+
+  const nested = { stories: rule }
+  assert.equal(answered(), false)
+  assert.equal(answered(call(nested, { tool: 'microlink_links' })), false)
+  assert.equal(answered(call(nested, { answeredAt: undefined })), false)
+  assert.equal(answered(call(nested, { isError: true })), false)
+  assert.equal(answered(call(nested, { isError: true }), call(nested)), false)
 })
