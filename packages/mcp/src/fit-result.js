@@ -152,6 +152,15 @@ function withDepthGuard (fit) {
   }
 }
 
+function shareOut (left, entries, cut) {
+  const ascending = entries.toSorted((a, b) => a.cuttable - b.cuttable)
+  ascending.forEach((entry, index) => {
+    const share = Math.floor(left / (ascending.length - index))
+    left -= Math.min(entry.cuttable, share)
+    if (entry.cuttable > share) cut(entry, share)
+  })
+}
+
 /**
  * Cut the long `texts` of a value, each a `[object, key]` in it, until its JSON
  * fits: they share the space the rest leaves, and one that needs less than its
@@ -160,21 +169,17 @@ function withDepthGuard (fit) {
 export function shareSpace (value, texts) {
   const length = toResultText(value).length
   if (length <= MAX_TEXT_RESULT_LENGTH) return
-  const entries = texts
-    .map(([object, key]) => {
-      const { width } = prefixWithin(object[key], Infinity)
-      const flag = `${key}Truncated`
-      return { object, key, flag, width }
-    })
-    .sort((a, b) => a.width - b.width)
+  const entries = texts.map(([object, key]) => {
+    const { width: cuttable } = prefixWithin(object[key], Infinity)
+    const flag = `${key}Truncated`
+    return { object, key, flag, cuttable }
+  })
   let left = MAX_TEXT_RESULT_LENGTH - length
-  for (const { flag, width } of entries) {
-    left += width - toResultText({ [flag]: true }).length - FLAG_NESTING_LENGTH
+  for (const { flag, cuttable } of entries) {
+    left +=
+      cuttable - toResultText({ [flag]: true }).length - FLAG_NESTING_LENGTH
   }
-  entries.forEach(({ object, key, flag, width }, index) => {
-    const share = Math.floor(left / (entries.length - index))
-    left -= Math.min(width, share)
-    if (width <= share) return
+  shareOut(left, entries, ({ object, key, flag }, share) => {
     object[key] = prefixWithin(object[key], share).text
     object[flag] = true
   })
@@ -228,13 +233,10 @@ export function shareFields (value) {
     for (const { field, flag } of fields.dropped) {
       Object.assign(result, { [field]: null }, flag)
     }
-    let { left } = fields
-    const kept = fields.kept.toSorted((a, b) => a.cuttable - b.cuttable)
-    kept.forEach(
-      ({ field, content, flag, flagWidth, floor, cuttable }, index) => {
-        const share = Math.floor(left / (kept.length - index))
-        left -= Math.min(cuttable, share)
-        if (cuttable <= share) return
+    shareOut(
+      fields.left,
+      fields.kept,
+      ({ field, content, flag, flagWidth, floor }, share) => {
         const budget = floor + share - flagWidth
         const cut = fitWithin({ [field]: content }, budget).data[field]
         result[field] = Array.isArray(cut)
