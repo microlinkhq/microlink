@@ -985,7 +985,9 @@ export const nestedRulesAnswered = run => {
 
 const listsValues = call =>
   call.tool === 'microlink_extract' &&
-  rulesOf(call).some(rule => [fromJsonText(rule?.type)].flat()[0] === 'enum')
+  rulesOf(call).some(
+    rule => [fromJsonText(rule?.type) ?? rule?.type].flat()[0] === 'enum'
+  )
 
 export const answersFromEnum = value => run => {
   const call = run.calls.find(listsValues)

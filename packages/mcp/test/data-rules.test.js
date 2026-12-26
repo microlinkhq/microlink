@@ -456,6 +456,10 @@ const REFUSED = {
     nested({ size: { selector: 'b', type: ['enum', []] } }),
     /`attr\.size\.type\.1`: expected text, a list of texts/
   ],
+  'a list of texts for a type other than `enum`': [
+    { selector: 'a', type: ['number', [',']] },
+    /only the type "enum" takes a list of texts at data\.field\.type\[1\]$/
+  ],
   'a `type` list that starts with a list': [
     { selector: 'a', type: [['enum'], 'S'] },
     /the first item is the name of the type/
@@ -549,17 +553,28 @@ test('the example in the `data` description is a call that works', async t => {
   assert.equal(rulesSent(requests)['data.posts.attr.title.selector'], 'h2')
 })
 
-test('the `enum` example in the `data` description is a call that works', async t => {
+test('the `enum` examples in the `data` description and the README are calls that work', async t => {
   const { client, extract, requests } = await connect(t)
   const { tools } = await client.listTools()
   const { description } = tools.find(({ name }) => name === 'microlink_extract')
     .inputSchema.properties.data
-  const [example] = description.match(/\["enum", \[.*?\]\]/)
-  const result = await extract({
-    size: { selector: 'b', type: JSON.parse(example) }
-  })
-  assert.equal(result.isError, false, result.content[0].text)
-  assert.equal(rulesSent(requests)['data.size.type.0'], 'enum')
+  const readme = await readFile(
+    new URL('../README.md', import.meta.url),
+    'utf8'
+  )
+
+  for (const docs of [
+    description,
+    readme.split('\n').find(line => line.startsWith('- `type`:'))
+  ]) {
+    assert.match(docs, /"attr": "text"/)
+    const [example] = docs.match(/\["enum", \[.*?\]\]/)
+    const result = await extract({
+      size: { selector: 'b', attr: 'text', type: JSON.parse(example) }
+    })
+    assert.equal(result.isError, false, result.content[0].text)
+    assert.equal(rulesSent(requests.splice(0))['data.size.type.0'], 'enum')
+  }
 })
 
 test('the nested rules example in the README is a call that works', async t => {

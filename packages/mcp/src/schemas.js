@@ -129,6 +129,10 @@ const typeSchema = jsonTextSchema(
           error: 'the first item is the name of the type, such as "url"',
           path: [0]
         })
+        .refine(([type, option]) => type === 'enum' || !Array.isArray(option), {
+          error: 'only the type "enum" takes a list of texts',
+          path: [1]
+        })
     ],
     'expected a type such as "url", or a list of a type and its option such as ["number", ","]'
   )

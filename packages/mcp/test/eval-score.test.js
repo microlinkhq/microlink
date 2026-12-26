@@ -1813,6 +1813,14 @@ test('listed values pass only when the first call with an `enum` rule returns th
 
   const data = { size: rule }
   assert.equal(answered(), false)
+  assert.equal(answered(call(data, { tool: 'microlink_metadata' })), false)
+  assert.equal(
+    answered(
+      call({ size: { selector: 'li', type: 'enum' } }, { isError: true }),
+      call(data)
+    ),
+    false
+  )
   for (const overrides of [
     { isError: true },
     { answeredAt: undefined },
@@ -1820,6 +1828,10 @@ test('listed values pass only when the first call with an `enum` rule returns th
   ]) {
     assert.equal(answered(call(data, overrides), call(data)), false)
   }
+
+  const { checks } = CASES.find(({ id }) => id === 'listed-values-use-enum')
+  const genre = call(data, { result: '{"data":{"genre":"Poetry"}}' })
+  assert.equal(checks.answersFromEnum({ calls: [genre] }), true)
 })
 
 test('page fields pass only in one answered extract call with all of them', () => {
