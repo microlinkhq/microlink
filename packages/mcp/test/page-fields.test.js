@@ -489,6 +489,148 @@ test('a field the page does not have is `null`, also when the API leaves it out'
   })
 })
 
+const report = size =>
+  Object.fromEntries(
+    Array.from({ length: size }, (_, index) => [`audit-${index}`, index])
+  )
+
+const API = 'https://example.com/api/*'
+const STOCK = 'https://example.com/stock/*'
+
+const response = (body, fields) => ({
+  url: 'https://example.com/api/1',
+  status: 200,
+  headers: { 'content-type': 'application/json' },
+  body,
+  ...fields
+})
+
+test('`network` sends one pattern or several, without asking for metadata', async t => {
+  const network = [
+    response({ price: 3 }),
+    response(null, { error: 'It is over 2 MiB.' })
+  ]
+  const { extract, requests } = await connect(t, { url: PAGE, network })
+  const cases = [
+    [API, [API]],
+    [
+      [API, STOCK],
+      [API, STOCK]
+    ],
+    [JSON.stringify([API]), [API]]
+  ]
+  for (const [patterns, sent] of cases) {
+    const { data } = await extract({ network: patterns })
+    assert.deepEqual(data, { url: PAGE, network })
+    const { searchParams } = new URL(requests.at(-1))
+    assert.deepEqual(searchParams.getAll('network'), sent)
+    searchParams.delete('network')
+    assert.deepEqual(Object.fromEntries(searchParams), {
+      url: PAGE,
+      meta: 'false'
+    })
+  }
+})
+
+test('`network` is an empty list when nothing matches', async t => {
+  for (const answer of [{ network: [] }, {}]) {
+    const { extract } = await connect(t, answer)
+    assert.deepEqual((await extract({ network: API })).data, { network: [] })
+  }
+})
+
+test('`network` comes in the same request as the other fields', async t => {
+  const network = [response({ price: 3 })]
+  const { extract, requests } = await connect(t, { network, links: null })
+  const { data } = await extract({
+    network: API,
+    links: true,
+    data: { network: { selector: '.mine' } }
+  })
+  assert.deepEqual(data, { network, links: [] })
+  assert.equal(requests.length, 1)
+  assert.equal(query(requests[0])['data.network.selector'], undefined)
+})
+
+test('a wrong `network` pattern is refused before any request, and says what to send', async t => {
+  const { client, requests } = await connect(t, {})
+  const wrong = [
+    '/api/*',
+    '',
+    true,
+    [],
+    [API, 'api/*'],
+    Array(11).fill(API),
+    `https://example.com/${'a'.repeat(2_048)}`
+  ]
+  for (const network of wrong) {
+    const { isError, content } = await client.callTool({
+      name: 'microlink_extract',
+      arguments: { url: PAGE, network }
+    })
+    assert.equal(isError, true, JSON.stringify(network))
+    assert.match(content[0].text, /full URL pattern|at network/)
+  }
+  assert.equal(requests.length, 0)
+})
+
+const resultLength = data => JSON.stringify(data, null, 2).length
+
+test('a long body is cut and says so, and the responses around it stay whole', async t => {
+  const first = response({ price: 3 })
+  const last = response('End', { url: 'https://example.com/stock/1' })
+  const items = Array.from({ length: 20_000 }, (_, id) => ({ id, name: 'Mug' }))
+  const longBodies = [{ total: 20_000, items }, items, 'a'.repeat(400_000)]
+  for (const body of longBodies) {
+    const { extract } = await connect(t, {
+      network: [first, response(body), last]
+    })
+    const { data, truncated } = await extract({ network: [API, STOCK] })
+    assert.equal(truncated, undefined)
+    assert.equal(data.networkTruncated, undefined)
+    assert.deepEqual([data.network[0], data.network[2]], [first, last])
+    const { body: cut, bodyTruncated, ...rest } = data.network[1]
+    assert.equal(bodyTruncated, true)
+    assert.equal(rest.status, 200)
+    assert.equal(typeof cut, typeof body)
+    const length = resultLength(data)
+    assert.ok(length <= MAX_TEXT_RESULT_LENGTH, String(length))
+    assert.ok(length > MAX_TEXT_RESULT_LENGTH * 0.98, String(length))
+  }
+})
+
+test('long bodies share the space with the other fields', async t => {
+  const long = 'a'.repeat(MAX_TEXT_RESULT_LENGTH)
+  const { extract } = await connect(t, {
+    text: long,
+    network: [response(long), response(long)]
+  })
+  const { data } = await extract({ text: true, network: API })
+  const [one, two] = data.network
+  assert.deepEqual(
+    [data.textTruncated, one.bodyTruncated, two.bodyTruncated],
+    [true, true, true]
+  )
+  for (const { length } of [data.text, one.body, two.body]) {
+    assert.ok(Math.abs(length - MAX_TEXT_RESULT_LENGTH / 3) < 1_000)
+  }
+  assert.deepEqual(Object.keys(data).sort(), [
+    'network',
+    'text',
+    'textTruncated'
+  ])
+})
+
+test('a body that cannot be cut is `null` with its flag', async t => {
+  const { extract } = await connect(t, {
+    network: [response(report(20_000)), response('End')]
+  })
+  const { data } = await extract({ network: API })
+  assert.deepEqual(data, {
+    network: [response(null, { bodyTruncated: true }), response('End')]
+  })
+})
+
 test('`text` and `html` share the space the other fields leave', async t => {
   const long = 'a'.repeat(MAX_TEXT_RESULT_LENGTH)
   const emails = ['hello@example.com']
@@ -559,11 +701,6 @@ test('a long list and a long text each keep a part', async t => {
   assert.equal(data.linksTruncated, true)
   assert.equal(data.textTruncated, true)
 })
-
-const report = size =>
-  Object.fromEntries(
-    Array.from({ length: size }, (_, index) => [`audit-${index}`, index])
-  )
 
 test('a report that cannot be cut stays whole when it fits, and the text gives way', async t => {
   const insights = { lighthouse: report(4_500) }

@@ -173,6 +173,55 @@ test('phone numbers pass only when `phones` returned the one in the reply', () =
   assert.equal(passes(reply), false)
 })
 
+test('background data passes only when `network` returned what the reply says', () => {
+  const read = (input, answer) => [
+    toolUse('1', 'mcp__microlink__microlink_extract', input),
+    toolResult('1', [{ type: 'text', text: JSON.stringify(answer) }])
+  ]
+  const passes = (...events) =>
+    score('background-data-uses-network', ...events).passed
+  const input = { network: 'https://quotes.toscrape.com/api/*' }
+  const responses = (tag, url = 'https://quotes.toscrape.com/api/quotes') => [
+    {
+      url,
+      status: 200,
+      body: {
+        top_ten_tags: [
+          ['love', 14],
+          [tag, 12]
+        ]
+      }
+    }
+  ]
+  const found = read(input, { network: responses('humor') })
+  const reply = finalText('The fourth tag is Humor.')
+
+  assert.equal(passes(...found, reply), true)
+  assert.equal(
+    passes(...read(input, { data: { network: responses('humor') } }), reply),
+    true
+  )
+  assert.equal(passes(...found, finalText('The fourth tag is life.')), false)
+  for (const answer of [
+    { network: responses('life') },
+    { network: [] },
+    { network: [], text: 'humor' },
+    { network: responses('life', 'https://quotes.toscrape.com/api/humor') }
+  ]) {
+    assert.equal(passes(...read(input, answer), reply), false)
+  }
+  assert.equal(passes(...read({ text: true }, { text: 'humor' }), reply), false)
+  assert.equal(
+    passes(
+      toolUse('1', 'mcp__microlink__microlink_extract', input),
+      toolResult('1', 'humor'),
+      reply
+    ),
+    false
+  )
+  assert.equal(passes(reply), false)
+})
+
 test('EAUTH passes when login follows the error and the human gets the link, unopened', () => {
   const result = score(
     'eauth-starts-dashboard-login',

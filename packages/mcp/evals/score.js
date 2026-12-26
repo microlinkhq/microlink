@@ -997,9 +997,9 @@ export const readsInOneCall = fields => run => {
   )
 }
 
-const phonesOf = result => {
+const fieldOf = (result, field) => {
   const answer = parseResult(result)
-  return answer?.phones ?? answer?.data?.phones ?? []
+  return answer?.[field] ?? answer?.data?.[field] ?? []
 }
 
 const PHONE_SEPARATORS = '[\\s().\\-\\u2010-\\u2013]*'
@@ -1017,9 +1017,24 @@ export const givesThePhone = ({ countryCode, nationalNumber }) => {
         call.tool === 'microlink_extract' &&
         returnsMicrolinkData(call) &&
         isSet(call.input.phones) &&
-        phonesOf(call.result).includes(`+${countryCode}${nationalNumber}`)
+        fieldOf(call.result, 'phones').includes(
+          `+${countryCode}${nationalNumber}`
+        )
     ) && inReply.test(run.finalText)
 }
+
+const networkBodiesOf = result =>
+  JSON.stringify(fieldOf(result, 'network').map(({ body }) => body))
+
+/** The reply holds what only a background response of the page has. */
+export const answersFromNetwork = value => run =>
+  run.calls.some(
+    call =>
+      call.tool === 'microlink_extract' &&
+      returnsMicrolinkData(call) &&
+      isSet(call.input.network) &&
+      networkBodiesOf(call.result).includes(value)
+  ) && run.finalText.toLowerCase().includes(value)
 
 const NEXT_FIELD = /^\s*\{\s*(?:"data":\s*\{\s*)?"next":\s*/
 

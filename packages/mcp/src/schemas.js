@@ -447,6 +447,26 @@ const phonesConfigSchema = objectLikeSchema(
     .strict()
 )
 
+const MAX_NETWORK_PATTERNS = 10
+const MAX_NETWORK_PATTERN_LENGTH = 2_048
+const NETWORK_PATTERN_EXPECTED =
+  'expected a full URL pattern, such as `https://example.com/api/*`'
+
+const networkPatternSchema = z
+  .string()
+  .regex(/^https?:\/\//i, NETWORK_PATTERN_EXPECTED)
+  .max(MAX_NETWORK_PATTERN_LENGTH)
+
+const networkSchema = jsonTextSchema(
+  unionOf(
+    [
+      networkPatternSchema,
+      z.array(networkPatternSchema).min(1).max(MAX_NETWORK_PATTERNS)
+    ],
+    `${NETWORK_PATTERN_EXPECTED}, or a list of up to ${MAX_NETWORK_PATTERNS}`
+  )
+)
+
 export const metaConfigSchema = objectLikeSchema(
   z
     .object({
@@ -639,6 +659,11 @@ export const extractInputSchema = baseSchema
       .describe('The primary playable video, or null.'),
     pdf: z.union([booleanSchema, pdfConfigSchema]).optional(),
     screenshot: z.union([booleanSchema, screenshotConfigSchema]).optional(),
+    network: networkSchema
+      .optional()
+      .describe(
+        'The data the page loads in the background: the `xhr` and `fetch` responses whose URL matches a pattern, as [{ url, status, headers, body }], usually clean JSON from the API of the site. A pattern is a full URL where `*` matches any text, such as https://example.com/api/products/*, or a list of up to 10. To find the URL of the data, ask for https://* and read each `url`. [] when nothing matches. A body cut to fit has `bodyTruncated: true` next to it. Requires an API key; the free one works. The headers can hold cookies and tokens: never repeat them.'
+      ),
     insights: z
       .union([booleanSchema, insightsConfigSchema])
       .optional()

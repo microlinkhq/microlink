@@ -48,7 +48,8 @@ const OPTION_FIELDS = [
   'function',
   'screenshot',
   'pdf',
-  'iframe'
+  'iframe',
+  'network'
 ]
 
 const PAGE_FIELDS = Object.keys(PAGE_RULES)
@@ -136,10 +137,45 @@ const toField = (field, value) => {
   return field === 'links' ? uniqueLinks(value ?? []) : value ?? []
 }
 
+const BODY_FIELD_PREFIX = 'network.'
+const bodyField = index => `${BODY_FIELD_PREFIX}${index}.body`
+
+const hasBody = ({ body }) => body !== null && body !== undefined
+
+// Each body is a field of its own while the space is shared, at the depth it has
+// in the answer, so a long one is cut without dropping the responses after it.
+function shareWithBodies ({ network, ...result }) {
+  const bodies = network.flatMap((response, index) =>
+    hasBody(response) ? [[bodyField(index), [{ body: response.body }]]] : []
+  )
+  const shared = shareFields({
+    ...result,
+    network: network.map(response => omit(response, ['body'])),
+    ...Object.fromEntries(bodies)
+  })
+  const withBody = (response, index) => {
+    const [cut] = shared[bodyField(index)] ?? []
+    const isCut = shared[`${bodyField(index)}Truncated`]
+    return {
+      ...response,
+      body: cut?.body ?? null,
+      ...(isCut && { bodyTruncated: true })
+    }
+  }
+  const bodyKeys = Object.keys(shared).filter(key =>
+    key.startsWith(BODY_FIELD_PREFIX)
+  )
+  return {
+    ...omit(shared, bodyKeys),
+    network: shared.network?.map(withBody) ?? null
+  }
+}
+
 /** What the caller asked for, from the answer to that request. */
 export function toPageResult (answer, { logo, embed, iframe, ...input }) {
   const fields = askedFields(input)
-  if (fields.length === 0 && !logo && !embed) return answer
+  const { network } = input
+  if (fields.length === 0 && !logo && !embed && !network) return answer
 
   const result = embed && !iframe ? omit(answer, ['iframe']) : { ...answer }
   if (embed) result.embed = answer.iframe ?? null
@@ -147,5 +183,7 @@ export function toPageResult (answer, { logo, embed, iframe, ...input }) {
   for (const field of fields) {
     result[field] = toField(field, answer[field])
   }
-  return shareFields(result)
+  return network
+    ? shareWithBodies({ ...result, network: answer.network ?? [] })
+    : shareFields(result)
 }

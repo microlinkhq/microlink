@@ -266,6 +266,35 @@ for (const name of ['CodeSizeError', 'OutgoingRequestError']) {
   })
 }
 
+test('`network` without a key says that the free one works, how to sign in, and links the error', async t => {
+  const server = createMicrolinkServer({
+    fetch: async () =>
+      Response.json(
+        {
+          status: 'fail',
+          code: 'ENETWORK',
+          message: 'Needs a key.',
+          more: 'https://microlink.io/enetwork'
+        },
+        { status: 400 }
+      )
+  })
+  const client = new Client({ name: 'test-client', version: '1.0.0' })
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
+  await Promise.all([server.connect(serverSide), client.connect(clientSide)])
+  t.after(() => client.close())
+  const error = errorOf(
+    await client.callTool({
+      name: 'microlink_extract',
+      arguments: { url: 'https://example.com', network: 'https://*' }
+    })
+  )
+  assert.equal(error.code, 'ENETWORK')
+  assert.equal(error.more, 'https://microlink.io/enetwork')
+  assert.equal(error.reason, 'api_key_required')
+  assert.match(error.hint, /the free one works.*microlink_login/)
+})
+
 test('a function without a key asks for one, and says the SEO and X actions need a paid plan', async t => {
   const server = createMicrolinkServer({
     fetch: async () =>
