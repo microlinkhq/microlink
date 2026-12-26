@@ -46,15 +46,6 @@ test('live: markdown matches its output schema', run, async () => {
   await invoke('microlink_markdown', { url: 'https://example.com' })
 })
 
-test('live: logo matches its output schema (asset or null)', run, async () => {
-  await invoke('microlink_logo', { url: 'https://github.com' })
-})
-
-test('live: links matches its output schema', run, async () => {
-  const data = await invoke('microlink_links', { url: 'https://example.com' })
-  assert.ok(Array.isArray(data))
-})
-
 test('live: screenshot matches its output schema', run, async () => {
   const data = await invoke('microlink_screenshot', {
     url: 'https://example.com'
@@ -62,24 +53,40 @@ test('live: screenshot matches its output schema', run, async () => {
   assert.equal(typeof data.url, 'string')
 })
 
-test('live: embed matches its output schema (embed or null)', run, async () => {
-  await invoke('microlink_embed', {
-    url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ'
-  })
-})
-
-test('live: technologies matches its output schema', run, async () => {
-  const data = await invoke('microlink_technologies', {
-    url: 'https://example.com'
-  })
-  assert.ok(Array.isArray(data))
-})
-
 test('live: extract matches its output schema', run, async () => {
   await invoke('microlink_extract', {
     url: 'https://example.com',
     data: { title: { selector: 'h1' } }
   })
+})
+
+test('live: extract returns every page field in one call', run, async () => {
+  const data = await invoke('microlink_extract', {
+    url: 'https://microlink.io/contact',
+    emails: true,
+    links: true,
+    images: true,
+    text: true,
+    logo: true,
+    insights: { technologies: true, lighthouse: false },
+    data: { heading: { selector: 'h1', attr: 'text' } }
+  })
+  for (const field of ['emails', 'links', 'images']) {
+    assert.ok(data[field].length > 0, field)
+  }
+  assert.equal(typeof data.links[0].url, 'string')
+  assert.equal(typeof data.text, 'string')
+  assert.equal(typeof data.logo.url, 'string')
+  assert.equal(typeof data.heading, 'string')
+  assert.ok(Array.isArray(data.insights.technologies))
+})
+
+test('live: extract returns the player of a video', run, async () => {
+  const { embed } = await invoke('microlink_extract', {
+    url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
+    embed: true
+  })
+  assert.match(embed.html, /<iframe/)
 })
 
 test('live: every site action answers its own example', run, async t => {

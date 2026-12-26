@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 
-import { coerceJsonObjectString } from '../src/schemas.js'
+import { coerceBooleanString, coerceJsonObjectString } from '../src/schemas.js'
 
 const MCP_TOOL_PREFIX = 'mcp__microlink__'
 const SCORED_RESULT_SUBTYPES = new Set(['success', 'error_max_turns'])
@@ -978,6 +978,23 @@ const nestsRules = call =>
 export const nestedRulesAnswered = run => {
   const call = run.calls.find(nestsRules)
   return call?.answeredAt !== undefined && !call.isError
+}
+
+const isSet = option =>
+  option !== undefined && coerceBooleanString(option) !== false
+
+/** Every field came from one Microlink call, and no other was made. */
+export const readsInOneCall = fields => run => {
+  const calls = run.calls.filter(
+    call => isMicrolinkCall(call) && call.tool !== DOCS_TOOL
+  )
+  const [call] = calls
+  return (
+    calls.length === 1 &&
+    returnsMicrolinkData(call) &&
+    call.tool === 'microlink_extract' &&
+    fields.every(field => isSet(call.input[field]))
+  )
 }
 
 const NEXT_FIELD = /^\s*\{\s*(?:"data":\s*\{\s*)?"next":\s*/

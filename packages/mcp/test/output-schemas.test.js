@@ -48,13 +48,6 @@ test('metadata validates a live-shaped payload with null media', () => {
   assert.ok(result.success, result.error?.message)
 })
 
-test('logo, video and audio validate a null asset', () => {
-  for (const name of ['microlink_logo', 'microlink_video', 'microlink_audio']) {
-    const result = dataSchema(name).safeParse({ data: null })
-    assert.ok(result.success, `${name}: ${result.error?.message}`)
-  }
-})
-
 test('brand validates a full design, one without some groups, a filtered one, and null', () => {
   const schema = dataSchema('microlink_brand')
   const full = {
@@ -125,18 +118,9 @@ test('asset tools validate a rich asset with extra API fields', () => {
   }
 })
 
-test('content tools validate strings', () => {
-  for (const name of [
-    'microlink_markdown',
-    'microlink_html',
-    'microlink_text'
-  ]) {
-    assert.ok(dataSchema(name).safeParse({ data: '# Hello' }).success)
-  }
-})
-
 test('markdown validates a chunk list, empty or not', () => {
   const schema = dataSchema('microlink_markdown')
+  assert.ok(schema.safeParse({ data: '# Hello' }).success)
   assert.ok(schema.safeParse({ data: [] }).success)
   assert.ok(
     schema.safeParse({ data: [{ text: '# Hi', tokens: 2, headings: ['Hi'] }] })
@@ -163,45 +147,9 @@ test('markdown validates a chunk list, empty or not', () => {
       JSON.stringify(invalid)
     )
   }
-  assert.equal(
-    dataSchema('microlink_html').safeParse({ data: [] }).success,
-    false
-  )
 })
 
-test('collection tools validate string arrays', () => {
-  for (const name of [
-    'microlink_links',
-    'microlink_images',
-    'microlink_videos',
-    'microlink_audios',
-    'microlink_emails'
-  ]) {
-    assert.ok(dataSchema(name).safeParse({ data: [] }).success)
-    assert.ok(
-      dataSchema(name).safeParse({ data: ['https://example.com/a'] }).success
-    )
-  }
-})
-
-test('embed validates html plus scripts', () => {
-  const result = dataSchema('microlink_embed').safeParse({
-    data: {
-      html: '<iframe></iframe>',
-      scripts: ['https://cdn.example.com/x.js']
-    }
-  })
-  assert.ok(result.success, result.error?.message)
-})
-
-test('embed validates a null iframe when oEmbed finds nothing', () => {
-  assert.ok(dataSchema('microlink_embed').safeParse({ data: null }).success)
-})
-
-test('technologies validates an array, lighthouse and extract objects', () => {
-  assert.ok(
-    dataSchema('microlink_technologies').safeParse({ data: [] }).success
-  )
+test('lighthouse and extract validate objects', () => {
   assert.ok(
     dataSchema('microlink_lighthouse').safeParse({ data: { version: '12' } })
       .success

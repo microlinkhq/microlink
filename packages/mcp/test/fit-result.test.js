@@ -9,6 +9,7 @@ import {
   MAX_TEXT_RESULT_LENGTH,
   fitErrorPayload,
   fitResult,
+  shareFields,
   toResultText
 } from '../src/fit-result.js'
 
@@ -277,4 +278,74 @@ test('a cut that no longer matches the output schema is refused', () => {
 
   assert.equal(result.isError, true)
   assert.equal(JSON.parse(result.content[0].text).reason, 'result_too_large')
+})
+
+test('shareFields leaves an answer whose names alone are over the limit for fitResult to refuse', () => {
+  const answer = Object.fromEntries(
+    Array.from({ length: 10_000 }, (_, index) => [`field-${index}`, index])
+  )
+  assert.equal(fitResult(shareFields(answer)), undefined)
+})
+
+const lengthOf = value => toResultText(value).length
+
+test('shareFields returns the same answer when it fits exactly', () => {
+  const answer = { a: 1, b: 2, c: 3, text: '' }
+  answer.text = 'a'.repeat(MAX_TEXT_RESULT_LENGTH - lengthOf(answer))
+  assert.equal(lengthOf(answer), MAX_TEXT_RESULT_LENGTH)
+  assert.equal(shareFields(answer), answer)
+})
+
+test('shareFields returns an answer too deep to measure as it came', () => {
+  let deep = []
+  for (let level = 0; level < 100_000; level++) deep = [deep]
+  const answer = { deep }
+  assert.equal(shareFields(answer), answer)
+})
+
+test('shareFields fills a cut list with whole items, up to the limit', () => {
+  const numbers = Array.from({ length: 50_000 }, () => 1_234_567)
+  const { numbers: kept, ...flags } = shareFields({ numbers })
+  assert.deepEqual(flags, { numbersTruncated: true })
+  assert.ok(
+    lengthOf({ numbers: [...kept, numbers[0]], ...flags }) >
+      MAX_TEXT_RESULT_LENGTH
+  )
+})
+
+test('shareFields keeps a part of the first item when not even that fits', () => {
+  const { posts, postsTruncated } = shareFields({
+    posts: [{ title: 'First', body: 'a'.repeat(200_000) }, { title: 'Second' }]
+  })
+  assert.equal(postsTruncated, true)
+  assert.equal(posts.length, 1)
+  assert.equal(posts[0].title, 'First')
+  assert.ok(posts[0].body.length > MIN_KEPT_LENGTH)
+})
+
+test('shareFields fits a text in whatever space a field that cannot be cut leaves', () => {
+  const text = 'a'.repeat(1_000)
+  for (let spare = 0; spare < 200; spare++) {
+    const name = 'k'.repeat(MAX_TEXT_RESULT_LENGTH - spare)
+    const shared = shareFields({ report: { [name]: 1 }, text })
+    assert.ok(lengthOf(shared) <= MAX_TEXT_RESULT_LENGTH, String(spare))
+    assert.equal(shared.textTruncated ?? shared.reportTruncated, true)
+  }
+})
+
+test('shareFields keeps a flag over a field of the caller with its name', () => {
+  const { textTruncated } = shareFields({
+    text: 'a'.repeat(100_000),
+    textTruncated: 'b'.repeat(200_000)
+  })
+  assert.equal(textTruncated, true)
+})
+
+test('shareFields leaves whole a text that needs exactly its share', () => {
+  const longest = 'b'.repeat(MAX_TEXT_RESULT_LENGTH)
+  const share = size => shareFields({ a: 'a'.repeat(size), longest })
+  const cutLength = share(100_000).a.length
+  const flagLength = lengthOf({ aTruncated: true })
+  assert.equal(share(cutLength + flagLength).aTruncated, undefined)
+  assert.equal(share(cutLength + flagLength + 1).aTruncated, true)
 })

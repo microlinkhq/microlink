@@ -19,10 +19,6 @@ const assetSchema = z
   })
   .catchall(z.unknown())
 
-// logo/video/audio return `Asset | null`: the primary media field is null
-// when the page has no detectable asset.
-const nullableAssetSchema = assetSchema.nullable()
-
 // `Metadata` (packages/core/src/index.d.ts).
 const metadataSchema = z
   .object({
@@ -42,17 +38,6 @@ const brandSchema = z
     typography: z.record(z.string(), z.unknown()).optional(),
     layout: z.record(z.string(), z.unknown()).optional(),
     components: z.record(z.string(), z.unknown()).optional()
-  })
-  .catchall(z.unknown())
-  .nullable()
-
-// `Embed` (packages/core/src/index.d.ts). `embed()` returns `data.iframe`
-// verbatim; a successful response omits it when oEmbed discovery fails,
-// and asToolResult stores that as null.
-const embedSchema = z
-  .object({
-    html: z.string(),
-    scripts: z.array(z.unknown()).optional()
   })
   .catchall(z.unknown())
   .nullable()
@@ -91,7 +76,7 @@ const searchPageSchema = z
   .catchall(z.unknown())
 
 // Content rules return null when the selector matches nothing
-// (verified against the live API: data.markdown/text are null on no match).
+// (verified against the live API: data.markdown is null on no match).
 const stringSchema = z.string().nullable()
 const markdownChunkSchema = z
   .object({
@@ -101,9 +86,7 @@ const markdownChunkSchema = z
   })
   .catchall(z.unknown())
 const markdownSchema = z.union([stringSchema, z.array(markdownChunkSchema)])
-const stringArraySchema = z.array(z.string())
 const recordSchema = z.record(z.string(), z.unknown())
-const unknownArraySchema = z.array(z.unknown())
 // Default Lighthouse JSON is an object; `output: 'html' | 'csv'` returns a string.
 const lighthouseSchema = z.union([z.string(), recordSchema])
 
@@ -181,22 +164,10 @@ export const outputSchemas = {
   get_checkout_session: checkoutStatusSchema,
   docs: z.string(),
   metadata: metadataSchema,
-  logo: nullableAssetSchema,
   brand: brandSchema,
   markdown: markdownSchema,
-  html: stringSchema,
-  text: stringSchema,
   screenshot: assetSchema,
   pdf: assetSchema,
-  embed: embedSchema,
-  video: nullableAssetSchema,
-  audio: nullableAssetSchema,
-  links: stringArraySchema,
-  images: stringArraySchema,
-  videos: stringArraySchema,
-  audios: stringArraySchema,
-  emails: stringArraySchema,
-  technologies: unknownArraySchema,
   lighthouse: lighthouseSchema,
   search: searchPageSchema,
   function: functionResultSchema,

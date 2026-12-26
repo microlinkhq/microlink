@@ -2,16 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import { metadata } from '../src/tools/metadata.js'
-import { logo } from '../src/tools/logo.js'
 import { brand } from '../src/tools/brand.js'
 import { markdown } from '../src/tools/markdown.js'
 import { screenshot } from '../src/tools/screenshot.js'
 import { pdf } from '../src/tools/pdf.js'
-import { audio } from '../src/tools/audio.js'
-import { links } from '../src/tools/links.js'
-import { technologies } from '../src/tools/technologies.js'
 import { lighthouse } from '../src/tools/lighthouse.js'
-import { embed } from '../src/tools/embed.js'
 import { extract } from '../src/tools/extract.js'
 import { PRODUCT_RULE } from '../src/product-rule.js'
 import { search } from '../src/tools/search.js'
@@ -74,18 +69,6 @@ test('microlink_metadata forwards `meta: false` and returns the data object', as
     },
     { data: { title: 'Example' } }
   )
-})
-
-test('microlink_logo maps `square` to meta.logo.square', async t => {
-  const handlers = captureTool(logo)
-  await withStubbedRequest(t, async getUrl => {
-    await handlers.microlink_logo(
-      { url: 'https://example.com', square: true },
-      {}
-    )
-    assert.equal(getUrl().searchParams.get('meta.logo.square'), 'true')
-    assert.equal(getUrl().searchParams.get('square'), null)
-  })
 })
 
 test('microlink_brand sends `brand=true` and returns data.brand', async t => {
@@ -456,52 +439,12 @@ test('microlink_pdf nests config', async t => {
   })
 })
 
-test('microlink_audio keeps its forced capability against `audio: false`', async t => {
-  const handlers = captureTool(audio)
-  await withStubbedRequest(t, async getUrl => {
-    await handlers.microlink_audio(
-      { url: 'https://example.com', audio: false },
-      {}
-    )
-    assert.equal(getUrl().searchParams.get('audio'), 'true')
-    assert.equal(getUrl().searchParams.get('meta'), 'false')
-  })
-})
-
-test('microlink_links forces the links data rule', async t => {
-  const handlers = captureTool(links)
-  await withStubbedRequest(t, async getUrl => {
-    await handlers.microlink_links({ url: 'https://example.com' }, {})
-    const q = getUrl().searchParams
-    assert.equal(q.get('data.links.selectorAll'), 'a')
-    assert.equal(q.get('data.links.attr'), 'href')
-    assert.equal(q.get('data.links.type'), 'url')
-  })
-})
-
-test('microlink_technologies and microlink_lighthouse scope insights', async t => {
-  const techHandlers = captureTool(technologies)
+test('microlink_lighthouse scopes insights', async t => {
   const lhHandlers = captureTool(lighthouse)
   await withStubbedRequest(t, async getUrl => {
-    await techHandlers.microlink_technologies(
-      { url: 'https://example.com' },
-      {}
-    )
-    assert.equal(getUrl().searchParams.get('insights.technologies'), 'true')
-    assert.equal(getUrl().searchParams.get('insights.lighthouse'), 'false')
-
     await lhHandlers.microlink_lighthouse({ url: 'https://example.com' }, {})
     assert.equal(getUrl().searchParams.get('insights.lighthouse'), 'true')
     assert.equal(getUrl().searchParams.get('insights.technologies'), 'false')
-  })
-})
-
-test('microlink_embed forces the iframe capability', async t => {
-  const handlers = captureTool(embed)
-  await withStubbedRequest(t, async getUrl => {
-    await handlers.microlink_embed({ url: 'https://example.com' }, {})
-    assert.equal(getUrl().searchParams.get('iframe'), 'true')
-    assert.equal(getUrl().searchParams.get('meta'), 'false')
   })
 })
 
@@ -562,23 +505,11 @@ test('every tool declares a human-friendly title', () => {
 test('every product tool links its API docs; account and site tools have none', () => {
   const productTools = [
     'metadata',
-    'logo',
     'brand',
     'markdown',
-    'html',
-    'text',
-    'video',
-    'audio',
-    'emails',
-    'links',
-    'images',
-    'videos',
-    'audios',
     'extract',
     'screenshot',
     'pdf',
-    'embed',
-    'technologies',
     'lighthouse',
     'search',
     'function'
@@ -663,10 +594,6 @@ test('product tool descriptions name the job, not every parameter', () => {
     JSON.stringify(configs.microlink_extract),
     /querySelectorAll/
   )
-  assert.match(configs.microlink_video.description, /^Primary playable video/)
-  assert.match(configs.microlink_videos.description, /^Every video source URL/)
-  assert.match(configs.microlink_audio.description, /^Primary playable audio/)
-  assert.match(configs.microlink_audios.description, /^Every audio source URL/)
 })
 
 test('errors are surfaced as MCP isError with code/message', async t => {
@@ -808,27 +735,15 @@ test('every API tool accepts detach, except the site tools', () => {
     acceptsDetach(schemas[name])
   )
   assert.deepEqual(apiTools.sort(), [
-    'microlink_audio',
-    'microlink_audios',
     'microlink_brand',
-    'microlink_emails',
-    'microlink_embed',
     'microlink_extract',
     'microlink_function',
-    'microlink_html',
-    'microlink_images',
     'microlink_lighthouse',
-    'microlink_links',
     'microlink_load_metrics',
-    'microlink_logo',
     'microlink_markdown',
     'microlink_metadata',
     'microlink_pdf',
-    'microlink_screenshot',
-    'microlink_technologies',
-    'microlink_text',
-    'microlink_video',
-    'microlink_videos'
+    'microlink_screenshot'
   ])
 })
 

@@ -16,23 +16,15 @@ const { version } = require('../package.json')
 
 const API_TOOLS = [
   'amazon',
-  'audio',
-  'audios',
   'brand',
-  'emails',
-  'embed',
   'extract',
   'facebook',
   'function',
   'github',
-  'html',
-  'images',
   'instagram',
   'lighthouse',
   'linkedin',
-  'links',
   'load_metrics',
-  'logo',
   'markdown',
   'metadata',
   'pdf',
@@ -41,11 +33,7 @@ const API_TOOLS = [
   'seo',
   'spotify',
   'substack',
-  'technologies',
-  'text',
   'tiktok',
-  'video',
-  'videos',
   'x',
   'youtube'
 ]
@@ -233,7 +221,7 @@ test('README documents exactly the headers a tool call sends', () => {
   assert.deepEqual(documented.sort(), sent.sort())
 })
 
-test('the API tags exactly these tools; a new one must be added to MCP_API_TOOLS in the api', () => {
+test('the API tags each of these tools; a new one must be added to MCP_API_TOOLS in the api', () => {
   const names = []
   tools({ registerTool: name => names.push(name.replace(/^microlink_/, '')) })
   const offline = [
