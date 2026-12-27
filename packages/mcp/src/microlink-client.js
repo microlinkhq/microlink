@@ -34,6 +34,8 @@ const REMOVE_HEADER_STEP =
 
 const FREE_QUOTA_EXCEEDED_HINT = `Free daily quota reached (${KEYLESS_REQUESTS_PER_DAY} requests/day). A free API key gives ${FREE_PLAN_REQUESTS_PER_DAY} requests/day; for more, get a paid plan at ${UPGRADE_URL}.`
 
+const FREE_CONCURRENCY_EXCEEDED_HINT = `Too many concurrent requests on the free endpoint: wait a second and retry once. This limit is separate from the ${KEYLESS_REQUESTS_PER_DAY} requests/day quota.`
+
 const API_KEY_QUOTA_EXCEEDED_HINT = `Rate limit reached on your API key. Too many concurrent requests clear in a second: wait a second and retry once. If it fails again, the quota on your key is spent: wait for the reset or upgrade at ${UPGRADE_URL}.`
 
 const ACCOUNT_QUOTA_EXCEEDED_HINT = `Rate limit reached on the Microlink account. Too many concurrent requests clear in a second: wait a second and retry once. If it fails again, the quota of the account is spent until it resets: tell the user. Plans and their quotas are described at ${PRICING_URL}.`
@@ -160,15 +162,18 @@ const errorGuidance = (code, { hasApiKey, hints }) =>
     ? INTEGRATION_WITHOUT_KEY_GUIDANCE
     : ERROR_GUIDANCE[code]
 
+const localQuotaHint = context => {
+  if (context.hasApiKey) return API_KEY_QUOTA_EXCEEDED_HINT
+  if (context.code === 'ECONCURRENCY') return FREE_CONCURRENCY_EXCEEDED_HINT
+  return `${FREE_QUOTA_EXCEEDED_HINT} If the human already has a key, ${localRecovery(
+    context
+  )}`
+}
+
 const QUOTA_GUIDANCE = {
   reason: 'quota_exceeded',
   hint: {
-    local: context =>
-      context.hasApiKey
-        ? API_KEY_QUOTA_EXCEEDED_HINT
-        : `${FREE_QUOTA_EXCEEDED_HINT} If you already have a key, ${localRecovery(
-          context
-        )}`,
+    local: localQuotaHint,
     remote: ACCOUNT_QUOTA_EXCEEDED_HINT
   }
 }
@@ -364,7 +369,7 @@ function toErrorPayload (error, context = {}) {
 
   if (statusCode === 429) {
     payload.reason = QUOTA_GUIDANCE.reason
-    payload.hint = toHint(QUOTA_GUIDANCE, context)
+    payload.hint = toHint(QUOTA_GUIDANCE, { ...context, code: error.code })
   }
 
   return payload

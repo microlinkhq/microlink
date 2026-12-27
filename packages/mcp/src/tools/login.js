@@ -16,7 +16,7 @@ export function signIn (server, settings) {
             ]
           : [
               'Sign in to the Microlink dashboard and save an API key for this server, so no MICROLINK_API_KEY is needed.',
-              'Use it after a tool answers that its API key is missing or invalid (`EAUTH`), or when the human asks to sign in. `microlink_search`, `microlink_function`, `microlink_load_metrics`, `microlink_seo`, `network` in `microlink_extract`, and some actions of `microlink_x` need a key: never call this before trying them, since a key may be saved already and you cannot see it.'
+              'Use it after a tool answers that its API key is missing or invalid (`EAUTH`), when the free daily quota is spent and the human already has a key, or when the human asks to sign in. `microlink_search`, `microlink_function`, `microlink_load_metrics`, `microlink_seo`, `network` in `microlink_extract`, and some actions of `microlink_x` need a key: never call this before trying them, since a key may be saved already and you cannot see it.'
             ]),
         'Call it without arguments: it returns `sessionId` and `connectUrl`. Give `connectUrl` to the human on the machine running this server; do not open it.',
         'They sign in, and the dashboard calls back to this machine (the same Connect handshake as `microlink login`).',

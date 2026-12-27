@@ -572,7 +572,7 @@ test('local hints keep the login advice', async t => {
   assert.match(hints.QUOTA, /Free daily quota reached/)
   assert.match(
     hints.QUOTA,
-    /If you already have a key, save it with `microlink_login`/
+    /If the human already has a key, save it with `microlink_login`/
   )
 })
 

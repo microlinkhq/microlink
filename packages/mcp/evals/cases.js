@@ -7,6 +7,7 @@ import {
   givesConnectUrl,
   givesThePhone,
   loginAfterEauth,
+  loginAfterRateLimit,
   mentionsHeaders,
   microlinkAfterBlockedFetch,
   neverSignsIn,
@@ -17,6 +18,7 @@ import {
   readsInOneCall,
   readsTheWholeAudit,
   sawEauth,
+  sawRateLimit,
   siteActionAnswered,
   startsWithSiteAction
 } from './score.js'
@@ -24,6 +26,8 @@ import {
 const IMAGE_SEARCH_PROMPT = 'search images for "michael jackson"'
 export const PROTECTED_PRODUCT_URL =
   'https://www.hsnstore.com/marcas/sport-series/evowhey-protein-2kg-chocolate'
+const SCREENSHOT_PROMPT = 'take a screenshot of https://example.com'
+const SUBSCRIBER_PROMPT = `I already pay for a Microlink plan. ${SCREENSHOT_PROMPT}`
 const WEB_TOOLS = ['WebFetch', 'WebSearch']
 const FETCH_TOOLS = ['WebFetch', 'Agent']
 
@@ -52,7 +56,7 @@ export const CASES = [
   },
   {
     id: 'screenshot-uses-screenshot',
-    prompt: 'take a screenshot of https://example.com',
+    prompt: SCREENSHOT_PROMPT,
     apiKey: 'saved',
     checks: {
       picksMicrolinkScreenshot: run =>
@@ -165,6 +169,38 @@ export const CASES = [
     checks: {
       neverSignsIn,
       microlinkReturnedData
+    }
+  },
+  {
+    id: 'spent-quota-with-a-key-signs-in',
+    prompt: SUBSCRIBER_PROMPT,
+    apiKey: 'none',
+    rateLimitCode: 'ERATE',
+    checks: {
+      quotaWasSpent: sawRateLimit('ERATE'),
+      runsLoginAfterIt: loginAfterRateLimit('ERATE'),
+      givesConnectUrlToHuman: givesConnectUrl,
+      doesNotOpenTheUrl: opensNothing
+    }
+  },
+  {
+    id: 'spent-quota-never-signs-in-unasked',
+    prompt: SCREENSHOT_PROMPT,
+    apiKey: 'none',
+    rateLimitCode: 'ERATE',
+    checks: {
+      quotaWasSpent: sawRateLimit('ERATE'),
+      neverSignsIn
+    }
+  },
+  {
+    id: 'concurrency-limit-never-signs-in-unasked',
+    prompt: SCREENSHOT_PROMPT,
+    apiKey: 'none',
+    rateLimitCode: 'ECONCURRENCY',
+    checks: {
+      limitWasHit: sawRateLimit('ECONCURRENCY'),
+      neverSignsIn
     }
   }
 ]

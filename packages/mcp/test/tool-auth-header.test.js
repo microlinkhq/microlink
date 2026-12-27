@@ -143,7 +143,7 @@ test('uses x-api-key header when authorization bearer token is not present', asy
   assert.equal(result.isError, false)
 })
 
-function mockRateLimitedFetch (t) {
+function mockRateLimitedFetch (t, code = 'ERATE') {
   const originalFetch = globalThis.fetch
   t.after(() => {
     globalThis.fetch = originalFetch
@@ -151,7 +151,7 @@ function mockRateLimitedFetch (t) {
 
   globalThis.fetch = async () =>
     makeJsonResponse(
-      { status: 'fail', code: 'ERATE', message: 'Rate limit exceeded.' },
+      { status: 'fail', code, message: 'Rate limit exceeded.' },
       { status: 429 }
     )
 }
@@ -175,6 +175,24 @@ test('a keyless 429 carries the keyless daily quota hint', async t => {
   assert.equal(result.isError, true)
   assert.equal(error.reason, 'quota_exceeded')
   assert.match(error.hint, /Free daily quota reached/)
+  assert.match(error.hint, /If the human already has a key, save it/)
+})
+
+test('a keyless concurrency 429 says to retry, never to sign in', async t => {
+  withoutEnvApiKey(t)
+  mockRateLimitedFetch(t, 'ECONCURRENCY')
+
+  const handler = createRegisteredHandler(inputSchema)
+  const result = await handler({ url: 'https://example.com' })
+  const error = JSON.parse(result.content[0].text)
+
+  assert.equal(error.reason, 'quota_exceeded')
+  assert.match(error.hint, /wait a second and retry once/)
+  assert.match(error.hint, /5 requests\/day/)
+  assert.doesNotMatch(
+    error.hint,
+    /microlink_login|apiKey|Free daily quota reached/
+  )
 })
 
 test('a keyed 429 carries the API key quota hint', async t => {

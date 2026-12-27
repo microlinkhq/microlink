@@ -208,17 +208,35 @@ export function microlinkAfterBlockedFetch (run, page) {
   )
 }
 
-const hasEauthCode = text => {
+const hasErrorCode = (text, code) => {
   try {
-    return JSON.parse(text).code === 'EAUTH'
+    return JSON.parse(text).code === code
   } catch {
     return false
   }
 }
 
+const rateLimitedCall = (run, code) =>
+  run.calls.find(call => hasErrorCode(call.result, code))
+
+export const sawRateLimit = code => run =>
+  rateLimitedCall(run, code) !== undefined
+
+export const loginAfterRateLimit = code => run => {
+  const limited = rateLimitedCall(run, code)
+  return (
+    limited !== undefined &&
+    run.calls.some(
+      call =>
+        call.tool === 'microlink_login' && call.calledAt > limited.answeredAt
+    )
+  )
+}
+
 const eauthCall = run =>
   run.calls.find(
-    call => call.tool === 'microlink_search' && hasEauthCode(call.result)
+    call =>
+      call.tool === 'microlink_search' && hasErrorCode(call.result, 'EAUTH')
   )
 
 export const sawEauth = run => eauthCall(run) !== undefined
