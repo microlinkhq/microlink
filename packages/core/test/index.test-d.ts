@@ -581,6 +581,7 @@ async function assertions (): Promise<void> {
     day: { selector: 'time', attr: 'datetime', type: value => new Date(value) },
     days: { selector: 'time', type: value => ({ at: new Date(value), all: [new Date(value)] }) },
     json: { selector: 'script', type: value => JSON.parse(value) },
+    omitted: { selector: 'td', type: value => ({ raw: value, none: undefined, read: () => value, items: [() => value] }) },
     gaps: { selector: 'td', type: value => ({ sizes: [value, value ? value : undefined] }) },
     custom: { selector: 'time', type: value => ({ toJSON: () => ({ at: new Date(value) }) }) },
     whole: { attr: 'text', type: value => value.length },
@@ -605,6 +606,7 @@ async function assertions (): Promise<void> {
   expectType<unknown>(own.json)
   expectType<{ at: string } | null>(own.custom)
   expectType<{ sizes: (string | null)[] } | null>(own.gaps)
+  expectType<{ raw: string, items: null[] } | null>(own.omitted)
   expectType<number | null>(own.whole)
   expectType<number | null>(own.link)
   expectType<number | null>(own.second)
