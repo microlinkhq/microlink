@@ -289,12 +289,9 @@ type KnownTypeOptions<T, Refused> = T extends Refused
 
 type IsAny<T> = 0 extends 1 & T ? true : false
 
-/** `String`, `Number`, `Date` and the like, which the API cannot read as your own function. */
-type NativeConstructor = abstract new (...args: never[]) => unknown
-
 type KnownType<R, T, InData> = IsAny<T> extends true
   ? T
-  : [T] extends [RefusedFunction<R, InData> | NativeConstructor]
+  : [T] extends [RefusedFunction<R, InData>]
     ? never
     : KnownTypeOptions<T, RefusedDedupe<R, InData>>
 
@@ -331,10 +328,12 @@ type ItemOfType<T> = T extends 'price'
 
 /** The function runs on the API, so its result arrives as JSON. */
 type AsJson<Value> = Value extends { toJSON (): infer Json }
-  ? Json
-  : Value extends object
-    ? { [Key in keyof Value]: AsJson<Value[Key]> }
-    : Value
+  ? FieldsAsJson<Json>
+  : FieldsAsJson<Value>
+
+type FieldsAsJson<Value> = Value extends object
+  ? { [Key in keyof Value]: AsJson<Value[Key]> }
+  : Value
 
 type SettingOf<R, Name> = Name extends keyof R ? Exclude<R[Name], undefined> : never
 

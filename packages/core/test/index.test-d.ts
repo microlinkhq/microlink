@@ -581,6 +581,7 @@ async function assertions (): Promise<void> {
     day: { selector: 'time', attr: 'datetime', type: value => new Date(value) },
     days: { selector: 'time', type: value => ({ at: new Date(value), all: [new Date(value)] }) },
     json: { selector: 'script', type: value => JSON.parse(value) },
+    custom: { selector: 'time', type: value => ({ toJSON: () => ({ at: new Date(value) }) }) },
     whole: { attr: 'text', type: value => value.length },
     link: { selector: 'a', attr: ['href', 'text'], type: value => value.length },
     second: { selector: 'a', attr: ['text', 'markdown'], type: value => value.length },
@@ -601,6 +602,7 @@ async function assertions (): Promise<void> {
   expectType<string | null>(own.day)
   expectType<{ at: string, all: string[] } | null>(own.days)
   expectType<unknown>(own.json)
+  expectType<{ at: string } | null>(own.custom)
   expectType<number | null>(own.whole)
   expectType<number | null>(own.link)
   expectType<number | null>(own.second)

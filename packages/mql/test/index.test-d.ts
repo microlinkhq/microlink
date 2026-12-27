@@ -1,4 +1,4 @@
-import { expectAssignable, expectError, expectType } from 'tsd'
+import { expectAssignable, expectError, expectNotAssignable, expectType } from 'tsd'
 import mql, { MicrolinkError, version } from '@microlink/mql'
 import type {
   MarkdownChunk,
@@ -467,3 +467,12 @@ await mql.stream('https://example.com', { headers: { 'user-agent': 'foo' } })
   if (result.status === 'pending') console.log(result.response.headers)
   else console.log(result.data)
 }
+
+/* your own function as the type of a rule */
+expectAssignable<mql.RuleFunction>((value: string) => Number(value))
+expectAssignable<mql.RuleFunction>(async (value: string) => value.length)
+expectAssignable<mql.RuleFunction>(function (value: string) { return value })
+expectNotAssignable<mql.RuleFunction>(Number)
+expectNotAssignable<mql.RuleFunction>(String)
+expectNotAssignable<mql.RuleFunction>(Date)
+expectNotAssignable<mql.RuleFunction>((value: number) => value)

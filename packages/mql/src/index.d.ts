@@ -570,9 +570,9 @@ declare namespace mql {
 
   /**
    * Gets the text of the value and returns the final one, or `null` to reject it. Needs an API key.
-   * It is sent as text, so it cannot use variables from outside.
+   * It is sent as text, so it cannot use variables from outside. `prototype` refuses `Number`, `Date` and the like.
    */
-  type RuleFunction = (value: string) => unknown
+  type RuleFunction = ((value: string) => unknown) & { prototype?: never }
 
   /** A type name, `[type, options]` for the types that take options, or your own function. */
   type RuleType = PlainRuleType | CheckedRuleType | RuleFunction
