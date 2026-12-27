@@ -39,7 +39,7 @@ const METADATA_FIELDS = [
 
 const LONG_TEXTS = ['text', 'html']
 
-const OPTION_FIELDS = [
+export const OPTION_FIELDS = [
   'logo',
   'embed',
   'video',
@@ -52,7 +52,7 @@ const OPTION_FIELDS = [
   'network'
 ]
 
-const PAGE_FIELDS = Object.keys(PAGE_RULES)
+export const PAGE_FIELDS = Object.keys(PAGE_RULES)
 
 const isObject = value => typeof value === 'object'
 

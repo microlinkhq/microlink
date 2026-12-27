@@ -1,4 +1,5 @@
 import {
+  answersFromEnum,
   answersFromNetwork,
   blockedFetch,
   firstMicrolinkCall,
@@ -26,6 +27,9 @@ export const PROTECTED_PRODUCT_URL =
   'https://www.hsnstore.com/marcas/sport-series/evowhey-protein-2kg-chocolate'
 const WEB_TOOLS = ['WebFetch', 'WebSearch']
 const FETCH_TOOLS = ['WebFetch', 'Agent']
+
+const BOOK_URL =
+  'https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html'
 
 export const CASES = [
   {
@@ -116,6 +120,14 @@ export const CASES = [
     apiKey: 'saved',
     checks: {
       nestedRulesAnswered
+    }
+  },
+  {
+    id: 'listed-values-use-enum',
+    prompt: `Use a Microlink data rule of type enum to tell me if the genre in the breadcrumb of ${BOOK_URL} is Poetry, Fiction or Travel.`,
+    apiKey: 'saved',
+    checks: {
+      answersFromEnum: answersFromEnum(BOOK_URL, 'Poetry')
     }
   },
   {
