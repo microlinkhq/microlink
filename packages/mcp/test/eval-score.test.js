@@ -11,6 +11,7 @@ import {
   scoreRun,
   takeScriptScans
 } from '../evals/score.js'
+import { OPTION_FIELDS, PAGE_FIELDS } from '../src/page-fields.js'
 import { truncationNote } from '../src/fit-result.js'
 import { asErrorResult, MicrolinkError } from '../src/microlink-client.js'
 
@@ -1864,6 +1865,57 @@ test('listed values pass only when the `enum` rule of the first call that has on
       JSON.stringify(mixed)
     )
   }
+
+  const answeredShirt = { result: '{"data":{"shirt":{"size":"M"}}}' }
+  const enumParent = { selector: '.shirt', attr: { size: rule } }
+  const evaluated = { evaluate: "({ size: 'M' })" }
+  for (const data of [
+    { shirt: [evaluated, enumParent] },
+    { shirt: [enumParent, evaluated] },
+    { shirt: [enumParent, { selector: '.shirt', attr: 'text' }] },
+    { shirt: { ...enumParent, ...evaluated } },
+    { box: [evaluated, { selector: '.box', attr: { shirt: enumParent } }] }
+  ]) {
+    assert.equal(
+      answered(call(data, answeredShirt), call({ size: rule })),
+      false,
+      JSON.stringify(data)
+    )
+  }
+  assert.equal(answered(call({ size: { ...rule, evaluate: "'M'" } })), true)
+
+  for (const name of [...PAGE_FIELDS, ...OPTION_FIELDS, 'product']) {
+    const asked = option => ({
+      url: page,
+      data: { [name]: enumParent },
+      [name]: option
+    })
+    const result = `{"data":{"${name}":{"size":"M"}}}`
+    for (const [option, expected] of [
+      [true, false],
+      [false, true],
+      ['false', true]
+    ]) {
+      assert.equal(
+        answered(call(undefined, { input: asked(option), result })),
+        expected,
+        `${name}: ${option}`
+      )
+    }
+  }
+  assert.equal(
+    answered(
+      call(undefined, {
+        input: {
+          url: page,
+          data: { shirt: { selector: '.shirt', attr: { text: rule } } },
+          text: true
+        },
+        result: '{"data":{"shirt":{"text":"M"}}}'
+      })
+    ),
+    true
+  )
 
   const data = { size: rule }
   const raw = { size: rule, rawSize: { selector: 'li', attr: 'text' } }

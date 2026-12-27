@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 
+import { OPTION_FIELDS, PAGE_FIELDS } from '../src/page-fields.js'
 import { coerceBooleanString, coerceJsonObjectString } from '../src/schemas.js'
 
 const MCP_TOOL_PREFIX = 'mcp__microlink__'
@@ -983,8 +984,14 @@ export const nestedRulesAnswered = run => {
   return call?.answeredAt !== undefined && !call.isError
 }
 
+const isSet = option =>
+  option !== undefined && coerceBooleanString(option) !== false
+
 const isEnumRule = rule =>
   [fromJsonText(rule?.type) ?? rule?.type].flat()[0] === 'enum'
+
+const onlyNests = rule =>
+  isObject(fromJsonText(rule?.attr)) && rule.evaluate === undefined
 
 const enumAnswers = (alternatives, answers) => {
   const ruleSets = alternatives.map(fromJsonText).filter(isObject)
@@ -993,18 +1000,28 @@ const enumAnswers = (alternatives, answers) => {
     const rules = ruleSets.flatMap(set => set[name] ?? []).map(fromJsonText)
     const fieldAnswers = answers.flatMap(answer => answer?.[name])
     if (!rules.some(isEnumRule)) {
-      return enumAnswers(
+      const nested = enumAnswers(
         rules.map(rule => rule?.attr),
         fieldAnswers
       )
+      return rules.every(onlyNests) ? nested : nested.map(() => undefined)
     }
     return rules.every(isEnumRule) ? fieldAnswers : [undefined]
   })
 }
 
+const OPTION_NAMES = [...PAGE_FIELDS, ...OPTION_FIELDS, 'product']
+
+const rulesNoOptionReplaces = ({ input }) =>
+  Object.fromEntries(
+    Object.entries(fromJsonText(input.data) ?? {}).filter(
+      ([name]) => !(OPTION_NAMES.includes(name) && isSet(input[name]))
+    )
+  )
+
 const hasEnumRule = call =>
   call.tool === 'microlink_extract' &&
-  enumAnswers([call.input.data], [undefined]).length > 0
+  enumAnswers([rulesNoOptionReplaces(call)], [undefined]).length > 0
 
 export const answersFromEnum = (page, value) => run => {
   const call = run.calls.find(hasEnumRule)
@@ -1012,14 +1029,12 @@ export const answersFromEnum = (page, value) => run => {
     call !== undefined &&
     returnsMicrolinkData(call) &&
     samePage(call.input.url, page) &&
-    enumAnswers([call.input.data], [parseResult(call.result)?.data]).includes(
-      value
-    )
+    enumAnswers(
+      [rulesNoOptionReplaces(call)],
+      [parseResult(call.result)?.data]
+    ).includes(value)
   )
 }
-
-const isSet = option =>
-  option !== undefined && coerceBooleanString(option) !== false
 
 /** Every field came from one Microlink call, and no other was made. */
 export const readsInOneCall = fields => run => {
