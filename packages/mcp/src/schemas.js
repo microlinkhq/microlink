@@ -108,8 +108,12 @@ const nestedSelectorSchema = jsonTextSchema(z.string().min(1))
 
 const typeItemSchema = jsonTextSchema(
   unionOf(
-    [z.string(), z.record(z.string(), z.unknown())],
-    'expected text, or an object of options such as { "ext": "mp4" }'
+    [
+      z.string(),
+      z.array(z.string().min(1)).min(1, { abort: true }),
+      z.record(z.string(), z.unknown())
+    ],
+    'expected text, a list of texts such as ["S", "M"], or an object of options such as { "ext": "mp4" }'
   )
 )
 
@@ -124,6 +128,10 @@ const typeSchema = jsonTextSchema(
         .refine(([type]) => typeof type === 'string' && type !== '', {
           error: 'the first item is the name of the type, such as "url"',
           path: [0]
+        })
+        .refine(([type, option]) => type === 'enum' || !Array.isArray(option), {
+          error: 'only the type "enum" takes a list of texts',
+          path: [1]
         })
     ],
     'expected a type such as "url", or a list of a type and its option such as ["number", ","]'
@@ -604,7 +612,7 @@ export const extractInputSchema = baseSchema
   .extend(visualSchema)
   .extend({
     data: visualSchema.data.describe(
-      'Custom MQL data rules (selector, attr, type). For a list of items with several fields each, nest rules in `attr`: { "posts": { "selectorAll": "article", "attr": { "title": { "selector": "h2", "attr": "text" }, "href": { "selector": "a", "attr": "href", "type": "url" } } } }.'
+      'Custom MQL data rules (selector, attr, type). With "attr": "text", the type ["enum", ["S", "M"]] returns the text only when it is one of those, or null. For a list of items with several fields each, nest rules in `attr`: { "posts": { "selectorAll": "article", "attr": { "title": { "selector": "h2", "attr": "text" }, "href": { "selector": "a", "attr": "href", "type": "url" } } } }.'
     ),
     emails: booleanSchema
       .optional()

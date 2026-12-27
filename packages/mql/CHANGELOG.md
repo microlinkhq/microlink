@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.30.1](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmql%400.30.0...%40microlink%2Fmql%400.30.1) (2026-12-27)
+
+**Note:** Version bump only for package @microlink/mql
+
 ## [0.30.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmql%400.29.0...%40microlink%2Fmql%400.30.0) (2026-12-26)
 
 ### Features

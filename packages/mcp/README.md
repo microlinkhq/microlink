@@ -371,7 +371,7 @@ Each key of `data` is a field of the result, and its value is a rule, or a list 
 
 - `selector` or `selectorAll`: a CSS selector for the first match or for every match. A list of selectors is a fallback.
 - `attr`: what to read from the match, an HTML attribute or `text`, `html`, `outerHTML`, `markdown` or `val`. A list is a fallback: the first attribute with a value wins. An object nests rules under each match.
-- `type`: how to parse the value, such as `url`, `number`, `date` or `image`. A list is the type and its option, such as `["number", ","]`.
+- `type`: how to parse the value, such as `url`, `number`, `date` or `image`. A list is the type and its option, such as `["number", ","]`, or `["enum", ["S", "M", "L"]]`, which returns the value only when it is one of those texts, and `null` otherwise. Read it with `"attr": "text"`: without `attr`, the value is the HTML of the match.
 - `evaluate`: JavaScript that runs on the page instead of a selector.
 
 Nested rules turn a list of items into a list of objects in one request:
