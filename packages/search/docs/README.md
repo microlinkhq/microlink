@@ -108,8 +108,6 @@ const page = await google('web scraping', {
 })
 ```
 
-- `from` and `to` are dates like `2026-11-01`. Both days are included, and either one works alone. They work with the `search`, `news`, `videos` and `images` types, and not together with `period`.
-- `include` and `exclude` take a domain or a list, up to 10 between the two. They work with the `search`, `videos` and `images` types.
 - Any other value or type rejects with `EINVALQUERY`, and the message names the option.
 - `.next()` keeps the filters. The `.html()` and `.markdown()` of the page itself do not apply them.
 - A web result has a `date` when Google gives one. For older `news` and `videos` results, `date` is approximate and can fall outside the range.
@@ -516,7 +514,7 @@ await google('tech news', { period: 'week' })
 Type: `string`<br>
 Default: `undefined`
 
-First and last day of the results, such as `2026-11-01`, both included. For the `search`, `news`, `videos` and `images` types.
+First and last day of the results, such as `2026-11-01`, both included, and either one works alone. For the `search`, `news`, `videos` and `images` types, without `period`.
 
 ```js
 await google('web scraping', { from: '2026-11-01', to: '2026-11-30' })

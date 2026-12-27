@@ -602,15 +602,16 @@ const configHome = apiKey => {
 }
 
 const listenSuccess = async t => {
-  const seen = { header: null }
+  const seen = { header: null, url: null }
   const server = http.createServer((req, res) => {
     seen.header = req.headers['x-api-key']
+    seen.url = new URL(req.url, 'http://localhost').searchParams.get('url')
     res.statusCode = 200
     res.setHeader('content-type', 'application/json')
     res.end(
       JSON.stringify({
         status: 'success',
-        data: { title: 'Example', url: 'https://example.com' }
+        data: { title: 'Example', url: 'https://example.com', results: [] }
       })
     )
   })
@@ -620,24 +621,16 @@ const listenSuccess = async t => {
 }
 
 const searchAddress = async (t, ...flags) => {
-  let address
-  const server = http.createServer((req, res) => {
-    address = new URL(req.url, 'http://localhost').searchParams.get('url')
-    res.setHeader('content-type', 'application/json')
-    res.end(JSON.stringify({ status: 'success', data: { results: [] } }))
-  })
-  t.teardown(() => new Promise(resolve => server.close(resolve)))
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-
+  const { endpoint, seen } = await listenSuccess(t)
   await $('node', [
     bin,
     'search',
     'web scraping',
     ...flags,
     '--endpoint',
-    `http://127.0.0.1:${server.address().port}`
+    endpoint
   ])
-  return address
+  return seen.url
 }
 
 test('search flags filter by dates and by several domains', async t => {
