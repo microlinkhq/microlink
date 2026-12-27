@@ -246,6 +246,29 @@ test('next() preserves all URL params', async t => {
   t.is(url.pathname, '/test/5/fr')
 })
 
+test('filters travel in the search address and next() keeps them', async t => {
+  const calls = []
+  const google = createModule(mqlStub(calls))({})
+  const filters = {
+    from: '2026-11-01',
+    to: '2026-11-30',
+    include: ['github.com', 'news.ycombinator.com'],
+    exclude: 'gist.github.com'
+  }
+
+  const page1 = await google('test', filters)
+  const page2 = await page1.next()
+  await page2.next()
+
+  const search =
+    '?from=2026-11-01&to=2026-11-30&include=github.com&include=news.ycombinator.com&exclude=gist.github.com'
+  t.deepEqual(
+    calls.map(({ url }) => new URL(url).search),
+    [search, `${search}&page=2`, `${search}&page=3`]
+  )
+  for (const { opts } of calls) t.deepEqual(opts, {})
+})
+
 test('chained next() increments page', async t => {
   const calls = []
   const google = createModule(mqlStub(calls))({})

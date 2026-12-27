@@ -97,6 +97,21 @@ await google('recetas de pasta', {
 })
 ```
 
+Limit the results to dates with `from` and `to`, and to domains with `include` and `exclude`:
+
+```js
+const page = await google('web scraping', {
+  from: '2026-11-01',
+  to: '2026-11-30',
+  include: ['github.com', 'news.ycombinator.com'],
+  exclude: 'gist.github.com'
+})
+```
+
+- A wrong value, or a filter on a `type` that does not take it, rejects with `EINVALQUERY`, and `error.data` names the option and why.
+- `.next()` keeps the filters. The `.html()` and `.markdown()` of the page itself do not apply them.
+- A web result has a `date` when Google gives one. For older `news` and `videos` results, `date` is approximate and can fall outside the range.
+
 ### Return shape for tools
 
 A typical search response is easy to pass into an LLM tool result:
@@ -488,10 +503,33 @@ Type: `string`<br>
 Default: `undefined`<br>
 Values: `'hour'` | `'day'` | `'week'` | `'month'` | `'year'`
 
-Limits results to a recent time window. Useful for news monitoring and freshness-sensitive queries.
+Limits results to a recent time window. Useful for news monitoring and freshness-sensitive queries. It does not combine with `from` or `to`.
 
 ```js
 await google('tech news', { period: 'week' })
+```
+
+##### from, to
+
+Type: `string`<br>
+Default: `undefined`
+
+First and last day of the results, such as `2026-11-01`, both included, and either one works alone. For the `search`, `news`, `videos` and `images` types, without `period`.
+
+```js
+await google('web scraping', { from: '2026-11-01', to: '2026-11-30' })
+```
+
+##### include, exclude
+
+Type: `string` | `string[]`<br>
+Default: `undefined`
+
+Domains to keep or to drop, up to 10 between the two. For the `search`, `videos` and `images` types.
+
+```js
+await google('web scraping', { include: ['github.com', 'dev.to'] })
+await google('web scraping', { exclude: 'gist.github.com' })
 ```
 
 ##### headers

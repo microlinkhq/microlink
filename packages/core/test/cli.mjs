@@ -103,6 +103,13 @@ test('search help documents html, markdown, limit, and page flags', async t => {
   t.true(stdout.includes('--page'))
 })
 
+test('search help documents the date and domain filters', async t => {
+  const { stdout } = await $('node', [bin, 'search', '--help'])
+  for (const flag of ['--from', '--to', '--include', '--exclude']) {
+    t.regex(stdout, new RegExp(`^\\s*${flag}\\s`, 'm'))
+  }
+})
+
 test('prints command help for --help before the product', async t => {
   const { stdout } = await $('node', [bin, '--help', 'screenshot'])
   t.true(stdout.includes('screenshot <url>'))
@@ -595,15 +602,16 @@ const configHome = apiKey => {
 }
 
 const listenSuccess = async t => {
-  const seen = { header: null }
+  const seen = { header: null, url: null }
   const server = http.createServer((req, res) => {
     seen.header = req.headers['x-api-key']
+    seen.url = new URL(req.url, 'http://localhost').searchParams.get('url')
     res.statusCode = 200
     res.setHeader('content-type', 'application/json')
     res.end(
       JSON.stringify({
         status: 'success',
-        data: { title: 'Example', url: 'https://example.com' }
+        data: { title: 'Example', url: 'https://example.com', results: [] }
       })
     )
   })
@@ -611,6 +619,48 @@ const listenSuccess = async t => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   return { endpoint: `http://127.0.0.1:${server.address().port}`, seen }
 }
+
+const searchAddress = async (t, ...flags) => {
+  const { endpoint, seen } = await listenSuccess(t)
+  await $('node', [
+    bin,
+    'search',
+    'web scraping',
+    ...flags,
+    '--endpoint',
+    endpoint
+  ])
+  return seen.url
+}
+
+test('search flags filter by dates and by several domains', async t => {
+  const address = await searchAddress(
+    t,
+    '--from',
+    '2026-11-01',
+    '--to',
+    '2026-11-30',
+    '--include',
+    'github.com',
+    '--include',
+    'news.ycombinator.com',
+    '--exclude',
+    'gist.github.com'
+  )
+
+  t.is(
+    address,
+    'https://microlink.google/web+scraping?from=2026-11-01&to=2026-11-30&include=github.com&include=news.ycombinator.com&exclude=gist.github.com'
+  )
+})
+
+test('search sends an empty filter flag as empty, so the API refuses it', async t => {
+  const flags = ['--from', '--to', '--include', '--exclude']
+  t.is(
+    await searchAddress(t, ...flags.flatMap(flag => [flag, ''])),
+    'https://microlink.google/web+scraping?from=&to=&include=&exclude='
+  )
+})
 
 test('search footer reports the response size', async t => {
   const body = JSON.stringify({
