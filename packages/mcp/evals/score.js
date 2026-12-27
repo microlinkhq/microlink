@@ -1051,6 +1051,39 @@ export const answersFromEnum = (page, value) => run => {
   )
 }
 
+const listOf = value => [fromJsonText(value) ?? value ?? []].flat()
+
+/** The first Microlink call is a search with these filters, and it answers. */
+export const searchesWithFilters = filters => run => {
+  const call = firstMicrolinkCall(run)
+  return (
+    call?.tool === 'microlink_search' &&
+    returnsMicrolinkData(call) &&
+    call.input.from === filters.from &&
+    call.input.to === filters.to &&
+    isDeepStrictEqual(
+      listOf(call.input.include).sort(),
+      [...filters.include].sort()
+    )
+  )
+}
+
+const dropsRepeatedImages = rule => {
+  const [name, option] = listOf(rule?.type)
+  const dedupe = fromJsonText(option)?.dedupe
+  return name === 'image' && coerceBooleanString(dedupe) === true
+}
+
+/** An extract call drops the repeated images of that page, and it answers. */
+export const dedupesImages = page => run =>
+  run.calls.some(
+    call =>
+      call.tool === 'microlink_extract' &&
+      returnsMicrolinkData(call) &&
+      rulesOf(call).some(dropsRepeatedImages) &&
+      samePage(call.input.url, page)
+  )
+
 /** Every field came from one Microlink call, and no other was made. */
 export const readsInOneCall = fields => run => {
   const calls = run.calls.filter(

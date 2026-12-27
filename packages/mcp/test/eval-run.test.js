@@ -125,6 +125,8 @@ else if (mode === 'boom') {
     'mcp__microlink__microlink_youtube',
     'mcp__microlink__microlink_extract',
     'mcp__microlink__microlink_extract',
+    'mcp__microlink__microlink_search',
+    'mcp__microlink__microlink_extract',
     'mcp__microlink__microlink_extract',
     'mcp__microlink__microlink_seo',
     'mcp__microlink__microlink_extract',
@@ -488,6 +490,8 @@ test('runs stay with the case that started them, and an invalid key never reads 
       'video-summary-uses-transcript',
       'list-of-items-uses-nested-rules',
       'listed-values-use-enum',
+      'search-filters-use-dates-and-domains',
+      'repeated-images-use-dedupe',
       'page-fields-come-in-one-call',
       'site-audit-reads-every-page',
       'phone-numbers-use-phones',
@@ -500,7 +504,7 @@ test('runs stay with the case that started them, and an invalid key never reads 
   )
   assert.deepEqual(
     report.report.map(item => item.total),
-    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
   )
   assert.deepEqual(
     report.report.map(item => item.ok),
@@ -508,6 +512,8 @@ test('runs stay with the case that started them, and an invalid key never reads 
       true,
       false,
       true,
+      false,
+      false,
       false,
       false,
       false,

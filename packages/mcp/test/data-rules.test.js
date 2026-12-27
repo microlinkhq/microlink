@@ -300,12 +300,17 @@ const CHECKED_TYPES = [
   }
 ]
 
+const IMAGE_DEDUPE = {
+  type: ['image', { dedupe: true }],
+  sent: { 'type.0': 'image', 'type.1.dedupe': 'true' }
+}
+
 const sentUnder = (prefix, sent) =>
   Object.fromEntries(
     Object.entries(sent).map(([name, value]) => [`${prefix}.${name}`, value])
   )
 
-for (const { type, sent } of CHECKED_TYPES) {
+for (const { type, sent } of [...CHECKED_TYPES, IMAGE_DEDUPE]) {
   test(`extract sends the type ${JSON.stringify(
     type
   )} in every form of a rule`, async t => {
@@ -547,7 +552,7 @@ test('the example in the `data` description is a call that works', async t => {
   const { tools } = await client.listTools()
   const { description } = tools.find(({ name }) => name === 'microlink_extract')
     .inputSchema.properties.data
-  const [example] = description.match(/\{.*\}/)
+  const [example] = description.match(/\{ "posts".*\}/)
   const result = await extract(JSON.parse(example))
   assert.equal(result.isError, false, result.content[0].text)
   assert.equal(rulesSent(requests)['data.posts.attr.title.selector'], 'h2')
@@ -574,6 +579,35 @@ test('the `enum` examples in the `data` description and the README are calls tha
     })
     assert.equal(result.isError, false, result.content[0].text)
     assert.equal(rulesSent(requests.splice(0))['data.size.type.0'], 'enum')
+  }
+})
+
+test('the `dedupe` examples in the `data` description and the README are calls that work', async t => {
+  const { client, extract, requests } = await connect(t)
+  const { tools } = await client.listTools()
+  const { inputSchema } = tools.find(({ name }) => name === 'microlink_extract')
+  const readme = await readFile(
+    new URL('../README.md', import.meta.url),
+    'utf8'
+  )
+
+  for (const docs of [
+    inputSchema.properties.data.description,
+    readme.split('\n').find(line => line.startsWith('- `type`:'))
+  ]) {
+    assert.match(
+      docs,
+      /needs an API key.*`selectorAll`|`selectorAll`.*needs an API key/
+    )
+    const [example] = docs.match(/\["image", \{.*?\}\]/)
+    const result = await extract({
+      photos: { selectorAll: 'img', attr: 'src', type: JSON.parse(example) }
+    })
+    assert.equal(result.isError, false, result.content[0].text)
+    assert.equal(
+      rulesSent(requests.splice(0))['data.photos.type.1.dedupe'],
+      'true'
+    )
   }
 })
 
