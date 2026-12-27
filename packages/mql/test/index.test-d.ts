@@ -131,7 +131,8 @@ mql('https://shop.com/product/123', {
     rating: { selector: '.rating', attr: 'text', type: ['range', { min: 0, max: 5 }] },
     phones: { selector: 'body', type: ['phone', { country: ['US', 'ES'] }] },
     sku: { selector: '.sku', attr: 'text', type: ['pattern', '^SKU-\\d+$'] },
-    allPhones: { selector: 'body', type: 'phone' }
+    allPhones: { selector: 'body', type: 'phone' },
+    photos: { selectorAll: 'img', attr: 'src', type: ['image', { dedupe: true }] }
   }
 })
 expectAssignable<mql.RuleType[]>([
@@ -164,6 +165,7 @@ expectError(
 expectError(mql('https://shop.com', { data: { a: { type: ['range', { min: 'a' }] } } }))
 expectError(mql('https://shop.com', { data: { a: { type: ['range', {}] } } }))
 expectError(mql('https://shop.com', { data: { a: { type: 'enum' } } }))
+expectError(mql('https://shop.com', { data: { a: { type: ['image', { dedupe: 'yes' }] } } }))
 expectError(mql('https://shop.com', { data: { a: { type: ['pattern', /^SKU/] } } }))
 expectError(mql('https://shop.com', { data: { a: { type: ['range', { min: 0, mx: 5 }] } } }))
 

@@ -499,6 +499,11 @@ async function assertions (): Promise<void> {
   expectType<unknown>(unchecked.anyAttr)
   expectType<unknown>(unchecked.anyAttrs)
 
+  const { photos } = await client.extract('https://commons.wikimedia.org/wiki/File:Example.jpg', {
+    photos: { selectorAll: '#file img, .filehistory img', attr: 'src', type: ['image', { dedupe: true }] }
+  })
+  expectType<string[] | null>(photos)
+
   const reused = await client.extract('https://shop.com', {
     oneOrList: {} as { selector?: string; selectorAll?: string; type: 'price' },
     oneOrListUnset: {
@@ -577,6 +582,16 @@ async function assertions (): Promise<void> {
     client.extract('https://shop.com', { a: { type: ['range', { min: 0, country: 'US' }] } })
   )
   expectError(client.extract('https://shop.com', { a: { type: ['enum', [5]] } }))
+  expectError(
+    client.extract('https://shop.com', {
+      a: { selectorAll: 'img', attr: 'src', type: ['image', { dedupe: 'yes' }] }
+    })
+  )
+  expectError(
+    client.extract('https://shop.com', {
+      a: { selectorAll: 'img', attr: 'src', type: ['image', { dedupe: true, min: 1 }] }
+    })
+  )
   expectError(client.extract('https://shop.com', { a: { type: ['price', {}] } }))
   expectError(client.extract('https://shop.com', { a: { type: 'prices' } }))
   expectError(client.extract('https://shop.com', { a: { type: 'text' } }))

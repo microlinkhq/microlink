@@ -198,3 +198,25 @@ test('phone rules return a list, or null without numbers', async t => {
   })
   t.is(empty.phones, null)
 })
+
+const REPEATED_IMAGE_URL = 'https://commons.wikimedia.org/wiki/File:Example.jpg'
+const photosRule = type => ({
+  photos: { selectorAll: '#file img, .filehistory img', attr: 'src', type }
+})
+
+testWithKey('extract drops the smaller copies of an image', async t => {
+  const [all, deduped] = await Promise.all([
+    microlink.extract(REPEATED_IMAGE_URL, photosRule('image')),
+    microlink.extract(REPEATED_IMAGE_URL, photosRule(['image', { dedupe: true }]))
+  ])
+  t.true(deduped.photos.length > 0)
+  t.true(deduped.photos.length < all.photos.length)
+  t.true(deduped.photos.every(isAbsolute))
+})
+
+test('dedupe without an API key rejects with the message of the API', async t => {
+  const error = await t.throwsAsync(() =>
+    create().extract(REPEATED_IMAGE_URL, photosRule(['image', { dedupe: true }]))
+  )
+  t.is(error.code, 'EDEDUPE')
+})
