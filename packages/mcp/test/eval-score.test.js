@@ -1917,6 +1917,27 @@ test('listed values pass only when the `enum` rule of the first call that has on
     true
   )
 
+  for (const [first, label] of [
+    [call({ size: { selector: 'li' } }), 'no enum rule'],
+    [call([rule], { isError: true }), 'a list in place of the rules'],
+    [
+      call({ size: { selector: 'li', attr: [rule] } }, { isError: true }),
+      'a list of rules in `attr`'
+    ]
+  ]) {
+    assert.equal(answered(first, call({ size: rule })), true, label)
+  }
+  assert.equal(
+    answered(
+      call(undefined, {
+        input: { url: page, data: { force: rule }, force: true },
+        result: '{"data":{"force":"M"}}'
+      })
+    ),
+    true,
+    'only page options replace a rule'
+  )
+
   const data = { size: rule }
   const raw = { size: rule, rawSize: { selector: 'li', attr: 'text' } }
   assert.equal(

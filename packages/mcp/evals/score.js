@@ -1012,12 +1012,15 @@ const enumAnswers = (alternatives, answers) => {
 
 const OPTION_NAMES = [...PAGE_FIELDS, ...OPTION_FIELDS, 'product']
 
-const rulesNoOptionReplaces = ({ input }) =>
-  Object.fromEntries(
-    Object.entries(fromJsonText(input.data) ?? {}).filter(
+const rulesNoOptionReplaces = ({ input }) => {
+  const rules = fromJsonText(input.data)
+  if (!isObject(rules)) return {}
+  return Object.fromEntries(
+    Object.entries(rules).filter(
       ([name]) => !(OPTION_NAMES.includes(name) && isSet(input[name]))
     )
   )
+}
 
 const hasEnumRule = call =>
   call.tool === 'microlink_extract' &&
