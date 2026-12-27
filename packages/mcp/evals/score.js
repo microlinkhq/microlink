@@ -1014,12 +1014,12 @@ const answersOfRules = (isWanted, alternatives, answers) => {
   const names = new Set(ruleSets.flatMap(rules => Object.keys(rules)))
   return [...names].flatMap(name => {
     const rules = ruleSets.flatMap(set => set[name] ?? []).map(fromJsonText)
-    const found = answers.flatMap(answer => answer?.[name])
+    const found = answers.map(answer => answer?.[name])
     if (!rules.some(isWanted)) {
       const nested = answersOfRules(
         isWanted,
         rules.map(rule => rule?.attr),
-        found
+        found.flat()
       )
       return rules.every(onlyNests) ? nested : nested.map(() => undefined)
     }
@@ -1056,7 +1056,9 @@ export const answersFromEnum = (page, value) => run => {
     call !== undefined &&
     returnsMicrolinkData(call) &&
     samePage(call.input.url, page) &&
-    fieldAnswers(isEnumRule, call, extractedFields(call.result)).includes(value)
+    fieldAnswers(isEnumRule, call, extractedFields(call.result))
+      .flat()
+      .includes(value)
   )
 }
 

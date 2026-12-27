@@ -1847,6 +1847,14 @@ test('an own format passes only when a `type` function of that page returns it',
   assert.equal(passes(call({ ...rule, type: 'string' })), false)
   assert.equal(passes(call({ ...rule, type: ['pattern', '^a => b$'] })), false)
   assert.equal(passes(call(nested)), false)
+  assert.equal(
+    passes(call(rule, { result: '{ "upc": ["A897-FE39"] }' })),
+    false
+  )
+  assert.equal(
+    passes(call(nested, { result: '{ "upc": [{ "cell": "A897-FE39" }] }' })),
+    true
+  )
   const upcByOtherRule = {
     url: page,
     data: { upc: { evaluate: 'readUpc()' }, title: rule }
