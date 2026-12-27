@@ -323,6 +323,20 @@ expectError(mql('https://stripe.com', { brand: { wordmark: false } }))
 mql('https://example.com', { network: 'https://example.com/api/*' })
 expectError(mql('https://example.com', { network: true }))
 
+/** sitemap */
+
+;(async () => {
+  const { data } = await mql('https://example.com', {
+    sitemap: { include: '/shoes/*', exclude: ['/a', '/b'], subdomains: true, limit: 100, cursor: 'abc' }
+  })
+  expectType<mql.Sitemap | undefined>(data.sitemap)
+  expectType<string | null | undefined>(data.sitemap?.cursor)
+  expectType<string | null | undefined>(data.sitemap?.pages[0].lastmod)
+})()
+mql('https://example.com', { sitemap: true })
+expectError(mql('https://example.com', { sitemap: false }))
+expectError(mql('https://example.com', { sitemap: { depth: 2 } }))
+
 /** others */
 
 mql('https://example.com', { click: ['div'] })

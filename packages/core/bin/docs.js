@@ -20,6 +20,7 @@ const products = [
   'brand',
   'embed',
   'network',
+  'sitemap',
   'technologies',
   'lighthouse',
   'search',

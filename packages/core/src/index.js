@@ -4,6 +4,8 @@ const createGoogleClient = require('@microlink/google')
 const fn = require('@microlink/function')
 const mql = require('@microlink/mql')
 
+const Paged = require('./paged')
+
 const CONTENT_KEYS = ['selector', 'selectorAll', 'type']
 
 const MARKDOWN_KEYS = [
@@ -58,6 +60,10 @@ const LOGO_KEYS = ['square']
 const BRAND_KEYS = ['logo', 'colors', 'typography', 'layout', 'components']
 
 const LIGHTHOUSE_KEYS = ['onlyCategories', 'onlyAudits', 'skipAudits', 'output']
+
+const SITEMAP_KEYS = ['include', 'exclude', 'subdomains', 'limit']
+
+const SITEMAP_PAGES_PER_CALL = 50_000
 
 const HTTP_KEYS = ['headers', 'signal', 'fetch']
 
@@ -137,7 +143,7 @@ const create = (ctx = {}) => {
         }
         const isMarkdownDefault =
           source === ctx &&
-          !nested.includes(path[0]) &&
+          nested !== MARKDOWN_KEYS &&
           MARKDOWN_ONLY_KEYS.includes(path[0])
         if (isMarkdownDefault) continue
         if (HTTP_KEYS.includes(key)) {
@@ -276,6 +282,22 @@ const create = (ctx = {}) => {
         got,
         ({ data }) => data.network
       )
+    },
+    sitemap: (url, options) => {
+      const { top, sub, got } = route(options, SITEMAP_KEYS, 'sitemap')
+      const { limit, ...filters } = sub
+      return new Paged({
+        items: 'pages',
+        size: SITEMAP_PAGES_PER_CALL,
+        limit,
+        ask: part =>
+          request(
+            url,
+            { ...top, meta: false, sitemap: { ...filters, ...part } },
+            got,
+            ({ data }) => data.sitemap
+          )
+      })
     },
     technologies: (url, options) => {
       const { top, got } = route(options)

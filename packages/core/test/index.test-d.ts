@@ -7,7 +7,9 @@ import type {
   MicrolinkResponse,
   NetworkResponse,
   Page,
-  Price
+  Price,
+  SitemapPage,
+  SitemapResult
 } from '../src/index.js'
 
 type FunctionResult = NonNullable<
@@ -278,6 +280,32 @@ expectType<Record<string, string>>(response.headers)
 expectType<unknown>(response.body)
 expectType<string | undefined>(response.error)
 expectType<Promise<string[]>>(client.videos('https://example.com'))
+
+/* sitemap */
+
+;(async () => {
+  const sitemap = await client.sitemap('https://example.com', {
+    include: '/shoes/*',
+    exclude: ['/shoes/old/*', '/shoes/tmp/*'],
+    subdomains: true,
+    limit: 100
+  })
+  expectType<SitemapResult>(sitemap)
+  expectType<string | null>(sitemap.pages[0].lastmod)
+  expectType<number>(sitemap.total)
+  expectType<string>(sitemap.errors[0].message)
+  expectError(sitemap.cursor)
+  for await (const page of client.sitemap('https://example.com')) {
+    expectType<SitemapPage>(page)
+  }
+  const queued = await client.sitemap('https://example.com', {
+    detach: { webhook: 'https://example.com/microlink' }
+  })
+  expectType<SitemapResult | undefined>(queued)
+})()
+expectAssignable<Promise<SitemapResult>>(client.sitemap('https://example.com'))
+expectError(client.sitemap('https://example.com', { limit: '100' }))
+
 expectType<Promise<string[]>>(client.audios('https://example.com'))
 
 async function assertions (): Promise<void> {

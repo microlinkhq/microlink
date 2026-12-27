@@ -87,6 +87,7 @@ Every [microlink.io](https://microlink.io) product maps to a client method:
 | Embed | `embed(url)` |
 | Video / Audio | `video(url)` / `audio(url)` |
 | Network | `network(url, patterns)` |
+| Sitemap | `sitemap(url)` |
 | Lighthouse | `lighthouse(url)` |
 | Technologies | `technologies(url)` |
 | Search | `search(query)` |
@@ -342,6 +343,42 @@ npx microlink.io network https://quotes.toscrape.com/scroll --network='https://q
 ```
 
 Repeat `--network` for several patterns. `metadata` and `extract` also take `network` as an option: `metadata(url, { network })` answers the metadata with the responses as `network`.
+
+### sitemap(url, options)
+
+Every page of a site, from its sitemaps, or from the links of the page when it has none. The listed pages are never opened:
+
+```mjs
+const { pages, total, errors } = await microlink.sitemap('https://shop.com')
+console.log(total, pages[0]) // → 248 { url: 'https://shop.com/about', lastmod: '2026-12-01' }
+```
+
+`lastmod` is copied from the sitemap, and `null` when it has none. `errors` lists the sitemaps that could not be read as `{ url, message }`: when it is not empty, pages can be missing.
+
+`include` and `exclude` take paths where `*` matches anything, one or a list, and `exclude` wins. `subdomains: true` adds the pages of the subdomains. `limit` is the most pages you want in total, and `total` still counts every page that matches:
+
+```mjs
+const { pages } = await microlink.sitemap('https://shop.com', {
+  include: '/shoes/*',
+  limit: 100
+})
+```
+
+Each request answers up to 50,000 pages, and the method sends as many as the list needs: 120,000 pages cost 3 requests. Use `for await` to start before the whole list is there and without keeping it in memory. The next request is sent only when the current pages run out, so leaving the loop stops it:
+
+```mjs
+for await (const page of microlink.sitemap('https://shop.com')) {
+  console.log(page.url, page.lastmod)
+}
+```
+
+The first request is sent when you `await` or loop, not when you call the method. If a later request fails, `await` rejects with its error, and `for await` throws it after the pages it already gave. With `detach: { webhook }`, the webhook gets one answer of up to 50,000 pages, with a `cursor` when there are more.
+
+```bash
+npx microlink.io sitemap https://shop.com --include='/shoes/*' --limit=100
+```
+
+Repeat `--include` or `--exclude` for several paths.
 
 ### technologies(url, options) / lighthouse(url, options)
 
@@ -692,6 +729,7 @@ npx microlink.io markdown https://example.com
 npx microlink.io screenshot https://example.com --fullPage
 npx microlink.io logo https://github.com --square
 npx microlink.io links https://example.com
+npx microlink.io sitemap https://example.com --include='/blog/*' --limit=100
 npx microlink.io search "best coffee" --limit 10 --location es
 npx microlink.io search "web scraping" --from 2026-11-01 --include github.com --include dev.to
 npx microlink.io extract https://microlink.io --data '{"image":{"selector":"meta[property=og:image]","attr":"content","type":"image"}}'

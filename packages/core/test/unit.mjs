@@ -25,6 +25,12 @@ const DATA = {
       body: { units: 3 }
     }
   ],
+  sitemap: {
+    total: 1,
+    pages: [{ url: 'https://example.com/', lastmod: null }],
+    cursor: null,
+    errors: []
+  },
   links: ['https://example.com/'],
   images: ['https://example.com/image.png'],
   video: { url: 'https://example.com/video.mp4', type: 'mp4' },
@@ -874,6 +880,7 @@ const PRODUCT_CALLS = {
   embed: (client, options) => client.embed(URL, options),
   network: (client, options) =>
     client.network(URL, 'https://example.com/api/*', options),
+  sitemap: (client, options) => client.sitemap(URL, options),
   technologies: (client, options) => client.technologies(URL, options),
   lighthouse: (client, options) => client.lighthouse(URL, options),
   function: (client, options) => client.function(URL, () => 1, options),

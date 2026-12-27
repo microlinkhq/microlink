@@ -204,6 +204,17 @@ interface LogoOptions extends Options {
 
 interface BrandOptions extends Options, BrandGroups {}
 
+interface SitemapOptions extends Options {
+  /** Only the pages whose path matches, where `*` matches anything, such as `/shoes/*`. */
+  include?: string | string[]
+  /** Leaves out the pages whose path matches. It wins over `include`. */
+  exclude?: string | string[]
+  /** Also the pages of the subdomains. Off by default. */
+  subdomains?: boolean
+  /** The most pages in total, whatever the number of requests. Every page by default. */
+  limit?: number
+}
+
 interface LighthouseOptions extends Options {
   onlyCategories?: string[]
   onlyAudits?: string[]
@@ -409,6 +420,9 @@ type Answer<C, O, T> = Promise<
   CanQueue<DetachOf<C, O>> extends true ? T | undefined : T
 >
 
+/** `await` joins every part of the list, `for await` gives one item at a time. */
+type PagedAnswer<Joined, Item> = Joined & AsyncIterable<Item>
+
 type RequestOptions = Options | (FunctionOptions & { function: string })
 
 type BinaryOptions = RequestOptions & ({ embed: string } | { stream: string })
@@ -467,6 +481,15 @@ interface MicrolinkClient<C extends Options | undefined = {}> {
     patterns: string | string[],
     options?: O
   ): Answer<C, O, mql.NetworkResponse[]>
+  /**
+   * Every page of a site, from its sitemaps. `await` gives the whole list, and
+   * `for await` one page at a time, with a request for each 50,000 pages. Nothing
+   * is requested before one of the two.
+   */
+  sitemap<O extends SitemapOptions = {}> (
+    url: string,
+    options?: O
+  ): PagedAnswer<Answer<C, O, create.SitemapResult>, create.SitemapPage>
   technologies<O extends Options = {}> (url: string, options?: O): Answer<C, O, unknown[]>
   lighthouse<O extends LighthouseOptions = {}> (
     url: string,
@@ -517,6 +540,17 @@ declare namespace create {
   type MarkdownChunkOptions = mql.MarkdownChunkOptions
   type NetworkResponse = mql.NetworkResponse
   type Price = mql.Price
+  type SitemapPage = mql.SitemapPage
+  type SitemapError = mql.SitemapError
+
+  interface SitemapResult {
+    pages: SitemapPage[]
+    /** Every page that matches the filters, also the ones `limit` leaves out. */
+    total: number
+    /** The sitemaps that could not be read: their pages can be missing. */
+    errors: SitemapError[]
+  }
+
   type HTTPResponse = PuppeteerHTTPResponse
   type Page = PuppeteerPage
 
