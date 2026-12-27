@@ -1813,6 +1813,39 @@ for (const [command, args] of Object.entries(WEBHOOK_COMMANDS)) {
   })
 }
 
+for (const [command, args] of Object.entries(WEBHOOK_COMMANDS)) {
+  test(`${command} --detach.webhook sends again what the API could not queue`, async t => {
+    const refusals = 5
+    let requests = 0
+    const server = http.createServer((req, res) => {
+      requests++
+      const isQueued = requests > refusals
+      res.setHeader('content-type', 'application/json')
+      res.setHeader('retry-after', '0.01')
+      res.statusCode = isQueued ? 202 : 503
+      res.end(
+        JSON.stringify(
+          isQueued
+            ? { status: 'pending' }
+            : { status: 'error', code: 'EDETACHQUEUE', message: 'Not queued' }
+        )
+      )
+    })
+    t.teardown(() => new Promise(resolve => server.close(resolve)))
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+
+    const { stdout } = await $('node', [
+      bin,
+      ...args(),
+      '--detach.webhook=https://example.com/microlink',
+      '--endpoint',
+      `http://127.0.0.1:${server.address().port}`
+    ])
+    t.deepEqual(JSON.parse(stdout), { status: 'pending' })
+    t.is(requests, refusals + 1)
+  })
+}
+
 test('--detach is a flag: it never takes the url, and --detach=false is off', async t => {
   const { endpoint } = await listenSuccess(t)
   const before = await $('node', [
