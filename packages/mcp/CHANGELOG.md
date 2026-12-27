@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.5.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%403.4.7...%40microlink%2Fmcp%403.5.0) (2026-12-27)
+
+### Features
+
+* **mcp:** search by dates and domains, and drop duplicate images ([#182](https://github.com/microlinkhq/microlink/issues/182)) ([ba0e261](https://github.com/microlinkhq/microlink/commit/ba0e2614afa4a389862118d1c8364efaea6eb2ff)), closes [#178](https://github.com/microlinkhq/microlink/issues/178)
+
 ## [3.4.7](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%403.4.6...%40microlink%2Fmcp%403.4.7) (2026-12-27)
 
 **Note:** Version bump only for package @microlink/mcp
