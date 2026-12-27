@@ -3,7 +3,6 @@ import type { HTTPResponse as PuppeteerHTTPResponse, Page as PuppeteerPage } fro
 import createGoogleClient = require('@microlink/google')
 import mql = require('@microlink/mql')
 
-
 type WebhookDetach = { webhook: string }
 
 type BrandGroups = mql.BrandGroups
