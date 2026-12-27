@@ -97,6 +97,40 @@ await google('recetas de pasta', {
 })
 ```
 
+Limit the results to dates with `from` and `to`, and to domains with `include` and `exclude`:
+
+```js
+const page = await google('web scraping', {
+  from: '2026-11-01',
+  to: '2026-11-30',
+  include: ['github.com', 'news.ycombinator.com'],
+  exclude: 'gist.github.com'
+})
+```
+
+- `from` and `to` are dates like `2026-11-01`. Both days are included, and either one works alone. They work with the `search`, `news`, `videos` and `images` types, and not together with `period`.
+- `include` and `exclude` take a domain or a list, up to 10 between the two. They work with the `search`, `videos` and `images` types.
+- Any other value or type rejects with `EINVALQUERY`, and the message names the option.
+- `.next()` keeps the filters. The `.html()` and `.markdown()` of the page itself do not apply them.
+- A web result has a `date` when Google gives one.
+
+Limit the results to dates with `from` and `to`, and to domains with `include` and `exclude`:
+
+```js
+const page = await google('web scraping', {
+  from: '2026-11-01',
+  to: '2026-11-30',
+  include: ['github.com', 'news.ycombinator.com'],
+  exclude: 'gist.github.com'
+})
+```
+
+- `from` and `to` are dates like `2026-11-01`. Both days are included, and either one works alone. They work with the `search`, `news`, `videos` and `images` types, and not together with `period`.
+- `include` and `exclude` take a domain or a list, up to 10 between the two. They work with the `search`, `videos` and `images` types.
+- Any other value or type rejects with `EINVALQUERY`, and the message names the option.
+- `.next()` keeps the filters. The `.html()` and `.markdown()` of the page itself do not apply them.
+- A web result has a `date` when Google gives one.
+
 ### Return shape for tools
 
 A typical search response is easy to pass into an LLM tool result:

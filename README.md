@@ -349,6 +349,19 @@ await microlink.search('recetas de pasta', { location: 'es', limit: 10 })
 await microlink.search('node.js frameworks', { page: 2 })
 ```
 
+`from` and `to` limit the results to dates, both days included, and either one works alone. `include` and `exclude` limit them to domains, as a string or a list, up to 10 between the two:
+
+```mjs
+const page = await microlink.search('web scraping', {
+  from: '2026-11-01',
+  to: '2026-11-30',
+  include: ['github.com', 'news.ycombinator.com'],
+  exclude: 'gist.github.com'
+})
+```
+
+Dates work with the `search`, `news`, `videos` and `images` types, and not together with `period`. Domains work with `search`, `videos` and `images`. Anything else rejects with `EINVALQUERY`. `next()` keeps the filters. The `html()` and `markdown()` of the page itself do not apply them. A web result has a `date` when Google gives one.
+
 Results compose in depth: every result with a `url` exposes lazy `.html()` and `.markdown()` for fetching the full page content only when needed — the source-expansion pattern for RAG:
 
 ```mjs
@@ -618,6 +631,7 @@ npx microlink.io screenshot https://example.com --fullPage
 npx microlink.io logo https://github.com --square
 npx microlink.io links https://example.com
 npx microlink.io search "best coffee" --limit 10 --location es
+npx microlink.io search "web scraping" --from 2026-11-01 --include github.com --include dev.to
 npx microlink.io extract https://microlink.io --data '{"image":{"selector":"meta[property=og:image]","attr":"content","type":"image"}}'
 npx microlink.io function https://example.com --file ./fn.js
 ```

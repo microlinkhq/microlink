@@ -103,6 +103,13 @@ test('search help documents html, markdown, limit, and page flags', async t => {
   t.true(stdout.includes('--page'))
 })
 
+test('search help documents the date and domain filters', async t => {
+  const { stdout } = await $('node', [bin, 'search', '--help'])
+  for (const flag of ['--from', '--to', '--include', '--exclude']) {
+    t.true(stdout.includes(flag), flag)
+  }
+})
+
 test('prints command help for --help before the product', async t => {
   const { stdout } = await $('node', [bin, '--help', 'screenshot'])
   t.true(stdout.includes('screenshot <url>'))
@@ -611,6 +618,40 @@ const listenSuccess = async t => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   return { endpoint: `http://127.0.0.1:${server.address().port}`, seen }
 }
+
+test('search flags filter by dates and by several domains', async t => {
+  let address
+  const server = http.createServer((req, res) => {
+    address = new URL(req.url, 'http://localhost').searchParams.get('url')
+    res.setHeader('content-type', 'application/json')
+    res.end(JSON.stringify({ status: 'success', data: { results: [] } }))
+  })
+  t.teardown(() => new Promise(resolve => server.close(resolve)))
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+
+  await $('node', [
+    bin,
+    'search',
+    'web scraping',
+    '--from',
+    '2026-11-01',
+    '--to',
+    '2026-11-30',
+    '--include',
+    'github.com',
+    '--include',
+    'news.ycombinator.com',
+    '--exclude',
+    'gist.github.com',
+    '--endpoint',
+    `http://127.0.0.1:${server.address().port}`
+  ])
+
+  t.is(
+    address,
+    'https://microlink.google/web+scraping?from=2026-11-01&to=2026-11-30&include=github.com&include=news.ycombinator.com&exclude=gist.github.com'
+  )
+})
 
 test('search footer reports the response size', async t => {
   const body = JSON.stringify({

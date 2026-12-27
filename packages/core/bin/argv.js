@@ -15,6 +15,10 @@ module.exports = argvInput =>
       'endpoint',
       'email',
       'network',
-      'plan'
+      'plan',
+      'from',
+      'to',
+      'include',
+      'exclude'
     ]
   })

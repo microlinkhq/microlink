@@ -198,3 +198,16 @@ test('phone rules return a list, or null without numbers', async t => {
   })
   t.is(empty.phones, null)
 })
+
+for (const [name, filters] of Object.entries({
+  date: { from: '2026-13-01' },
+  domain: { include: 'not a domain' },
+  pairing: { type: 'news', include: 'github.com' }
+})) {
+  testWithKey(`search refuses a wrong ${name}`, async t => {
+    const error = await t.throwsAsync(() =>
+      microlink.search('web scraping', filters)
+    )
+    t.is(error.code, 'EINVALQUERY')
+  })
+}

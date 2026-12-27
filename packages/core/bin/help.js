@@ -382,6 +382,10 @@ const PRODUCTS = {
       ['--markdown', 'Fetch Markdown for the results page and each result'],
       ['--location', 'Country or locale (e.g. es)'],
       ['--period', 'Recency: hour, day, week, month, year'],
+      ['--from', 'First day, e.g. 2026-11-01 (web, news, videos, images)'],
+      ['--to', 'Last day, e.g. 2026-11-30 (web, news, videos, images)'],
+      ['--include', 'Only this domain, repeatable (web, videos, images)'],
+      ['--exclude', 'Not this domain, repeatable (web, videos, images)'],
       ['--timeout', 'Request timeout']
     ],
     cli: CLI_NO_TRACE,
@@ -393,6 +397,14 @@ const PRODUCTS = {
       [
         'search "open source llm" --type news --period week',
         'news results from the past week'
+      ],
+      [
+        'search "web scraping" --from 2026-11-01 --to 2026-11-30',
+        'results from November 2026'
+      ],
+      [
+        'search "web scraping" --include github.com --include dev.to',
+        'results from two sites'
       ],
       [
         'search "the matrix" --markdown',
