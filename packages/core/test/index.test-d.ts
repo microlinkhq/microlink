@@ -510,6 +510,7 @@ async function assertions (): Promise<void> {
     unset: { selectorAll: 'img', attr: 'src', type: ['image', {}] },
     flagged: { selectorAll: 'img', attr: 'src', type: ['image', { dedupe: flag.dedupe }] },
     one: { selector: 'img', attr: 'src', type: ['image', { dedupe: false }] },
+    lazy: { selectorAll: 'img', attr: ['data-src', 'src'], type: ['image', { dedupe: true }] },
     loose: {} as { selector?: string; selectorAll?: string; evaluate?: string; attr: string; type: ['image', { dedupe: true }] },
     cards: {
       selectorAll: '.card',
