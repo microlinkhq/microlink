@@ -564,6 +564,84 @@ async function assertions (): Promise<void> {
     )
   })
 
+  const own = await client.extract('https://shop.com', {
+    amount: { selector: '.price', attr: 'text', type: value => Number(value.slice(1)) },
+    sizes: { selectorAll: 'td', attr: 'text', type: async value => value.length },
+    known: { selectorAll: 'td', attr: 'text', type: value => value.length > 0 ? value : null },
+    isbn: {
+      selector: '.isbn',
+      attr: 'text',
+      type: value => {
+        expectType<string>(value)
+        const digits = value.replace(/\D/g, '')
+        return digits.length === 13 ? digits : null
+      }
+    },
+    parsed: { selector: '.price', type: value => ({ amount: Number(value), raw: value }) },
+    day: { selector: 'time', attr: 'datetime', type: value => new Date(value) },
+    days: { selector: 'time', type: value => ({ at: new Date(value), all: [new Date(value)] }) },
+    json: { selector: 'script', type: value => JSON.parse(value) },
+    omitted: { selector: 'td', type: value => ({ raw: value, none: undefined, read: () => value, items: [() => value] }) },
+    gaps: { selector: 'td', type: value => ({ sizes: [value, value ? value : undefined] }) },
+    custom: { selector: 'time', type: value => ({ toJSON: () => ({ at: new Date(value) }) }) },
+    whole: { attr: 'text', type: value => value.length },
+    link: { selector: 'a', attr: ['href', 'text'], type: value => value.length },
+    second: { selector: 'a', attr: ['text', 'markdown'], type: value => value.length },
+    fallback: [
+      { selector: '.a', type: value => Number(value) },
+      { selector: '.b', type: value => value }
+    ],
+    cards: {
+      selectorAll: '.card',
+      attr: { size: { selector: '.size', attr: 'text', type: value => value.length } }
+    }
+  })
+  expectType<number | null>(own.amount)
+  expectType<number[] | null>(own.sizes)
+  expectType<string[] | null>(own.known)
+  expectType<string | null>(own.isbn)
+  expectType<{ amount: number, raw: string } | null>(own.parsed)
+  expectType<string | null>(own.day)
+  expectType<{ at: string, all: string[] } | null>(own.days)
+  expectType<unknown>(own.json)
+  expectType<{ at: string } | null>(own.custom)
+  expectType<{ sizes: (string | null)[] } | null>(own.gaps)
+  expectType<{ raw: string, items: null[] } | null>(own.omitted)
+  expectType<number | null>(own.whole)
+  expectType<number | null>(own.link)
+  expectType<number | null>(own.second)
+  expectType<string | number | null>(own.fallback)
+
+  expectError(client.extract('https://shop.com', { a: { selector: 'h1', type: (value: number) => value } }))
+  expectError(client.extract('https://shop.com', { a: { selector: 'h1', type: (value: string, index: number) => index } }))
+  expectError(client.extract('https://shop.com', { a: { selector: 'h1', type: 'value => value.length' } }))
+  expectError(client.extract('https://shop.com', { a: { selector: 'h1', type: 'nubmer' } }))
+  expectError(client.extract('https://shop.com', { a: { selector: 'h1', type: Number } }))
+  expectError(client.extract('https://shop.com', { a: { selector: 'h1', type: String } }))
+  expectError(client.extract('https://shop.com', { a: { selector: 'h1', type: Date } }))
+  expectError(client.extract('https://shop.com', { a: { evaluate: '1', type: (value: string) => value } }))
+  expectError(client.extract('https://shop.com', { a: { attr: 'markdown', type: (value: string) => value } }))
+  expectError(client.extract('https://shop.com', { a: { attr: ['markdown', 'text'], type: (value: string) => value } }))
+  expectError(client.extract('https://shop.com', { a: { attr: 'json', type: (value: string) => value } }))
+  expectError(client.extract('https://shop.com', { a: [{ attr: 'json', type: (value: string) => value }] }))
+  expectError(
+    client.extract('https://shop.com', {
+      a: { selector: '.card', attr: { b: { selector: 'h1' } }, type: (value: string) => value }
+    })
+  )
+  const untyped: any = 'number'
+  await client.extract('https://shop.com', { a: { evaluate: '1', type: untyped } })
+  await client.function('https://shop.com', async ({ page }) => {
+    await page.extract({ a: { selector: 'h1', type: untyped } })
+    expectError(page.extract({ a: { selector: 'h1', type: (value: string) => value } }))
+    expectError(page.extract({ a: { selector: '.card', attr: { b: { selector: 'h1', type: (value: string) => value } } } }))
+  })
+
+  const failed = await client.request('https://shop.com', {
+    data: { a: { selector: 'h1', type: (value: string) => value.length } }
+  })
+  expectType<Record<string, string> | undefined>(failed.warnings)
+
   const sizes: string[] = ['S', 'M']
   const { size } = await client.extract('https://shop.com', {
     size: { selector: '.size', type: ['enum', sizes] }

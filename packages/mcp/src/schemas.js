@@ -612,7 +612,7 @@ export const extractInputSchema = baseSchema
   .extend(visualSchema)
   .extend({
     data: visualSchema.data.describe(
-      'Custom MQL data rules (selector, attr, type). With "attr": "text", the type ["enum", ["S", "M"]] returns the text only when it is one of those, or null. With `selectorAll` and "attr": "src", the type ["image", { "dedupe": true }] returns the image URLs and keeps only the largest copy of each image; it needs an API key, the free one works. For a list of items with several fields each, nest rules in `attr`: { "posts": { "selectorAll": "article", "attr": { "title": { "selector": "h2", "attr": "text" }, "href": { "selector": "a", "attr": "href", "type": "url" } } } }.'
+      'Custom MQL data rules (selector, attr, type). With "attr": "text", the type ["enum", ["S", "M"]] returns the text only when it is one of those, or null. With `selectorAll` and "attr": "src", the type ["image", { "dedupe": true }] returns the image URLs and keeps only the largest copy of each image; it needs an API key, the free one works. When no type fits, `type` takes your own function as text, which gets the text of the value and returns the final one: { "price": { "selector": ".price", "attr": "text", "type": "value => Number(value.slice(1))" } }. It needs an API key too, and when it fails the field is `null` and `warnings` says why. For a list of items with several fields each, nest rules in `attr`: { "posts": { "selectorAll": "article", "attr": { "title": { "selector": "h2", "attr": "text" }, "href": { "selector": "a", "attr": "href", "type": "url" } } } }.'
     ),
     emails: booleanSchema
       .optional()

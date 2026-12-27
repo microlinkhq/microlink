@@ -221,6 +221,36 @@ test('dedupe without an API key rejects with the message of the API', async t =>
   t.is(error.code, 'EDEDUPE')
 })
 
+testWithKey('extract runs your own function on each value', async t => {
+  const { price, sizes, book } = await microlink.extract(BOOK_URL, {
+    price: { selector: '.price_color', attr: 'text', type: value => Number(value.slice(1)) },
+    sizes: { selectorAll: 'table td', attr: 'text', type: async value => value.length },
+    book: {
+      selector: 'article',
+      attr: { title: { selector: 'h1', attr: 'text', type: value => value.toUpperCase() } }
+    }
+  })
+  t.is(price, 51.77)
+  t.true(sizes.length > 0 && sizes.every(Number.isInteger))
+  t.deepEqual(book, { title: 'A LIGHT IN THE ATTIC' })
+})
+
+testWithKey('request says why your own function failed', async t => {
+  const { data, warnings } = await microlink.request(BOOK_URL, {
+    meta: false,
+    data: { title: { selector: 'h1', type: () => { throw new Error('nope') } } }
+  })
+  t.is(data.title, null)
+  t.is(warnings['data.title.type'], 'Error: nope')
+})
+
+test('your own function without an API key rejects with the message of the API', async t => {
+  const error = await t.throwsAsync(() =>
+    create().extract(BOOK_URL, { title: { selector: 'h1', type: value => value } })
+  )
+  t.is(error.code, 'ETYPE')
+})
+
 for (const [name, filters] of Object.entries({
   date: { from: '2026-13-01' },
   domain: { include: 'not a domain' },

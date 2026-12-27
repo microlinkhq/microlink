@@ -529,6 +529,8 @@ declare namespace mql {
     statusCode?: number
     redirects: { statusCode: number; url: string }[]
     headers: { [key: string]: string }
+    /** Why a `type` function failed, by query parameter, such as `data.price.type`. */
+    warnings?: { [parameter: string]: string }
   }
 
   type HTTPResponseRaw = HTTPResponse & { body: ArrayBuffer }
@@ -566,8 +568,14 @@ declare namespace mql {
     symbol: string | null
   }
 
-  /** A type name, or `[type, options]` for the types that take options. */
-  type RuleType = PlainRuleType | CheckedRuleType
+  /**
+   * Gets the text of the value and returns the final one, or `null` to reject it. Needs an API key.
+   * It is sent as text, so it cannot use variables from outside. `prototype` refuses `Number`, `Date` and the like.
+   */
+  type RuleFunction = ((value: string) => unknown) & { prototype?: never }
+
+  /** A type name, `[type, options]` for the types that take options, or your own function. */
+  type RuleType = PlainRuleType | CheckedRuleType | RuleFunction
   type MarkdownOptions = MarkdownRuleOptions
   type MarkdownChunk = Chunk
   type MarkdownChunkOptions = ChunkOptions

@@ -262,18 +262,43 @@ function asResultTooLarge (hint = NARROW_HINT) {
   })
 }
 
+const MAX_WARNINGS = 20
+
+function toWarningReport (found) {
+  if (!found) return
+  const all = Object.entries(found)
+  const warnings = Object.fromEntries(
+    all
+      .slice(0, MAX_WARNINGS)
+      .map(([parameter, message]) => [parameter, capMessage(message)])
+  )
+  const summary =
+    all.length > MAX_WARNINGS
+      ? `${all.length} \`type\` functions failed, the first ${MAX_WARNINGS}`
+      : 'A `type` function failed'
+  return { warnings, text: `${summary}: ${toResultText(warnings)}` }
+}
+
 // Every tool returns the library's direct result (a string, array, or object).
 // MCP `structuredContent` must be an object, so wrap the value under `data`.
 // `whole` names a field that is of no use cut, such as a cursor, and the hint
 // for when it does not fit.
-export function asToolResult (value, dataSchema, whole) {
-  const fitted = fitResult(value ?? null)
+export function asToolResult (value, dataSchema, whole, warnings) {
+  const report = toWarningReport(warnings)
+  const fitted = fitResult(
+    value ?? null,
+    MAX_TEXT_RESULT_LENGTH - (report?.text.length ?? 0)
+  )
   if (!fitted) return asResultTooLarge()
 
   const result = {
     isError: false,
     content: [{ type: 'text', text: fitted.text }],
     structuredContent: { data: fitted.data }
+  }
+  if (report) {
+    result.content.push({ type: 'text', text: report.text })
+    result.structuredContent.warnings = report.warnings
   }
   if (!fitted.truncated) return result
 
@@ -307,11 +332,13 @@ function withoutStrings (details) {
   return kept.length > 0 ? Object.fromEntries(kept) : undefined
 }
 
-const capMessage = message => `${cutToLength(message, MAX_MESSAGE_LENGTH)}…`
+const capMessage = message =>
+  message.length > MAX_MESSAGE_LENGTH
+    ? `${cutToLength(message, MAX_MESSAGE_LENGTH)}…`
+    : message
 
 const withCappedMessage = payload =>
-  typeof payload.message === 'string' &&
-  payload.message.length > MAX_MESSAGE_LENGTH
+  typeof payload.message === 'string'
     ? { ...payload, message: capMessage(payload.message) }
     : payload
 
@@ -322,7 +349,7 @@ const FIREWALL_BLOCK = {
   reason: 'firewall_blocked',
   message:
     'The firewall in front of the Microlink API blocked this request (403 block page). The target website was never fetched.',
-  hint: 'The known trigger is a catch with a binding such as `catch (err) {` in an `evaluate` rule, which travels as plain text in the query string. Write `catch {` with no binding, or move it into `microlink_function` as `({ page }) => page.evaluate(...)`, which sends code encoded. If the request has no such code, the trigger is unknown: do not retry the same parameters; tell the user the API firewall rejected the request.'
+  hint: 'The known trigger is a catch with a binding such as `catch (err) {` in an `evaluate` rule or a `type` function, which travel as plain text in the query string. Write `catch {` with no binding, or move an `evaluate` rule into `microlink_function` as `({ page }) => page.evaluate(...)`, which sends code encoded. If the request has no such code, the trigger is unknown: do not retry the same parameters; tell the user the API firewall rejected the request.'
 }
 
 const isFirewallBlock = error =>

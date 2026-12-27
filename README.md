@@ -273,6 +273,29 @@ const { photos } = await microlinkPro.extract('https://commons.wikimedia.org/wik
 console.log(photos) // → ['https://upload.wikimedia.org/…/Example.jpg', …]
 ```
 
+When no type fits, `type` takes your own function. It gets the text of the value, once per match with `selectorAll`, and returns the final one, or `null` to reject it. It requires an `apiKey` (the free one works):
+
+```mjs
+const book = 'https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html'
+const { upc, crumbs } = await microlinkPro.extract(book, {
+  upc: { selector: 'table td', attr: 'text', type: value => value.toUpperCase().match(/.{4}/g).join('-') },
+  crumbs: { selectorAll: '.breadcrumb li', attr: 'text', type: async value => value.toLowerCase() }
+})
+console.log(upc, crumbs) // → 'A897-FE39-B105-3632' ['home', 'books', 'poetry', 'a light in the attic']
+```
+
+The function runs on Microlink, not in your process: write an arrow or a function expression, and use nothing from outside it. Write `catch {` with no binding, since the API firewall blocks `catch (error) {`. When it fails, its field is `null`, a list leaves out the values that failed, and `request` says why in `warnings`:
+
+```mjs
+const { data, warnings } = await microlinkPro.request(book, {
+  meta: false,
+  data: { title: { selector: 'h1', attr: 'text', type: value => value + suffix } }
+})
+console.log(data.title, warnings) // → null { 'data.title.type': 'ReferenceError: suffix is not defined' }
+```
+
+It is refused next to `evaluate`, on Markdown, on a rule with nested rules (set it on each nested rule) and in `page.extract` inside a function.
+
 Nested and array rules work the same way — every named product above is just a preset over this engine.
 
 ### network(url, patterns, options)

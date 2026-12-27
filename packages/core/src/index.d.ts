@@ -263,7 +263,7 @@ type KnownKeys<T, Name> = T extends readonly unknown[]
 
 type DedupeRule = readonly ['image', { dedupe: true }]
 
-type RefusedType<R, InData> = InData extends true
+type RefusedDedupe<R, InData> = InData extends true
   ? R extends
       | { evaluate: {} }
       | { attr: ExtractRules | 'markdown' | readonly ['markdown', ...unknown[]] }
@@ -271,11 +271,27 @@ type RefusedType<R, InData> = InData extends true
     : 'selectorAll' extends keyof R ? never : DedupeRule
   : DedupeRule
 
+type RefusedFunction<R, InData> = InData extends true
+  ? R extends
+      | { evaluate: {} }
+      | { attr: ExtractRules | UntypedFormat | readonly [UntypedFormat, ...unknown[]] }
+    ? mql.RuleFunction
+    : never
+  : mql.RuleFunction
+
 type KnownTypeOptions<T, Refused> = T extends Refused
   ? never
   : T extends readonly [infer Name, infer O]
     ? readonly [Name, KnownKeys<O, OptionName<Name>>]
     : T
+
+type IsAny<T> = 0 extends 1 & T ? true : false
+
+type KnownType<R, T, InData> = IsAny<T> extends true
+  ? T
+  : [T] extends [RefusedFunction<R, InData>]
+    ? never
+    : KnownTypeOptions<T, RefusedDedupe<R, InData>>
 
 type KnownAttr<Attr, InData> = Attr extends ExtractRules ? KnownRulesKeys<Attr, InData> : Attr
 
@@ -285,7 +301,7 @@ type KnownRuleKeys<R, InData> = R extends readonly unknown[]
       [K in keyof R]: K extends 'attr'
         ? KnownAttr<R[K], InData>
         : K extends 'type'
-          ? KnownTypeOptions<R[K], RefusedType<R, InData>>
+          ? KnownType<R, R[K], InData>
           : K extends 'chunk'
             ? KnownKeys<R[K], keyof mql.MarkdownChunkOptions>
             : K extends keyof ExtractRule
@@ -304,7 +320,25 @@ type ItemOfType<T> = T extends 'price'
       ? number
       : T extends readonly ['pattern' | 'image', unknown]
         ? string
-        : unknown
+        : T extends (...args: never[]) => infer Result
+          ? NonNullable<AsJson<Awaited<Result>>>
+          : unknown
+
+/** The function runs on the API, so its result arrives as JSON. */
+type AsJson<Value> = Value extends { toJSON (): infer Json }
+  ? FieldsAsJson<Json>
+  : FieldsAsJson<Value>
+
+type FieldsAsJson<Value> = Value extends readonly unknown[]
+  ? { [Key in keyof Value]: ItemAsJson<Value[Key]> }
+  : Value extends object
+    ? { [Key in keyof Value as Value[Key] extends NotInJson ? never : Key]: AsJson<Value[Key]> }
+    : Value
+
+/** JSON leaves these out of an object, and writes `null` for them in a list. */
+type NotInJson = undefined | symbol | ((...args: never[]) => unknown)
+
+type ItemAsJson<Value> = Value extends NotInJson ? null : AsJson<Value>
 
 type SettingOf<R, Name> = Name extends keyof R ? Exclude<R[Name], undefined> : never
 
@@ -339,7 +373,7 @@ type RuleValue<R> = R extends readonly (infer Alternative)[]
     ? TypedValue<R>
     : unknown
 
-/** `phone`, `price`, `enum`, `range`, `pattern` and `['image', { dedupe }]` rules say what they answer; every other field is `unknown`. */
+/** `phone`, `price`, `enum`, `range`, `pattern`, `['image', { dedupe }]` and function rules say what they answer; every other field is `unknown`. */
 type ExtractData<R> = Record<string, unknown> & {
   -readonly [Field in keyof R]: RuleValue<R[Field]>
 }
@@ -523,6 +557,8 @@ declare namespace create {
     statusCode?: number
     redirects?: Array<{ statusCode: number; url: string }>
     headers?: Record<string, string>
+    /** Why a `type` function failed, by query parameter, such as `data.price.type`. */
+    warnings?: Record<string, string>
     response: MicrolinkHTTPResponse<Omit<MicrolinkResponse<T>, 'response'>>
   }
 

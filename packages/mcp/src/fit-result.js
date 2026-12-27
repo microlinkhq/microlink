@@ -268,15 +268,15 @@ export function shareFields (value, reservedField) {
 export const truncationNote = fullLength =>
   `Truncated: the full result was ${fullLength} characters as JSON, cut to fit the ${MAX_TEXT_RESULT_LENGTH}-character tool result limit. Narrow the request, for example with \`selector\` or a lower \`limit\`, to get the part you need.`
 
-export function fitResult (value) {
+export function fitResult (value, limit = MAX_TEXT_RESULT_LENGTH) {
   return withDepthGuard(() => {
-    if (exceedsBudget(value, MAX_TEXT_RESULT_LENGTH)) return undefined
+    if (exceedsBudget(value, limit)) return undefined
     const text = toResultText(value)
-    if (text.length <= MAX_TEXT_RESULT_LENGTH) {
+    if (text.length <= limit) {
       return { data: value, text, truncated: false }
     }
     const note = truncationNote(text.length)
-    const budget = MAX_TEXT_RESULT_LENGTH - note.length
+    const budget = limit - note.length
     const fitted = fitWithin(value, budget)
     return (
       fitted && { ...fitted, truncated: true, note, fullLength: text.length }

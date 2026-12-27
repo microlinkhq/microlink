@@ -1,5 +1,5 @@
 import { metadataInputSchema } from '../schemas.js'
-import { register, urlMethod } from './register.js'
+import { readData, register } from './register.js'
 
 export function metadata (server, settings) {
   return register(
@@ -9,7 +9,8 @@ export function metadata (server, settings) {
       description:
         'Normalized metadata from a public URL (`title`, `description`, `image`, `logo`, ...).',
       inputSchema: metadataInputSchema,
-      invoke: urlMethod('metadata')
+      invoke: (client, { url, ...options }, warn) =>
+        readData(client, url, options, warn)
     },
     settings
   )
