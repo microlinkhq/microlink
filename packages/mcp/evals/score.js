@@ -978,10 +978,22 @@ const isObject = value =>
 const fromJsonText = value =>
   typeof value === 'string' ? parseResult(value) : value
 
-const rulesOf = ({ input: { data } }) =>
+const listOf = value => [fromJsonText(value) ?? value ?? []].flat()
+
+const rulesIn = data =>
   Object.values(fromJsonText(data) ?? {})
     .flat()
     .map(fromJsonText)
+
+const rulesOf = ({ input: { data } }) => rulesIn(data)
+
+const withNestedRules = rule => {
+  const attr = fromJsonText(rule?.attr)
+  return [
+    rule,
+    ...(isObject(attr) ? rulesIn(attr).flatMap(withNestedRules) : [])
+  ]
+}
 
 const nestsRules = call =>
   call.tool === 'microlink_extract' &&
@@ -995,8 +1007,7 @@ export const nestedRulesAnswered = run => {
 const isSet = option =>
   option !== undefined && coerceBooleanString(option) !== false
 
-const isEnumRule = rule =>
-  [fromJsonText(rule?.type) ?? rule?.type].flat()[0] === 'enum'
+const isEnumRule = rule => listOf(rule?.type)[0] === 'enum'
 
 const onlyNests = rule =>
   isObject(fromJsonText(rule?.attr)) && rule.evaluate === undefined
@@ -1051,8 +1062,6 @@ export const answersFromEnum = (page, value) => run => {
   )
 }
 
-const listOf = value => [fromJsonText(value) ?? value ?? []].flat()
-
 /** The first Microlink call is a search with these filters, and it answers. */
 export const searchesWithFilters = filters => run => {
   const call = firstMicrolinkCall(run)
@@ -1080,7 +1089,7 @@ export const dedupesImages = page => run =>
     call =>
       call.tool === 'microlink_extract' &&
       returnsMicrolinkData(call) &&
-      rulesOf(call).some(dropsRepeatedImages) &&
+      rulesOf(call).flatMap(withNestedRules).some(dropsRepeatedImages) &&
       samePage(call.input.url, page)
   )
 

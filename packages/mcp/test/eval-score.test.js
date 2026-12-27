@@ -1815,6 +1815,7 @@ test('search filters pass only when the first Microlink call is a search with al
   assert.equal(passes(call({}, { isError: true })), false)
   assert.equal(passes(call({}, { answeredAt: undefined })), false)
   assert.equal(passes(call({ from: undefined }), call()), false)
+  assert.equal(passes(call({}, { tool: 'microlink_markdown' })), false)
 })
 
 test('repeated images pass only when a rule of that page drops them', () => {
@@ -1840,6 +1841,22 @@ test('repeated images pass only when a rule of that page drops them', () => {
     passes(call({ ...rule, type: '["image", { "dedupe": "true" }]' })),
     true
   )
+  assert.equal(
+    passes(call({ ...rule, type: ['image', '{ "dedupe": true }'] })),
+    true
+  )
+  assert.equal(passes(call({ selector: 'main', attr: { rule } })), true)
+  assert.equal(
+    passes(
+      call(
+        JSON.stringify({
+          selector: 'main',
+          attr: { list: { selector: 'ul', attr: JSON.stringify({ rule }) } }
+        })
+      )
+    ),
+    true
+  )
 
   assert.equal(passes(), false)
   assert.equal(passes(call({ ...rule, type: 'image' })), false)
@@ -1847,6 +1864,11 @@ test('repeated images pass only when a rule of that page drops them', () => {
     passes(call({ ...rule, type: ['image', { dedupe: false }] })),
     false
   )
+  assert.equal(
+    passes(call({ ...rule, type: ['url', { dedupe: true }] })),
+    false
+  )
+  assert.equal(passes(call(rule, { tool: 'microlink_markdown' })), false)
   assert.equal(passes(call(rule, { isError: true })), false)
   assert.equal(
     passes(call(rule, { input: { url: 'https://other.com', data: { rule } } })),

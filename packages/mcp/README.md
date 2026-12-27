@@ -613,7 +613,7 @@ Mirrors the `microlink.search(query)` library method. Google search operators (`
 | `period` | `string` | Recency filter: `hour`, `day`, `week`, `month`, `year`. Not with `from` or `to` |
 | `from` / `to` | `string` | First and last day of the results, such as `2026-11-01`, both included. Either one works alone. Only for the `search`, `news`, `videos` and `images` types |
 | `include` / `exclude` | `string \| string[]` | Only results from these domains, or none from them, such as `github.com`. Up to 10 between the two. Only for the `search`, `videos` and `images` types |
-| `html` / `markdown` | `boolean` | Also fetch the results page and every result in that format, one more request each: set `limit`. A page that fails is `null`, with the error code in `htmlError` or `markdownError`. When the answer is too long the pages are cut first, sharing the space, and each cut one has `htmlTruncated` or `markdownTruncated`; results that do not fit without them are cut like any other |
+| `html` / `markdown` | `boolean` | Also fetch the results page and every result in that format, one more request each: set `limit`. The results page ignores the filters. A page that fails is `null`, with the error code in `htmlError` or `markdownError`. When the answer is too long the pages are cut first, sharing the space, and each cut one has `htmlTruncated` or `markdownTruncated`; results that do not fit without them are cut like any other |
 
 ---
 
