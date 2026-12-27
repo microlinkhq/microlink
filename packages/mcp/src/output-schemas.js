@@ -62,6 +62,7 @@ const searchResultSchema = z
     title: z.string().optional(),
     url: z.string().optional(),
     description: z.string().optional(),
+    date: z.string().nullable().optional(),
     value: z.string().optional()
   })
   .catchall(z.unknown())

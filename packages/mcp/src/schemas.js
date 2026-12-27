@@ -612,7 +612,7 @@ export const extractInputSchema = baseSchema
   .extend(visualSchema)
   .extend({
     data: visualSchema.data.describe(
-      'Custom MQL data rules (selector, attr, type). With "attr": "text", the type ["enum", ["S", "M"]] returns the text only when it is one of those, or null. For a list of items with several fields each, nest rules in `attr`: { "posts": { "selectorAll": "article", "attr": { "title": { "selector": "h2", "attr": "text" }, "href": { "selector": "a", "attr": "href", "type": "url" } } } }.'
+      'Custom MQL data rules (selector, attr, type). With "attr": "text", the type ["enum", ["S", "M"]] returns the text only when it is one of those, or null. With `selectorAll` and "attr": "src", the type ["image", { "dedupe": true }] returns the image URLs and keeps only the largest copy of each image; it needs an API key, the free one works. For a list of items with several fields each, nest rules in `attr`: { "posts": { "selectorAll": "article", "attr": { "title": { "selector": "h2", "attr": "text" }, "href": { "selector": "a", "attr": "href", "type": "url" } } } }.'
     ),
     emails: booleanSchema
       .optional()
@@ -833,6 +833,26 @@ export const lighthouseInputSchema = baseSchema
   })
   .strict()
 
+const MAX_SEARCH_DOMAINS = 10
+
+const searchDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'expected a date such as `2026-11-01`')
+
+const searchDomainsSchema = jsonTextSchema(
+  unionOf(
+    [
+      z.string().min(1),
+      z.array(z.string().min(1)).min(1).max(MAX_SEARCH_DOMAINS)
+    ],
+    `expected a domain such as \`github.com\`, or a list of up to ${MAX_SEARCH_DOMAINS}`
+  )
+)
+
+const DATE_FILTER_TYPES =
+  'Only for the types search, news, videos and images, and not with `period`.'
+const DOMAIN_FILTER_TYPES = `Up to ${MAX_SEARCH_DOMAINS} domains between \`include\` and \`exclude\`. Only for the types search, videos and images.`
+
 export const searchInputSchema = z
   .object({
     query: z
@@ -879,16 +899,36 @@ export const searchInputSchema = z
     period: z
       .enum(['hour', 'day', 'week', 'month', 'year'])
       .optional()
-      .describe('Recency filter.'),
+      .describe('Recency filter. Not with `from` or `to`.'),
+    from: searchDateSchema
+      .optional()
+      .describe(
+        `First day of the results, included, such as "2026-11-01". Works alone or with \`to\`. ${DATE_FILTER_TYPES}`
+      ),
+    to: searchDateSchema
+      .optional()
+      .describe(
+        `Last day of the results, included, such as "2026-11-30". Works alone or with \`from\`. ${DATE_FILTER_TYPES}`
+      ),
+    include: searchDomainsSchema
+      .optional()
+      .describe(
+        `Only results from these domains: "github.com" or ["github.com", "news.ycombinator.com"]. ${DOMAIN_FILTER_TYPES}`
+      ),
+    exclude: searchDomainsSchema
+      .optional()
+      .describe(
+        `No results from these domains: "gist.github.com" or ["gist.github.com", "reddit.com"]. ${DOMAIN_FILTER_TYPES}`
+      ),
     html: booleanSchema
       .optional()
       .describe(
-        'Also fetch the HTML of the first Google results page of the query and of every result, one more request each: set `limit`. A page that fails is `null`, with the error code in `htmlError`. When the answer is too long the pages are cut first, and each cut one has `htmlTruncated`.'
+        'Also fetch the HTML of the first Google results page of the query and of every result, one more request each: set `limit`. The results page ignores the filters. A page that fails is `null`, with the error code in `htmlError`. When the answer is too long the pages are cut first, and each cut one has `htmlTruncated`.'
       ),
     markdown: booleanSchema
       .optional()
       .describe(
-        'Also fetch the first Google results page of the query and every result as Markdown, one more request each: set `limit`. A page that fails is `null`, with the error code in `markdownError`. When the answer is too long the pages are cut first, and each cut one has `markdownTruncated`.'
+        'Also fetch the first Google results page of the query and every result as Markdown, one more request each: set `limit`. The results page ignores the filters. A page that fails is `null`, with the error code in `markdownError`. When the answer is too long the pages are cut first, and each cut one has `markdownTruncated`.'
       )
   })
   .strict()

@@ -371,7 +371,7 @@ Each key of `data` is a field of the result, and its value is a rule, or a list 
 
 - `selector` or `selectorAll`: a CSS selector for the first match or for every match. A list of selectors is a fallback.
 - `attr`: what to read from the match, an HTML attribute or `text`, `html`, `outerHTML`, `markdown` or `val`. A list is a fallback: the first attribute with a value wins. An object nests rules under each match.
-- `type`: how to parse the value, such as `url`, `number`, `date` or `image`. A list is the type and its option, such as `["number", ","]`, or `["enum", ["S", "M", "L"]]`, which returns the value only when it is one of those texts, and `null` otherwise. Read it with `"attr": "text"`: without `attr`, the value is the HTML of the match.
+- `type`: how to parse the value, such as `url`, `number`, `date` or `image`. A list is the type and its option, such as `["number", ","]`, or `["enum", ["S", "M", "L"]]`, which returns the value only when it is one of those texts, and `null` otherwise. Read it with `"attr": "text"`: without `attr`, the value is the HTML of the match. `["image", { "dedupe": true }]` returns a list of image URLs and, when the page repeats an image in several sizes, keeps only the largest. It needs an API key (the free one works), `selectorAll`, and an `attr` that reads the URL, such as `"attr": "src"`.
 - `evaluate`: JavaScript that runs on the page instead of a selector.
 
 Nested rules turn a list of items into a list of objects in one request:
@@ -597,7 +597,7 @@ Convert any public URL to Markdown. Returns the page content as a Markdown strin
 
 ### `microlink_search`
 
-Search Google and get structured results (requires an API key: when none is saved, the error says to run `microlink_login`). Returns `results` (title, url, description) plus `knowledgeGraph`, `peopleAlsoAsk`, and `relatedSearches` when Google surfaces them.
+Search Google and get structured results (requires an API key: when none is saved, the error says to run `microlink_login`). Returns `results` (title, url, description, and `date` when Google gives one) plus `knowledgeGraph`, `peopleAlsoAsk`, and `relatedSearches` when Google surfaces them.
 
 Mirrors the `microlink.search(query)` library method. Google search operators (`site:`, `filetype:`, quotes, ...) work as-is.
 
@@ -610,8 +610,12 @@ Mirrors the `microlink.search(query)` library method. Google search operators (`
 | `type` | `string` | Vertical: `search` (default), `news`, `images`, `videos`, `places`, `maps`, `shopping`, `scholar`, `patents`, `autocomplete` |
 | `limit` | `number` | Max results |
 | `location` | `string` | Two-letter country code (e.g. `es`) |
-| `period` | `string` | Recency filter: `hour`, `day`, `week`, `month`, `year` |
-| `html` / `markdown` | `boolean` | Also fetch the results page and every result in that format, one more request each: set `limit`. A page that fails is `null`, with the error code in `htmlError` or `markdownError`. When the answer is too long the pages are cut first, sharing the space, and each cut one has `htmlTruncated` or `markdownTruncated`; results that do not fit without them are cut like any other |
+| `period` | `string` | Recency filter: `hour`, `day`, `week`, `month`, `year`. Not with `from` or `to` |
+| `from` / `to` | `string` | First and last day of the results, such as `2026-11-01`, both included. Either one works alone. Only for the `search`, `news`, `videos` and `images` types |
+| `include` / `exclude` | `string \| string[]` | Only results from these domains, or none from them, such as `github.com`. Up to 10 between the two. Only for the `search`, `videos` and `images` types |
+| `html` / `markdown` | `boolean` | Also fetch the results page and every result in that format, one more request each: set `limit`. The results page ignores the filters. A page that fails is `null`, with the error code in `htmlError` or `markdownError`. When the answer is too long the pages are cut first, sharing the space, and each cut one has `htmlTruncated` or `markdownTruncated`; results that do not fit without them are cut like any other |
+
+A search with dates or domains can take longer than a minute. The server sets no time limit, but many clients do: the TypeScript MCP SDK stops waiting after 60 seconds unless you pass a longer `timeout` to `callTool`.
 
 ---
 

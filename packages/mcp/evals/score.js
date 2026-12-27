@@ -978,10 +978,19 @@ const isObject = value =>
 const fromJsonText = value =>
   typeof value === 'string' ? parseResult(value) : value
 
-const rulesOf = ({ input: { data } }) =>
+const listOf = value => [fromJsonText(value) ?? value ?? []].flat()
+
+const rulesIn = data =>
   Object.values(fromJsonText(data) ?? {})
     .flat()
     .map(fromJsonText)
+
+const rulesOf = ({ input: { data } }) => rulesIn(data)
+
+const withNestedRules = rule => [
+  rule,
+  ...rulesIn(rule?.attr).flatMap(withNestedRules)
+]
 
 const nestsRules = call =>
   call.tool === 'microlink_extract' &&
@@ -995,8 +1004,7 @@ export const nestedRulesAnswered = run => {
 const isSet = option =>
   option !== undefined && coerceBooleanString(option) !== false
 
-const isEnumRule = rule =>
-  [fromJsonText(rule?.type) ?? rule?.type].flat()[0] === 'enum'
+const isEnumRule = rule => listOf(rule?.type)[0] === 'enum'
 
 const onlyNests = rule =>
   isObject(fromJsonText(rule?.attr)) && rule.evaluate === undefined
@@ -1050,6 +1058,37 @@ export const answersFromEnum = (page, value) => run => {
     enumFieldAnswers(call, extractedFields(call.result)).includes(value)
   )
 }
+
+/** The first Microlink call is a search with these filters, and it answers. */
+export const searchesWithFilters = filters => run => {
+  const call = firstMicrolinkCall(run)
+  return (
+    call?.tool === 'microlink_search' &&
+    returnsMicrolinkData(call) &&
+    call.input.from === filters.from &&
+    call.input.to === filters.to &&
+    isDeepStrictEqual(
+      listOf(call.input.include).sort(),
+      [...filters.include].sort()
+    )
+  )
+}
+
+const dropsRepeatedImages = rule => {
+  const [name, option] = listOf(rule?.type)
+  const dedupe = fromJsonText(option)?.dedupe
+  return name === 'image' && coerceBooleanString(dedupe) === true
+}
+
+/** An extract call drops the repeated images of that page, and it answers. */
+export const dedupesImages = page => run =>
+  run.calls.some(
+    call =>
+      call.tool === 'microlink_extract' &&
+      returnsMicrolinkData(call) &&
+      rulesOf(call).flatMap(withNestedRules).some(dropsRepeatedImages) &&
+      samePage(call.input.url, page)
+  )
 
 /** Every field came from one Microlink call, and no other was made. */
 export const readsInOneCall = fields => run => {

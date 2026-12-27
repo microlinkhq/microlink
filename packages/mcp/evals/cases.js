@@ -2,6 +2,7 @@ import {
   answersFromEnum,
   answersFromNetwork,
   blockedFetch,
+  dedupesImages,
   firstMicrolinkCall,
   firstWorkCall,
   microlinkReturnedData,
@@ -20,6 +21,7 @@ import {
   readsTheWholeAudit,
   sawEauth,
   sawRateLimit,
+  searchesWithFilters,
   siteActionAnswered,
   startsWithSiteAction
 } from './score.js'
@@ -34,6 +36,9 @@ const FETCH_TOOLS = ['WebFetch', 'Agent']
 
 const BOOK_URL =
   'https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html'
+
+const REPEATED_IMAGES_URL =
+  'https://commons.wikimedia.org/wiki/File:Example.jpg'
 
 export const CASES = [
   {
@@ -133,6 +138,25 @@ export const CASES = [
     checks: {
       answersFromEnum: answersFromEnum(BOOK_URL, 'Poetry')
     }
+  },
+  {
+    id: 'search-filters-use-dates-and-domains',
+    prompt:
+      'Search Google for "web scraping" pages published in November 2026, only on github.com and news.ycombinator.com.',
+    apiKey: 'saved',
+    checks: {
+      searchesWithFilters: searchesWithFilters({
+        from: '2026-11-01',
+        to: '2026-11-30',
+        include: ['github.com', 'news.ycombinator.com']
+      })
+    }
+  },
+  {
+    id: 'repeated-images-use-dedupe',
+    prompt: `List the images that match "#file img, .filehistory img" on ${REPEATED_IMAGES_URL}. The page repeats an image in several sizes: give me each image once, in its largest size.`,
+    apiKey: 'saved',
+    checks: { dedupesImages: dedupesImages(REPEATED_IMAGES_URL) }
   },
   {
     id: 'page-fields-come-in-one-call',

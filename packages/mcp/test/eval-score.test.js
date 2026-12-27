@@ -4,11 +4,13 @@ import test from 'node:test'
 import { CASES, PROTECTED_PRODUCT_URL } from '../evals/cases.js'
 import {
   answersFromEnum,
+  dedupesImages,
   nestedRulesAnswered,
   parseRun,
   readsInOneCall,
   scoreCase,
   scoreRun,
+  searchesWithFilters,
   takeScriptScans,
   sawRateLimit,
   loginAfterRateLimit
@@ -1783,6 +1785,95 @@ test('nested rules pass only when the first call that nests them is answered', (
   assert.equal(answered(call(nested, { answeredAt: undefined })), false)
   assert.equal(answered(call(nested, { isError: true })), false)
   assert.equal(answered(call(nested, { isError: true }), call(nested)), false)
+})
+
+test('search filters pass only when the first Microlink call is a search with all of them that answers', () => {
+  const input = {
+    query: 'web scraping',
+    from: '2026-11-01',
+    to: '2026-11-30',
+    include: ['github.com', 'dev.to']
+  }
+  const call = (changes, overrides) => ({
+    tool: 'microlink_search',
+    input: { ...input, ...changes },
+    answeredAt: 2,
+    isError: false,
+    ...overrides
+  })
+  const passes = (...calls) => searchesWithFilters(input)({ calls })
+
+  assert.equal(passes(call()), true)
+  assert.equal(passes(call({ include: ['dev.to', 'github.com'] })), true)
+  assert.equal(passes(call({ include: '["github.com", "dev.to"]' })), true)
+
+  assert.equal(passes(), false)
+  assert.equal(passes(call({ from: undefined })), false)
+  assert.equal(passes(call({ to: '2026-12-01' })), false)
+  assert.equal(passes(call({ include: 'github.com' })), false)
+  assert.equal(passes(call({ include: undefined })), false)
+  assert.equal(passes(call({}, { isError: true })), false)
+  assert.equal(passes(call({}, { answeredAt: undefined })), false)
+  assert.equal(passes(call({ from: undefined }), call()), false)
+  assert.equal(passes(call({}, { tool: 'microlink_markdown' })), false)
+})
+
+test('repeated images pass only when a rule of that page drops them', () => {
+  const page = 'https://example.com/shirt'
+  const rule = {
+    selectorAll: 'img',
+    attr: 'src',
+    type: ['image', { dedupe: true }]
+  }
+  const call = (photos, overrides) => ({
+    tool: 'microlink_extract',
+    input: { url: page, data: { photos } },
+    answeredAt: 2,
+    isError: false,
+    ...overrides
+  })
+  const passes = (...calls) => dedupesImages(page)({ calls })
+
+  assert.equal(passes(call(rule)), true)
+  assert.equal(passes(call({ ...rule, type: 'image' }), call(rule)), true)
+  assert.equal(passes(call(JSON.stringify(rule))), true)
+  assert.equal(
+    passes(call({ ...rule, type: '["image", { "dedupe": "true" }]' })),
+    true
+  )
+  assert.equal(
+    passes(call({ ...rule, type: ['image', '{ "dedupe": true }'] })),
+    true
+  )
+  assert.equal(passes(call({ selector: 'main', attr: { rule } })), true)
+  assert.equal(
+    passes(
+      call(
+        JSON.stringify({
+          selector: 'main',
+          attr: { list: { selector: 'ul', attr: JSON.stringify({ rule }) } }
+        })
+      )
+    ),
+    true
+  )
+
+  assert.equal(passes(), false)
+  assert.equal(passes(call({ ...rule, type: 'image' })), false)
+  assert.equal(
+    passes(call({ ...rule, type: ['image', { dedupe: false }] })),
+    false
+  )
+  assert.equal(
+    passes(call({ ...rule, type: ['url', { dedupe: true }] })),
+    false
+  )
+  assert.equal(passes(call(rule, { tool: 'microlink_markdown' })), false)
+  assert.equal(passes(call(rule, { isError: true })), false)
+  assert.equal(
+    passes(call(rule, { input: { url: 'https://other.com', data: { rule } } })),
+    false
+  )
 })
 
 test('listed values pass only when the `enum` rule of the first call that has one returns the value', () => {
