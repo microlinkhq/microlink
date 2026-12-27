@@ -1779,6 +1779,7 @@ const listenQueued = async t => {
 
 const WEBHOOK_COMMANDS = {
   screenshot: () => ['screenshot', 'https://example.com'],
+  search: () => ['search', 'web scraping', '--from=2026-11-01'],
   function: () => {
     const file = path.join(mkdtempSync(path.join(tmpdir(), 'mql-')), 'fn.js')
     writeFileSync(file, '() => 1')

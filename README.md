@@ -570,7 +570,7 @@ With `embed` or `stream`, the API answers with the asset itself as binary conten
 
 ## Background requests
 
-Add `detach: true` to any call but `search` to run it in the background, with up to 5 minutes for the request instead of the usual limit. The method resolves with the same value as without it: the API answers `202` while the request is queued or running, and the method sends the same request again until the result is ready.
+Add `detach: true` to any call to run it in the background, with up to 5 minutes for the request instead of the usual limit. The method resolves with the same value as without it: the API answers `202` while the request is queued or running, and the method sends the same request again until the result is ready.
 
 ```mjs
 import createClient from 'microlink.io'
@@ -594,6 +594,19 @@ const shot = await microlink.screenshot('https://example.com', {
 
 if (shot === undefined) console.log('queued: the result goes to the webhook')
 ```
+
+A search with dates or domains can take longer than a minute, so it is a good case for `detach`. With `detach: true`, `next()` and the `html()` and `markdown()` of the page and its results run in the background too:
+
+```mjs
+const page = await microlink.search('web scraping', {
+  from: '2026-11-01',
+  to: '2026-11-30',
+  detach: true
+})
+const nextPage = await page.next()
+```
+
+With `detach: { webhook }`, a search that is not cached resolves `undefined`, so there is no page and no `next()`: ask for another page with the `page` option.
 
 See [detach](https://microlink.io/docs/api/parameters/detach#webhook) for the payload and how to verify its signature.
 

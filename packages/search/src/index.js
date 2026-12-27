@@ -42,24 +42,20 @@ const splitHttpOptions = ({ headers, signal, fetch, ...mqlOpts }) => ({
   }
 })
 
-const fetchDataField = async (url, { mqlOpts, httpOpts }, field, attr) => {
-  const { data } = await mql(
-    url,
-    { ...mqlOpts, data: { [field]: { attr } } },
-    httpOpts
-  )
-  return data[field]
+const send = (url, { mqlOpts, httpOpts }, extra) =>
+  (mqlOpts.detach ? mql.detached : mql)(url, { ...mqlOpts, ...extra }, httpOpts)
+
+const fetchDataField = async (url, opts, field, attr) => {
+  const { data } = await send(url, opts, { data: { [field]: { attr } } })
+  return data?.[field]
 }
 
 const fetchPage = async (url, opts, page, query, last) => {
   if (page > 1) url.searchParams.set('page', String(page))
   else url.searchParams.delete('page')
-  const { data, response } = await mql(
-    url.toString(),
-    opts.mqlOpts,
-    opts.httpOpts
-  )
+  const { data, response, status } = await send(url.toString(), opts)
   last.response = response
+  if (status === 'pending') return
   const { results, ...extra } = data
 
   return {
@@ -133,6 +129,7 @@ const createGoogleClient = ctxOpts => {
       query,
       last
     )
+    if (!result) return
     if (html) {
       await resolve(result, 'html')
       await Promise.all(result.results.map(item => resolve(item, 'html')))

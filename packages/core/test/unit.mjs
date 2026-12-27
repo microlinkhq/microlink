@@ -947,11 +947,16 @@ test('search does not read the markdown exclude of the factory as domains', asyn
   t.is(googleCalls[1].opts.exclude, 'dev.to')
 })
 
-test('search drops detach, which it does not support', async t => {
+test('search takes detach from the call, or else from the client', async t => {
   const { create, googleCalls } = setup()
-  await create({ detach: true }).search('hello', { type: 'news' })
-  t.false('detach' in googleCalls[0].opts)
-  t.is(googleCalls[0].opts.type, 'news')
+  const microlink = create({ detach: true })
+  const detach = { webhook: 'https://example.com/microlink' }
+  await microlink.search('hello', { type: 'news' })
+  await microlink.search('hello', { detach })
+  t.deepEqual(googleCalls.map(({ ctx, opts }) => ({ ...ctx, ...opts }.detach)), [
+    true,
+    detach
+  ])
 })
 
 test('signal is routed to the HTTP layer, never the query string', async t => {

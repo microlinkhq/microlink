@@ -31,17 +31,21 @@ const CLI_NO_TRACE = CLI.filter(
   ([name]) => name !== '--trace' && name !== '--trace-full'
 )
 
+const DETACH = [
+  ['--detach', 'Run in the background and wait for the result'],
+  [
+    '--detach.webhook <url>',
+    'Run in the background and post the result to <url>'
+  ]
+]
+
 const BROWSER = [
   ['--adblock', 'Block ads and trackers'],
   ['--animations', 'Enable CSS animations'],
   ['--cacheKey', 'Custom cache key'],
   ['--click', 'CSS selector(s) to click before capture'],
   ['--colorScheme', 'Color scheme: no-preference, light, dark'],
-  ['--detach', 'Run in the background and wait for the result'],
-  [
-    '--detach.webhook <url>',
-    'Run in the background and post the result to <url>'
-  ],
+  ...DETACH,
   ['--device', "Emulate a device (e.g. 'iPhone 11')"],
   ['--filename', 'Suggested download filename'],
   ['--filter', 'Pick response fields'],
@@ -386,6 +390,7 @@ const PRODUCTS = {
       ['--to', 'Last day, e.g. 2026-11-30 (search, news, videos, images)'],
       ['--include', 'Only this domain, repeatable (search, videos, images)'],
       ['--exclude', 'Not this domain, repeatable (search, videos, images)'],
+      ...DETACH,
       ['--timeout', 'Request timeout']
     ],
     cli: CLI_NO_TRACE,

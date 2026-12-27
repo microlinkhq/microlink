@@ -62,6 +62,8 @@ interface Filters {
   exclude?: string | readonly string[]
 }
 
+type Detach = boolean | { webhook: string }
+
 interface Options extends Filters {
   type?: Type
   limit?: number
@@ -70,6 +72,8 @@ interface Options extends Filters {
   page?: number
   html?: boolean
   markdown?: boolean
+  /** `true` runs the search in the background and waits for it. With `{ webhook }`, the results go there and the call gives `undefined`. */
+  detach?: Detach
   headers?: Record<string, string>
   signal?: AbortSignal
   fetch?: typeof globalThis.fetch
@@ -305,15 +309,34 @@ interface AutocompletePage {
   next(): Promise<AutocompletePage>
 }
 
-interface GoogleClient {
-  <K extends Type>(
+/** With a webhook, only what is already cached comes back; the rest is `undefined`. */
+type Queueable<Source> = {
+  [Key in keyof Source]: Key extends 'next'
+    ? () => Promise<Queueable<Source> | undefined>
+    : Key extends 'html' | 'markdown'
+      ? () => Promise<string | undefined>
+      : Key extends 'results'
+        ? Queueable<Source[Key]>
+        : Source[Key]
+}
+
+type Found<Page, D> = Promise<
+  [Extract<D, object>] extends [never] ? Page : Queueable<Page> | undefined
+>
+
+interface GoogleClient<ClientDetach extends Detach | undefined = false> {
+  <K extends Type, D extends Detach | undefined = ClientDetach>(
     query: string,
-    options: Omit<Options, 'type'> & { type: K }
-  ): Promise<TypeToPage[K]>
-  (query: string, options?: Options): Promise<SearchPage>
+    options: Omit<Options, 'type' | 'detach'> & { type: K; detach?: D }
+  ): Found<TypeToPage[K], D>
+  <D extends Detach | undefined = ClientDetach>(
+    query: string,
+    options?: Omit<Options, 'detach'> & { detach?: D }
+  ): Found<SearchPage, D>
 }
 
 interface ContextOptions {
+  detach?: Detach
   apiKey?: string
   endpoint?: string
   timeout?: number
@@ -322,9 +345,12 @@ interface ContextOptions {
   fetch?: typeof globalThis.fetch
 }
 
-declare function createGoogleClient(options?: ContextOptions): GoogleClient
+declare function createGoogleClient<D extends Detach | undefined = false>(
+  options?: Omit<ContextOptions, 'detach'> & { detach?: D }
+): GoogleClient<D>
 
 declare namespace createGoogleClient {
+  type Client<D extends Detach | undefined = false> = GoogleClient<D>
   const DOMAIN: string
 
   function buildPath(query: string, limit?: number, location?: string): string

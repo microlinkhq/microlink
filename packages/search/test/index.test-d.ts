@@ -1,4 +1,4 @@
-import { expectError, expectType } from 'tsd'
+import { expectAssignable, expectError, expectType } from 'tsd'
 import createGoogleClient from '../src/index.js'
 
 const google = createGoogleClient({ apiKey: 'MyApiToken' })
@@ -36,6 +36,35 @@ async function search (): Promise<void> {
   expectError(await google('coffee', { include: [1] }))
 }
 void search()
+
+async function detached (): Promise<void> {
+  const webhook = 'https://example.com/microlink'
+
+  const waited = await google('coffee', { detach: true })
+  expectType<string>(waited.results[0].url)
+  expectType<typeof waited>(await waited.next())
+  expectType<string>(await waited.html())
+
+  const queued = await google('coffee', { type: 'news', detach: { webhook } })
+  expectAssignable<typeof queued>(undefined)
+  expectType<string | undefined>(queued?.results[0].publisher)
+  expectType<string | undefined>(await queued?.results[0].markdown())
+  expectType<typeof queued>(await queued?.next())
+
+  const queuing = createGoogleClient({ detach: { webhook } })
+  const byClient = await queuing('coffee')
+  expectAssignable<typeof byClient>(undefined)
+  const newsByClient = await queuing('coffee', { type: 'news' })
+  expectAssignable<typeof newsByClient>(undefined)
+  expectType<string>((await queuing('coffee', { detach: true })).results[0].url)
+
+  const options: { detach?: boolean | { webhook: string } } = {}
+  const maybe = await google('coffee', options)
+  expectAssignable<typeof maybe>(undefined)
+  expectError(await google('coffee', { detach: { webhook: 1 } }))
+  expectError(await google('coffee', { detach: 'yes' }))
+}
+void detached()
 
 expectType<string>(createGoogleClient.DOMAIN)
 expectType<string>(createGoogleClient.buildPath('coffee', 10, 'es'))

@@ -730,6 +730,17 @@ expectType<typeof MicrolinkError>(create.MicrolinkError)
   )
   expectType<string | null>(await client.markdown('https://example.com', { toc: false }))
 
+  const waited = await client.search('coffee', { detach: true })
+  expectType<string>(waited.results[0].url)
+  expectType<typeof waited>(await waited.next())
+  const queuedSearch = await client.search('coffee', { detach: { webhook } })
+  expectAssignable<typeof queuedSearch>(undefined)
+  expectType<string | undefined>(queuedSearch?.results[0].url)
+  expectType<string>((await client.search('coffee')).results[0].url)
+  expectType<string>((await create({ detach: true }).search('coffee')).results[0].url)
+  const queuedByClient = await create({ detach: { webhook } }).search('coffee')
+  expectAssignable<typeof queuedByClient>(undefined)
+
   const dynamic: Parameters<typeof client.screenshot>[1] = {}
   expectType<Asset | undefined>(await client.screenshot('https://example.com', dynamic))
 
