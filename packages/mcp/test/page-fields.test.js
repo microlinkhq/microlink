@@ -931,13 +931,13 @@ test('the numbers read for `product` take no space from the other fields', async
   assert.equal(data.product.numbers, undefined)
 })
 
-test('22 tools are left without the account ones, and none of the 12 removed', async t => {
+test('23 tools are left without the account ones, and none of the 12 removed', async t => {
   const { client } = await connect(t)
   const { tools } = await client.listTools()
   const names = tools
     .map(({ name }) => name)
     .filter(name => !ACCOUNT_TOOLS.includes(name))
-  assert.equal(names.length, 22)
+  assert.equal(names.length, 23)
   for (const removed of [...Object.keys(REPLACEMENTS), 'links', 'logo']) {
     assert.equal(names.includes(`microlink_${removed}`), false, removed)
   }

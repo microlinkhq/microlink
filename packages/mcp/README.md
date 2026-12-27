@@ -143,6 +143,7 @@ Once the server is configured, talk to your assistant in plain language. It pick
 - *"What do the last tweets of @vercel say?"* → `microlink_x` with `action: tweets`
 - *"Summarize this YouTube video."* → `microlink_youtube` with `action: transcript`
 - *"Which pages of https://example.com have no meta description?"* → `microlink_seo` with `action: audit`
+- *"List the blog posts of https://example.com."* → `microlink_sitemap` with `include`
 - *"What parameters does screenshot take?"* → `microlink_docs`
 
 Tools can also be invoked directly. URL-processing tools take a `url`; onboarding tools use the inputs listed below; `microlink_docs` takes a `product`. Every tool returns `structuredContent` (see [Response shape](#response-shape)):
@@ -176,6 +177,7 @@ URL-processing tools are thin wrappers over a [`microlink.io`](https://github.co
 - `microlink_pdf`: PDF generation with page/layout controls.
 - `microlink_lighthouse`: Google Lighthouse audit.
 - `microlink_search`: Google as structured data (requires an API key).
+- `microlink_sitemap`: the pages of a site, 100 at a time, with a `cursor` for the next ones. To check them, use `microlink_seo`.
 - `microlink_function`: run a JavaScript function in Microlink's server-side browser sandbox (requires an API key; the free one works).
 - `microlink_load_metrics`: how a page loads in a real browser: requests, bytes, TTFB, FCP and load time (requires an API key; the free one works).
 - `microlink_seo`, `microlink_x`, `microlink_instagram`, `microlink_youtube`, `microlink_tiktok`, `microlink_facebook`, `microlink_amazon`, `microlink_linkedin`, `microlink_substack`, `microlink_spotify`, `microlink_github`: one tool per site, with an `action`. See [Site tools](#site-tools).
@@ -642,6 +644,44 @@ How a page loads in a real browser. Returns `requests`, `transferSize` and `reso
 
 ---
 
+### `microlink_sitemap`
+
+List the pages of a site from its sitemaps, or from the links of the page when it has none. The listed pages are never opened. Each call is one request, on every plan and without an API key too.
+
+**Key parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `url` | `string` | URL of the site *(required)* |
+| `include` | `string \| string[]` | Only the pages with these paths, where `*` matches anything, such as `/blog/*` |
+| `exclude` | `string \| string[]` | Not the pages with these paths. It wins over `include` |
+| `subdomains` | `boolean` | Also the pages of the subdomains |
+| `limit` | `number` | Pages in this answer, `100` by default, about 3,000 tokens |
+| `cursor` | `string` | The `cursor` of the last answer, to read the next pages with the same filters |
+| `apiKey` | `string` | Microlink API key *(optional)* |
+| `force` | `boolean` | Skip the cache |
+
+```json
+{
+  "total": 248,
+  "hint": "There are more pages. To read the next ones, one more request, repeat this call with this `cursor`.",
+  "cursor": "eyJhZnRlciI6Imh0dHBzOi8vc2hvcC5jb20vc2hvZXMvdHJhaWwtMSJ9",
+  "errors": [
+    { "url": "https://shop.com/sitemap-old.xml", "message": "The sitemap answered 404" }
+  ],
+  "pages": [
+    { "url": "https://shop.com/shoes/runner-1", "lastmod": "2026-12-01" },
+    { "url": "https://shop.com/shoes/trail-1", "lastmod": null }
+  ]
+}
+```
+
+- `total` counts every page that matches the filters. `cursor` is `null` on the last answer.
+- `errors` lists the sitemaps that could not be read. When it is not empty, the list can be incomplete.
+- A tool result has room for about 1,000 pages. When more were asked for than fit, `pagesTruncated` is `true`, there is no `cursor`, since it would skip the pages that were cut, and `hint` says which `limit` to repeat the call with.
+
+---
+
 ### Site tools
 
 One tool per site, a thin wrapper over the [recipes](https://github.com/microlinkhq/microlink/tree/master/packages/core#recipes) of the library.
@@ -661,7 +701,6 @@ One tool per site, a thin wrapper over the [recipes](https://github.com/microlin
 |---|---|---|
 | `microlink_seo` `audit` | site URL | facts of every page in the sitemaps (status, title, description, headings, noindex, canonicals, words), a batch per call |
 | `microlink_seo` `page` | page URL | search tags, headings, structured data, social tags and image alt text of one page, with its issues |
-| `microlink_seo` `sitemap` | site URL | the sitemaps of a site, the URLs they list and their errors |
 | `microlink_seo` `crawlers` | site URL | which search and AI crawlers robots.txt allows (Googlebot, GPTBot, ClaudeBot…) |
 | `microlink_seo` `links` | page URL | broken links among up to 500 same-site links of a page |
 | `microlink_x` `tweet` | tweet URL or id | text, author, likes, replies, media and quoted tweet |

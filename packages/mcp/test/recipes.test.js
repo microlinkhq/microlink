@@ -15,7 +15,9 @@ import {
 } from '../src/fit-result.js'
 import { search as registerSearch } from '../src/tools/search.js'
 
-const { page: pageRecipes, ...SITE_RECIPES } = RECIPES
+const { page: pageRecipes, seo, ...otherRecipes } = RECIPES
+const { sitemap: sitemapRecipe, ...seoActions } = seo
+const SITE_RECIPES = { seo: seoActions, ...otherRecipes }
 
 const REMOTE = {
   hints: 'remote',
@@ -72,6 +74,23 @@ test('every recipe of the SDK is an action of its site tool', async t => {
   }
   assert.deepEqual(Object.keys(pageRecipes), ['loadMetrics'])
   assert.ok(tools.some(({ name }) => name === 'microlink_load_metrics'))
+})
+
+test('microlink_seo has no sitemap action, and points to the tool that lists pages', async t => {
+  const { client, call, requests } = await connect(t)
+  const { tools } = await client.listTools()
+  const { description } = tools.find(({ name }) => name === 'microlink_seo')
+  assert.ok(!description.includes(sitemapRecipe.description))
+  assert.match(
+    description,
+    /list the pages of a site, call `microlink_sitemap`/
+  )
+  const { isError } = await call('microlink_seo', {
+    action: 'sitemap',
+    url: 'https://example.com'
+  })
+  assert.equal(isError, true)
+  assert.equal(requests.length, 0)
 })
 
 test('a site tool names the action of each kind of input, only when they differ', async t => {

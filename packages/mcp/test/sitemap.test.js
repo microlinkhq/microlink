@@ -1,0 +1,243 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+
+import { MAX_TEXT_RESULT_LENGTH } from '../src/fit-result.js'
+import { createMicrolinkServer, REMOTE_INSTRUCTIONS } from '../src/index.js'
+
+const SITE = 'https://shop.com'
+
+const MAX_PAGES_PER_ANSWER = 50_000
+
+const createPages = (count, path = '/p/') =>
+  Array.from({ length: count }, (_, index) => ({
+    url: `${SITE}${path}${String(index).padStart(6, '0')}`,
+    lastmod: index % 2 ? null : '2026-12-01'
+  }))
+
+const encode = after =>
+  Buffer.from(JSON.stringify({ after })).toString('base64url')
+
+const decode = cursor => JSON.parse(Buffer.from(cursor, 'base64url')).after
+
+const refuse = message =>
+  Response.json(
+    { status: 'fail', code: 'EINVALQUERY', message },
+    { status: 400 }
+  )
+
+const answerWith =
+  ({ pages, errors }) =>
+    params => {
+      const limit = Number(params.get('sitemap.limit'))
+      if (!(limit >= 1 && limit <= MAX_PAGES_PER_ANSWER)) {
+        return refuse('The limit is from 1 to 50000')
+      }
+      const cursor = params.get('sitemap.cursor')
+      if (cursor === 'not-ours') return refuse('The cursor is not valid')
+      const start = cursor
+        ? pages.findIndex(({ url }) => url === decode(cursor)) + 1
+        : 0
+      const end = Math.min(start + limit, pages.length)
+      const sitemap = {
+        total: pages.length,
+        pages: pages.slice(start, end),
+        cursor: end < pages.length ? encode(pages[end - 1].url) : null,
+        errors
+      }
+      return Response.json({ status: 'success', data: { sitemap } })
+    }
+
+async function connect (t, { pages = [], errors = [], ...options } = {}) {
+  const requests = []
+  const answer = answerWith({ pages, errors })
+  const server = createMicrolinkServer({
+    ...options,
+    fetch: async (input, init) => {
+      const { searchParams } = new URL(new Request(input, init).url)
+      requests.push(Object.fromEntries(searchParams))
+      return answer(searchParams)
+    }
+  })
+  const client = new Client({ name: 'test-client', version: '1.0.0' })
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
+  await Promise.all([server.connect(serverSide), client.connect(clientSide)])
+  t.after(() => client.close())
+  const list = args =>
+    client.callTool({
+      name: 'microlink_sitemap',
+      arguments: { url: SITE, ...args }
+    })
+  const read = async args => {
+    const result = await list(args)
+    assert.ok(!result.isError, result.content[0].text)
+    return result.structuredContent.data
+  }
+  return { client, list, read, requests }
+}
+
+test('microlink_sitemap lists 100 pages by default, with the cursor of the next ones', async t => {
+  const pages = createPages(248)
+  const { read, requests } = await connect(t, { pages })
+  const first = await read()
+  assert.equal(first.total, 248)
+  assert.deepEqual(first.pages, pages.slice(0, 100))
+  assert.match(first.hint, /repeat this call with this `cursor`/)
+  assert.deepEqual(requests, [
+    { url: SITE, meta: 'false', 'sitemap.limit': '100' }
+  ])
+
+  const second = await read({ cursor: first.cursor })
+  assert.deepEqual(second.pages, pages.slice(100, 200))
+  const last = await read({ cursor: second.cursor })
+  assert.deepEqual(last.pages, pages.slice(200))
+  assert.equal(last.cursor, null)
+  assert.equal('hint' in last, false)
+  assert.equal(requests.length, 3)
+})
+
+test('microlink_sitemap publishes its inputs and its default limit', async t => {
+  const { client } = await connect(t)
+  const { tools } = await client.listTools()
+  const { inputSchema } = tools.find(({ name }) => name === 'microlink_sitemap')
+  assert.match(inputSchema.properties.limit.description, /100 by default/)
+  assert.deepEqual(inputSchema.required, ['url'])
+  assert.deepEqual(Object.keys(inputSchema.properties).sort(), [
+    'apiKey',
+    'cursor',
+    'exclude',
+    'force',
+    'include',
+    'limit',
+    'subdomains',
+    'url'
+  ])
+})
+
+test('microlink_sitemap sends the filters, also when a client writes them as text', async t => {
+  const { read, requests } = await connect(t, { pages: createPages(1) })
+  await read({
+    include: '["/shoes/*", "/bags/*"]',
+    exclude: '/shoes/old',
+    subdomains: 'true',
+    limit: '5',
+    force: true
+  })
+  assert.deepEqual(requests, [
+    {
+      url: SITE,
+      meta: 'false',
+      force: 'true',
+      'sitemap.include.0': '/shoes/*',
+      'sitemap.include.1': '/bags/*',
+      'sitemap.exclude': '/shoes/old',
+      'sitemap.subdomains': 'true',
+      'sitemap.limit': '5'
+    }
+  ])
+})
+
+test('microlink_sitemap shows the sitemaps that could not be read', async t => {
+  const errors = [
+    { url: `${SITE}/old.xml`, message: 'The sitemap answered 404' }
+  ]
+  const { read } = await connect(t, { pages: createPages(1), errors })
+  assert.deepEqual((await read()).errors, errors)
+})
+
+test('microlink_sitemap reads a site to the end without missing a page, also when pages are cut', async t => {
+  const pages = createPages(5000)
+  const { list, requests } = await connect(t, { pages })
+  const cut = await list({ limit: 4000 })
+  assert.ok(cut.content[0].text.length <= MAX_TEXT_RESULT_LENGTH)
+  const { data } = cut.structuredContent
+  assert.equal(data.pagesTruncated, true)
+  assert.equal('cursor' in data, false)
+  const limit = Number(/`limit`: (\d+)/.exec(data.hint)[1])
+  assert.equal(limit, data.pages.length)
+  assert.ok(limit > 1000, `${limit} pages fit`)
+
+  const seen = []
+  let cursor
+  do {
+    const result = await list({ limit, ...(cursor && { cursor }) })
+    const answer = result.structuredContent.data
+    assert.equal(answer.pagesTruncated, undefined)
+    seen.push(...answer.pages)
+    cursor = answer.cursor
+  } while (cursor)
+  assert.deepEqual(seen, pages)
+  assert.equal(requests.length, 1 + Math.ceil(pages.length / limit))
+})
+
+test('microlink_sitemap keeps the cursor when only the errors are cut', async t => {
+  const errors = Array.from({ length: 100 }, (_, index) => ({
+    url: `${SITE}/${'x'.repeat(2000)}${index}.xml`,
+    message: 'The sitemap answered 404'
+  }))
+  const pages = createPages(300)
+  const { read } = await connect(t, { pages, errors })
+  const answer = await read()
+  assert.equal(answer.errorsTruncated, true)
+  assert.deepEqual(answer.pages, pages.slice(0, 100))
+  assert.deepEqual(
+    (await read({ cursor: answer.cursor })).pages,
+    pages.slice(100, 200)
+  )
+})
+
+test('microlink_sitemap returns the error of the API for a cursor it refuses', async t => {
+  const { list } = await connect(t, { pages: createPages(3) })
+  const result = await list({ cursor: 'not-ours' })
+  assert.equal(result.isError, true)
+  assert.equal(JSON.parse(result.content[0].text).code, 'EINVALQUERY')
+})
+
+test('microlink_sitemap refuses a limit out of range before any request', async t => {
+  const { list, requests } = await connect(t)
+  for (const limit of [0, 1.5, MAX_PAGES_PER_ANSWER + 1]) {
+    assert.equal((await list({ limit })).isError, true)
+  }
+  assert.equal(requests.length, 0)
+})
+
+test('the instructions of every server send page lists to the sitemap tool', async t => {
+  const servers = [
+    {},
+    { headerApiKey: false },
+    { hints: 'remote', headerApiKey: false }
+  ]
+  for (const options of servers) {
+    const { client } = await connect(t, options)
+    assert.match(
+      client.getInstructions(),
+      /To list the pages of a site, call sitemap\./
+    )
+  }
+  assert.match(REMOTE_INSTRUCTIONS, /call sitemap\./)
+})
+
+test('the sitemap and seo tools point to each other, but not on a remote server', async t => {
+  const describe = async options => {
+    const { client } = await connect(t, options)
+    const { tools } = await client.listTools()
+    return Object.fromEntries(
+      tools.map(({ name, description }) => [name, description])
+    )
+  }
+  const local = await describe({})
+  assert.match(local.microlink_sitemap, /call `microlink_seo`/)
+  assert.match(local.microlink_seo, /call `microlink_sitemap`/)
+  const remote = await describe({ hints: 'remote' })
+  assert.doesNotMatch(remote.microlink_sitemap, /microlink_seo/)
+  assert.doesNotMatch(remote.microlink_seo, /microlink_sitemap/)
+})
+
+test('microlink_docs knows the sitemap tool', async t => {
+  const { client } = await connect(t)
+  const { tools } = await client.listTools()
+  const docs = tools.find(({ name }) => name === 'microlink_docs')
+  assert.ok(docs.inputSchema.properties.product.enum.includes('sitemap'))
+})

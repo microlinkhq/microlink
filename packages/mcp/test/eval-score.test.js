@@ -1737,6 +1737,22 @@ test('a site audit passes only when the agent reads it to the end', () => {
   assert.equal(score(caseId, ...otherAction).passed, false)
 })
 
+test('a page list passes only when the sitemap tool comes first and reads the last pages', () => {
+  const caseId = 'site-pages-use-sitemap'
+  const list = (id, answer) =>
+    siteCall(id, 'sitemap', { url: 'https://a.com' }, { ...answer, pages: [] })
+  const passes = (...calls) => score(caseId, ...calls.flat()).passed
+  const more = list('1', { cursor: 'abc' })
+  const last = list('2', { cursor: null })
+  assert.equal(passes(more), false)
+  assert.equal(passes(more, last), true)
+  assert.equal(passes(last), true)
+  assert.equal(passes(last.slice(0, 1)), false)
+  assert.equal(passes(list('1', { pagesTruncated: true })), false)
+  const seo = siteCall('1', 'seo', { action: 'audit' }, { next: null })
+  assert.equal(passes(seo, last), false)
+})
+
 test('tweets pass only when they are the first Microlink call', () => {
   const tweets = siteCall('2', 'x', { action: 'tweets' }, { count: 5 })
   const markdown = siteCall('1', 'markdown', { url: 'https://x.com/a' }, '')

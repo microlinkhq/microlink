@@ -31,6 +31,7 @@ const API_TOOLS = [
   'screenshot',
   'search',
   'seo',
+  'sitemap',
   'spotify',
   'substack',
   'tiktok',

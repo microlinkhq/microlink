@@ -965,6 +965,18 @@ const answeredSiteCalls = (run, site, action) =>
     ({ answeredAt, isError }) => answeredAt !== undefined && !isError
   )
 
+const LAST_CURSOR = /"cursor":\s*null/
+
+/** The tool leaves `cursor` out of an answer that lost pages. */
+export const readsTheWholeSitemap = run =>
+  run.calls.some(
+    ({ tool, answeredAt, isError, result }) =>
+      tool === 'microlink_sitemap' &&
+      answeredAt !== undefined &&
+      !isError &&
+      LAST_CURSOR.test(result)
+  )
+
 export const startsWithSiteAction = (site, action) => run =>
   firstMicrolinkCall(run) !== undefined &&
   firstMicrolinkCall(run) === siteCalls(run, site, action)[0]
