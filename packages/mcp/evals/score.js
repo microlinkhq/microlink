@@ -987,13 +987,10 @@ const rulesIn = data =>
 
 const rulesOf = ({ input: { data } }) => rulesIn(data)
 
-const withNestedRules = rule => {
-  const attr = fromJsonText(rule?.attr)
-  return [
-    rule,
-    ...(isObject(attr) ? rulesIn(attr).flatMap(withNestedRules) : [])
-  ]
-}
+const withNestedRules = rule => [
+  rule,
+  ...rulesIn(rule?.attr).flatMap(withNestedRules)
+]
 
 const nestsRules = call =>
   call.tool === 'microlink_extract' &&
