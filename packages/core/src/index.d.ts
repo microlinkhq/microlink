@@ -326,7 +326,7 @@ type ItemOfType<T> = T extends 'price'
       : T extends readonly ['pattern' | 'image', unknown]
         ? string
         : T extends (...args: never[]) => infer Result
-          ? Serialized<Awaited<Result>>
+          ? NonNullable<AsJson<Awaited<Result>>>
           : unknown
 
 /** The function runs on the API, so its result arrives as JSON. */
@@ -335,8 +335,6 @@ type AsJson<Value> = Value extends { toJSON (): infer Json }
   : Value extends object
     ? { [Key in keyof Value]: AsJson<Value[Key]> }
     : Value
-
-type Serialized<Value> = NonNullable<AsJson<Value>>
 
 type SettingOf<R, Name> = Name extends keyof R ? Exclude<R[Name], undefined> : never
 
