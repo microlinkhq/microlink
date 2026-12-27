@@ -1025,6 +1025,11 @@ const rulesNoOptionReplaces = ({ input }) => {
 const enumFieldAnswers = (call, answer) =>
   enumAnswers([rulesNoOptionReplaces(call)], [answer])
 
+const extractedFields = result => {
+  const answer = parseResult(result)
+  return answer?.data ?? answer
+}
+
 const hasEnumRule = call =>
   call.tool === 'microlink_extract' && enumFieldAnswers(call).length > 0
 
@@ -1034,7 +1039,7 @@ export const answersFromEnum = (page, value) => run => {
     call !== undefined &&
     returnsMicrolinkData(call) &&
     samePage(call.input.url, page) &&
-    enumFieldAnswers(call, parseResult(call.result)?.data).includes(value)
+    enumFieldAnswers(call, extractedFields(call.result)).includes(value)
   )
 }
 

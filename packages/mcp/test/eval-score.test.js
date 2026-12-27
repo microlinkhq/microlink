@@ -1818,6 +1818,12 @@ test('listed values pass only when the `enum` rule of the first call that has on
     assert.equal(answered(call(data)), false, JSON.stringify(data))
   }
 
+  assert.equal(
+    answered(call({ size: rule }, { result: '{"size":"M"}' })),
+    true,
+    'a result without the `data` wrapper'
+  )
+
   const nested = attr => ({ shirt: { selectorAll: '.shirt', attr } })
   for (const attr of [{ size: rule }, JSON.stringify({ size: rule })]) {
     for (const result of [
