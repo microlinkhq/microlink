@@ -105,9 +105,8 @@ test('search help documents html, markdown, limit, and page flags', async t => {
 
 test('search help documents the detach flags', async t => {
   const { stdout } = await $('node', [bin, 'search', '--help'])
-  const out = stdout
-  t.true(out.includes('--detach '))
-  t.true(out.includes('--detach.webhook <url>'))
+  t.true(stdout.includes('--detach '))
+  t.true(stdout.includes('--detach.webhook <url>'))
 })
 
 test('search help documents the date and domain filters', async t => {

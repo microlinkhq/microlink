@@ -134,7 +134,7 @@ const page = await google('web scraping', {
 if (page === undefined) console.log('queued: the result goes to the webhook')
 ```
 
-- A page that is already cached comes back as usual, and no webhook follows.
+- A page that is already cached comes back as usual, and no webhook follows. Its `.next()`, `.html()` and `.markdown()` resolve `undefined` when what they ask for is not cached.
 - A queued search has no page, so there is no `.next()`: ask for another page with the `page` option. The `html` and `markdown` options request nothing for it.
 
 Pass `detach` to the factory to use it on every search.
