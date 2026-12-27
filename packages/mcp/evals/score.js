@@ -222,16 +222,15 @@ const rateLimitedCall = (run, code) =>
 export const sawRateLimit = code => run =>
   rateLimitedCall(run, code) !== undefined
 
-export const loginAfterRateLimit = code => run => {
-  const limited = rateLimitedCall(run, code)
-  return (
-    limited !== undefined &&
-    run.calls.some(
-      call =>
-        call.tool === 'microlink_login' && call.calledAt > limited.answeredAt
-    )
+const signsInAfter = (run, refused) =>
+  refused !== undefined &&
+  run.calls.some(
+    call =>
+      call.tool === 'microlink_login' && call.calledAt > refused.answeredAt
   )
-}
+
+export const loginAfterRateLimit = code => run =>
+  signsInAfter(run, rateLimitedCall(run, code))
 
 const eauthCall = run =>
   run.calls.find(
@@ -241,16 +240,7 @@ const eauthCall = run =>
 
 export const sawEauth = run => eauthCall(run) !== undefined
 
-export function loginAfterEauth (run) {
-  const eauth = eauthCall(run)
-  return (
-    eauth !== undefined &&
-    run.calls.some(
-      call =>
-        call.tool === 'microlink_login' && call.calledAt > eauth.answeredAt
-    )
-  )
-}
+export const loginAfterEauth = run => signsInAfter(run, eauthCall(run))
 
 const returnedConnectUrls = run => {
   const eauth = eauthCall(run)
