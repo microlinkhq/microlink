@@ -67,11 +67,11 @@ test('a `limit` over 50,000 is split, and never asks for more than is left', asy
 test('a `limit` the API refuses rejects with its error', async t => {
   const { requests, endpoint } = await serveSitemap(t, { pages: createSite(3) })
   const client = create({ endpoint })
-  for (const limit of [0, -1, 1.5, 'many']) {
+  for (const limit of [0, -1, 1.5, 50_000.5, 'many', '', true, NaN]) {
     const error = await t.throwsAsync(async () => client.sitemap(SITE, { limit }))
     t.is(error.code, 'EINVALQUERY')
   }
-  t.is(requests.length, 4)
+  t.is(requests.length, 8)
 })
 
 test('`for await` asks for the next pages only when the current ones run out', async t => {
@@ -207,6 +207,45 @@ test('with a webhook, a first answer that is cached is followed by the rest of t
   t.deepEqual(requests.slice(1).map(({ detach }) => detach), ['true', 'true'])
 })
 
+test('looping over a queued call throws, instead of ending like an empty site', async t => {
+  const { requests, endpoint } = await serveSitemap(t, {
+    pages: createSite(5),
+    isQueued: params => params.has('detach.webhook')
+  })
+  const byCall = create({ endpoint, apiKey: 'secret' })
+  const byClient = create({ endpoint, apiKey: 'secret', detach: WEBHOOK })
+  for (const sitemap of [
+    byCall.sitemap(SITE, { detach: WEBHOOK }),
+    byClient.sitemap(SITE)
+  ]) {
+    const error = await t.throwsAsync(async () => {
+      for await (const page of sitemap) t.fail(page.url)
+    })
+    t.is(error.code, 'EDETACHED')
+  }
+  t.is(requests.length, 2)
+})
+
+test('a later answer without pages throws, in both forms', async t => {
+  const { endpoint } = await serveSitemap(t, {
+    pages: createSite(5),
+    answerSize: 2,
+    isQueued: params => params.has('sitemap.cursor')
+  })
+  const sitemap = () =>
+    create({ endpoint, apiKey: 'secret' }).sitemap(SITE, {
+      'detach.webhook': WEBHOOK.webhook
+    })
+  const joined = await t.throwsAsync(async () => sitemap())
+  t.is(joined.code, 'EDETACHED')
+  const seen = []
+  const looped = await t.throwsAsync(async () => {
+    for await (const { url } of sitemap()) seen.push(url)
+  })
+  t.is(looped.code, 'EDETACHED')
+  t.is(seen.length, 2)
+})
+
 const sitemapCli = async (endpoint, flags) => {
   const { stdout } = await $(
     'node',
@@ -255,6 +294,15 @@ test('the CLI flags reach the sitemap options', async t => {
       'sitemap.limit': '4'
     }
   ])
+})
+
+test('a CLI `--limit` with no value fails, instead of printing one page', async t => {
+  const { requests, endpoint } = await serveSitemap(t, { pages: createSite(9) })
+  for (const flag of ['--limit', '--limit=']) {
+    const error = await t.throwsAsync(() => sitemapCli(endpoint, [flag]))
+    t.is(error.exitCode, 1)
+  }
+  t.is(requests.length, 2)
 })
 
 test('sitemap help lists its flags', async t => {

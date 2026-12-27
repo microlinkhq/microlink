@@ -372,7 +372,7 @@ for await (const page of microlink.sitemap('https://shop.com')) {
 }
 ```
 
-The first request is sent when you `await` or loop, not when you call the method. If a later request fails, `await` rejects with its error, and `for await` throws it after the pages it already gave. With `detach: { webhook }`, a queued call resolves `undefined` and the webhook gets one answer of up to 50,000 pages, with a `cursor` when there are more. When the first answer is already cached, the call waits for the whole list and no webhook follows.
+The first request is sent when you `await` or loop, not when you call the method. If a later request fails, `await` rejects with its error, and `for await` throws it after the pages it already gave. With `detach: { webhook }`, a queued call resolves `undefined` and the webhook gets one answer of up to 50,000 pages, with a `cursor` when there are more. `for await` has no pages to give then, so it throws `EDETACHED`. When the first answer is already cached, the call waits for the whole list and no webhook follows.
 
 ```bash
 npx microlink.io sitemap https://shop.com --include='/shoes/*' --limit=100
