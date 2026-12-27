@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 
+import { MAX_TEXT_RESULT_LENGTH } from '../src/fit-result.js'
 import { createMicrolinkServer } from '../src/index.js'
 
 const STORIES = {
@@ -667,6 +668,52 @@ test('the answer says why a function failed, in the text and in `warnings`', asy
   })
   assert.deepEqual(JSON.parse(result.content[0].text), { price: null })
   assert.match(result.content[1].text, /rate is not defined/)
+})
+
+test('metadata says why a function failed too', async t => {
+  const warnings = { 'data.price.type': 'ReferenceError: rate is not defined' }
+  const { client } = await connect(t, { price: null }, warnings)
+
+  const result = await client.callTool({
+    name: 'microlink_metadata',
+    arguments: {
+      url: 'https://example.com',
+      data: { price: { selector: 'b', type: 'value => value * rate' } }
+    }
+  })
+
+  assert.equal(result.isError, false, result.content[0].text)
+  assert.deepEqual(result.structuredContent, {
+    data: { price: null },
+    warnings
+  })
+  assert.match(result.content[1].text, /rate is not defined/)
+})
+
+const totalTextLength = ({ content }) =>
+  content.reduce((length, { text }) => length + text.length, 0)
+
+test('many warnings are capped, and the result stays within the size limit', async t => {
+  const warnings = Object.fromEntries(
+    Array.from({ length: 25 }, (_, index) => [
+      `data.field${index}.type`,
+      `Error: ${'x'.repeat(5000)}`
+    ])
+  )
+  const { extract } = await connect(
+    t,
+    { price: 'p'.repeat(MAX_TEXT_RESULT_LENGTH) },
+    warnings
+  )
+
+  const result = await extract({
+    price: { selector: 'b', type: OWN_FUNCTION }
+  })
+
+  assert.equal(result.structuredContent.truncated, true)
+  assert.equal(Object.keys(result.structuredContent.warnings).length, 20)
+  assert.match(result.content[1].text, /^25 `type` functions failed/)
+  assert.ok(totalTextLength(result) <= MAX_TEXT_RESULT_LENGTH)
 })
 
 test('a long warning is cut', async t => {

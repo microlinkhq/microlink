@@ -287,6 +287,17 @@ type KnownTypeOptions<T, Refused> = T extends Refused
     ? readonly [Name, KnownKeys<O, OptionName<Name>>]
     : T
 
+type IsAny<T> = 0 extends 1 & T ? true : false
+
+/** `String`, `Number`, `Date` and the like, which the API cannot read as your own function. */
+type NativeConstructor = abstract new (...args: never[]) => unknown
+
+type KnownType<R, T, InData> = IsAny<T> extends true
+  ? T
+  : [T] extends [RefusedFunction<R, InData> | NativeConstructor]
+    ? never
+    : KnownTypeOptions<T, RefusedDedupe<R, InData>>
+
 type KnownAttr<Attr, InData> = Attr extends ExtractRules ? KnownRulesKeys<Attr, InData> : Attr
 
 type KnownRuleKeys<R, InData> = R extends readonly unknown[]
@@ -295,9 +306,7 @@ type KnownRuleKeys<R, InData> = R extends readonly unknown[]
       [K in keyof R]: K extends 'attr'
         ? KnownAttr<R[K], InData>
         : K extends 'type'
-          ? [R[K]] extends [RefusedFunction<R, InData>]
-            ? never
-            : KnownTypeOptions<R[K], RefusedDedupe<R, InData>>
+          ? KnownType<R, R[K], InData>
           : K extends 'chunk'
             ? KnownKeys<R[K], keyof mql.MarkdownChunkOptions>
             : K extends keyof ExtractRule
@@ -321,7 +330,13 @@ type ItemOfType<T> = T extends 'price'
           : unknown
 
 /** The function runs on the API, so its result arrives as JSON. */
-type Serialized<Value> = Value extends { toJSON (): infer Json } ? Json : NonNullable<Value>
+type AsJson<Value> = Value extends { toJSON (): infer Json }
+  ? Json
+  : Value extends object
+    ? { [Key in keyof Value]: AsJson<Value[Key]> }
+    : Value
+
+type Serialized<Value> = NonNullable<AsJson<Value>>
 
 type SettingOf<R, Name> = Name extends keyof R ? Exclude<R[Name], undefined> : never
 
@@ -356,7 +371,7 @@ type RuleValue<R> = R extends readonly (infer Alternative)[]
     ? TypedValue<R>
     : unknown
 
-/** `phone`, `price`, `enum`, `range`, `pattern` `['image', { dedupe }]` and function rules say what they answer; every other field is `unknown`. */
+/** `phone`, `price`, `enum`, `range`, `pattern`, `['image', { dedupe }]` and function rules say what they answer; every other field is `unknown`. */
 type ExtractData<R> = Record<string, unknown> & {
   -readonly [Field in keyof R]: RuleValue<R[Field]>
 }

@@ -284,7 +284,7 @@ const { upc, crumbs } = await microlinkPro.extract(book, {
 console.log(upc, crumbs) // → 'A897-FE39-B105-3632' ['home', 'books', 'poetry', 'a light in the attic']
 ```
 
-The function runs on Microlink, not in your process: write an arrow or a function expression, and use nothing from outside it. When it fails, its field is `null`, a list leaves out the values that failed, and `request` says why in `warnings`:
+The function runs on Microlink, not in your process: write an arrow or a function expression, and use nothing from outside it. Write `catch {` with no binding, since the API firewall blocks `catch (error) {`. When it fails, its field is `null`, a list leaves out the values that failed, and `request` says why in `warnings`:
 
 ```mjs
 const { data, warnings } = await microlinkPro.request(book, {

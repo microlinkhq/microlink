@@ -2,8 +2,7 @@ import {
   asErrorResult,
   asToolResult,
   client,
-  resolveApiKey,
-  withWarnings
+  resolveApiKey
 } from '../microlink-client.js'
 import { page as docsPage, products as docsProducts } from 'microlink.io/docs'
 import { z } from 'zod'
@@ -115,10 +114,18 @@ export function capabilityMethod (method, key) {
   }
 }
 
+export async function readData (client, url, options, warn) {
+  const { data, warnings } = await client.request(url, options)
+  warn(warnings)
+  return data
+}
+
 const TRUNCATED_SCHEMA = z
   .boolean()
   .optional()
   .describe('true when `data` was cut to the tool result size limit.')
+
+const DATA_RULE_TOOLS = ['extract', 'metadata']
 
 const WARNINGS_SCHEMA = z
   .record(z.string(), z.string())
@@ -143,7 +150,7 @@ const TOOL_OUTPUT_SCHEMAS = Object.fromEntries(
     {
       data: dataSchema,
       truncated: TRUNCATED_SCHEMA,
-      ...(key === 'extract' && { warnings: WARNINGS_SCHEMA })
+      ...(DATA_RULE_TOOLS.includes(key) && { warnings: WARNINGS_SCHEMA })
     }
   ])
 )
@@ -228,10 +235,7 @@ export function register (
         const value = await invoke(client, params, found => {
           warnings = found
         })
-        return withWarnings(
-          asToolResult(value, outputSchema?.data, whole),
-          warnings
-        )
+        return asToolResult(value, outputSchema?.data, whole, warnings)
       } catch (error) {
         return asErrorResult(error, {
           hints,

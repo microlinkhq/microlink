@@ -1,8 +1,8 @@
 import {
   answersFromEnum,
   answersFromNetwork,
-  blockedFetch,
   answersFromTypeFunction,
+  blockedFetch,
   dedupesImages,
   firstMicrolinkCall,
   firstWorkCall,
