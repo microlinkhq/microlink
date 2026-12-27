@@ -108,7 +108,7 @@ const page = await google('web scraping', {
 })
 ```
 
-- Any other value or type rejects with `EINVALQUERY`, and the message names the option.
+- A wrong value, or a filter on a `type` that does not take it, rejects with `EINVALQUERY`, and the message names the option.
 - `.next()` keeps the filters. The `.html()` and `.markdown()` of the page itself do not apply them.
 - A web result has a `date` when Google gives one. For older `news` and `videos` results, `date` is approximate and can fall outside the range.
 
