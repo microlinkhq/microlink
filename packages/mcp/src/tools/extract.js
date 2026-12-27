@@ -7,13 +7,18 @@ import { register } from './register.js'
 const rulesFor = (data, product) =>
   product ? { ...data, product: { evaluate: PRODUCT_RULE } } : data
 
-async function readPage (client, { url, data, product, ...input }) {
+async function readPage (client, { url, data, product, ...input }, warn) {
   const { rules, options } = toPageRequest({
     ...input,
     data: rulesFor(data, product)
   })
-  const answer = await client.extract(url, rules, options)
+  const { data: answer, warnings } = await client.request(url, {
+    meta: false,
+    ...options,
+    data: rules
+  })
   if (!answer) return answer
+  warn(warnings)
   return toPageResult(
     product ? { ...answer, product: withShelfPrices(answer.product) } : answer,
     input

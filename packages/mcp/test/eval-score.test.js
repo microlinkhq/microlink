@@ -4,6 +4,7 @@ import test from 'node:test'
 import { CASES, PROTECTED_PRODUCT_URL } from '../evals/cases.js'
 import {
   answersFromEnum,
+  answersFromTypeFunction,
   dedupesImages,
   nestedRulesAnswered,
   parseRun,
@@ -1816,6 +1817,40 @@ test('search filters pass only when the first Microlink call is a search with al
   assert.equal(passes(call({}, { answeredAt: undefined })), false)
   assert.equal(passes(call({ from: undefined }), call()), false)
   assert.equal(passes(call({}, { tool: 'microlink_markdown' })), false)
+})
+
+test('an own format passes only when a `type` function of that page returns it', () => {
+  const page = 'https://example.com/book'
+  const rule = { selector: 'td', attr: 'text', type: 'value => value.trim()' }
+  const call = (upc, overrides) => ({
+    tool: 'microlink_extract',
+    input: { url: page, data: { upc } },
+    answeredAt: 2,
+    isError: false,
+    result: JSON.stringify({ upc: 'A897-FE39' }),
+    ...overrides
+  })
+  const passes = (...calls) =>
+    answersFromTypeFunction(page, 'A897-FE39')({ calls })
+
+  assert.equal(passes(call(rule)), true)
+  assert.equal(passes(call(JSON.stringify(rule))), true)
+  assert.equal(passes(call([rule])), true)
+  assert.equal(passes(call(rule, { isError: true }), call(rule)), true)
+
+  assert.equal(passes(), false)
+  assert.equal(passes(call({ ...rule, type: 'string' })), false)
+  assert.equal(passes(call({ ...rule, type: ['pattern', '^a => b$'] })), false)
+  assert.equal(passes(call({ selector: 'td' })), false)
+  assert.equal(passes(call(rule, { result: '{ "upc": null }' })), false)
+  assert.equal(passes(call(rule, { isError: true })), false)
+  assert.equal(passes(call(rule, { tool: 'microlink_markdown' })), false)
+  assert.equal(
+    passes(
+      call(rule, { input: { url: 'https://other.com', data: { upc: rule } } })
+    ),
+    false
+  )
 })
 
 test('repeated images pass only when a rule of that page drops them', () => {

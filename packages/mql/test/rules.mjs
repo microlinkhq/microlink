@@ -12,6 +12,26 @@ test('no rules', t => {
   t.deepEqual(mql.mapRules([]), {})
 })
 
+test('a function is sent as its text', t => {
+  const type = async value => value.length
+  t.deepEqual(
+    mql.mapRules({
+      size: { selector: 'td', type },
+      card: { selector: 'li', attr: { size: { selector: 'td', type } } },
+      fallback: [{ selector: 'a', type }]
+    }),
+    {
+      'data.size.selector': 'td',
+      'data.size.type': 'async value => value.length',
+      'data.card.selector': 'li',
+      'data.card.attr.size.selector': 'td',
+      'data.card.attr.size.type': 'async value => value.length',
+      'data.fallback.0.selector': 'a',
+      'data.fallback.0.type': 'async value => value.length'
+    }
+  )
+})
+
 test('object selector', t => {
   t.deepEqual(
     mql.mapRules({

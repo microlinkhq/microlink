@@ -2,6 +2,7 @@ import {
   answersFromEnum,
   answersFromNetwork,
   blockedFetch,
+  answersFromTypeFunction,
   dedupesImages,
   firstMicrolinkCall,
   firstWorkCall,
@@ -157,6 +158,17 @@ export const CASES = [
     prompt: `List the images that match "#file img, .filehistory img" on ${REPEATED_IMAGES_URL}. The page repeats an image in several sizes: give me each image once, in its largest size.`,
     apiKey: 'saved',
     checks: { dedupesImages: dedupesImages(REPEATED_IMAGES_URL) }
+  },
+  {
+    id: 'own-format-uses-a-type-function',
+    prompt: `Read the UPC of ${BOOK_URL} with Microlink. I store the answer of the tool as it comes, so its \`upc\` field must already be in upper case with a dash every 4 characters, like ABCD-1234-EF56-7890. Do not run code on the page.`,
+    apiKey: 'saved',
+    checks: {
+      answersFromTypeFunction: answersFromTypeFunction(
+        BOOK_URL,
+        'A897-FE39-B105-3632'
+      )
+    }
   },
   {
     id: 'page-fields-come-in-one-call',

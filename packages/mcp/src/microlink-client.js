@@ -309,6 +309,27 @@ function withoutStrings (details) {
 
 const capMessage = message => `${cutToLength(message, MAX_MESSAGE_LENGTH)}…`
 
+export function withWarnings (result, warnings) {
+  if (result.isError || !warnings) return result
+  const capped = Object.fromEntries(
+    Object.entries(warnings).map(([parameter, message]) => [
+      parameter,
+      message.length > MAX_MESSAGE_LENGTH ? capMessage(message) : message
+    ])
+  )
+  return {
+    ...result,
+    content: [
+      ...result.content,
+      {
+        type: 'text',
+        text: `A \`type\` function failed: ${toResultText(capped)}`
+      }
+    ],
+    structuredContent: { ...result.structuredContent, warnings: capped }
+  }
+}
+
 const withCappedMessage = payload =>
   typeof payload.message === 'string' &&
   payload.message.length > MAX_MESSAGE_LENGTH

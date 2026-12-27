@@ -1090,6 +1090,24 @@ export const dedupesImages = page => run =>
       samePage(call.input.url, page)
   )
 
+const isTypeName = /^\w+$/
+
+const isTypeFunction = type =>
+  typeof type === 'string' && !isTypeName.test(type)
+
+/** An extract call of that page has your own function as a `type`, and it returns the value. */
+export const answersFromTypeFunction = (page, value) => run =>
+  run.calls.some(
+    call =>
+      call.tool === 'microlink_extract' &&
+      returnsMicrolinkData(call) &&
+      samePage(call.input.url, page) &&
+      rulesOf(call)
+        .flatMap(withNestedRules)
+        .some(rule => isTypeFunction(rule?.type)) &&
+      Object.values(extractedFields(call.result)).includes(value)
+  )
+
 /** Every field came from one Microlink call, and no other was made. */
 export const readsInOneCall = fields => run => {
   const calls = run.calls.filter(

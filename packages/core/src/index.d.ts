@@ -265,13 +265,21 @@ type KnownKeys<T, Name> = T extends readonly unknown[]
 
 type DedupeRule = readonly ['image', { dedupe: true }]
 
-type RefusedType<R, InData> = InData extends true
+type RefusedDedupe<R, InData> = InData extends true
   ? R extends
       | { evaluate: {} }
       | { attr: ExtractRules | 'markdown' | readonly ['markdown', ...unknown[]] }
     ? DedupeRule
     : 'selectorAll' extends keyof R ? never : DedupeRule
   : DedupeRule
+
+type RefusedFunction<R, InData> = InData extends true
+  ? R extends
+      | { evaluate: {} }
+      | { attr: ExtractRules | UntypedFormat | readonly [UntypedFormat, ...unknown[]] }
+    ? mql.RuleFunction
+    : never
+  : mql.RuleFunction
 
 type KnownTypeOptions<T, Refused> = T extends Refused
   ? never
@@ -287,7 +295,9 @@ type KnownRuleKeys<R, InData> = R extends readonly unknown[]
       [K in keyof R]: K extends 'attr'
         ? KnownAttr<R[K], InData>
         : K extends 'type'
-          ? KnownTypeOptions<R[K], RefusedType<R, InData>>
+          ? [R[K]] extends [RefusedFunction<R, InData>]
+            ? never
+            : KnownTypeOptions<R[K], RefusedDedupe<R, InData>>
           : K extends 'chunk'
             ? KnownKeys<R[K], keyof mql.MarkdownChunkOptions>
             : K extends keyof ExtractRule
@@ -306,7 +316,12 @@ type ItemOfType<T> = T extends 'price'
       ? number
       : T extends readonly ['pattern' | 'image', unknown]
         ? string
-        : unknown
+        : T extends (...args: never[]) => infer Result
+          ? Serialized<Awaited<Result>>
+          : unknown
+
+/** The function runs on the API, so its result arrives as JSON. */
+type Serialized<Value> = Value extends { toJSON (): infer Json } ? Json : NonNullable<Value>
 
 type SettingOf<R, Name> = Name extends keyof R ? Exclude<R[Name], undefined> : never
 
@@ -341,7 +356,7 @@ type RuleValue<R> = R extends readonly (infer Alternative)[]
     ? TypedValue<R>
     : unknown
 
-/** `phone`, `price`, `enum`, `range`, `pattern` and `['image', { dedupe }]` rules say what they answer; every other field is `unknown`. */
+/** `phone`, `price`, `enum`, `range`, `pattern` `['image', { dedupe }]` and function rules say what they answer; every other field is `unknown`. */
 type ExtractData<R> = Record<string, unknown> & {
   -readonly [Field in keyof R]: RuleValue<R[Field]>
 }
@@ -523,6 +538,8 @@ declare namespace create {
     statusCode?: number
     redirects?: Array<{ statusCode: number; url: string }>
     headers?: Record<string, string>
+    /** Why a `type` function failed, by query parameter, such as `data.price.type`. */
+    warnings?: Record<string, string>
     response: MicrolinkHTTPResponse<Omit<MicrolinkResponse<T>, 'response'>>
   }
 

@@ -2,7 +2,8 @@ import {
   asErrorResult,
   asToolResult,
   client,
-  resolveApiKey
+  resolveApiKey,
+  withWarnings
 } from '../microlink-client.js'
 import { page as docsPage, products as docsProducts } from 'microlink.io/docs'
 import { z } from 'zod'
@@ -119,6 +120,13 @@ const TRUNCATED_SCHEMA = z
   .optional()
   .describe('true when `data` was cut to the tool result size limit.')
 
+const WARNINGS_SCHEMA = z
+  .record(z.string(), z.string())
+  .optional()
+  .describe(
+    'Why a `type` function failed, by query parameter. Its field is `null`, or a list without the values that failed.'
+  )
+
 const CREDENTIAL_HEADER_NAMES = ['x-api-key', 'authorization']
 
 const withoutCredentialHeaders = headers =>
@@ -132,7 +140,11 @@ const withoutCredentialHeaders = headers =>
 const TOOL_OUTPUT_SCHEMAS = Object.fromEntries(
   Object.entries(outputSchemas).map(([key, dataSchema]) => [
     key,
-    { data: dataSchema, truncated: TRUNCATED_SCHEMA }
+    {
+      data: dataSchema,
+      truncated: TRUNCATED_SCHEMA,
+      ...(key === 'extract' && { warnings: WARNINGS_SCHEMA })
+    }
   ])
 )
 
@@ -212,8 +224,14 @@ export function register (
           ...(fetch && { fetch })
         }
 
-        const value = await invoke(client, params)
-        return asToolResult(value, outputSchema?.data, whole)
+        let warnings
+        const value = await invoke(client, params, found => {
+          warnings = found
+        })
+        return withWarnings(
+          asToolResult(value, outputSchema?.data, whole),
+          warnings
+        )
       } catch (error) {
         return asErrorResult(error, {
           hints,

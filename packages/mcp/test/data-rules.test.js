@@ -15,12 +15,12 @@ const STORIES = {
   }
 }
 
-async function connect (t, data = {}) {
+async function connect (t, data = {}, warnings) {
   const requests = []
   const server = createMicrolinkServer({
     fetch: async input => {
       requests.push(new URL(input instanceof Request ? input.url : input))
-      return Response.json({ status: 'success', data })
+      return Response.json({ status: 'success', data, warnings })
     }
   })
   const client = new Client({ name: 'data-rules-test', version: '1.0.0' })
@@ -609,6 +609,87 @@ test('the `dedupe` examples in the `data` description and the README are calls t
       'true'
     )
   }
+})
+
+const OWN_FUNCTION = 'value => Number(value.slice(1))'
+
+test('your own function travels as text, also in a nested rule and a fallback', async t => {
+  const { extract, requests } = await connect(t)
+  const rule = { selector: 'b', attr: 'text', type: OWN_FUNCTION }
+
+  await extract({
+    price: rule,
+    list: [rule],
+    card: { selector: 'i', attr: { rule } }
+  })
+
+  const sent = rulesSent(requests)
+  assert.equal(sent['data.price.type'], OWN_FUNCTION)
+  assert.equal(sent['data.list.0.type'], OWN_FUNCTION)
+  assert.equal(sent['data.card.attr.rule.type'], OWN_FUNCTION)
+})
+
+test('the function examples in the `data` description and the README are calls that work', async t => {
+  const { client, extract, requests } = await connect(t)
+  const { tools } = await client.listTools()
+  const { inputSchema } = tools.find(({ name }) => name === 'microlink_extract')
+  const readme = await readFile(
+    new URL('../README.md', import.meta.url),
+    'utf8'
+  )
+
+  for (const docs of [
+    inputSchema.properties.data.description,
+    readme.split('\n').find(line => line.startsWith('- `type`:'))
+  ]) {
+    assert.match(docs, /own function.*needs an API key.*`warnings`/)
+    const [, example] = docs.match(/"(value => .*?)"/)
+    const result = await extract({
+      price: { selector: 'b', attr: 'text', type: example }
+    })
+    assert.equal(result.isError, false, result.content[0].text)
+    assert.equal(rulesSent(requests.splice(0))['data.price.type'], example)
+  }
+})
+
+test('the answer says why a function failed, in the text and in `warnings`', async t => {
+  const warnings = { 'data.price.type': 'ReferenceError: rate is not defined' }
+  const { extract } = await connect(t, { price: null }, warnings)
+
+  const result = await extract({
+    price: { selector: 'b', type: 'value => value * rate' }
+  })
+
+  assert.equal(result.isError, false)
+  assert.deepEqual(result.structuredContent, {
+    data: { price: null },
+    warnings
+  })
+  assert.deepEqual(JSON.parse(result.content[0].text), { price: null })
+  assert.match(result.content[1].text, /rate is not defined/)
+})
+
+test('a long warning is cut', async t => {
+  const { extract } = await connect(
+    t,
+    { price: null },
+    {
+      'data.price.type': `Error: ${'x'.repeat(5000)}`
+    }
+  )
+
+  const { structuredContent } = await extract({
+    price: { selector: 'b', type: OWN_FUNCTION }
+  })
+
+  assert.ok(structuredContent.warnings['data.price.type'].length <= 1001)
+})
+
+test('an answer without warnings has no `warnings`', async t => {
+  const { extract } = await connect(t, { price: 1 })
+  const result = await extract({ price: { selector: 'b', type: OWN_FUNCTION } })
+  assert.deepEqual(result.structuredContent, { data: { price: 1 } })
+  assert.equal(result.content.length, 1)
 })
 
 test('the nested rules example in the README is a call that works', async t => {

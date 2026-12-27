@@ -134,7 +134,9 @@ mql('https://shop.com/product/123', {
     allPhones: { selector: 'body', type: 'phone' },
     photos: { selectorAll: 'img', attr: 'src', type: ['image', { dedupe: true }] },
     allSizes: { selectorAll: 'img', attr: 'src', type: ['image', { dedupe: false }] },
-    images: { selectorAll: 'img', attr: 'src', type: ['image', {}] }
+    images: { selectorAll: 'img', attr: 'src', type: ['image', {}] },
+    amount: { selector: '.price', attr: 'text', type: value => Number(value.slice(1)) },
+    lengths: { selectorAll: 'td', attr: 'text', type: async value => value.length }
   }
 })
 expectAssignable<mql.RuleType[]>([
@@ -160,6 +162,8 @@ expectAssignable<mql.RuleType[]>([
   'url',
   'video'
 ])
+expectError(mql('https://shop.com', { data: { a: { type: (value: number) => value } } }))
+expectError(mql('https://shop.com', { data: { a: { type: 'value => value.length' } } }))
 expectError(mql('https://shop.com', { data: { a: { type: ['phone', { country: 5 }] } } }))
 expectError(
   mql('https://shop.com', { data: { a: { type: ['phone', { country: 'US', min: 1 }] } } })
@@ -342,6 +346,7 @@ console.log(result.status)
 console.log(result.data)
 console.log(result.statusCode)
 console.log(result.headers)
+expectType<{ [parameter: string]: string } | undefined>(result.warnings)
 
 /** error */
 
