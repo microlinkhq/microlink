@@ -615,6 +615,8 @@ Mirrors the `microlink.search(query)` library method. Google search operators (`
 | `include` / `exclude` | `string \| string[]` | Only results from these domains, or none from them, such as `github.com`. Up to 10 between the two. Only for the `search`, `videos` and `images` types |
 | `html` / `markdown` | `boolean` | Also fetch the results page and every result in that format, one more request each: set `limit`. The results page ignores the filters. A page that fails is `null`, with the error code in `htmlError` or `markdownError`. When the answer is too long the pages are cut first, sharing the space, and each cut one has `htmlTruncated` or `markdownTruncated`; results that do not fit without them are cut like any other |
 
+A search with dates or domains can take longer than a minute. The server sets no time limit, but many clients do: the TypeScript MCP SDK stops waiting after 60 seconds unless you pass a longer `timeout` to `callTool`.
+
 ---
 
 ### `microlink_function`
