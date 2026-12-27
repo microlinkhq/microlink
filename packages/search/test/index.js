@@ -386,3 +386,80 @@ test('extra data fields are forwarded to page', async t => {
   t.deepEqual(page.knowledgeGraph, { title: 'Test', type: 'Thing' })
   t.deepEqual(page.peopleAlsoAsk, [{ question: 'What?' }])
 })
+
+const WEBHOOK = { webhook: 'https://example.com/microlink' }
+
+const detachStub = answer => {
+  const plain = []
+  const detached = []
+  const mqlFn = mqlStub(plain)
+  mqlFn.detached = async (url, opts, httpOpts) => {
+    const result = await mqlStub(detached)(url, opts, httpOpts)
+    return answer?.(url, opts) ?? result
+  }
+  return { mqlFn, plain, detached }
+}
+
+const PENDING = { status: 'pending', response: { statusCode: 202 } }
+
+test('detach: true waits for the page, and next, html and markdown keep it', async t => {
+  const { mqlFn, plain, detached } = detachStub()
+  const google = createModule(mqlFn)({})
+
+  const page = await google('test', { detach: true, from: '2026-11-01' })
+  t.is(page.results.length, 2)
+  const second = await page.next()
+  t.is(second.results.length, 2)
+  t.is(await second.html(), '<html>page</html>')
+  t.is(await second.results[0].markdown(), '# page')
+
+  t.is(plain.length, 0)
+  t.deepEqual(
+    detached.map(({ opts }) => opts.detach),
+    [true, true, true, true]
+  )
+  const { searchParams } = new URL(detached[1].url)
+  t.is(searchParams.get('page'), '2')
+  t.is(searchParams.get('from'), '2026-11-01')
+})
+
+test('detach set on the client applies to every search, and a call can turn it off', async t => {
+  const { mqlFn, plain, detached } = detachStub()
+  const google = createModule(mqlFn)({ detach: true })
+
+  await google('test')
+  t.is(detached.length, 1)
+  await google('test', { detach: false })
+  t.is(plain.length, 1)
+})
+
+test('a search queued with a webhook resolves undefined, so it has no next', async t => {
+  const { mqlFn, plain, detached } = detachStub(() => PENDING)
+  const google = createModule(mqlFn)({})
+
+  const page = await google('test', {
+    detach: WEBHOOK,
+    html: true,
+    markdown: true
+  })
+  t.is(page, undefined)
+  t.throws(() => page.next(), { instanceOf: TypeError })
+  t.is(google.last.response.statusCode, 202)
+  t.is(plain.length, 0)
+  t.is(detached.length, 1)
+  t.deepEqual(detached[0].opts.detach, WEBHOOK)
+})
+
+test('a cached page of a webhook search comes back, and what is not cached is undefined', async t => {
+  const { mqlFn, detached } = detachStub((url, opts) =>
+    opts.data || new URL(url).searchParams.has('page') ? PENDING : undefined
+  )
+  const google = createModule(mqlFn)({})
+
+  const page = await google('test', { detach: WEBHOOK })
+  t.is(page.results.length, 2)
+  t.is(await page.next(), undefined)
+  t.is(await page.html(), undefined)
+  t.is(await page.results[0].markdown(), undefined)
+  t.true(detached.every(({ opts }) => opts.detach === WEBHOOK))
+})

@@ -3,8 +3,6 @@ import type { HTTPResponse as PuppeteerHTTPResponse, Page as PuppeteerPage } fro
 import createGoogleClient = require('@microlink/google')
 import mql = require('@microlink/mql')
 
-type GoogleClient = ReturnType<typeof createGoogleClient>
-
 type WebhookDetach = { webhook: string }
 
 type BrandGroups = mql.BrandGroups
@@ -440,7 +438,9 @@ interface MicrolinkClient<C extends Options | undefined = {}> {
     url: string,
     options?: O
   ): Answer<C, O, Record<string, unknown>>
-  search: GoogleClient
+  search: createGoogleClient.Client<
+    Extract<ClientDetachOf<C>, boolean | WebhookDetach | undefined>
+  >
   function<T = unknown> (
     url: string,
     code: create.FunctionInput | string,

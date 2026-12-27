@@ -103,6 +103,12 @@ test('search help documents html, markdown, limit, and page flags', async t => {
   t.true(stdout.includes('--page'))
 })
 
+test('search help documents the detach flags', async t => {
+  const { stdout } = await $('node', [bin, 'search', '--help'])
+  t.true(stdout.includes('--detach '))
+  t.true(stdout.includes('--detach.webhook <url>'))
+})
+
 test('search help documents the date and domain filters', async t => {
   const { stdout } = await $('node', [bin, 'search', '--help'])
   for (const flag of ['--from', '--to', '--include', '--exclude']) {
@@ -1779,6 +1785,7 @@ const listenQueued = async t => {
 
 const WEBHOOK_COMMANDS = {
   screenshot: () => ['screenshot', 'https://example.com'],
+  search: () => ['search', 'web scraping', '--from=2026-11-01'],
   function: () => {
     const file = path.join(mkdtempSync(path.join(tmpdir(), 'mql-')), 'fn.js')
     writeFileSync(file, '() => 1')
@@ -1803,6 +1810,39 @@ for (const [command, args] of Object.entries(WEBHOOK_COMMANDS)) {
     t.is(seen.length, 1)
     t.is(seen[0].get('detach.webhook'), webhook)
     t.false(seen[0].has('detach'))
+  })
+}
+
+for (const [command, args] of Object.entries(WEBHOOK_COMMANDS)) {
+  test(`${command} --detach.webhook sends again what the API could not queue`, async t => {
+    const refusals = 5
+    let requests = 0
+    const server = http.createServer((req, res) => {
+      requests++
+      const isQueued = requests > refusals
+      res.setHeader('content-type', 'application/json')
+      res.setHeader('retry-after', '0.01')
+      res.statusCode = isQueued ? 202 : 503
+      res.end(
+        JSON.stringify(
+          isQueued
+            ? { status: 'pending' }
+            : { status: 'error', code: 'EDETACHQUEUE', message: 'Not queued' }
+        )
+      )
+    })
+    t.teardown(() => new Promise(resolve => server.close(resolve)))
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+
+    const { stdout } = await $('node', [
+      bin,
+      ...args(),
+      '--detach.webhook=https://example.com/microlink',
+      '--endpoint',
+      `http://127.0.0.1:${server.address().port}`
+    ])
+    t.deepEqual(JSON.parse(stdout), { status: 'pending' })
+    t.is(requests, refusals + 1)
   })
 }
 

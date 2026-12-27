@@ -12,6 +12,9 @@ const create = require('../src')
 
 const QUEUED_STATUS = 202
 
+const nestWebhook = ({ 'detach.webhook': webhook, ...flags }) =>
+  webhook === undefined ? flags : { ...flags, detach: { webhook } }
+
 const run = async (argvInput, host) => {
   const { stdout, stderr } = host
   const env = host.env ?? {}
@@ -140,7 +143,7 @@ const run = async (argvInput, host) => {
     return finish(1)
   }
 
-  const options = { ...flags }
+  const options = nestWebhook(flags)
   const headers = { ...takeHttpHeaders(options), ...parseHeaders(header) }
   if (Object.keys(headers).length > 0) options.headers = headers
 
