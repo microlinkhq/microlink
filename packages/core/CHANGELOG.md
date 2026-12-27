@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.18.0](https://github.com/microlinkhq/microlink/compare/microlink.io%401.17.0...microlink.io%401.18.0) (2026-12-27)
+
+### Features
+
+* **core:** type the dedupe option of the image rule ([#181](https://github.com/microlinkhq/microlink/issues/181)) ([289cb80](https://github.com/microlinkhq/microlink/commit/289cb80796ce844b89c015c23702a4ae9217fc34)), closes [#177](https://github.com/microlinkhq/microlink/issues/177)
+
 ## [1.17.0](https://github.com/microlinkhq/microlink/compare/microlink.io%401.16.1...microlink.io%401.17.0) (2026-12-27)
 
 ### Features

@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.31.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmql%400.30.1...%40microlink%2Fmql%400.31.0) (2026-12-27)
+
+### Features
+
+* **core:** type the dedupe option of the image rule ([#181](https://github.com/microlinkhq/microlink/issues/181)) ([289cb80](https://github.com/microlinkhq/microlink/commit/289cb80796ce844b89c015c23702a4ae9217fc34)), closes [#177](https://github.com/microlinkhq/microlink/issues/177)
+
 ## [0.30.1](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmql%400.30.0...%40microlink%2Fmql%400.30.1) (2026-12-27)
 
 **Note:** Version bump only for package @microlink/mql
