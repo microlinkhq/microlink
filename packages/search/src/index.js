@@ -4,15 +4,29 @@ const mql = require('@microlink/mql')
 
 const DOMAIN = 'microlink.google'
 
+const FILTERS = ['from', 'to', 'include', 'exclude']
+
 const buildPath = (query, limit, location) =>
   [encodeURIComponent(query).replace(/%20/g, '+'), limit, location]
     .filter(v => v !== undefined)
     .join('/')
 
-const buildUrl = (query, { limit, location, type, period, page } = {}) => {
+const appendFilters = (searchParams, filters) => {
+  for (const name of FILTERS) {
+    for (const value of [filters[name] ?? []].flat()) {
+      searchParams.append(name, value)
+    }
+  }
+}
+
+const buildUrl = (
+  query,
+  { limit, location, type, period, page, ...filters } = {}
+) => {
   const url = new URL(`https://${DOMAIN}/${buildPath(query, limit, location)}`)
   if (type) url.searchParams.set('type', type)
   if (period) url.searchParams.set('period', period)
+  appendFilters(url.searchParams, filters)
   if (page > 1) url.searchParams.set('page', String(page))
   return url
 }
@@ -86,9 +100,32 @@ const createGoogleClient = ctxOpts => {
   const last = {}
   const client = async (
     query,
-    { limit, location, type, period, html, markdown, page = 1, ...opts } = {}
+    {
+      limit,
+      location,
+      type,
+      period,
+      from,
+      to,
+      include,
+      exclude,
+      html,
+      markdown,
+      page = 1,
+      ...opts
+    } = {}
   ) => {
-    const url = buildUrl(query, { limit, location, type, period, page })
+    const url = buildUrl(query, {
+      limit,
+      location,
+      type,
+      period,
+      from,
+      to,
+      include,
+      exclude,
+      page
+    })
     const result = await fetchPage(
       url,
       splitHttpOptions({ ...ctxOpts, ...opts }),

@@ -220,3 +220,16 @@ test('dedupe without an API key rejects with the message of the API', async t =>
   )
   t.is(error.code, 'EDEDUPE')
 })
+
+for (const [name, filters] of Object.entries({
+  date: { from: '2026-13-01' },
+  domain: { include: 'not a domain' },
+  pairing: { type: 'news', include: 'github.com' }
+})) {
+  testWithKey(`search refuses a wrong ${name}`, async t => {
+    const error = await t.throwsAsync(() =>
+      microlink.search('web scraping', filters)
+    )
+    t.is(error.code, 'EINVALQUERY')
+  })
+}

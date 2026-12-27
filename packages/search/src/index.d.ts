@@ -51,7 +51,18 @@ type Location =
   | 'tv' | 'ug' | 'ua' | 'ae' | 'gb' | 'us' | 'um' | 'uy' | 'uz' | 'vu'
   | 've' | 'vn' | 'vg' | 'vi' | 'wf' | 'eh' | 'ye' | 'zm' | 'zw'
 
-interface Options {
+interface Filters {
+  /** First day of the results, such as `2026-11-01`, included. For `search`, `news`, `videos` and `images`, without `period`. */
+  from?: string
+  /** Last day of the results, such as `2026-11-30`, included. For `search`, `news`, `videos` and `images`, without `period`. */
+  to?: string
+  /** Only results from these domains, up to 10 between `include` and `exclude`. For `search`, `videos` and `images`. */
+  include?: string | readonly string[]
+  /** No results from these domains, up to 10 between `include` and `exclude`. For `search`, `videos` and `images`. */
+  exclude?: string | readonly string[]
+}
+
+interface Options extends Filters {
   type?: Type
   limit?: number
   location?: Location
@@ -95,6 +106,8 @@ interface SearchResult {
   title: string
   url: string
   description: string
+  /** Only when Google gives one. */
+  date?: string
   html(): Promise<string>
   markdown(): Promise<string>
 }
@@ -318,7 +331,7 @@ declare namespace createGoogleClient {
 
   function buildUrl(
     query: string,
-    options?: {
+    options?: Filters & {
       limit?: number
       location?: string
       type?: Type

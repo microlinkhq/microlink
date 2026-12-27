@@ -939,6 +939,14 @@ test('a call without detach is sent once', async t => {
   t.is(calls[1].detached, undefined)
 })
 
+test('search does not read the markdown exclude of the factory as domains', async t => {
+  const { create, googleCalls } = setup()
+  await create({ exclude: 'nav' }).search('hello')
+  await create({ exclude: 'nav' }).search('hello', { exclude: 'dev.to' })
+  t.false('exclude' in googleCalls[0].opts)
+  t.is(googleCalls[1].opts.exclude, 'dev.to')
+})
+
 test('search drops detach, which it does not support', async t => {
   const { create, googleCalls } = setup()
   await create({ detach: true }).search('hello', { type: 'news' })
