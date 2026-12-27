@@ -129,7 +129,7 @@ type PhoneOptions = {
 
 type ImageOptions = {
   /** `true` keeps only the largest copy of each image. It needs an API key and `selectorAll`. */
-  dedupe: boolean
+  dedupe?: boolean
 }
 
 type RangeOptions =

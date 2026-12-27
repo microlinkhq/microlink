@@ -263,19 +263,29 @@ type KnownKeys<T, Name> = T extends readonly unknown[]
   ? T
   : { [K in keyof T]: K extends Name ? T[K] : never }
 
-type KnownTypeOptions<T> = T extends readonly [infer Name, infer O]
-  ? readonly [Name, KnownKeys<O, OptionName<Name>>]
-  : T
+type DedupeRule = readonly ['image', { dedupe: true }]
 
-type KnownAttr<Attr> = Attr extends ExtractRules ? KnownRulesKeys<Attr> : Attr
+type CanDedupe<R> = R extends
+  | { evaluate: {} }
+  | { attr: ExtractRules | 'markdown' | readonly ['markdown', ...unknown[]] }
+  ? false
+  : 'selectorAll' extends keyof R ? true : false
 
-type KnownRuleKeys<R> = R extends readonly unknown[]
-  ? { [I in keyof R]: KnownRuleKeys<R[I]> }
+type KnownTypeOptions<T, Dedupes> = T extends (Dedupes extends true ? never : DedupeRule)
+  ? never
+  : T extends readonly [infer Name, infer O]
+    ? readonly [Name, KnownKeys<O, OptionName<Name>>]
+    : T
+
+type KnownAttr<Attr, InData> = Attr extends ExtractRules ? KnownRulesKeys<Attr, InData> : Attr
+
+type KnownRuleKeys<R, InData> = R extends readonly unknown[]
+  ? { [I in keyof R]: KnownRuleKeys<R[I], InData> }
   : {
       [K in keyof R]: K extends 'attr'
-        ? KnownAttr<R[K]>
+        ? KnownAttr<R[K], InData>
         : K extends 'type'
-          ? KnownTypeOptions<R[K]>
+          ? KnownTypeOptions<R[K], InData extends true ? CanDedupe<R> : false>
           : K extends 'chunk'
             ? KnownKeys<R[K], keyof mql.MarkdownChunkOptions>
             : K extends keyof ExtractRule
@@ -284,7 +294,7 @@ type KnownRuleKeys<R> = R extends readonly unknown[]
     }
 
 /** A generic parameter skips the check for misspelled keys, so this one refuses them. */
-type KnownRulesKeys<R> = { [Field in keyof R]: KnownRuleKeys<R[Field]> }
+type KnownRulesKeys<R, InData = true> = { [Field in keyof R]: KnownRuleKeys<R[Field], InData> }
 
 type ItemOfType<T> = T extends 'price'
   ? mql.Price
@@ -477,7 +487,7 @@ declare namespace create {
   type FunctionArgs = {
     page: Page & {
       metadata(): Promise<Metadata>
-      extract<const R extends ExtractRules>(rules: R & KnownRulesKeys<R>): Promise<ExtractData<R>>
+      extract<const R extends ExtractRules>(rules: R & KnownRulesKeys<R, false>): Promise<ExtractData<R>>
     }
     response: HTTPResponse
     headers: Record<string, string>

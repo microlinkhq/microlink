@@ -132,7 +132,9 @@ mql('https://shop.com/product/123', {
     phones: { selector: 'body', type: ['phone', { country: ['US', 'ES'] }] },
     sku: { selector: '.sku', attr: 'text', type: ['pattern', '^SKU-\\d+$'] },
     allPhones: { selector: 'body', type: 'phone' },
-    photos: { selectorAll: 'img', attr: 'src', type: ['image', { dedupe: true }] }
+    photos: { selectorAll: 'img', attr: 'src', type: ['image', { dedupe: true }] },
+    allSizes: { selectorAll: 'img', attr: 'src', type: ['image', { dedupe: false }] },
+    images: { selectorAll: 'img', attr: 'src', type: ['image', {}] }
   }
 })
 expectAssignable<mql.RuleType[]>([
