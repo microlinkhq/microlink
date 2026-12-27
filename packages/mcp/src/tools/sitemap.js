@@ -19,16 +19,22 @@ const withHint = ({ total, pages, cursor, errors }, hint) => ({
   pages
 })
 
-const CURSOR_ROOM_PER_URL_CHAR = 2
+const CURSOR_ROOM_PER_URL_BYTE = 2
 const CURSOR_ROOM = 100
 
-/** As long as any cursor of these pages, since a cursor holds the last URL. */
-const cursorRoom = pages => {
+/**
+ * At least as long as the cursor of the repeated call. A cursor holds the last
+ * URL, encoded. It is opaque, so one longer than that counts as it came: then
+ * the `limit` of the hint gets lower on each call, and never repeats.
+ */
+const cursorRoom = ({ pages, cursor }) => {
   const longestUrl = pages.reduce(
-    (longest, { url }) => Math.max(longest, url.length),
+    (longest, { url }) =>
+      Math.max(longest, Buffer.byteLength(JSON.stringify(url))),
     0
   )
-  return 'x'.repeat(longestUrl * CURSOR_ROOM_PER_URL_CHAR + CURSOR_ROOM)
+  const expected = longestUrl * CURSOR_ROOM_PER_URL_BYTE + CURSOR_ROOM
+  return 'x'.repeat(Math.max(expected, cursor?.length ?? 0))
 }
 
 /**
@@ -42,7 +48,7 @@ const fitPages = sitemap => {
   const listed = sitemap.pages.length
   const { cursor, ...cut } = shareFields(
     withHint(
-      { ...sitemap, cursor: cursorRoom(sitemap.pages) },
+      { ...sitemap, cursor: cursorRoom(sitemap) },
       cutHint(listed, listed)
     )
   )

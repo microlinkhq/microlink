@@ -29,7 +29,7 @@ const refuse = message =>
   )
 
 const answerWith =
-  ({ pages, errors }) =>
+  ({ pages, errors, cursorPadding = 0 }) =>
     params => {
       const limit = Number(params.get('sitemap.limit'))
       if (!(limit >= 1 && limit <= MAX_PAGES_PER_ANSWER)) {
@@ -44,15 +44,21 @@ const answerWith =
       const sitemap = {
         total: pages.length,
         pages: pages.slice(start, end),
-        cursor: end < pages.length ? encode(pages[end - 1].url) : null,
+        cursor:
+        end < pages.length
+          ? encode(pages[end - 1].url) + '.'.repeat(cursorPadding)
+          : null,
         errors
       }
       return Response.json({ status: 'success', data: { sitemap } })
     }
 
-async function connect (t, { pages = [], errors = [], ...options } = {}) {
+async function connect (
+  t,
+  { pages = [], errors = [], cursorPadding, ...options } = {}
+) {
   const requests = []
-  const answer = answerWith({ pages, errors })
+  const answer = answerWith({ pages, errors, cursorPadding })
   const server = createMicrolinkServer({
     ...options,
     fetch: async (input, init) => {
@@ -172,18 +178,44 @@ test('microlink_sitemap reads a site to the end without missing a page, also whe
   assert.equal(requests.length, 1 + Math.ceil(pages.length / limit))
 })
 
-test('the `limit` of the hint always gives an answer with a cursor, for any URL length', async t => {
+test('the `limit` of the hint always gives an answer with a cursor, for any URL', async t => {
   const SITE_PAGES = 3000
-  for (const padding of [1, 60, 170, 400, 1000, 2000]) {
-    const pages = createPages(SITE_PAGES, `/${'x'.repeat(padding)}/`)
+  const paths = ['x', 'é', '漢', '"', '😀'].flatMap(character =>
+    [1, 60, 170, 400, 1000, 2000].map(length => character.repeat(length))
+  )
+  for (const path of paths) {
+    const pages = createPages(SITE_PAGES, `/${path}/`)
     const { read, requests } = await connect(t, { pages })
     const cut = await read({ limit: SITE_PAGES })
     assert.equal(cut.pagesTruncated, true)
     const limit = Number(/`limit`: (\d+)/.exec(cut.hint)[1])
     const whole = await read({ limit })
-    assert.deepEqual(whole.pages, pages.slice(0, limit), `padding ${padding}`)
+    assert.deepEqual(whole.pages, pages.slice(0, limit))
     assert.equal(decode(whole.cursor), pages[limit - 1].url)
     assert.equal(requests.length, 2)
+  }
+})
+
+test('following the hints reaches the end of the site, however long the cursors are', async t => {
+  const pages = createPages(3000)
+  for (const cursorPadding of [300, 1000, 4000, 20_000]) {
+    const { read } = await connect(t, { pages, cursorPadding })
+    const seen = []
+    const asked = new Set()
+    let next = { limit: pages.length }
+    while (next) {
+      const call = JSON.stringify(next)
+      assert.ok(!asked.has(call), `the call is repeated: ${call.slice(0, 40)}`)
+      asked.add(call)
+      const answer = await read(next)
+      if (answer.pagesTruncated) {
+        next = { ...next, limit: Number(/`limit`: (\d+)/.exec(answer.hint)[1]) }
+        continue
+      }
+      seen.push(...answer.pages)
+      next = answer.cursor && { ...next, cursor: answer.cursor }
+    }
+    assert.deepEqual(seen, pages)
   }
 })
 
