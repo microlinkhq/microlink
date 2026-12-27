@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.4.3](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%403.4.2...%40microlink%2Fmcp%403.4.3) (2026-12-27)
+
+### Bug Fixes
+
+* **mcp:** accept the `enum` type in extract rules ([#172](https://github.com/microlinkhq/microlink/issues/172)) ([90cede9](https://github.com/microlinkhq/microlink/commit/90cede90983a4786bbb0ba50070e734ff184c2e2)), closes [#171](https://github.com/microlinkhq/microlink/issues/171)
+
 ## [3.4.2](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%403.4.1...%40microlink%2Fmcp%403.4.2) (2026-12-26)
 
 ### Bug Fixes
