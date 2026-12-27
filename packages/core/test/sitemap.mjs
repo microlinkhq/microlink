@@ -178,6 +178,35 @@ test('it works as any other promise, and awaiting it twice asks once', async t =
   t.is(await create({ endpoint }).sitemap('nope').catch(error => error.code), 'EINVALURLCLIENT')
 })
 
+const WEBHOOK = { webhook: 'https://example.com/microlink' }
+
+test('a webhook takes the first answer only when it is queued', async t => {
+  const pages = createSite(5)
+  const { requests, endpoint } = await serveSitemap(t, {
+    pages,
+    answerSize: 2,
+    isQueued: params => params.has('detach.webhook')
+  })
+  const client = create({ endpoint, apiKey: 'secret' })
+  t.is(await client.sitemap(SITE, { detach: WEBHOOK }), undefined)
+  t.is(requests.length, 1)
+})
+
+test('with a webhook, a first answer that is cached is followed by the rest of the pages', async t => {
+  const pages = createSite(5)
+  const { requests, endpoint } = await serveSitemap(t, {
+    pages,
+    answerSize: 2,
+    isQueued: params =>
+      params.has('detach.webhook') && params.has('sitemap.cursor')
+  })
+  const client = create({ endpoint, apiKey: 'secret' })
+  const sitemap = await client.sitemap(SITE, { detach: WEBHOOK })
+  t.deepEqual(sitemap.pages, pages)
+  t.is(requests[0]['detach.webhook'], WEBHOOK.webhook)
+  t.deepEqual(requests.slice(1).map(({ detach }) => detach), ['true', 'true'])
+})
+
 const sitemapCli = async (endpoint, flags) => {
   const { stdout } = await $(
     'node',
@@ -231,6 +260,6 @@ test('the CLI flags reach the sitemap options', async t => {
 test('sitemap help lists its flags', async t => {
   const { stdout } = await $('node', [bin, 'sitemap', '--help'])
   for (const flag of ['--include', '--exclude', '--subdomains', '--limit']) {
-    t.true(stdout.includes(flag))
+    t.regex(stdout, new RegExp(`^ *${flag} {2,}\\S`, 'm'))
   }
 })

@@ -364,7 +364,7 @@ const { pages } = await microlink.sitemap('https://shop.com', {
 })
 ```
 
-Each request answers up to 50,000 pages, and the method sends as many as the list needs: 120,000 pages cost 3 requests. Use `for await` to start before the whole list is there and without keeping it in memory. The next request is sent only when the current pages run out, so leaving the loop stops it:
+Each request answers up to 50,000 pages, and the method sends as many as the list needs: 120,000 pages usually cost 3 requests, or a few more when the URLs are very long. Use `for await` to start before the whole list is there and without keeping it in memory. The next request is sent only when the current pages run out, so leaving the loop stops it, and each loop asks for the list again:
 
 ```mjs
 for await (const page of microlink.sitemap('https://shop.com')) {
@@ -372,7 +372,7 @@ for await (const page of microlink.sitemap('https://shop.com')) {
 }
 ```
 
-The first request is sent when you `await` or loop, not when you call the method. If a later request fails, `await` rejects with its error, and `for await` throws it after the pages it already gave. With `detach: { webhook }`, the webhook gets one answer of up to 50,000 pages, with a `cursor` when there are more.
+The first request is sent when you `await` or loop, not when you call the method. If a later request fails, `await` rejects with its error, and `for await` throws it after the pages it already gave. With `detach: { webhook }`, a queued call resolves `undefined` and the webhook gets one answer of up to 50,000 pages, with a `cursor` when there are more. When the first answer is already cached, the call waits for the whole list and no webhook follows.
 
 ```bash
 npx microlink.io sitemap https://shop.com --include='/shoes/*' --limit=100

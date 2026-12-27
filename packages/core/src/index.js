@@ -286,6 +286,9 @@ const create = (ctx = {}) => {
     sitemap: (url, options) => {
       const { top, sub, got } = route(options, SITEMAP_KEYS, 'sitemap')
       const { limit, ...filters } = sub
+      const isWebhook = isPlainObject(top.detach)
+      const detachFor = ({ cursor }) =>
+        cursor && isWebhook ? { detach: true } : undefined
       return new Paged({
         items: 'pages',
         size: SITEMAP_PAGES_PER_CALL,
@@ -293,7 +296,12 @@ const create = (ctx = {}) => {
         ask: part =>
           request(
             url,
-            { ...top, meta: false, sitemap: { ...filters, ...part } },
+            {
+              ...top,
+              ...detachFor(part),
+              meta: false,
+              sitemap: { ...filters, ...part }
+            },
             got,
             ({ data }) => data.sitemap
           )

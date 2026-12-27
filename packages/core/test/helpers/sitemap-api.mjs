@@ -8,6 +8,8 @@ const DEFAULT_LIMIT = 10_000
 
 const ERROR_STATUS = 400
 
+const QUEUED_STATUS = 202
+
 const urlOf = index => `${SITE}/p/${String(index).padStart(6, '0')}`
 
 export const createSite = size =>
@@ -56,19 +58,23 @@ const answerPart = ({ pages, params, answerSize, errors }) => {
  */
 export const serveSitemap = async (
   t,
-  { pages, answerSize = Infinity, errorsOf = () => [], failAt = Infinity }
+  { pages, answerSize = Infinity, errorsOf = () => [], failAt = Infinity, isQueued = () => false }
 ) => {
   const requests = []
   const server = http.createServer((req, res) => {
     const params = new URL(req.url, 'http://localhost').searchParams
     requests.push(Object.fromEntries(params))
     const call = requests.length
+    res.setHeader('content-type', 'application/json')
+    if (isQueued(params)) {
+      res.statusCode = QUEUED_STATUS
+      return res.end(JSON.stringify({ status: 'pending' }))
+    }
     const body =
       call >= failAt
         ? { status: 'fail', code: 'EUNREACHABLE', message: 'The site is down' }
         : answerPart({ pages, params, answerSize, errors: errorsOf(call) })
     res.statusCode = body.status === 'success' ? 200 : ERROR_STATUS
-    res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify(body))
   })
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
