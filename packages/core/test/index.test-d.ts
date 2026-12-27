@@ -555,6 +555,7 @@ async function assertions (): Promise<void> {
     await page.extract({ a: { selectorAll: 'img', attr: 'src', type: ['image', { dedupe: false }] } })
     await page.extract({ a: { selectorAll: 'img', attr: 'src', type: ['image', {}] } })
     expectError(page.extract({ a: { selectorAll: 'img', attr: 'src', type: ['image', { dedupe: true }] } }))
+    expectError(page.extract({ a: [{ selectorAll: 'img', attr: 'src', type: ['image', { dedupe: true }] }] }))
     expectError(
       page.extract({
         a: { selectorAll: '.card', attr: { b: { selectorAll: 'img', attr: 'src', type: ['image', { dedupe: true }] } } }
