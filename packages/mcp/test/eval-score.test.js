@@ -1836,12 +1836,22 @@ test('an own format passes only when a `type` function of that page returns it',
   assert.equal(passes(call(rule)), true)
   assert.equal(passes(call(JSON.stringify(rule))), true)
   assert.equal(passes(call([rule])), true)
-  assert.equal(passes(call({ selector: 'tr', attr: { cell: rule } })), true)
+  const nested = { selector: 'tr', attr: { cell: rule } }
+  assert.equal(
+    passes(call(nested, { result: '{ "upc": { "cell": "A897-FE39" } }' })),
+    true
+  )
   assert.equal(passes(call(rule, { isError: true }), call(rule)), true)
 
   assert.equal(passes(), false)
   assert.equal(passes(call({ ...rule, type: 'string' })), false)
   assert.equal(passes(call({ ...rule, type: ['pattern', '^a => b$'] })), false)
+  assert.equal(passes(call(nested)), false)
+  const upcByOtherRule = {
+    url: page,
+    data: { upc: { evaluate: 'readUpc()' }, title: rule }
+  }
+  assert.equal(passes(call(rule, { input: upcByOtherRule })), false)
   assert.equal(passes(call({ selector: 'td' })), false)
   assert.equal(passes(call(rule, { result: '{ "upc": null }' })), false)
   assert.equal(passes(call(rule, { isError: true })), false)

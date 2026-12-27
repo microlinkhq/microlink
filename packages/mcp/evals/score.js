@@ -1009,20 +1009,21 @@ const isEnumRule = rule => listOf(rule?.type)[0] === 'enum'
 const onlyNests = rule =>
   isObject(fromJsonText(rule?.attr)) && rule.evaluate === undefined
 
-const enumAnswers = (alternatives, answers) => {
+const answersOfRules = (isWanted, alternatives, answers) => {
   const ruleSets = alternatives.map(fromJsonText).filter(isObject)
   const names = new Set(ruleSets.flatMap(rules => Object.keys(rules)))
   return [...names].flatMap(name => {
     const rules = ruleSets.flatMap(set => set[name] ?? []).map(fromJsonText)
-    const fieldAnswers = answers.flatMap(answer => answer?.[name])
-    if (!rules.some(isEnumRule)) {
-      const nested = enumAnswers(
+    const found = answers.flatMap(answer => answer?.[name])
+    if (!rules.some(isWanted)) {
+      const nested = answersOfRules(
+        isWanted,
         rules.map(rule => rule?.attr),
-        fieldAnswers
+        found
       )
       return rules.every(onlyNests) ? nested : nested.map(() => undefined)
     }
-    return rules.every(isEnumRule) ? fieldAnswers : [undefined]
+    return rules.every(isWanted) ? found : [undefined]
   })
 }
 
@@ -1038,8 +1039,8 @@ const rulesNoOptionReplaces = ({ input }) => {
   )
 }
 
-const enumFieldAnswers = (call, answer) =>
-  enumAnswers([rulesNoOptionReplaces(call)], [answer])
+const fieldAnswers = (isWanted, call, answer) =>
+  answersOfRules(isWanted, [rulesNoOptionReplaces(call)], [answer])
 
 const extractedFields = result => {
   const answer = parseResult(result)
@@ -1047,7 +1048,7 @@ const extractedFields = result => {
 }
 
 const hasEnumRule = call =>
-  call.tool === 'microlink_extract' && enumFieldAnswers(call).length > 0
+  call.tool === 'microlink_extract' && fieldAnswers(isEnumRule, call).length > 0
 
 export const answersFromEnum = (page, value) => run => {
   const call = run.calls.find(hasEnumRule)
@@ -1055,7 +1056,7 @@ export const answersFromEnum = (page, value) => run => {
     call !== undefined &&
     returnsMicrolinkData(call) &&
     samePage(call.input.url, page) &&
-    enumFieldAnswers(call, extractedFields(call.result)).includes(value)
+    fieldAnswers(isEnumRule, call, extractedFields(call.result)).includes(value)
   )
 }
 
@@ -1092,8 +1093,8 @@ export const dedupesImages = page => run =>
 
 const isTypeName = /^\w+$/
 
-const isTypeFunction = type =>
-  typeof type === 'string' && !isTypeName.test(type)
+const isTypeFunctionRule = rule =>
+  typeof rule?.type === 'string' && !isTypeName.test(rule.type)
 
 /** An extract call of that page has your own function as a `type`, and it returns the value. */
 export const answersFromTypeFunction = (page, value) => run =>
@@ -1102,10 +1103,11 @@ export const answersFromTypeFunction = (page, value) => run =>
       call.tool === 'microlink_extract' &&
       returnsMicrolinkData(call) &&
       samePage(call.input.url, page) &&
-      rulesOf(call)
-        .flatMap(withNestedRules)
-        .some(rule => isTypeFunction(rule?.type)) &&
-      Object.values(extractedFields(call.result)).includes(value)
+      fieldAnswers(
+        isTypeFunctionRule,
+        call,
+        extractedFields(call.result)
+      ).includes(value)
   )
 
 /** Every field came from one Microlink call, and no other was made. */

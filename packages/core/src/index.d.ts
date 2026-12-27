@@ -331,9 +331,14 @@ type AsJson<Value> = Value extends { toJSON (): infer Json }
   ? FieldsAsJson<Json>
   : FieldsAsJson<Value>
 
-type FieldsAsJson<Value> = Value extends object
-  ? { [Key in keyof Value]: AsJson<Value[Key]> }
-  : Value
+type FieldsAsJson<Value> = Value extends readonly unknown[]
+  ? { [Key in keyof Value]: ItemAsJson<Value[Key]> }
+  : Value extends object
+    ? { [Key in keyof Value]: AsJson<Value[Key]> }
+    : Value
+
+/** JSON writes `null` for an item of a list that has no value. */
+type ItemAsJson<Value> = Value extends undefined ? null : AsJson<Value>
 
 type SettingOf<R, Name> = Name extends keyof R ? Exclude<R[Name], undefined> : never
 
