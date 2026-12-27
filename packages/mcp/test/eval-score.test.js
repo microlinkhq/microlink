@@ -1749,6 +1749,10 @@ test('a page list passes only when the sitemap tool comes first and reads the la
   assert.equal(passes(last), true)
   assert.equal(passes(last.slice(0, 1)), false)
   assert.equal(passes(list('1', { pagesTruncated: true })), false)
+  assert.equal(passes(list('1', { total: 0, cursor: null })), false)
+  const [question, answer] = list('2', { cursor: null })
+  answer.message.content[0].is_error = true
+  assert.equal(passes([question, answer]), false)
   const seo = siteCall('1', 'seo', { action: 'audit' }, { next: null })
   assert.equal(passes(seo, last), false)
 })

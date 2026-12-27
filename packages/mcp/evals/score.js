@@ -966,6 +966,7 @@ const answeredSiteCalls = (run, site, action) =>
   )
 
 const LAST_CURSOR = /"cursor":\s*null/
+const NO_PAGES = /"total":\s*0\b/
 
 /** The tool leaves `cursor` out of an answer that lost pages. */
 export const readsTheWholeSitemap = run =>
@@ -974,7 +975,8 @@ export const readsTheWholeSitemap = run =>
       tool === 'microlink_sitemap' &&
       answeredAt !== undefined &&
       !isError &&
-      LAST_CURSOR.test(result)
+      LAST_CURSOR.test(result) &&
+      !NO_PAGES.test(result)
   )
 
 export const startsWithSiteAction = (site, action) => run =>

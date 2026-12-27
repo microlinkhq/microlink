@@ -59,7 +59,7 @@ export const CAPABILITIES = [
   },
   {
     name: 'Sitemap',
-    text: 'The pages of a site, from its sitemaps, with the date each one changed.'
+    text: 'The pages of a site, from its sitemaps, with the date each one changed when the site gives it.'
   },
   {
     name: 'Load metrics',

@@ -34,7 +34,7 @@ What it can do:
 - Search: Google results as structured data.
 - Popular sites: Posts, profiles, transcripts, products and READMEs from X, Instagram, YouTube, TikTok, Facebook, Amazon, LinkedIn, Substack, Spotify and GitHub, from a link, and often from a handle or an id. Reading tweets and profiles on X needs a paid plan.
 - SEO: The pages of a site, the crawlers its robots.txt allows, and broken links, checked for issues. Needs a paid plan.
-- Sitemap: The pages of a site, from its sitemaps, with the date each one changed.
+- Sitemap: The pages of a site, from its sitemaps, with the date each one changed when the site gives it.
 - Load metrics: Requests, bytes and load times of a page.
 
 What it can access:

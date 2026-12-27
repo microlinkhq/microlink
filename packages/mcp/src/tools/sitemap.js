@@ -19,16 +19,32 @@ const withHint = ({ total, pages, cursor, errors }, hint) => ({
   pages
 })
 
+const CURSOR_ROOM_PER_URL_CHAR = 2
+const CURSOR_ROOM = 100
+
+/** As long as any cursor of these pages, since a cursor holds the last URL. */
+const cursorRoom = pages => {
+  const longestUrl = pages.reduce(
+    (longest, { url }) => Math.max(longest, url.length),
+    0
+  )
+  return 'x'.repeat(longestUrl * CURSOR_ROOM_PER_URL_CHAR + CURSOR_ROOM)
+}
+
 /**
  * The cursor continues after the last page the API listed, so with some pages
- * cut it would skip them: it is left out, and the hint says how to go on.
+ * cut it would skip them: it is left out, and the hint says how to go on. The
+ * repeated call has a cursor, so the pages that fit are counted next to one.
  */
 const fitPages = sitemap => {
   const answer = shareFields(withHint(sitemap, sitemap.cursor && MORE_HINT))
   if (!answer.pagesTruncated) return answer
   const listed = sitemap.pages.length
   const { cursor, ...cut } = shareFields(
-    withHint(sitemap, cutHint(listed, listed))
+    withHint(
+      { ...sitemap, cursor: cursorRoom(sitemap.pages) },
+      cutHint(listed, listed)
+    )
   )
   return { ...cut, hint: cutHint(cut.pages.length, listed) }
 }

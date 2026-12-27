@@ -172,6 +172,21 @@ test('microlink_sitemap reads a site to the end without missing a page, also whe
   assert.equal(requests.length, 1 + Math.ceil(pages.length / limit))
 })
 
+test('the `limit` of the hint always gives an answer with a cursor, for any URL length', async t => {
+  const SITE_PAGES = 3000
+  for (const padding of [1, 60, 170, 400, 1000, 2000]) {
+    const pages = createPages(SITE_PAGES, `/${'x'.repeat(padding)}/`)
+    const { read, requests } = await connect(t, { pages })
+    const cut = await read({ limit: SITE_PAGES })
+    assert.equal(cut.pagesTruncated, true)
+    const limit = Number(/`limit`: (\d+)/.exec(cut.hint)[1])
+    const whole = await read({ limit })
+    assert.deepEqual(whole.pages, pages.slice(0, limit), `padding ${padding}`)
+    assert.equal(decode(whole.cursor), pages[limit - 1].url)
+    assert.equal(requests.length, 2)
+  }
+})
+
 test('microlink_sitemap keeps the cursor when only the errors are cut', async t => {
   const errors = Array.from({ length: 100 }, (_, index) => ({
     url: `${SITE}/${'x'.repeat(2000)}${index}.xml`,
