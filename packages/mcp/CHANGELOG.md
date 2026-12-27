@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.4.6](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%403.4.5...%40microlink%2Fmcp%403.4.6) (2026-12-27)
+
+### Bug Fixes
+
+* **mcp:** quote 5 requests a day for a free API key ([#173](https://github.com/microlinkhq/microlink/issues/173)) ([63e76db](https://github.com/microlinkhq/microlink/commit/63e76dba7d47858102a64140265a86f4a3ffa34a))
+
 ## [3.4.5](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%403.4.4...%40microlink%2Fmcp%403.4.5) (2026-12-27)
 
 **Note:** Version bump only for package @microlink/mcp
