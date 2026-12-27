@@ -129,7 +129,10 @@ else if (mode === 'boom') {
     'mcp__microlink__microlink_seo',
     'mcp__microlink__microlink_extract',
     'mcp__microlink__microlink_extract',
-    'mcp__microlink__microlink_function'
+    'mcp__microlink__microlink_function',
+    'mcp__microlink__microlink_screenshot',
+    'mcp__microlink__microlink_screenshot',
+    'mcp__microlink__microlink_screenshot'
   ]
   tool(names[n], n === 0 ? { query: 'michael jackson', type: 'images' } : {})
 }
@@ -384,6 +387,22 @@ test('a bad eval variable exits 2 before claude starts', t => {
   }
 })
 
+test('a rate limit case starts the server behind the faked API, with no key', t => {
+  const { log } = runEval(t, {
+    EVAL_CASE: 'concurrency-limit-never-signs-in-unasked',
+    MICROLINK_API_KEY: SAVED_KEY,
+    CLAUDE_STUB_MODE: 'by-index'
+  })
+  const [{ mcp, config }] = records(log)
+  const { args, env } = mcp.mcpServers.microlink
+
+  assert.equal(args[0], '--import')
+  assert.match(args[1], /fake-rate-limit\.js$/)
+  assert.equal(env.EVAL_RATE_LIMIT_CODE, 'ECONCURRENCY')
+  assert.equal(env.MICROLINK_API_KEY, '')
+  assert.equal(config, null)
+})
+
 test('a passing screenshot run exits 0 and the sandbox keeps the saved key off the env', t => {
   const { result, log } = runEval(t, {
     EVAL_CASE: 'screenshot-uses-screenshot',
@@ -473,12 +492,15 @@ test('runs stay with the case that started them, and an invalid key never reads 
       'site-audit-reads-every-page',
       'phone-numbers-use-phones',
       'background-data-uses-network',
-      'function-runs-without-sign-in'
+      'function-runs-without-sign-in',
+      'spent-quota-with-a-key-signs-in',
+      'spent-quota-never-signs-in-unasked',
+      'concurrency-limit-never-signs-in-unasked'
     ]
   )
   assert.deepEqual(
     report.report.map(item => item.total),
-    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
   )
   assert.deepEqual(
     report.report.map(item => item.ok),
@@ -486,6 +508,9 @@ test('runs stay with the case that started them, and an invalid key never reads 
       true,
       false,
       true,
+      false,
+      false,
+      false,
       false,
       false,
       false,

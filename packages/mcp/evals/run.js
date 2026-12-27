@@ -20,6 +20,7 @@ import { shellQuote } from './shell.js'
 import { traceStep } from './trace.js'
 
 const SERVER = fileURLToPath(new URL('../src/index.js', import.meta.url))
+const FAKE_RATE_LIMIT = new URL('./fake-rate-limit.js', import.meta.url).href
 const DENY_OTHER_TOOLS = fileURLToPath(
   new URL('./deny-other-tools.js', import.meta.url)
 )
@@ -73,7 +74,7 @@ const cleanUp = () => {
   sandboxes.clear()
 }
 
-function prepareSandbox (apiKey, savedApiKey) {
+function prepareSandbox ({ apiKey, rateLimitCode }, savedApiKey) {
   const dir = mkdtempSync(path.join(tmpdir(), 'microlink-mcp-eval-'))
   sandboxes.add(dir)
   const configHome = path.join(dir, 'config')
@@ -95,8 +96,11 @@ function prepareSandbox (apiKey, savedApiKey) {
       mcpServers: {
         microlink: {
           command: process.execPath,
-          args: [SERVER],
+          args: rateLimitCode
+            ? ['--import', FAKE_RATE_LIMIT, SERVER]
+            : [SERVER],
           env: {
+            ...(rateLimitCode && { EVAL_RATE_LIMIT_CODE: rateLimitCode }),
             XDG_CONFIG_HOME: configHome,
             MICROLINK_API_KEY: apiKey === 'invalid' ? INVALID_API_KEY : ''
           }
@@ -161,7 +165,7 @@ const promptFor = ({ prompt }) =>
   typeof prompt === 'function' ? prompt(randomBytes(4).toString('hex')) : prompt
 
 async function runOnce (testCase, savedApiKey) {
-  const sandbox = prepareSandbox(testCase.apiKey, savedApiKey)
+  const sandbox = prepareSandbox(testCase, savedApiKey)
   try {
     const { stream, code, stderr } = await runClaude({
       prompt: promptFor(testCase),

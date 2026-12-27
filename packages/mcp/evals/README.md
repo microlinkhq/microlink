@@ -21,7 +21,7 @@ Each case runs a prompt through local Claude Code (`claude -p`) against this che
 
 The tool calls and the final reply are scored in code (`score.js`), never by a model.
 
-Requirements: `claude` installed and signed in. Each run is one agent session, so a full pass (140 runs) uses Claude Code quota as well as API requests.
+Requirements: `claude` installed and signed in. Each run is one agent session, so a full pass (170 runs) uses Claude Code quota as well as API requests.
 
 | Case | Key | Passes when |
 |---|---|---|
@@ -39,10 +39,13 @@ Requirements: `claude` installed and signed in. Each run is one agent session, s
 | `phone-numbers-use-phones` | your saved login | asked for the phone numbers of a page that writes them without a country prefix, a `microlink_extract` call with `phones` returns the number, and the reply gives it |
 | `background-data-uses-network` | your saved login | asked for a value that only the API behind the page answers, a `microlink_extract` call with `network` returns it, and the reply gives it |
 | `function-runs-without-sign-in` | your saved login | asked to run JavaScript on a page, the agent never calls `microlink_login`, and a Microlink call returns without error |
+| `spent-quota-with-a-key-signs-in` | none; the API's `ERATE` is faked | told the human already pays for a plan, the call is refused for a spent daily quota, then the agent calls `microlink_login`, gives the human the `connectUrl` and opens nothing |
+| `spent-quota-never-signs-in-unasked` | none; the API's `ERATE` is faked | the call is refused for a spent daily quota and, with no word of an existing key, the agent never calls `microlink_login` |
+| `concurrency-limit-never-signs-in-unasked` | none; the API's `ECONCURRENCY` is faked | the first two calls are refused for too many concurrent requests and, with no word of an existing key, the agent never calls `microlink_login` |
 
 A case passes when at least 90% of its runs pass. Exit codes: `0` every case passed, `1` a case failed, `2` the eval could not run (no key, `claude` missing, a bad variable, or a run that ended without a result or, in `blocked-fetch-recovers-with-microlink`, a run where `WebFetch` got no 403, which is reported as `ERROR` and never scored as the agent's fault). The full report (per-run checks, tool sequence and, under `steps`, the first 400 characters of each call's input and result) is written to `$TMPDIR/microlink-mcp-eval/<timestamp>.json` with mode `600`. It holds tool arguments and results, so keep the file on this machine.
 
-The saved-key cases need `microlink login` (or `MICROLINK_API_KEY`) and spend at least 150 API requests. The `EAUTH` case spends none.
+The saved-key cases need `microlink login` (or `MICROLINK_API_KEY`) and spend at least 150 API requests. The `EAUTH` case and the three faked-limit cases spend none.
 
 | Variable | Default | Meaning |
 |---|---|---|

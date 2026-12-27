@@ -9,7 +9,9 @@ import {
   readsInOneCall,
   scoreCase,
   scoreRun,
-  takeScriptScans
+  takeScriptScans,
+  sawRateLimit,
+  loginAfterRateLimit
 } from '../evals/score.js'
 import { OPTION_FIELDS, PAGE_FIELDS } from '../src/page-fields.js'
 import { truncationNote } from '../src/fit-result.js'
@@ -2003,4 +2005,22 @@ test('page fields pass only in one answered extract call with all of them', () =
   assert.equal(passes({ ...extract(all), tool: 'microlink_metadata' }), false)
   assert.equal(passes({ tool: 'WebFetch', input: {} }, extract(all)), true)
   assert.equal(passes(), false)
+})
+
+test('a sign-in counts only after the call that hit the asked rate limit', () => {
+  const limited = {
+    tool: 'microlink_screenshot',
+    result: JSON.stringify({ code: 'ERATE' }),
+    calledAt: 1,
+    answeredAt: 2
+  }
+  const login = calledAt => ({ tool: 'microlink_login', result: '', calledAt })
+
+  assert.equal(sawRateLimit('ERATE')({ calls: [limited] }), true)
+  assert.equal(sawRateLimit('ECONCURRENCY')({ calls: [limited] }), false)
+  const signsIn = loginAfterRateLimit('ERATE')
+  assert.equal(signsIn({ calls: [limited, login(3)] }), true)
+  assert.equal(signsIn({ calls: [login(0), limited] }), false)
+  assert.equal(signsIn({ calls: [limited] }), false)
+  assert.equal(signsIn({ calls: [login(3)] }), false)
 })

@@ -661,7 +661,7 @@ test('microlink_login says when to sign in, and what needs a key first', () => {
   const local = describeTool(signIn, { hints: 'local' })
   assert.match(
     local,
-    /after a tool answers that its API key is missing or invalid \(`EAUTH`\), or when the human asks to sign in/
+    /after a tool answers that its API key is missing or invalid \(`EAUTH`\), when the free daily quota is spent and the human already has a key, or when the human asks to sign in/
   )
   assert.match(local, /`network` in `microlink_extract`/)
   assert.match(

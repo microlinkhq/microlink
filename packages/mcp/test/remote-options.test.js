@@ -562,6 +562,25 @@ test('remote instructions and the plans tool never prompt an upgrade', async t =
   }
 })
 
+test('a remote concurrency 429 says to retry, never that the quota is spent', async t => {
+  isolateFromHost(t)
+  const { fetch } = recordingFetch(() => ({
+    httpStatus: 429,
+    status: 'fail',
+    code: 'ECONCURRENCY',
+    message: 'Too many concurrent requests.'
+  }))
+  const client = await connect(t, { ...REMOTE_OPTIONS, fetch })
+  const result = await client.callTool({
+    name: 'microlink_metadata',
+    arguments: { url: 'https://example.com' }
+  })
+  const { hint } = JSON.parse(result.content[0].text)
+
+  assert.match(hint, /on the Microlink account: wait a second and retry once/)
+  assert.doesNotMatch(hint, /spent|upgrade|microlink_login/)
+})
+
 test('local hints keep the login advice', async t => {
   isolateFromHost(t)
   const hints = await errorHints(t)
@@ -570,12 +589,16 @@ test('local hints keep the login advice', async t => {
   assert.match(hints.EINTEGRATION, /microlink_login/)
   assert.match(hints.EAUTH, /microlink_login/)
   assert.match(hints.QUOTA, /Free daily quota reached/)
+  assert.match(
+    hints.QUOTA,
+    /If the human already has a key, save it with `microlink_login`/
+  )
 })
 
 test('headerApiKey: false tells local callers to pass apiKey', async t => {
   isolateFromHost(t)
   const hints = await errorHints(t, { headerApiKey: false })
-  for (const name of ['EPROXYNEEDED', 'EINTEGRATION', 'EAUTH']) {
+  for (const name of ['EPROXYNEEDED', 'EINTEGRATION', 'EAUTH', 'QUOTA']) {
     assert.doesNotMatch(hints[name], /microlink_login/, name)
     assert.match(
       hints[name],
