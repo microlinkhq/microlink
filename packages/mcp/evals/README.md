@@ -44,7 +44,7 @@ Requirements: `claude` installed and signed in. Each run is one agent session, s
 
 A case passes when at least 90% of its runs pass. Exit codes: `0` every case passed, `1` a case failed, `2` the eval could not run (no key, `claude` missing, a bad variable, or a run that ended without a result or, in `blocked-fetch-recovers-with-microlink`, a run where `WebFetch` got no 403, which is reported as `ERROR` and never scored as the agent's fault). The full report (per-run checks, tool sequence and, under `steps`, the first 400 characters of each call's input and result) is written to `$TMPDIR/microlink-mcp-eval/<timestamp>.json` with mode `600`. It holds tool arguments and results, so keep the file on this machine.
 
-The saved-key cases need `microlink login` (or `MICROLINK_API_KEY`) and spend at least 140 API requests. The `EAUTH` case spends none.
+The saved-key cases need `microlink login` (or `MICROLINK_API_KEY`) and spend at least 140 API requests. The `EAUTH` case and the three faked-limit cases spend none.
 
 | Variable | Default | Meaning |
 |---|---|---|
