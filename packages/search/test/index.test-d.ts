@@ -48,8 +48,14 @@ async function detached (): Promise<void> {
   const queued = await google('coffee', { type: 'news', detach: { webhook } })
   expectAssignable<typeof queued>(undefined)
   expectType<string | undefined>(queued?.results[0].publisher)
-  expectType<string | undefined>(await queued?.results[0].markdown())
-  expectType<typeof queued>(await queued?.next())
+  expectType<string | undefined>(await queued!.results[0].markdown())
+  expectType<string | undefined>(await queued!.results[0].html())
+  expectType<string | undefined>(await queued!.html())
+  expectType<string | undefined>(await queued!.markdown())
+  expectType<typeof queued>(await queued!.next())
+
+  const annotated: ReturnType<typeof createGoogleClient> = createGoogleClient()
+  expectType<string>((await annotated('coffee')).results[0].url)
 
   const queuing = createGoogleClient({ detach: { webhook } })
   const byClient = await queuing('coffee')

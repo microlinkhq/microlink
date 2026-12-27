@@ -315,8 +315,10 @@ type Queueable<Source> = {
     ? () => Promise<Queueable<Source> | undefined>
     : Key extends 'html' | 'markdown'
       ? () => Promise<string | undefined>
-      : Key extends 'results'
-        ? Queueable<Source[Key]>
+      : Source[Key] extends Array<infer Item>
+        ? Key extends 'results'
+          ? Array<Queueable<Item>>
+          : Source[Key]
         : Source[Key]
 }
 
@@ -336,7 +338,6 @@ interface GoogleClient<ClientDetach extends Detach | undefined = false> {
 }
 
 interface ContextOptions {
-  detach?: Detach
   apiKey?: string
   endpoint?: string
   timeout?: number
@@ -346,8 +347,9 @@ interface ContextOptions {
 }
 
 declare function createGoogleClient<D extends Detach | undefined = false>(
-  options?: Omit<ContextOptions, 'detach'> & { detach?: D }
+  options?: ContextOptions & { detach?: D }
 ): GoogleClient<D>
+declare function createGoogleClient(options?: ContextOptions): GoogleClient
 
 declare namespace createGoogleClient {
   type Client<D extends Detach | undefined = false> = GoogleClient<D>

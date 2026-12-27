@@ -606,7 +606,7 @@ const page = await microlink.search('web scraping', {
 const nextPage = await page.next()
 ```
 
-With `detach: { webhook }`, a search that is not cached resolves `undefined`, so there is no page and no `next()`: ask for another page with the `page` option.
+With `detach: { webhook }`, a search that is not cached resolves `undefined`, so there is no page and no `next()`: ask for another page with the `page` option, and the `html` and `markdown` options request nothing for it.
 
 See [detach](https://microlink.io/docs/api/parameters/detach#webhook) for the payload and how to verify its signature.
 

@@ -112,6 +112,33 @@ const page = await google('web scraping', {
 - `.next()` keeps the filters. The `.html()` and `.markdown()` of the page itself do not apply them.
 - A web result has a `date` when Google gives one. For older `news` and `videos` results, `date` is approximate and can fall outside the range.
 
+### Background searches
+
+A search with dates or domains can take longer than a minute. With `detach: true` it runs in the background and the call waits for it, and so do `.next()` and the `.html()` and `.markdown()` of the page and its results:
+
+```js
+const page = await google('web scraping', {
+  from: '2026-11-01',
+  to: '2026-11-30',
+  detach: true
+})
+```
+
+With `detach: { webhook }`, an `https` URL, the call does not wait: the result is posted to the webhook.
+
+```js
+const page = await google('web scraping', {
+  detach: { webhook: 'https://example.com/microlink' }
+})
+
+if (page === undefined) console.log('queued: the result goes to the webhook')
+```
+
+- A page that is already cached comes back as usual, and no webhook follows.
+- A queued search has no page, so there is no `.next()`: ask for another page with the `page` option. The `html` and `markdown` options request nothing for it.
+
+Pass `detach` to the factory to use it on every search.
+
 ### Return shape for tools
 
 A typical search response is easy to pass into an LLM tool result:
