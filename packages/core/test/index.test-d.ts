@@ -581,6 +581,8 @@ async function assertions (): Promise<void> {
     days: { selector: 'time', type: value => ({ at: new Date(value), all: [new Date(value)] }) },
     json: { selector: 'script', type: value => JSON.parse(value) },
     whole: { attr: 'text', type: value => value.length },
+    link: { selector: 'a', attr: ['href', 'text'], type: value => value.length },
+    second: { selector: 'a', attr: ['text', 'markdown'], type: value => value.length },
     fallback: [
       { selector: '.a', type: value => Number(value) },
       { selector: '.b', type: value => value }
@@ -598,6 +600,8 @@ async function assertions (): Promise<void> {
   expectType<{ at: string, all: string[] } | null>(own.days)
   expectType<unknown>(own.json)
   expectType<number | null>(own.whole)
+  expectType<number | null>(own.link)
+  expectType<number | null>(own.second)
   expectType<string | number | null>(own.fallback)
 
   expectError(client.extract('https://shop.com', { a: { selector: 'h1', type: (value: number) => value } }))

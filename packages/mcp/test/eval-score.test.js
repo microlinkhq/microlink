@@ -1836,6 +1836,7 @@ test('an own format passes only when a `type` function of that page returns it',
   assert.equal(passes(call(rule)), true)
   assert.equal(passes(call(JSON.stringify(rule))), true)
   assert.equal(passes(call([rule])), true)
+  assert.equal(passes(call({ selector: 'tr', attr: { cell: rule } })), true)
   assert.equal(passes(call(rule, { isError: true }), call(rule)), true)
 
   assert.equal(passes(), false)
