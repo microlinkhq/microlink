@@ -34,7 +34,23 @@ const REMOVE_HEADER_STEP =
 
 const FREE_QUOTA_EXCEEDED_HINT = `Free daily quota reached (${KEYLESS_REQUESTS_PER_DAY} requests/day). A free API key gives ${FREE_PLAN_REQUESTS_PER_DAY} requests/day; for more, get a paid plan at ${UPGRADE_URL}.`
 
-const FREE_CONCURRENCY_EXCEEDED_HINT = `Too many concurrent requests on the free endpoint: wait a second and retry once. This limit is separate from the ${KEYLESS_REQUESTS_PER_DAY} requests/day quota.`
+const concurrencyHint = (scope, quota) =>
+  `Too many concurrent requests on ${scope}: wait a second and retry once. This limit is separate from ${quota}.`
+
+const FREE_CONCURRENCY_EXCEEDED_HINT = concurrencyHint(
+  'the free endpoint',
+  `the ${KEYLESS_REQUESTS_PER_DAY} requests/day quota`
+)
+
+const API_KEY_CONCURRENCY_EXCEEDED_HINT = concurrencyHint(
+  'your API key',
+  'the quota on that key'
+)
+
+const ACCOUNT_CONCURRENCY_EXCEEDED_HINT = concurrencyHint(
+  'the Microlink account',
+  'the quota of the account'
+)
 
 const API_KEY_QUOTA_EXCEEDED_HINT = `Rate limit reached on your API key. Too many concurrent requests clear in a second: wait a second and retry once. If it fails again, the quota on your key is spent: wait for the reset or upgrade at ${UPGRADE_URL}.`
 
@@ -162,19 +178,29 @@ const errorGuidance = (code, { hasApiKey, hints }) =>
     ? INTEGRATION_WITHOUT_KEY_GUIDANCE
     : ERROR_GUIDANCE[code]
 
+const isConcurrencyLimit = ({ code }) => code === 'ECONCURRENCY'
+
 const localQuotaHint = context => {
-  if (context.hasApiKey) return API_KEY_QUOTA_EXCEEDED_HINT
-  if (context.code === 'ECONCURRENCY') return FREE_CONCURRENCY_EXCEEDED_HINT
-  return `${FREE_QUOTA_EXCEEDED_HINT} If the human already has a key, ${localRecovery(
-    context
-  )}`
+  if (context.hasApiKey) {
+    return isConcurrencyLimit(context)
+      ? API_KEY_CONCURRENCY_EXCEEDED_HINT
+      : API_KEY_QUOTA_EXCEEDED_HINT
+  }
+  return isConcurrencyLimit(context)
+    ? FREE_CONCURRENCY_EXCEEDED_HINT
+    : `${FREE_QUOTA_EXCEEDED_HINT} If the human already has a key, ${localRecovery(
+      context
+    )}`
 }
 
 const QUOTA_GUIDANCE = {
   reason: 'quota_exceeded',
   hint: {
     local: localQuotaHint,
-    remote: ACCOUNT_QUOTA_EXCEEDED_HINT
+    remote: context =>
+      isConcurrencyLimit(context)
+        ? ACCOUNT_CONCURRENCY_EXCEEDED_HINT
+        : ACCOUNT_QUOTA_EXCEEDED_HINT
   }
 }
 

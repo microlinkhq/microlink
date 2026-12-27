@@ -195,6 +195,18 @@ test('a keyless concurrency 429 says to retry, never to sign in', async t => {
   )
 })
 
+test('a keyed concurrency 429 says to retry, never that the quota is spent', async t => {
+  withoutEnvApiKey(t)
+  mockRateLimitedFetch(t, 'ECONCURRENCY')
+
+  const handler = createRegisteredHandler(inputSchema)
+  const result = await handler({ url: 'https://example.com', apiKey: 'my-key' })
+  const error = JSON.parse(result.content[0].text)
+
+  assert.match(error.hint, /on your API key: wait a second and retry once/)
+  assert.doesNotMatch(error.hint, /spent|upgrade|microlink_login/)
+})
+
 test('a keyed 429 carries the API key quota hint', async t => {
   withoutEnvApiKey(t)
   mockRateLimitedFetch(t)

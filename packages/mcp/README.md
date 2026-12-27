@@ -730,7 +730,7 @@ When a key is rejected (`EAUTH`), the error tells the assistant to run `microlin
 
 If an API key is present, requests are sent to `https://pro.microlink.io`; otherwise they go to `https://api.microlink.io` (free endpoint). `microlink_search`, `microlink_function`, `microlink_load_metrics` and the site actions that run a function (all of `microlink_seo`, and `tweet`, `tweets` and `profile` of `microlink_x`) need a key: the free endpoint does not run them.
 
-When the free endpoint returns `429`, this MCP adds a clear hint in the tool error message: free daily quota reached, plus upgrade/API key guidance at [microlink.io/#pricing](https://microlink.io/#pricing) and how to use a key you already have. A `429` for too many concurrent requests (`ECONCURRENCY`) says to wait a second and retry instead. With an API key, the hint points at the quota on that key instead: wait a second and retry once (too many concurrent requests), and if it fails again, wait for the reset or upgrade.
+When the free endpoint returns `429`, this MCP adds a clear hint in the tool error message: free daily quota reached, plus upgrade/API key guidance at [microlink.io/#pricing](https://microlink.io/#pricing) and how to use a key you already have. With an API key, the hint points at the quota on that key instead: wait a second and retry once (too many concurrent requests), and if it fails again, wait for the reset or upgrade. A `429` for too many concurrent requests (`ECONCURRENCY`) only says to wait a second and retry, with or without a key.
 
 ## Usage data
 

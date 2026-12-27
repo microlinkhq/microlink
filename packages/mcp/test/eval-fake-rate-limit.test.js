@@ -50,7 +50,7 @@ test('the faked concurrency limit reaches the agent without a sign-in hint', asy
   assert.doesNotMatch(error.hint, /microlink_login/)
 })
 
-test('the faked concurrency limit clears after the one retry the hint asks for', async t => {
+test('the faked concurrency limit clears on the third call', async t => {
   const [, retry, later] = await screenshotsWith(t, 'ECONCURRENCY', 3)
   assert.equal(retry.isError, true)
   assert.equal(later.isError, false)
