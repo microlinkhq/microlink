@@ -360,7 +360,7 @@ const page = await microlink.search('web scraping', {
 })
 ```
 
-Dates work with the `search`, `news`, `videos` and `images` types, and not together with `period`. Domains work with `search`, `videos` and `images`. Anything else rejects with `EINVALQUERY`. `next()` keeps the filters. The `html()` and `markdown()` of the page itself do not apply them. A web result has a `date` when Google gives one.
+Dates work with the `search`, `news`, `videos` and `images` types, and not together with `period`. Domains work with `search`, `videos` and `images`. Anything else rejects with `EINVALQUERY`. `next()` keeps the filters. The `html()` and `markdown()` of the page itself do not apply them. A web result has a `date` when Google gives one. For older `news` and `videos` results, `date` is approximate and can fall outside the range.
 
 Results compose in depth: every result with a `url` exposes lazy `.html()` and `.markdown()` for fetching the full page content only when needed — the source-expansion pattern for RAG:
 

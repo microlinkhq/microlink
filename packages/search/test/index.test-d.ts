@@ -30,6 +30,8 @@ async function search (): Promise<void> {
   })
   expectType<string | undefined>(filtered.results[0].date)
 
+  await google('coffee', { include: 'github.com', exclude: domains })
+
   expectError(await google('coffee', { from: 20261101 }))
   expectError(await google('coffee', { include: [1] }))
 }

@@ -106,7 +106,7 @@ test('search help documents html, markdown, limit, and page flags', async t => {
 test('search help documents the date and domain filters', async t => {
   const { stdout } = await $('node', [bin, 'search', '--help'])
   for (const flag of ['--from', '--to', '--include', '--exclude']) {
-    t.true(stdout.includes(flag), flag)
+    t.regex(stdout, new RegExp(`^\\s*${flag}\\s`, 'm'))
   }
 })
 
@@ -619,7 +619,7 @@ const listenSuccess = async t => {
   return { endpoint: `http://127.0.0.1:${server.address().port}`, seen }
 }
 
-test('search flags filter by dates and by several domains', async t => {
+const searchAddress = async (t, ...flags) => {
   let address
   const server = http.createServer((req, res) => {
     address = new URL(req.url, 'http://localhost').searchParams.get('url')
@@ -633,6 +633,16 @@ test('search flags filter by dates and by several domains', async t => {
     bin,
     'search',
     'web scraping',
+    ...flags,
+    '--endpoint',
+    `http://127.0.0.1:${server.address().port}`
+  ])
+  return address
+}
+
+test('search flags filter by dates and by several domains', async t => {
+  const address = await searchAddress(
+    t,
     '--from',
     '2026-11-01',
     '--to',
@@ -642,14 +652,20 @@ test('search flags filter by dates and by several domains', async t => {
     '--include',
     'news.ycombinator.com',
     '--exclude',
-    'gist.github.com',
-    '--endpoint',
-    `http://127.0.0.1:${server.address().port}`
-  ])
+    'gist.github.com'
+  )
 
   t.is(
     address,
     'https://microlink.google/web+scraping?from=2026-11-01&to=2026-11-30&include=github.com&include=news.ycombinator.com&exclude=gist.github.com'
+  )
+})
+
+test('search sends an empty filter flag as empty, so the API refuses it', async t => {
+  const flags = ['--from', '--to', '--include', '--exclude']
+  t.is(
+    await searchAddress(t, ...flags.flatMap(flag => [flag, ''])),
+    'https://microlink.google/web+scraping?from=&to=&include=&exclude='
   )
 })
 
