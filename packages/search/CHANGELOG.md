@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.5.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fgoogle%401.4.4...%40microlink%2Fgoogle%401.5.0) (2026-12-27)
+
+### Features
+
+* **google:** search by dates and domains ([#180](https://github.com/microlinkhq/microlink/issues/180)) ([611ff86](https://github.com/microlinkhq/microlink/commit/611ff868b10c64c9fcfc9ab88fda2a0f9401b4a8)), closes [#176](https://github.com/microlinkhq/microlink/issues/176)
+
 ## [1.4.4](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fgoogle%401.4.3...%40microlink%2Fgoogle%401.4.4) (2026-12-27)
 
 **Note:** Version bump only for package @microlink/google
