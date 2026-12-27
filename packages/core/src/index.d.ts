@@ -265,13 +265,15 @@ type KnownKeys<T, Name> = T extends readonly unknown[]
 
 type DedupeRule = readonly ['image', { dedupe: true }]
 
-type CanDedupe<R> = R extends
-  | { evaluate: {} }
-  | { attr: ExtractRules | 'markdown' | readonly ['markdown', ...unknown[]] }
-  ? false
-  : 'selectorAll' extends keyof R ? true : false
+type RefusedType<R, InData> = InData extends true
+  ? R extends
+      | { evaluate: {} }
+      | { attr: ExtractRules | 'markdown' | readonly ['markdown', ...unknown[]] }
+    ? DedupeRule
+    : 'selectorAll' extends keyof R ? never : DedupeRule
+  : DedupeRule
 
-type KnownTypeOptions<T, Dedupes> = T extends (Dedupes extends true ? never : DedupeRule)
+type KnownTypeOptions<T, Refused> = T extends Refused
   ? never
   : T extends readonly [infer Name, infer O]
     ? readonly [Name, KnownKeys<O, OptionName<Name>>]
@@ -285,7 +287,7 @@ type KnownRuleKeys<R, InData> = R extends readonly unknown[]
       [K in keyof R]: K extends 'attr'
         ? KnownAttr<R[K], InData>
         : K extends 'type'
-          ? KnownTypeOptions<R[K], InData extends true ? CanDedupe<R> : false>
+          ? KnownTypeOptions<R[K], RefusedType<R, InData>>
           : K extends 'chunk'
             ? KnownKeys<R[K], keyof mql.MarkdownChunkOptions>
             : K extends keyof ExtractRule
