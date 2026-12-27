@@ -127,6 +127,11 @@ type PhoneOptions = {
   country?: string | readonly string[]
 }
 
+type ImageOptions = {
+  /** `true` keeps only the largest copy of each image. It needs an API key and `selectorAll`. */
+  dedupe?: boolean
+}
+
 type RangeOptions =
   | { min: number; max?: number }
   | { min?: number; max: number }
@@ -155,6 +160,7 @@ type PlainRuleType =
   | 'video'
 
 type CheckedRuleType =
+  | readonly ['image', ImageOptions]
   | readonly ['phone', PhoneOptions]
   | readonly ['enum', readonly string[]]
   | readonly ['range', RangeOptions]

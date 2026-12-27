@@ -499,6 +499,42 @@ async function assertions (): Promise<void> {
   expectType<unknown>(unchecked.anyAttr)
   expectType<unknown>(unchecked.anyAttrs)
 
+  const { photos } = await client.extract('https://commons.wikimedia.org/wiki/File:Example.jpg', {
+    photos: { selectorAll: '#file img, .filehistory img', attr: 'src', type: ['image', { dedupe: true }] }
+  })
+  expectType<string[] | null>(photos)
+
+  const flag = {} as { dedupe?: boolean }
+  const dedupes = await client.extract('https://shop.com', {
+    off: { selectorAll: 'img', attr: 'src', type: ['image', { dedupe: false }] },
+    unset: { selectorAll: 'img', attr: 'src', type: ['image', {}] },
+    flagged: { selectorAll: 'img', attr: 'src', type: ['image', { dedupe: flag.dedupe }] },
+    one: { selector: 'img', attr: 'src', type: ['image', { dedupe: false }] },
+    lazy: { selectorAll: 'img', attr: ['data-src', 'src'], type: ['image', { dedupe: true }] },
+    loose: {} as { selector?: string; selectorAll?: string; evaluate?: string; attr: string; type: ['image', { dedupe: true }] },
+    cards: {
+      selectorAll: '.card',
+      attr: { photos: { selectorAll: 'img', attr: 'src', type: ['image', { dedupe: true }] } }
+    }
+  })
+  expectType<string[] | null>(dedupes.off)
+  expectType<string[] | null>(dedupes.unset)
+  expectType<string[] | null>(dedupes.flagged)
+  expectType<string | null>(dedupes.one)
+
+  expectError(client.extract('https://shop.com', { a: { selector: 'img', attr: 'src', type: ['image', { dedupe: true }] } }))
+  expectError(client.extract('https://shop.com', { a: { attr: 'src', type: ['image', { dedupe: true }] } }))
+  expectError(client.extract('https://shop.com', { a: { selectorAll: 'img', evaluate: '1', type: ['image', { dedupe: true }] } }))
+  expectError(client.extract('https://shop.com', { a: { selectorAll: 'img', attr: 'markdown', type: ['image', { dedupe: true }] } }))
+  expectError(client.extract('https://shop.com', { a: { selectorAll: 'img', attr: ['markdown', 'src'], type: ['image', { dedupe: true }] } }))
+  expectError(client.extract('https://shop.com', { a: { selectorAll: 'img', attr: { src: { attr: 'src' } }, type: ['image', { dedupe: true }] } }))
+  expectError(client.extract('https://shop.com', { a: [{ selector: 'img', attr: 'src', type: ['image', { dedupe: true }] }] }))
+  expectError(
+    client.extract('https://shop.com', {
+      a: { selectorAll: '.card', attr: { b: { selector: 'img', attr: 'src', type: ['image', { dedupe: true }] } } }
+    })
+  )
+
   const reused = await client.extract('https://shop.com', {
     oneOrList: {} as { selector?: string; selectorAll?: string; type: 'price' },
     oneOrListUnset: {
@@ -517,6 +553,15 @@ async function assertions (): Promise<void> {
     const { price } = await page.extract({ price: { selector: '.price', type: 'price' } })
     expectType<Price | null>(price)
     expectError(page.extract({ a: { selector: 'h1', atr: 'text' } }))
+    await page.extract({ a: { selectorAll: 'img', attr: 'src', type: ['image', { dedupe: false }] } })
+    await page.extract({ a: { selectorAll: 'img', attr: 'src', type: ['image', {}] } })
+    expectError(page.extract({ a: { selectorAll: 'img', attr: 'src', type: ['image', { dedupe: true }] } }))
+    expectError(page.extract({ a: [{ selectorAll: 'img', attr: 'src', type: ['image', { dedupe: true }] }] }))
+    expectError(
+      page.extract({
+        a: { selectorAll: '.card', attr: { b: { selectorAll: 'img', attr: 'src', type: ['image', { dedupe: true }] } } }
+      })
+    )
   })
 
   const sizes: string[] = ['S', 'M']
@@ -577,6 +622,16 @@ async function assertions (): Promise<void> {
     client.extract('https://shop.com', { a: { type: ['range', { min: 0, country: 'US' }] } })
   )
   expectError(client.extract('https://shop.com', { a: { type: ['enum', [5]] } }))
+  expectError(
+    client.extract('https://shop.com', {
+      a: { selectorAll: 'img', attr: 'src', type: ['image', { dedupe: 'yes' }] }
+    })
+  )
+  expectError(
+    client.extract('https://shop.com', {
+      a: { selectorAll: 'img', attr: 'src', type: ['image', { dedupe: true, min: 1 }] }
+    })
+  )
   expectError(client.extract('https://shop.com', { a: { type: ['price', {}] } }))
   expectError(client.extract('https://shop.com', { a: { type: 'prices' } }))
   expectError(client.extract('https://shop.com', { a: { type: 'text' } }))

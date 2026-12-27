@@ -264,6 +264,15 @@ const { price, stock } = await microlink.extract(
 console.log(price, stock) // → { amount: 51.77, currency: 'GBP', symbol: '£' } 22
 ```
 
+When a page repeats an image in several sizes, `['image', { dedupe: true }]` keeps only the largest and answers a list of URLs. It requires an `apiKey` (the free one works) and `selectorAll`, and `page.extract` inside a function does not take it:
+
+```mjs
+const { photos } = await microlinkPro.extract('https://commons.wikimedia.org/wiki/File:Example.jpg', {
+  photos: { selectorAll: '#file img, .filehistory img', attr: 'src', type: ['image', { dedupe: true }] }
+})
+console.log(photos) // → ['https://upload.wikimedia.org/…/Example.jpg', …]
+```
+
 Nested and array rules work the same way — every named product above is just a preset over this engine.
 
 ### network(url, patterns, options)
