@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.20.0](https://github.com/microlinkhq/microlink/compare/microlink.io%401.19.0...microlink.io%401.20.0) (2026-12-27)
+
+### Features
+
+* your own function as the type of a data rule ([#184](https://github.com/microlinkhq/microlink/issues/184)) ([8cc99d1](https://github.com/microlinkhq/microlink/commit/8cc99d13eee324b1f14329f4ff8bcb027a52cba7))
+
 ## [1.19.0](https://github.com/microlinkhq/microlink/compare/microlink.io%401.18.0...microlink.io%401.19.0) (2026-12-27)
 
 ### Features

@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.6.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%403.5.2...%40microlink%2Fmcp%403.6.0) (2026-12-27)
+
+### Features
+
+* your own function as the type of a data rule ([#184](https://github.com/microlinkhq/microlink/issues/184)) ([8cc99d1](https://github.com/microlinkhq/microlink/commit/8cc99d13eee324b1f14329f4ff8bcb027a52cba7))
+
 ## [3.5.2](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%403.5.1...%40microlink%2Fmcp%403.5.2) (2026-12-27)
 
 **Note:** Version bump only for package @microlink/mcp
