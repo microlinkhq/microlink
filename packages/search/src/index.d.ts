@@ -316,9 +316,7 @@ type Queueable<Source> = {
     : Key extends 'html' | 'markdown'
       ? () => Promise<string | undefined>
       : Source[Key] extends Array<infer Item>
-        ? Key extends 'results'
-          ? Array<Queueable<Item>>
-          : Source[Key]
+        ? Array<Queueable<Item>>
         : Source[Key]
 }
 
