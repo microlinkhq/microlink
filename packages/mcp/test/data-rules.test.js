@@ -670,24 +670,41 @@ test('the answer says why a function failed, in the text and in `warnings`', asy
   assert.match(result.content[1].text, /rate is not defined/)
 })
 
-test('metadata says why a function failed too', async t => {
+test('every tool that answers with your rules says why a function failed', async t => {
   const warnings = { 'data.price.type': 'ReferenceError: rate is not defined' }
-  const { client } = await connect(t, { price: null }, warnings)
-
-  const result = await client.callTool({
-    name: 'microlink_metadata',
-    arguments: {
-      url: 'https://example.com',
-      data: { price: { selector: 'b', type: 'value => value * rate' } }
-    }
-  })
-
-  assert.equal(result.isError, false, result.content[0].text)
-  assert.deepEqual(result.structuredContent, {
-    data: { price: null },
+  const file = { url: 'https://example.com/file' }
+  const { client } = await connect(
+    t,
+    { price: null, screenshot: file, pdf: file, insights: {}, function: {} },
     warnings
-  })
-  assert.match(result.content[1].text, /rate is not defined/)
+  )
+  const { tools } = await client.listTools()
+  const takesRules = tools.filter(
+    ({ inputSchema }) => inputSchema.properties.data
+  )
+  const answeringWithRules = []
+
+  for (const { name, outputSchema } of takesRules) {
+    const result = await client.callTool({
+      name,
+      arguments: {
+        url: 'https://example.com',
+        ...(name === 'microlink_function' && { code: '() => 1' }),
+        data: { price: { selector: 'b', type: 'value => value * rate' } }
+      }
+    })
+    const answer = result.structuredContent?.data
+    if (!answer || !Object.hasOwn(answer, 'price')) continue
+    answeringWithRules.push(name)
+    assert.deepEqual(result.structuredContent.warnings, warnings, name)
+    assert.ok(outputSchema.properties.warnings, name)
+    assert.match(result.content[1].text, /rate is not defined/, name)
+  }
+
+  assert.deepEqual(answeringWithRules.sort(), [
+    'microlink_extract',
+    'microlink_metadata'
+  ])
 })
 
 const totalTextLength = ({ content }) =>

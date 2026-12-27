@@ -567,6 +567,7 @@ async function assertions (): Promise<void> {
   const own = await client.extract('https://shop.com', {
     amount: { selector: '.price', attr: 'text', type: value => Number(value.slice(1)) },
     sizes: { selectorAll: 'td', attr: 'text', type: async value => value.length },
+    known: { selectorAll: 'td', attr: 'text', type: value => value.length > 0 ? value : null },
     isbn: {
       selector: '.isbn',
       attr: 'text',
@@ -594,6 +595,7 @@ async function assertions (): Promise<void> {
   })
   expectType<number | null>(own.amount)
   expectType<number[] | null>(own.sizes)
+  expectType<string[] | null>(own.known)
   expectType<string | null>(own.isbn)
   expectType<{ amount: number, raw: string } | null>(own.parsed)
   expectType<string | null>(own.day)
