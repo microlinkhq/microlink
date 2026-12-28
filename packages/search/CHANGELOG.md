@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.6.2](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fgoogle%401.6.1...%40microlink%2Fgoogle%401.6.2) (2026-12-28)
+
+### Bug Fixes
+
+* ship the README in the npm tarball, with a new header ([#191](https://github.com/microlinkhq/microlink/issues/191)) ([c33a955](https://github.com/microlinkhq/microlink/commit/c33a955bdc880cdd38f80dbfa308caa26ba18424))
+
 ## [1.6.1](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fgoogle%401.6.0...%40microlink%2Fgoogle%401.6.1) (2026-12-27)
 
 **Note:** Version bump only for package @microlink/google
