@@ -8,7 +8,7 @@ test('the published tarball ships the README', async t => {
   const { stdout } = await $('npm pack --dry-run --json --ignore-scripts', {
     cwd: PACKAGE_DIR
   })
-  const [{ files }] = JSON.parse(stdout)
+  const [{ files }] = Object.values(JSON.parse(stdout))
 
   t.true(files.some(({ path }) => path === 'README.md'))
 })
