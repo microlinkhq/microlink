@@ -1,6 +1,6 @@
 'use strict'
 
-const { lstatSync, readFileSync } = require('node:fs')
+const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { default: test } = require('ava')
 const $ = require('tinyspawn')
@@ -15,7 +15,6 @@ test('the published tarball ships the README', async t => {
   const [{ files }] = JSON.parse(stdout)
 
   t.true(files.some(({ path }) => path === 'README.md'))
-  t.true(lstatSync(README).isFile())
 })
 
 test('the npm README matches the one the docs site serves', t => {

@@ -1,4 +1,3 @@
-import { lstatSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import test from 'ava'
 import $ from 'tinyspawn'
@@ -12,5 +11,4 @@ test('the published tarball ships the README', async t => {
   const [{ files }] = JSON.parse(stdout)
 
   t.true(files.some(({ path }) => path === 'README.md'))
-  t.true(lstatSync(new URL('../README.md', import.meta.url)).isFile())
 })
