@@ -3,7 +3,7 @@
   <br>
   <br>
   <p>Consume Google as API for agents, copilots, and LLM-powered products. Powered by <a href="https://microlink.io" target="_blank" rel='noopener noreferrer'>microlink.io</a></p>
-  <img class="badge" src="https://img.shields.io/github/tag/microlinkhq/google.svg?style=flat-square" alt="Last version" width="72" height="20"><a href="https://coveralls.io/github/microlinkhq/google"><img class="badge" src="https://img.shields.io/coveralls/microlinkhq/google.svg?style=flat-square" alt="Coverage status" width="184" height="20"></a><a href="https://www.npmjs.org/package/@microlink/google"><img class="badge" src="https://img.shields.io/npm/dm/@microlink/google.svg?style=flat-square" alt="NPM status" width="140" height="20"></a>
+  <a href="https://www.npmjs.com/package/@microlink/google"><img class="badge" src="https://img.shields.io/npm/v/@microlink/google.svg?style=flat-square" alt="npm version" height="20"></a><a href="https://www.npmjs.com/package/@microlink/google"><img class="badge" src="https://img.shields.io/npm/dm/@microlink/google.svg?style=flat-square" alt="npm downloads" height="20"></a>
   <br>
 </div>
 

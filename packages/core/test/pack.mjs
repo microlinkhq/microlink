@@ -1,0 +1,14 @@
+import { fileURLToPath } from 'node:url'
+import test from 'ava'
+import $ from 'tinyspawn'
+
+const PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url))
+
+test('the published tarball ships the README', async t => {
+  const { stdout } = await $('npm pack --dry-run --json --ignore-scripts', {
+    cwd: PACKAGE_DIR
+  })
+  const [{ files }] = Object.values(JSON.parse(stdout))
+
+  t.true(files.some(({ path }) => path === 'README.md'))
+})
