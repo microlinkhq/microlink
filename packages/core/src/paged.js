@@ -27,9 +27,10 @@ const readAnswers = async function * ({
   let left = limit ?? Infinity
   let cursor
   let repeats = 0
+  let highestTotal = 0
 
   const canSkipItems = answer =>
-    isPartial(answer) &&
+    isPartial(answer, highestTotal) &&
     Boolean(cursor || answer.cursor) &&
     answer[items].length < left
 
@@ -50,6 +51,7 @@ const readAnswers = async function * ({
     })
     if (cursor && !answer) throw queuedError(items)
     yield answer
+    highestTotal = Math.max(highestTotal, answer?.total)
     left -= answer?.[items].length
     cursor = answer?.cursor
   } while (cursor && left > 0)
@@ -79,7 +81,7 @@ const joinAnswers = async (answers, items) => {
  * out. Nothing is requested until one of the two starts.
  *
  * `ask({ limit, cursor, repeat })` resolves one part: `{ [items], total, cursor,
- * errors }`. When `isPartial(part)`, its cursor can pass over items, so the part
+ * errors }`. When `isPartial(part, highestTotal)`, its cursor can pass over items, so the part
  * is asked for again before the next one, with `repeat` to get a fresh answer.
  * After a few repeats per list, it goes on with the most complete answer, and
  * its `errors` say what is missing.

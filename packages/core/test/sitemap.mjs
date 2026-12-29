@@ -366,6 +366,51 @@ test('a repeat that the site blocks never replaces a longer answer', async t => 
   t.deepEqual(sitemap.errors, [OUT_OF_TIME])
 })
 
+test('a next call that the site blocks is repeated, instead of ending the list', async t => {
+  const pages = createSite(60)
+  const stub = { pages, answerSize: 10, isBlockedAt: call => call === 3 }
+  for (const detach of [undefined, true]) {
+    const { requests, endpoint } = await serveSitemap(t, stub)
+    const list = create({ endpoint, apiKey: 'secret' }).sitemap(SITE, {
+      ...(detach && { detach })
+    })
+    const seen = []
+    for await (const page of list) seen.push(page)
+    t.deepEqual(seen, pages)
+    t.deepEqual(list.errors, [])
+    t.is(requests.length, 7)
+    t.is(requests[3]['sitemap.cursor'], requests[2]['sitemap.cursor'])
+    t.is(forced(requests)[3], !detach)
+  }
+})
+
+test('a site that keeps blocking ends the list after 3 repeats, and `errors` says so', async t => {
+  const pages = createSite(60)
+  const { requests, endpoint } = await serveSitemap(t, {
+    pages,
+    answerSize: 10,
+    isBlockedAt: call => call >= 3
+  })
+  t.deepEqual(await create({ endpoint }).sitemap(SITE), {
+    total: pages.length,
+    pages: pages.slice(0, 20),
+    errors: [BLOCKED]
+  })
+  t.is(requests.length, 6)
+})
+
+test('a `total` is partial under half of the highest one, not when it moves a little', t => {
+  const isPartialAt = (total, highestTotal) =>
+    isPartial({ total, errors: [] }, highestTotal)
+  t.false(isPartialAt(108_910, 120_170))
+  t.false(isPartialAt(50, 100))
+  t.true(isPartialAt(49, 100))
+  t.true(isPartialAt(2, 5))
+  t.false(isPartialAt(3, 5))
+  t.false(isPartialAt(0, 0))
+  t.false(isPartialAt(0))
+})
+
 test('between answers with the same `total`, the one with fewer errors is kept', async t => {
   const answers = [[OUT_OF_TIME, BLOCKED], [BLOCKED], [OUT_OF_TIME, BLOCKED]]
   const list = new Paged({
