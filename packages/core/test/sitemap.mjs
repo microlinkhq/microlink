@@ -399,6 +399,42 @@ test('a site that keeps blocking ends the list after 3 repeats, and `errors` say
   t.is(requests.length, 6)
 })
 
+test('when the errors have a code, only the code says that a call is partial', t => {
+  const message = 'The sitemap was not read in time'
+  const entry = code => ({ url: SITE, code, message: 'Any text' })
+  for (const code of [
+    'ETIMEOUT',
+    'EROBOTSTIMEOUT',
+    'ELINKSTIMEOUT',
+    'ECOUNTTIMEOUT'
+  ]) {
+    t.true(isPartial({ errors: [entry('ESTATUS'), entry(code)] }), code)
+  }
+  for (const code of ['ESTATUS', 'EMAXFILES', 'EBLOCKED', 'EROBOTS']) {
+    t.false(isPartial({ errors: [{ url: SITE, code, message }] }), code)
+    t.false(isPartial({ errors: Array(100).fill(entry(code)) }), code)
+    t.true(isPartial({ total: 49, errors: [entry(code)] }, 100), code)
+  }
+  t.true(isPartial({ errors: [{ url: SITE, message }] }))
+})
+
+test('a partial call is repeated when its errors have codes', async t => {
+  const pages = createSite(60)
+  const timeout = { url: SITE, code: 'ETIMEOUT', message: 'Any text' }
+  const status = { url: SITE, code: 'ESTATUS', message: 'Any text' }
+  const { requests, endpoint } = await serveSitemap(t, {
+    pages,
+    answerSize: 30,
+    errorsOf: call => (call === 1 ? [status, timeout] : [status])
+  })
+  t.deepEqual(await create({ endpoint }).sitemap(SITE), {
+    total: pages.length,
+    pages,
+    errors: [status]
+  })
+  t.deepEqual(forced(requests), [false, true, false])
+})
+
 test('with `detach`, every repeat is a new request, also for the last pages', async t => {
   const pages = createSite(60)
   for (const wanted of [1, 2, 3]) {

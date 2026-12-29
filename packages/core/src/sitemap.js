@@ -14,14 +14,23 @@ const LEAST_SHARE_OF_TOTAL = 0.5
 const leastTotal = highestTotal =>
   Math.ceil(highestTotal * LEAST_SHARE_OF_TOTAL)
 
-/**
- * The call did not read every sitemap, so its cursor can pass over pages. The
- * answer only says it in the text of its `errors`, and a full list can have left
- * that entry out. `highestTotal` is the one of the calls before it.
- */
-const isPartial = ({ errors = [], total }, highestTotal = 0) =>
-  total < leastTotal(highestTotal) ||
+const isTimeout = ({ code }) => Boolean(code?.endsWith('TIMEOUT'))
+
+/** An answer without codes only says it in its texts, and a full list can have left that one out. */
+const saysOutOfTime = errors =>
   errors.length >= MAX_ERRORS ||
   errors.some(({ message }) => OUT_OF_TIME.test(message))
+
+const isOutOfTime = errors =>
+  errors.some(({ code }) => code)
+    ? errors.some(isTimeout)
+    : saysOutOfTime(errors)
+
+/**
+ * The call did not read every sitemap, so its cursor can pass over pages.
+ * `highestTotal` is the one of the calls before it.
+ */
+const isPartial = ({ errors = [], total }, highestTotal = 0) =>
+  total < leastTotal(highestTotal) || isOutOfTime(errors)
 
 module.exports = { isPartial, leastTotal }
