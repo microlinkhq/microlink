@@ -312,22 +312,20 @@ const create = (ctx = {}) => {
         size: SITEMAP_PAGES_PER_CALL,
         limit,
         isPartial,
-        ask: ({ repeat, ...part }) =>
-          request(
+        ask: part => {
+          const { repeat, ...query } = part
+          return request(
             url,
             {
               ...top,
-              ...optionsFor({ ...part, repeat }),
+              ...optionsFor(part),
               meta: false,
-              sitemap: {
-                ...filters,
-                ...part,
-                limit: limitFor({ ...part, repeat })
-              }
+              sitemap: { ...filters, ...query, limit: limitFor(part) }
             },
             got,
             ({ data }) => firstPages(data.sitemap, part)
           )
+        }
       })
     },
     technologies: (url, options) => {

@@ -14,7 +14,7 @@ const LEAST_SHARE_OF_TOTAL = 0.5
 const leastTotal = highestTotal =>
   Math.ceil(highestTotal * LEAST_SHARE_OF_TOTAL)
 
-const isTimeout = ({ code }) => Boolean(code?.endsWith('TIMEOUT'))
+const isTimeout = ({ code }) => code?.endsWith('TIMEOUT')
 
 /** An answer without codes only says it in its texts, and a full list can have left that one out. */
 const saysOutOfTime = errors =>
