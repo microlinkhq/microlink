@@ -77,30 +77,26 @@ const joinAnswers = async (answers, items) => {
 
 /**
  * A list the API answers in parts. `await` joins every part, and `for await`
- * gives one item at a time, asking for the next part when the current one runs
- * out. Nothing is requested until one of the two starts.
+ * gives one item at a time. Nothing is requested until one of the two starts.
  *
- * `ask({ limit, cursor, repeat })` resolves one part: `{ [items], total, cursor,
- * errors }`. When `isPartial(part, highestTotal)`, its cursor can pass over items, so the part
- * is asked for again before the next one, with `repeat` to get a fresh answer.
- * After a few repeats per list, it goes on with the most complete answer, and
- * its `errors` say what is missing.
+ * `ask({ limit, cursor, repeat })` resolves one part, `{ [items], total, cursor,
+ * errors }`, or `undefined` when it was queued for a webhook. A part that
+ * `isPartial(part, highestTotal)` is asked for again before its cursor is
+ * followed, with `repeat` to get a fresh answer.
  *
- * The most complete one has the highest `total`. It is not the one with more
- * items, which `limit` decides, nor any that is not partial: a repeat that the
- * site blocks has nothing.
+ * The most complete answer is the one with the highest `total`, not the one with
+ * more items, which `limit` decides, nor any that is not partial: a repeat that
+ * the site blocks has nothing.
  *
- * `errors` and `total` of the list are the ones of the last read so far, for a
- * loop, which only gives items.
- *
- * `ask` resolves `undefined` when it was queued for a webhook. A queued call has
- * no items to give, so `for await` throws instead of ending like an empty list.
+ * `errors` and `total` of the list start over with each read, unless another one
+ * is still going, so that one read never hides what another one missed.
  */
 class Paged extends Promise {
   #query
   #joined
   #errors = []
   #total = 0
+  #reading = 0
 
   static get [Symbol.species] () {
     return Promise
@@ -120,17 +116,20 @@ class Paged extends Promise {
   }
 
   async * #read () {
-    this.#errors = []
-    this.#total = 0
-    for await (const answer of readAnswers(this.#query)) {
-      if (answer) {
-        this.#total = Math.max(this.#total, answer.total)
-        this.#errors = withoutRepeats([
-          ...this.#errors,
-          ...(answer.errors ?? [])
-        ])
+    if (this.#reading++ === 0) {
+      this.#errors = []
+      this.#total = 0
+    }
+    try {
+      for await (const answer of readAnswers(this.#query)) {
+        if (answer) {
+          this.#total = Math.max(this.#total, answer.total)
+          this.#errors = withoutRepeats([...this.#errors, ...answer.errors])
+        }
+        yield answer
       }
-      yield answer
+    } finally {
+      this.#reading--
     }
   }
 

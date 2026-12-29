@@ -10,6 +10,12 @@ const ERROR_STATUS = 400
 
 const QUEUED_STATUS = 202
 
+const FORCE_WITH_DETACH = {
+  status: 'fail',
+  code: 'EINVALQUERY',
+  message: 'The `detach` query parameter cannot be combined with `force`.'
+}
+
 const urlOf = index => `${SITE}/p/${String(index).padStart(6, '0')}`
 
 export const createSite = size =>
@@ -84,6 +90,11 @@ export const serveSitemap = async (
     requests.push(Object.fromEntries(params))
     const call = requests.length
     res.setHeader('content-type', 'application/json')
+    const isDetached = params.has('detach') || params.has('detach.webhook')
+    if (isDetached && params.has('force')) {
+      res.statusCode = ERROR_STATUS
+      return res.end(JSON.stringify(FORCE_WITH_DETACH))
+    }
     if (isQueued(params)) {
       res.statusCode = QUEUED_STATUS
       return res.end(JSON.stringify({ status: 'pending' }))

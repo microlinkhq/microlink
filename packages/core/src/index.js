@@ -285,7 +285,12 @@ const create = (ctx = {}) => {
       )
     },
     sitemap: (url, options) => {
-      const { top, sub, got } = route(options, SITEMAP_KEYS, 'sitemap')
+      const {
+        top: { 'detach.webhook': webhook, ...top },
+        sub,
+        got
+      } = route(options, SITEMAP_KEYS, 'sitemap')
+      if (webhook !== undefined) top.detach = { webhook }
       const { limit, ...filters } = sub
       const isWebhook = isPlainObject(top.detach)
       const optionsFor = ({ cursor, repeat }) => ({

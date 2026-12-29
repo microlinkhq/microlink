@@ -182,6 +182,8 @@ test('it works as any other promise, and awaiting it twice asks once', async t =
 
 const WEBHOOK = { webhook: 'https://example.com/microlink' }
 
+const DOTTED_WEBHOOK = { 'detach.webhook': WEBHOOK.webhook }
+
 test('a webhook takes the first answer only when it is queued', async t => {
   const pages = createSite(5)
   const { requests, endpoint } = await serveSitemap(t, {
@@ -203,10 +205,16 @@ test('with a webhook, a first answer that is cached is followed by the rest of t
       params.has('detach.webhook') && params.has('sitemap.cursor')
   })
   const client = create({ endpoint, apiKey: 'secret' })
-  const sitemap = await client.sitemap(SITE, { detach: WEBHOOK })
-  t.deepEqual(sitemap.pages, pages)
-  t.is(requests[0]['detach.webhook'], WEBHOOK.webhook)
-  t.deepEqual(requests.slice(1).map(({ detach }) => detach), ['true', 'true'])
+  for (const options of [{ detach: WEBHOOK }, DOTTED_WEBHOOK]) {
+    requests.length = 0
+    const sitemap = await client.sitemap(SITE, options)
+    t.deepEqual(sitemap.pages, pages)
+    t.is(requests[0]['detach.webhook'], WEBHOOK.webhook)
+    t.deepEqual(
+      requests.slice(1).map(params => [params.detach, params['detach.webhook']]),
+      [['true', undefined], ['true', undefined]]
+    )
+  }
 })
 
 test('looping over a queued call throws, instead of ending like an empty site', async t => {
@@ -234,10 +242,7 @@ test('a later answer without pages throws, in both forms', async t => {
     answerSize: 2,
     isQueued: params => params.has('sitemap.cursor')
   })
-  const sitemap = () =>
-    create({ endpoint, apiKey: 'secret' }).sitemap(SITE, {
-      'detach.webhook': WEBHOOK.webhook
-    })
+  const sitemap = () => create({ endpoint }).sitemap(SITE)
   const joined = await t.throwsAsync(async () => sitemap())
   t.is(joined.code, 'EDETACHED')
   const seen = []
@@ -509,6 +514,28 @@ test('between answers with the same `total`, the one with fewer errors is kept',
   t.deepEqual(await list, { total: 2, pages: createSite(2), errors: [BLOCKED] })
 })
 
+test('a read that starts during another one does not hide what that one missed', async t => {
+  let reads = 0
+  const list = new Paged({
+    items: 'pages',
+    size: 10,
+    ask: async () => ({
+      total: 2,
+      pages: createSite(2),
+      cursor: null,
+      errors: reads++ ? [] : [BLOCKED]
+    })
+  })
+  const first = list[Symbol.asyncIterator]()
+  await first.next()
+  for await (const page of list) t.truthy(page)
+  await first.return()
+  t.deepEqual(list.errors, [BLOCKED])
+
+  for await (const page of list) t.truthy(page)
+  t.deepEqual(list.errors, [])
+})
+
 test('after a loop, `errors` of the list says what is missing', async t => {
   const pages = createSite(30)
   const { requests, endpoint } = await serveSitemap(t, {
@@ -574,14 +601,14 @@ test('every way a call says that it is partial', t => {
 
 test('with `detach`, which refuses `force`, a repeat still gets a fresh answer', async t => {
   const pages = createSite(60)
-  for (const detach of [true, WEBHOOK]) {
+  for (const options of [{ detach: true }, { detach: WEBHOOK }, DOTTED_WEBHOOK]) {
     const { requests, endpoint } = await serveSitemap(t, {
       pages,
       answerSize: 10,
       isPartialAt: call => call === 1
     })
     const client = create({ endpoint, apiKey: 'secret' })
-    t.deepEqual((await client.sitemap(SITE, { detach })).pages, pages)
+    t.deepEqual((await client.sitemap(SITE, options)).pages, pages)
     t.false(forced(requests).includes(true))
     t.is(requests[1].detach, 'true')
     t.deepEqual(limits(requests).slice(0, 2), [50_000, 49_999])
