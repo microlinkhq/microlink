@@ -83,7 +83,7 @@ const sitemapSchema = z
     hint: z
       .string()
       .optional()
-      .describe('How to read the pages that are not here.'),
+      .describe('What to do to read the pages that are not here.'),
     cursor: z
       .string()
       .nullable()
@@ -95,7 +95,9 @@ const sitemapSchema = z
       .array(
         z.object({ url: z.string(), message: z.string() }).catchall(z.unknown())
       )
-      .describe('The sitemaps that could not be read.'),
+      .describe(
+        'The sitemaps that could not be read, and counts of the ones left out.'
+      ),
     pages: z.array(
       z
         .object({ url: z.string(), lastmod: z.string().nullable() })

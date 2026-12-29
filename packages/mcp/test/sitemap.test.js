@@ -219,6 +219,57 @@ test('following the hints reaches the end of the site, however long the cursors 
   }
 })
 
+const OUT_OF_TIME = {
+  url: `${SITE}/slow.xml`,
+  message: 'The sitemap was not read in time'
+}
+
+test('a partial answer says to repeat the call with `force` before using its cursor', async t => {
+  const pages = createPages(250)
+  const { read } = await connect(t, { pages, errors: [OUT_OF_TIME] })
+  const partial = await read()
+  assert.equal(decode(partial.cursor), pages[99].url)
+  assert.match(partial.hint, /Before you use it, repeat .* `force`: true/)
+
+  const again = await read({ force: true })
+  assert.match(again.hint, /Do not try again/)
+  assert.match(again.hint, /this `cursor` and without `force`/)
+})
+
+test('a partial answer without a cursor says that pages can be missing', async t => {
+  const { read } = await connect(t, {
+    pages: createPages(3),
+    errors: [OUT_OF_TIME]
+  })
+  const partial = await read()
+  assert.equal(partial.cursor, null)
+  assert.match(partial.hint, /pages can be missing.* `force`: true/)
+  assert.match((await read({ force: true })).hint, /Do not try again/)
+})
+
+test('errors that a repeat does not clear keep the usual hint', async t => {
+  const errors = [
+    'Only 500 sitemaps are read per request. Not read: 1,200 or more',
+    'Some sitemap addresses are not valid. Not listed: 4',
+    'The sitemap answered 503'
+  ].map(message => ({ url: SITE, message }))
+  const { read } = await connect(t, { pages: createPages(250), errors })
+  const answer = await read()
+  assert.match(answer.hint, /^There are more pages/)
+  assert.deepEqual(answer.errors, errors)
+})
+
+test('a cut partial answer still gives the lower `limit` first', async t => {
+  const { read } = await connect(t, {
+    pages: createPages(5000),
+    errors: [OUT_OF_TIME]
+  })
+  const cut = await read({ limit: 4000 })
+  assert.equal('cursor' in cut, false)
+  const limit = Number(/`limit`: (\d+)/.exec(cut.hint)[1])
+  assert.match((await read({ limit })).hint, /`force`: true/)
+})
+
 test('microlink_sitemap keeps the cursor when only the errors are cut', async t => {
   const errors = Array.from({ length: 100 }, (_, index) => ({
     url: `${SITE}/${'x'.repeat(2000)}${index}.xml`,

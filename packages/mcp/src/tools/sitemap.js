@@ -1,12 +1,32 @@
+import { isPartial } from 'microlink.io/sitemap'
+
 import { shareFields } from '../fit-result.js'
 import { sitemapInputSchema } from '../schemas.js'
 import { readData, register } from './register.js'
 
 const DESCRIPTION =
-  'Lists the pages of a site, each as { url, lastmod }, from its sitemaps, or from the links of the page when it has none. It does not open or check them. `total` counts every page that matches. When there are more than `limit`, `hint` and `cursor` say how to read the next ones. `errors` are the sitemaps that could not be read: when it is not empty, the list can be incomplete.'
+  'Lists the pages of a site, each as { url, lastmod }, from its sitemaps, or from the links of the page when it has none. It does not open or check them. `total` counts every page that matches. When there are more than `limit`, `hint` and `cursor` say how to read the next ones. `errors` says what could not be read: when it is not empty, the list can be incomplete.'
 
 const MORE_HINT =
   'There are more pages. To read the next ones, one more request, repeat this call with this `cursor`.'
+
+const PARTIAL =
+  'The time ended before every sitemap was read, so pages can be missing'
+
+const PARTIAL_MORE_HINT = `${PARTIAL}, and this \`cursor\` can skip them. Before you use it, repeat this same call once with \`force\`: true.`
+
+const PARTIAL_LAST_HINT = `${PARTIAL}. To try again, repeat this same call once with \`force\`: true.`
+
+const STILL_PARTIAL_MORE_HINT = `${PARTIAL}, also with \`force\`. Do not try again: say so in your answer. To read the next pages, repeat this call with this \`cursor\` and without \`force\`.`
+
+const STILL_PARTIAL_LAST_HINT = `${PARTIAL}, also with \`force\`. Do not try again: say so in your answer.`
+
+const hintOf = (sitemap, { force }) => {
+  const hasMore = Boolean(sitemap.cursor)
+  if (!isPartial(sitemap)) return hasMore ? MORE_HINT : undefined
+  if (force) return hasMore ? STILL_PARTIAL_MORE_HINT : STILL_PARTIAL_LAST_HINT
+  return hasMore ? PARTIAL_MORE_HINT : PARTIAL_LAST_HINT
+}
 
 const cutHint = (kept, listed) =>
   `Only the first ${kept} of the ${listed} pages of this answer fit in a tool result. To go on without missing any, repeat this call with \`limit\`: ${kept}. That answer has the \`cursor\` of the next pages.`
@@ -42,8 +62,8 @@ const cursorRoom = ({ pages, cursor }) => {
  * cut it would skip them: it is left out, and the hint says how to go on. The
  * repeated call has a cursor, so the pages that fit are counted next to one.
  */
-const fitPages = sitemap => {
-  const answer = shareFields(withHint(sitemap, sitemap.cursor && MORE_HINT))
+const fitPages = (sitemap, options) => {
+  const answer = shareFields(withHint(sitemap, hintOf(sitemap, options)))
   if (!answer.pagesTruncated) return answer
   const listed = sitemap.pages.length
   const { cursor, ...cut } = shareFields(
@@ -70,7 +90,7 @@ const listPages = async (
     },
     warn
   )
-  return fitPages(sitemap)
+  return fitPages(sitemap, options)
 }
 
 export function sitemap (server, settings) {

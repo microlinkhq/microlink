@@ -646,7 +646,7 @@ How a page loads in a real browser. Returns `requests`, `transferSize` and `reso
 
 ### `microlink_sitemap`
 
-List the pages of a site from its sitemaps, or from the links of the page when it has none. The listed pages are never opened. Each call is one request, on every plan and without an API key too.
+List the pages of a site from its sitemaps, or from the links of the page when it has none. The listed pages are never opened. Each call is one request, on every plan and without an API key too. It reads at most 500 sitemaps, and a very large site can take 90 seconds: raise the tool timeout of your client if it is lower.
 
 **Key parameters:**
 
@@ -659,7 +659,7 @@ List the pages of a site from its sitemaps, or from the links of the page when i
 | `limit` | `number` | Pages in this answer, `100` by default, about 3,000 tokens |
 | `cursor` | `string` | The `cursor` of the last answer, to read the next pages with the same filters |
 | `apiKey` | `string` | Microlink API key *(optional)* |
-| `force` | `boolean` | Skip the cache |
+| `force` | `boolean` | Skip the cache, to repeat a partial call |
 
 ```json
 {
@@ -677,7 +677,9 @@ List the pages of a site from its sitemaps, or from the links of the page when i
 ```
 
 - `total` counts every page that matches the filters. `cursor` is `null` on the last answer.
-- `errors` lists the sitemaps that could not be read. When it is not empty, the list can be incomplete.
+- `errors` lists what could not be read: up to 100 entries, with a count of the sitemaps left out. When it is not empty, the list can be incomplete.
+- An error `The sitemap was not read in time` means that the call was partial and its `cursor` can skip pages. `hint` then says to repeat the call once with `force` before using the `cursor`.
+- `total` can change between calls, because the site can answer each one differently.
 - A tool result has room for about 1,000 pages. When more were asked for than fit, `pagesTruncated` is `true`, there is no `cursor`, since it would skip the pages that were cut, and `hint` says which `limit` to repeat the call with.
 
 ---
