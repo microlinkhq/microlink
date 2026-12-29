@@ -73,18 +73,18 @@ const FILES_READ_IN_TIME = 3
 const readInPart = pages =>
   pages.filter((_, index) => index % FILES_READ_IN_TIME === 0)
 
+const listen = async (t, server) => {
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.teardown(() => server.close())
+  return { endpoint: `http://127.0.0.1:${server.address().port}` }
+}
+
 export const serveAnswer = async (t, body) => {
   const server = http.createServer((req, res) => {
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify(body))
   })
   return listen(t, server)
-}
-
-const listen = async (t, server) => {
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-  t.teardown(() => server.close())
-  return { endpoint: `http://127.0.0.1:${server.address().port}` }
 }
 
 /**

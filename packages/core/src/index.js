@@ -6,6 +6,7 @@ const mql = require('@microlink/mql')
 
 const { isPartial } = require('./sitemap')
 const Paged = require('./paged')
+const nestWebhook = require('./nest-webhook')
 
 const CONTENT_KEYS = ['selector', 'selectorAll', 'type']
 
@@ -124,7 +125,7 @@ const create = (ctx = {}) => {
    * and `top` (top-level query params, 2nd arg). Client context is
    * merged first so per-call options can override it.
    */
-  const route = (opts, nested = [], field) => {
+  const route = (opts, nested = [], field, normalize = source => source) => {
     const top = {}
     let sub = {}
     let got
@@ -134,7 +135,7 @@ const create = (ctx = {}) => {
       }
     }
     for (const source of [ctx, opts]) {
-      for (const [key, value] of Object.entries(source ?? {})) {
+      for (const [key, value] of Object.entries(normalize(source ?? {}))) {
         const path = key.split('.')
         const [head, ...rest] = path
         if (head === field) {
@@ -285,12 +286,12 @@ const create = (ctx = {}) => {
       )
     },
     sitemap: (url, options) => {
-      const {
-        top: { 'detach.webhook': webhook, ...top },
-        sub,
-        got
-      } = route(options, SITEMAP_KEYS, 'sitemap')
-      if (webhook !== undefined) top.detach = { webhook }
+      const { top, sub, got } = route(
+        options,
+        SITEMAP_KEYS,
+        'sitemap',
+        nestWebhook
+      )
       const { limit, ...filters } = sub
       const isWebhook = isPlainObject(top.detach)
       const optionsFor = ({ cursor, repeat }) => ({

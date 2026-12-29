@@ -267,6 +267,26 @@ test('with a webhook, a first answer that is cached is followed by the rest of t
   }
 })
 
+test('the webhook of a call wins over the one of the client, in either spelling', async t => {
+  const { requests, endpoint } = await serveSitemap(t, { pages: createSite(1) })
+  const other = 'https://example.com/other'
+  const byDotted = create({ endpoint, apiKey: 'secret', ...DOTTED_WEBHOOK })
+  const byNested = create({ endpoint, apiKey: 'secret', detach: WEBHOOK })
+  await byDotted.sitemap(SITE, { detach: false })
+  await byNested.sitemap(SITE, { 'detach.webhook': other })
+  await byDotted.sitemap(SITE, { detach: { webhook: other } })
+  await byDotted.sitemap(SITE)
+  t.deepEqual(
+    requests.map(params => [params.detach, params['detach.webhook']]),
+    [
+      ['false', undefined],
+      [undefined, other],
+      [undefined, other],
+      [undefined, WEBHOOK.webhook]
+    ]
+  )
+})
+
 test('looping over a queued call throws, instead of ending like an empty site', async t => {
   const { requests, endpoint } = await serveSitemap(t, {
     pages: createSite(5),
