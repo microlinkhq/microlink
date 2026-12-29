@@ -6,7 +6,7 @@ import path from 'path'
 import { BLOCKED, OUT_OF_TIME, SITE, createSite, serveAnswer, serveSitemap } from './helpers/sitemap-api.mjs'
 import create from '../src/main.mjs'
 import Paged from '../src/paged.js'
-import { isPartial } from '../src/sitemap.js'
+import { isPartial, leastTotal } from 'microlink.io/sitemap'
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const bin = path.join(root, 'bin/index.js')
@@ -577,6 +577,7 @@ test('a `total` is partial under half of the highest one, not when it moves a li
   t.false(isPartialAt(3, 5))
   t.false(isPartialAt(0, 0))
   t.false(isPartialAt(0))
+  t.is(leastTotal(5), 3)
 })
 
 test('between answers with the same `total`, the one with fewer errors is kept', async t => {
@@ -757,7 +758,17 @@ test('a CLI `--limit` with no value fails, instead of printing one page', async 
 
 test('sitemap help lists its flags', async t => {
   const { stdout } = await $('node', [bin, 'sitemap', '--help'])
-  for (const flag of ['--include', '--exclude', '--subdomains', '--limit']) {
+  for (const flag of [
+    '--include',
+    '--exclude',
+    '--subdomains',
+    '--limit',
+    '--detach',
+    '--detach.webhook <url>',
+    '--force',
+    '--timeout',
+    '--ttl'
+  ]) {
     t.regex(stdout, new RegExp(`^ *${flag} {2,}\\S`, 'm'))
   }
 })

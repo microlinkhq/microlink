@@ -301,6 +301,8 @@ expectType<Promise<string[]>>(client.videos('https://example.com'))
   }
   expectType<string>(list.errors[0].message)
   expectType<number>(list.total)
+  expectError((list.errors = []))
+  expectError((list.total = 0))
   const queued = await client.sitemap('https://example.com', {
     detach: { webhook: 'https://example.com/microlink' }
   })
@@ -308,6 +310,9 @@ expectType<Promise<string[]>>(client.videos('https://example.com'))
 })()
 expectAssignable<Promise<SitemapResult>>(client.sitemap('https://example.com'))
 expectError(client.sitemap('https://example.com', { limit: '100' }))
+expectError(client.sitemap('https://example.com', { include: 1 }))
+expectError(client.sitemap('https://example.com', { exclude: 1 }))
+expectError(client.sitemap('https://example.com', { subdomains: 'yes' }))
 
 expectType<Promise<string[]>>(client.audios('https://example.com'))
 
