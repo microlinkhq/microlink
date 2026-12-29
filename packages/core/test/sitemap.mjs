@@ -601,7 +601,12 @@ test('a `total` is partial under half of the highest one, not when it moves a li
 })
 
 test('between answers with the same `total`, the one with fewer errors is kept', async t => {
-  const answers = [[OUT_OF_TIME, BLOCKED], [BLOCKED], [OUT_OF_TIME, BLOCKED]]
+  const answers = [
+    [OUT_OF_TIME, BLOCKED],
+    [OUT_OF_TIME],
+    [OUT_OF_TIME, BLOCKED],
+    [OUT_OF_TIME, BLOCKED]
+  ]
   const list = new Paged({
     items: 'pages',
     size: 100,
@@ -613,7 +618,28 @@ test('between answers with the same `total`, the one with fewer errors is kept',
       errors: cursor ? [] : answers[repeat]
     })
   })
-  t.deepEqual(await list, { total: 2, pages: createSite(2), errors: [BLOCKED] })
+  t.deepEqual(await list, { total: 2, pages: createSite(2), errors: [OUT_OF_TIME] })
+})
+
+test('a repeat that read everything wins, even without a higher `total`', async t => {
+  for (const total of [100, 98]) {
+    let calls = 0
+    const list = new Paged({
+      items: 'pages',
+      size: 1000,
+      isPartial,
+      ask: async ({ cursor }) => {
+        if (cursor) return { total, pages: createSite(total).slice(50), cursor: null, errors: [] }
+        return ++calls === 1
+          ? { total: 100, pages: createSite(10), cursor: 'skips', errors: [OUT_OF_TIME] }
+          : { total, pages: createSite(50), cursor: 'next', errors: total === 100 ? [BLOCKED] : [] }
+      }
+    })
+    const { pages, errors } = await list
+    t.deepEqual(pages, createSite(total))
+    t.deepEqual(errors, total === 100 ? [BLOCKED] : [])
+    t.is(calls, 2)
+  }
 })
 
 test('a read that starts during another one does not hide what that one missed', async t => {

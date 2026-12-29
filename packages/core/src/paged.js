@@ -34,12 +34,16 @@ const readAnswers = async function * ({
     Boolean(cursor || answer.cursor) &&
     answer[items].length < left
 
+  const isBetter = (answer, best) =>
+    !isPartial(answer, Math.max(highestTotal, best.total)) ||
+    isMoreComplete(answer, best)
+
   const askWhole = async part => {
     let best = await ask(part)
     while (best && canSkipItems(best) && repeats < REPEATS_PER_LIST) {
       const answer = await ask({ ...part, repeat: ++repeats })
       if (!answer) throw queuedError(items)
-      if (isMoreComplete(answer, best)) best = answer
+      if (isBetter(answer, best)) best = answer
     }
     return best
   }
@@ -84,9 +88,10 @@ const joinAnswers = async (answers, items) => {
  * `isPartial(part, highestTotal)` is asked for again before its cursor is
  * followed, with `repeat` to get a fresh answer.
  *
- * The most complete answer is the one with the highest `total`, not the one with
- * more items, which `limit` decides, nor any that is not partial: a repeat that
- * the site blocks has nothing.
+ * A repeat that is not partial, even next to the `total` of the best answer so
+ * far, wins: a repeat that the site blocks has nothing, and the `total` of a live one moves a
+ * little. Among partial answers the highest `total` wins, not the most items,
+ * which `limit` decides.
  *
  * `errors` and `total` of the list start over with each read, unless another one
  * is still going, so that one read never hides what another one missed.
