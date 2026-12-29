@@ -3,7 +3,7 @@ import $ from 'tinyspawn'
 import test from 'ava'
 import path from 'path'
 
-import { OUT_OF_TIME, SITE, createSite, serveSitemap } from './helpers/sitemap-api.mjs'
+import { BLOCKED, OUT_OF_TIME, SITE, createSite, serveSitemap } from './helpers/sitemap-api.mjs'
 import create from '../src/main.mjs'
 import Paged from '../src/paged.js'
 import { isPartial } from '../src/sitemap.js'
@@ -336,6 +336,52 @@ test('errors that a repeat does not clear are not repeated', async t => {
   t.is(requests.length, 3)
 })
 
+test('a repeat that the site blocks never replaces a longer answer', async t => {
+  const pages = createSite(60)
+  for (const detach of [undefined, true]) {
+    const recovers = await serveSitemap(t, {
+      pages,
+      answerSize: 10,
+      isPartialAt: call => call === 2,
+      isBlockedAt: call => call === 3
+    })
+    const options = { ...(detach && { detach }) }
+    const client = create({ endpoint: recovers.endpoint, apiKey: 'secret' })
+    t.deepEqual(await client.sitemap(SITE, options), {
+      total: pages.length,
+      pages,
+      errors: []
+    })
+    t.is(recovers.requests.length, 8)
+  }
+
+  const blocked = await serveSitemap(t, {
+    pages,
+    answerSize: 10,
+    isPartialAt: call => call === 1,
+    isBlockedAt: call => [2, 3, 4].includes(call)
+  })
+  const sitemap = await create({ endpoint: blocked.endpoint }).sitemap(SITE)
+  t.true(sitemap.pages.length > 10)
+  t.deepEqual(sitemap.errors, [OUT_OF_TIME])
+})
+
+test('between answers with the same `total`, the one with fewer errors is kept', async t => {
+  const answers = [[OUT_OF_TIME, BLOCKED], [BLOCKED], [OUT_OF_TIME, BLOCKED]]
+  const list = new Paged({
+    items: 'pages',
+    size: 100,
+    isPartial,
+    ask: async ({ cursor, repeat = 0 }) => ({
+      total: 2,
+      pages: createSite(2).slice(cursor ? 1 : 0, cursor ? 2 : 1),
+      cursor: cursor ? null : 'next',
+      errors: cursor ? [] : answers[repeat]
+    })
+  })
+  t.deepEqual(await list, { total: 2, pages: createSite(2), errors: [BLOCKED] })
+})
+
 test('after a loop, `errors` of the list says what is missing', async t => {
   const pages = createSite(30)
   const { requests, endpoint } = await serveSitemap(t, {
@@ -382,13 +428,21 @@ test('every way a call says that it is partial', t => {
     'The sitemap was not read in time',
     'The links of the page were not all read in time',
     'The robots.txt was not read to its end in time, and it may name other sitemaps',
-    'The pages were not all counted in time, and there may be more than `total`'
+    'The pages were not all counted in time, and there may be more than `total`',
+    'Only 500 sitemaps are read per request. Not read: 1,200 or more',
+    'Some sitemap addresses are not valid. Not listed: 4 or more'
   ]) {
     t.true(isPartial({ errors: [...entries(3, failed), ...entries(1, message)] }), message)
   }
   t.true(isPartial({ errors: entries(100, failed) }))
   t.false(isPartial({ errors: entries(99, failed) }))
   t.false(isPartial({ errors: [] }))
+  for (const message of [
+    'Only 500 sitemaps are read per request. Not read: 1,200',
+    'Some sitemap addresses are not valid. Not listed: 4'
+  ]) {
+    t.false(isPartial({ errors: entries(1, message) }), message)
+  }
 })
 
 test('with `detach`, which refuses `force`, a repeat still gets a fresh answer', async t => {

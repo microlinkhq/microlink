@@ -13,8 +13,9 @@ const isCount = limit => Number.isInteger(limit) || limit === Infinity
 
 const REPEATS_PER_LIST = 3
 
-const isMoreComplete = (answer, other, isPartial) =>
-  !isPartial(answer) || answer.total > other.total
+const isMoreComplete = (answer, other) =>
+  answer.total > other.total ||
+  (answer.total === other.total && answer.errors.length < other.errors.length)
 
 const readAnswers = async function * ({
   ask,
@@ -37,7 +38,7 @@ const readAnswers = async function * ({
     while (best && canSkipItems(best) && repeats < REPEATS_PER_LIST) {
       const answer = await ask({ ...part, repeat: ++repeats })
       if (!answer) throw queuedError(items)
-      if (isMoreComplete(answer, best, isPartial)) best = answer
+      if (isMoreComplete(answer, best)) best = answer
     }
     return best
   }
@@ -80,9 +81,15 @@ const joinAnswers = async (answers, items) => {
  * `ask({ limit, cursor, repeat })` resolves one part: `{ [items], total, cursor,
  * errors }`. When `isPartial(part)`, its cursor can pass over items, so the part
  * is asked for again before the next one, with `repeat` to get a fresh answer.
- * A list has a few repeats: then it goes on with the most complete answer, whose
- * `errors` say what is missing. `errors` of the list has the ones of the last
- * read so far, for a loop, which only gives items.
+ * After a few repeats per list, it goes on with the most complete answer, and
+ * its `errors` say what is missing.
+ *
+ * The most complete one has the highest `total`. It is not the one with more
+ * items, which `limit` decides, nor any that is not partial: a repeat that the
+ * site blocks has nothing.
+ *
+ * `errors` of the list has the ones of the last read so far, for a loop, which
+ * only gives items.
  *
  * `ask` resolves `undefined` when it was queued for a webhook. A queued call has
  * no items to give, so `for await` throws instead of ending like an empty list.

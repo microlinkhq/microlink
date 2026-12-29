@@ -56,6 +56,11 @@ export const OUT_OF_TIME = {
   message: 'The sitemap was not read in time'
 }
 
+export const BLOCKED = {
+  url: `${SITE}/sitemap.xml`,
+  message: 'The sitemap answered 429'
+}
+
 const FILES_READ_IN_TIME = 3
 
 /** A call that read one file of each few lists fewer pages, from further ahead. */
@@ -70,7 +75,7 @@ const readInPart = pages =>
  */
 export const serveSitemap = async (
   t,
-  { pages, answerSize = Infinity, errorsOf = () => [], failAt = Infinity, isQueued = () => false, isPartialAt = () => false }
+  { pages, answerSize = Infinity, errorsOf = () => [], failAt = Infinity, isQueued = () => false, isPartialAt = () => false, isBlockedAt = () => false }
 ) => {
   const requests = []
   const cache = new Map()
@@ -91,6 +96,9 @@ export const serveSitemap = async (
         return { status: 'fail', code: 'EUNREACHABLE', message: 'The site is down' }
       }
       if (!isForced && cache.has(key)) return cache.get(key)
+      if (isBlockedAt(call)) {
+        return answerPart({ pages: [], params, answerSize, errors: [BLOCKED] })
+      }
       const errors = errorsOf(call)
       return isPartialAt(call)
         ? answerPart({

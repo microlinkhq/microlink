@@ -1,6 +1,6 @@
 'use strict'
 
-const OUT_OF_TIME = /\b(?:read|counted)\b.* in time/
+const OUT_OF_TIME = /\b(?:read|counted)\b.* in time|\d or more$/
 
 const MAX_ERRORS = 100
 
