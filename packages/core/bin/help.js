@@ -353,6 +353,27 @@ const PRODUCTS = {
       ]
     ]
   },
+  sitemap: {
+    usage: 'sitemap <url> [options]',
+    desc: 'Every page of a site, from its sitemaps',
+    flags: [
+      ['--include', 'Only these paths, * matches anything (repeatable)'],
+      ['--exclude', 'Not these paths, wins over --include (repeatable)'],
+      ['--subdomains', 'Also the pages of the subdomains'],
+      ['--limit', 'Most pages in total (default: all of them)'],
+      ...DETACH,
+      ['--force', 'Bypass the cache'],
+      ['--timeout', 'Request timeout'],
+      ['--ttl', 'Cache TTL']
+    ],
+    examples: [
+      ['sitemap https://example.com', 'every page of the site'],
+      [
+        "sitemap https://example.com --include='/blog/*' --limit=100",
+        'at most 100 pages under /blog/'
+      ]
+    ]
+  },
   technologies: {
     usage: 'technologies <url> [options]',
     desc: 'Detect the tech stack behind the site',

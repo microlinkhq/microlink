@@ -87,6 +87,7 @@ Every [microlink.io](https://microlink.io) product maps to a client method:
 | Embed | `embed(url)` |
 | Video / Audio | `video(url)` / `audio(url)` |
 | Network | `network(url, patterns)` |
+| Sitemap | `sitemap(url)` |
 | Lighthouse | `lighthouse(url)` |
 | Technologies | `technologies(url)` |
 | Search | `search(query)` |
@@ -342,6 +343,50 @@ npx microlink.io network https://quotes.toscrape.com/scroll --network='https://q
 ```
 
 Repeat `--network` for several patterns. `metadata` and `extract` also take `network` as an option: `metadata(url, { network })` answers the metadata with the responses as `network`.
+
+### sitemap(url, options)
+
+Every page of a site, from its sitemaps, or from the links of the page when it has none. The listed pages are never opened:
+
+```mjs
+const { pages, total, errors } = await microlink.sitemap('https://shop.com')
+console.log(total, pages[0]) // → 248 { url: 'https://shop.com/about', lastmod: '2026-12-01' }
+```
+
+`lastmod` is copied from the sitemap, and `null` when it has none. `errors` lists what could not be read as `{ url, message }`: when it is not empty, pages can be missing. Each request reads at most 500 sitemaps, and `errors` says how many were left out. A very large site can take 90 seconds per request.
+
+`total` can change between calls, because the site can answer each one differently.
+
+`include` and `exclude` take paths where `*` matches anything, one or a list, and `exclude` wins. `subdomains: true` adds the pages of the subdomains. `limit` is the most pages you want in total, and `total` still counts every page that matches:
+
+```mjs
+const { pages } = await microlink.sitemap('https://shop.com', {
+  include: '/shoes/*',
+  limit: 100
+})
+```
+
+Each request answers up to 50,000 pages, and the method sends as many as the list needs: 120,000 pages usually cost 3 requests, or a few more when the URLs are very long. Use `for await` to start before the whole list is there and without keeping it in memory. The next request is sent only when the current pages run out, so leaving the loop stops it, and each loop asks for the list again:
+
+```mjs
+const list = microlink.sitemap('https://shop.com')
+for await (const page of list) {
+  console.log(page.url, page.lastmod)
+}
+if (list.errors.length > 0) console.warn('Pages can be missing', list.errors)
+```
+
+`errors` is the place that says that pages are missing: the call does not reject, and the loop ends as usual. After `await` it is in the result, and after a loop it is in the list, so read it once at the end. `list.total` is there too, the highest `total` of the requests so far. If a list without `limit` ends with fewer pages than `total`, the site stopped answering part way, even when `errors` is empty: run it again later.
+
+The first request is sent when you `await` or loop, not when you call the method. If a later request fails, `await` rejects with its error, and `for await` throws it after the pages it already gave. With `detach: { webhook }`, a queued call resolves `undefined` and the webhook gets one answer of up to 50,000 pages, with a `cursor` when there are more. `for await` has no pages to give then, so it throws `EDETACHED`. When the first answer is already cached, the call waits for the whole list and no webhook follows.
+
+When a list takes several requests and one runs out of time before every sitemap is read, or has a `total` under half of the highest one so far because the site blocked or failed it, going on from it would skip pages. The method repeats that request first, up to 3 times per list, and each repeat counts as one more request. If that does not help, the list goes on without those pages, or ends there, and `errors` says so with what failed: with an entry such as `The sitemap was not read in time`, a count that ends in `or more`, or 100 entries, the most a request lists. When the first request is partial and has no more pages after it, it is not repeated: `errors` says so too.
+
+```bash
+npx microlink.io sitemap https://shop.com --include='/shoes/*' --limit=100
+```
+
+Repeat `--include` or `--exclude` for several paths.
 
 ### technologies(url, options) / lighthouse(url, options)
 
@@ -692,6 +737,7 @@ npx microlink.io markdown https://example.com
 npx microlink.io screenshot https://example.com --fullPage
 npx microlink.io logo https://github.com --square
 npx microlink.io links https://example.com
+npx microlink.io sitemap https://example.com --include='/blog/*' --limit=100
 npx microlink.io search "best coffee" --limit 10 --location es
 npx microlink.io search "web scraping" --from 2026-11-01 --include github.com --include dev.to
 npx microlink.io extract https://microlink.io --data '{"image":{"selector":"meta[property=og:image]","attr":"content","type":"image"}}'

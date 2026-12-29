@@ -449,6 +449,45 @@ declare namespace mql {
     error?: string
   }
 
+  /** `true` uses every default. */
+  interface SitemapOptions {
+    /** Only the pages whose path matches, where `*` matches anything, such as `/shoes/*`. */
+    include?: string | string[]
+    /** Leaves out the pages whose path matches. It wins over `include`. */
+    exclude?: string | string[]
+    /** Also the pages of the subdomains. Off by default. */
+    subdomains?: boolean
+    /** The most pages in the answer, up to 50,000. 10,000 by default. */
+    limit?: number
+    /** The `cursor` of the answer before, with the same filters. */
+    cursor?: string
+  }
+
+  interface SitemapPage {
+    url: string
+    /** As the sitemap writes it, `null` when it has none. */
+    lastmod: string | null
+  }
+
+  /** A sitemap that could not be read, or a count of the ones left out. */
+  interface SitemapError {
+    url: string
+    message: string
+  }
+
+  interface Sitemap {
+    /** Every page that matches the filters, not only the ones in this answer. */
+    total: number
+    pages: SitemapPage[]
+    /**
+     * Asks for the pages after these, `null` when there are no more. It can pass
+     * over pages when `errors` says that something was not read or counted in
+     * time, or has 100 entries: repeat the call with `force` first.
+     */
+    cursor: string | null
+    errors: SitemapError[]
+  }
+
   type ColorScheme = 'dark' | 'light' | 'no-preference'
 
   type MicrolinkApiOptions = {
@@ -492,6 +531,8 @@ declare namespace mql {
     screenshot?: boolean | ScreenshotOptions
     scripts?: string | string[]
     scroll?: string
+    /** Lists the pages of the site. */
+    sitemap?: true | SitemapOptions
     staleTtl?: string | number
     stream?: string
     styles?: string | string[]
@@ -518,6 +559,7 @@ declare namespace mql {
     network?: NetworkResponse[]
     publisher?: string | null
     screenshot?: MediaInfo | null
+    sitemap?: Sitemap
     title?: string | null
     url?: string
     video?: MediaInfo | null

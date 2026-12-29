@@ -9,11 +9,9 @@ const { asUrl } = require('./url')
 const docs = require('./docs')
 const setup = require('./setup')
 const create = require('../src')
+const nestWebhook = require('../src/nest-webhook')
 
 const QUEUED_STATUS = 202
-
-const nestWebhook = ({ 'detach.webhook': webhook, ...flags }) =>
-  webhook === undefined ? flags : { ...flags, detach: { webhook } }
 
 const run = async (argvInput, host) => {
   const { stdout, stderr } = host

@@ -24,7 +24,7 @@ module.exports = {
   login,
   buy,
   exit (code) {
-    process.exit(code)
+    process.stdout.write('', () => process.exit(code))
   },
   onInterrupt (fn) {
     process.on('SIGINT', fn)

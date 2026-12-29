@@ -4,6 +4,10 @@ const createGoogleClient = require('@microlink/google')
 const fn = require('@microlink/function')
 const mql = require('@microlink/mql')
 
+const { isPartial } = require('./sitemap')
+const Paged = require('./paged')
+const nestWebhook = require('./nest-webhook')
+
 const CONTENT_KEYS = ['selector', 'selectorAll', 'type']
 
 const MARKDOWN_KEYS = [
@@ -58,6 +62,10 @@ const LOGO_KEYS = ['square']
 const BRAND_KEYS = ['logo', 'colors', 'typography', 'layout', 'components']
 
 const LIGHTHOUSE_KEYS = ['onlyCategories', 'onlyAudits', 'skipAudits', 'output']
+
+const SITEMAP_KEYS = ['include', 'exclude', 'subdomains', 'limit']
+
+const SITEMAP_PAGES_PER_CALL = 50_000
 
 const HTTP_KEYS = ['headers', 'signal', 'fetch']
 
@@ -117,7 +125,7 @@ const create = (ctx = {}) => {
    * and `top` (top-level query params, 2nd arg). Client context is
    * merged first so per-call options can override it.
    */
-  const route = (opts, nested = [], field) => {
+  const route = (opts, nested = [], field, normalize = source => source) => {
     const top = {}
     let sub = {}
     let got
@@ -127,7 +135,7 @@ const create = (ctx = {}) => {
       }
     }
     for (const source of [ctx, opts]) {
-      for (const [key, value] of Object.entries(source ?? {})) {
+      for (const [key, value] of Object.entries(normalize(source ?? {}))) {
         const path = key.split('.')
         const [head, ...rest] = path
         if (head === field) {
@@ -137,7 +145,7 @@ const create = (ctx = {}) => {
         }
         const isMarkdownDefault =
           source === ctx &&
-          !nested.includes(path[0]) &&
+          nested !== MARKDOWN_KEYS &&
           MARKDOWN_ONLY_KEYS.includes(path[0])
         if (isMarkdownDefault) continue
         if (HTTP_KEYS.includes(key)) {
@@ -276,6 +284,49 @@ const create = (ctx = {}) => {
         got,
         ({ data }) => data.network
       )
+    },
+    sitemap: (url, options) => {
+      const { top, sub, got } = route(
+        options,
+        SITEMAP_KEYS,
+        'sitemap',
+        nestWebhook
+      )
+      const { limit, ...filters } = sub
+      const isWebhook = isPlainObject(top.detach)
+      const optionsFor = ({ cursor, repeat }) => ({
+        ...((cursor || repeat) && isWebhook && { detach: true }),
+        ...(repeat && !top.detach && { force: true })
+      })
+      const limitFor = ({ limit, repeat }) => {
+        if (!repeat || !top.detach) return limit
+        const higher = limit + repeat
+        return higher <= SITEMAP_PAGES_PER_CALL ? higher : limit - repeat
+      }
+      const firstPages = (answer, { limit }) =>
+        answer?.pages.length > limit
+          ? { ...answer, pages: answer.pages.slice(0, limit) }
+          : answer
+      return new Paged({
+        items: 'pages',
+        size: SITEMAP_PAGES_PER_CALL,
+        limit,
+        isPartial,
+        ask: part => {
+          const { repeat, ...query } = part
+          return request(
+            url,
+            {
+              ...top,
+              ...optionsFor(part),
+              meta: false,
+              sitemap: { ...filters, ...query, limit: limitFor(part) }
+            },
+            got,
+            ({ data }) => firstPages(data.sitemap, part)
+          )
+        }
+      })
     },
     technologies: (url, options) => {
       const { top, got } = route(options)

@@ -36,6 +36,7 @@ const PRODUCTS = [
   'phones',
   'screenshot',
   'search',
+  'sitemap',
   'technologies',
   'text',
   'video',
