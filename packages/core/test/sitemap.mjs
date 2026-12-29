@@ -399,6 +399,22 @@ test('a site that keeps blocking ends the list after 3 repeats, and `errors` say
   t.is(requests.length, 6)
 })
 
+test('with `detach`, every repeat is a new request, also for the last pages', async t => {
+  const pages = createSite(60)
+  for (const wanted of [1, 2, 3]) {
+    const { requests, endpoint } = await serveSitemap(t, {
+      pages,
+      answerSize: 10,
+      isBlockedAt: call => [2, 3, 4].includes(call)
+    })
+    const client = create({ endpoint, apiKey: 'secret' })
+    const limit = 10 + wanted
+    const sitemap = await client.sitemap(SITE, { detach: true, limit })
+    t.deepEqual(sitemap.pages, pages.slice(0, limit))
+    t.deepEqual(limits(requests), [limit, wanted, wanted + 1, wanted + 2, wanted + 3])
+  }
+})
+
 test('a list that a block without errors ends has fewer pages than its `total`', async t => {
   const pages = createSite(60)
   const { endpoint } = await serveSitemap(t, {

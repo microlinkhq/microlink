@@ -292,8 +292,15 @@ const create = (ctx = {}) => {
         ...((cursor || repeat) && isWebhook && { detach: true }),
         ...(repeat && !top.detach && { force: true })
       })
-      const limitFor = ({ limit, repeat }) =>
-        repeat && top.detach ? Math.max(limit - repeat, 1) : limit
+      const limitFor = ({ limit, repeat }) => {
+        if (!repeat || !top.detach) return limit
+        const higher = limit + repeat
+        return higher <= SITEMAP_PAGES_PER_CALL ? higher : limit - repeat
+      }
+      const firstPages = (answer, { limit }) =>
+        answer?.pages?.length > limit
+          ? { ...answer, pages: answer.pages.slice(0, limit) }
+          : answer
       return new Paged({
         items: 'pages',
         size: SITEMAP_PAGES_PER_CALL,
@@ -313,7 +320,7 @@ const create = (ctx = {}) => {
               }
             },
             got,
-            ({ data }) => data.sitemap
+            ({ data }) => firstPages(data.sitemap, part)
           )
       })
     },
