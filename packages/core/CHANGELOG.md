@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.22.0](https://github.com/microlinkhq/microlink/compare/microlink.io%401.21.0...microlink.io%401.22.0) (2026-12-29)
+
+### Features
+
+* give the sitemap errors their code in the types ([#192](https://github.com/microlinkhq/microlink/issues/192)) ([29d5b27](https://github.com/microlinkhq/microlink/commit/29d5b27ba3a68acc5b4b082f8d23b8bae9be9513))
+
 ## [1.21.0](https://github.com/microlinkhq/microlink/compare/microlink.io%401.20.1...microlink.io%401.21.0) (2026-12-29)
 
 ### Features
