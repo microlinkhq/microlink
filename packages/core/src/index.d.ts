@@ -547,7 +547,7 @@ declare namespace create {
     pages: SitemapPage[]
     /** Every page that matches the filters, also the ones `limit` leaves out. */
     total: number
-    /** The sitemaps that could not be read: their pages can be missing. */
+    /** What could not be read, sitemap by sitemap or as a count: those pages are missing. */
     errors: SitemapError[]
   }
 

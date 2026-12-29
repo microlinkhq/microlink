@@ -3,8 +3,9 @@ import $ from 'tinyspawn'
 import test from 'ava'
 import path from 'path'
 
-import { SITE, createSite, serveSitemap } from './helpers/sitemap-api.mjs'
+import { OUT_OF_TIME, SITE, createSite, serveSitemap } from './helpers/sitemap-api.mjs'
 import create from '../src/main.mjs'
+import Paged from '../src/paged.js'
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const bin = path.join(root, 'bin/index.js')
@@ -244,6 +245,111 @@ test('a later answer without pages throws, in both forms', async t => {
   })
   t.is(looped.code, 'EDETACHED')
   t.is(seen.length, 2)
+})
+
+const forced = requests => requests.map(({ force }) => force === 'true')
+
+test('a partial call is repeated before its cursor is followed, in both forms', async t => {
+  const pages = createSite(60)
+  for (const partial of [1, 2, 6]) {
+    const stub = { pages, answerSize: 10, isPartialAt: call => call === partial }
+    const joined = await serveSitemap(t, stub)
+    const sitemap = await create({ endpoint: joined.endpoint }).sitemap(SITE)
+    t.deepEqual(sitemap, { total: pages.length, pages, errors: [] })
+    t.is(joined.requests.length, 7)
+    t.deepEqual(
+      forced(joined.requests),
+      [1, 2, 3, 4, 5, 6, 7].map(call => call === partial + 1)
+    )
+
+    const looped = await serveSitemap(t, stub)
+    const seen = []
+    for await (const page of create({ endpoint: looped.endpoint }).sitemap(SITE)) {
+      seen.push(page)
+    }
+    t.deepEqual(seen, pages)
+  }
+})
+
+test('a site that is always partial has 3 repeats in total, and its errors say so', async t => {
+  const pages = createSite(90)
+  const { requests, endpoint } = await serveSitemap(t, {
+    pages,
+    answerSize: 10,
+    isPartialAt: () => true
+  })
+  const sitemap = await create({ endpoint }).sitemap(SITE)
+  t.is(sitemap.pages.length, 30)
+  t.deepEqual(sitemap.errors, [OUT_OF_TIME])
+  t.is(requests.length, 6)
+})
+
+test('when every repeat is partial, the walk goes on with the most complete answer', async t => {
+  const pages = createSite(12)
+  const readBy = { 1: 3, 2: 9, 3: 6, 4: 3 }
+  let calls = 0
+  const list = new Paged({
+    items: 'pages',
+    size: 100,
+    isPartial: ({ errors }) => errors.length > 0,
+    ask: async ({ cursor }) => {
+      if (cursor) return { total: 12, pages: pages.slice(9), cursor: null, errors: [] }
+      const total = readBy[++calls]
+      return { total, pages: pages.slice(0, total), cursor: 'next', errors: [OUT_OF_TIME] }
+    }
+  })
+  t.deepEqual(await list, { total: 12, pages, errors: [OUT_OF_TIME] })
+  t.is(calls, 4)
+})
+
+test('a partial call is not repeated when no cursor is followed', async t => {
+  const pages = createSite(30)
+  const isPartialAt = () => true
+  const small = await serveSitemap(t, { pages, isPartialAt })
+  const { errors } = await create({ endpoint: small.endpoint }).sitemap(SITE)
+  t.deepEqual(errors, [OUT_OF_TIME])
+  t.is(small.requests.length, 1)
+
+  const enough = await serveSitemap(t, { pages, isPartialAt })
+  await create({ endpoint: enough.endpoint }).sitemap(SITE, { limit: 5 })
+  t.is(enough.requests.length, 1)
+})
+
+test('errors that a repeat does not clear are not repeated', async t => {
+  const errors = [
+    'Only 500 sitemaps are read per request. Not read: 1,200',
+    'Some sitemap addresses are not valid. Not listed: 4',
+    'The pages were not all counted in time, and there may be more than `total`',
+    'The sitemap answered 503'
+  ].map(message => ({ url: SITE, message }))
+  const pages = createSite(30)
+  const { requests, endpoint } = await serveSitemap(t, {
+    pages,
+    answerSize: 10,
+    errorsOf: () => errors
+  })
+  t.deepEqual(await create({ endpoint }).sitemap(SITE), {
+    total: pages.length,
+    pages,
+    errors
+  })
+  t.is(requests.length, 3)
+})
+
+test('with `detach`, which refuses `force`, a repeat still gets a fresh answer', async t => {
+  const pages = createSite(60)
+  for (const detach of [true, WEBHOOK]) {
+    const { requests, endpoint } = await serveSitemap(t, {
+      pages,
+      answerSize: 10,
+      isPartialAt: call => call === 1
+    })
+    const client = create({ endpoint, apiKey: 'secret' })
+    t.deepEqual((await client.sitemap(SITE, { detach })).pages, pages)
+    t.false(forced(requests).includes(true))
+    t.is(requests[1].detach, 'true')
+    t.deepEqual(limits(requests).slice(0, 2), [50_000, 49_999])
+  }
 })
 
 const sitemapCli = async (endpoint, flags) => {

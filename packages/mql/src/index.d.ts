@@ -469,7 +469,7 @@ declare namespace mql {
     lastmod: string | null
   }
 
-  /** A sitemap that could not be read. */
+  /** A sitemap that could not be read, or a count of the ones left out. */
   interface SitemapError {
     url: string
     message: string
@@ -479,7 +479,11 @@ declare namespace mql {
     /** Every page that matches the filters, not only the ones in this answer. */
     total: number
     pages: SitemapPage[]
-    /** Asks for the pages after these, `null` when there are no more. */
+    /**
+     * Asks for the pages after these, `null` when there are no more. It can pass
+     * over pages when `errors` says that a sitemap was not read in time: repeat
+     * the call with `force` first.
+     */
     cursor: string | null
     errors: SitemapError[]
   }

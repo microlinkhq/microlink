@@ -11,11 +11,39 @@ const queuedError = items =>
 
 const isCount = limit => Number.isInteger(limit) || limit === Infinity
 
-const readAnswers = async function * ({ ask, items, size, limit }) {
+const REPEATS_PER_LIST = 3
+
+const isMoreComplete = (answer, other, isPartial) =>
+  !isPartial(answer) || answer.total > other.total
+
+const readAnswers = async function * ({
+  ask,
+  items,
+  size,
+  limit,
+  isPartial = () => false
+}) {
   let left = limit ?? Infinity
   let cursor
+  let repeats = 0
+
+  const canSkipItems = answer =>
+    isPartial(answer) &&
+    Boolean(cursor || answer.cursor) &&
+    answer[items].length < left
+
+  const askWhole = async part => {
+    let best = await ask(part)
+    while (best && canSkipItems(best) && repeats < REPEATS_PER_LIST) {
+      const answer = await ask({ ...part, repeat: ++repeats })
+      if (!answer) throw queuedError(items)
+      if (isMoreComplete(answer, best, isPartial)) best = answer
+    }
+    return best
+  }
+
   do {
-    const answer = await ask({
+    const answer = await askWhole({
       limit: isCount(left) ? Math.min(left, size) : left,
       ...(cursor && { cursor })
     })
@@ -38,6 +66,7 @@ const joinAnswers = async (answers, items) => {
   const { cursor, ...result } = parts.at(-1)
   return {
     ...result,
+    total: Math.max(...parts.map(part => part.total)),
     [items]: parts.flatMap(part => part[items]),
     errors: withoutRepeats(parts.flatMap(part => part.errors))
   }
@@ -48,7 +77,11 @@ const joinAnswers = async (answers, items) => {
  * gives one item at a time, asking for the next part when the current one runs
  * out. Nothing is requested until one of the two starts.
  *
- * `ask({ limit, cursor })` resolves one part: `{ [items], cursor, errors }`, or
+ * `ask({ limit, cursor, repeat })` resolves one part: `{ [items], total, cursor,
+ * errors }`. When `isPartial(part)`, its cursor can pass over items, so the part
+ * is asked for again before the next one, with `repeat` to get a fresh answer.
+ * A list has a few repeats: then it goes on with the most complete answer, whose
+ * `errors` say what is missing. `ask` resolves
  * `undefined` when it was queued for a webhook. A queued call has no items to
  * give, so `for await` throws instead of ending like an empty list.
  */

@@ -4,6 +4,7 @@ const createGoogleClient = require('@microlink/google')
 const fn = require('@microlink/function')
 const mql = require('@microlink/mql')
 
+const { isPartial } = require('./sitemap')
 const Paged = require('./paged')
 
 const CONTENT_KEYS = ['selector', 'selectorAll', 'type']
@@ -287,20 +288,29 @@ const create = (ctx = {}) => {
       const { top, sub, got } = route(options, SITEMAP_KEYS, 'sitemap')
       const { limit, ...filters } = sub
       const isWebhook = isPlainObject(top.detach)
-      const detachFor = ({ cursor }) =>
-        cursor && isWebhook ? { detach: true } : undefined
+      const optionsFor = ({ cursor, repeat }) => ({
+        ...((cursor || repeat) && isWebhook && { detach: true }),
+        ...(repeat && !top.detach && { force: true })
+      })
+      const limitFor = ({ limit, repeat }) =>
+        repeat && top.detach ? Math.max(limit - repeat, 1) : limit
       return new Paged({
         items: 'pages',
         size: SITEMAP_PAGES_PER_CALL,
         limit,
-        ask: part =>
+        isPartial,
+        ask: ({ repeat, ...part }) =>
           request(
             url,
             {
               ...top,
-              ...detachFor(part),
+              ...optionsFor({ ...part, repeat }),
               meta: false,
-              sitemap: { ...filters, ...part }
+              sitemap: {
+                ...filters,
+                ...part,
+                limit: limitFor({ ...part, repeat })
+              }
             },
             got,
             ({ data }) => data.sitemap

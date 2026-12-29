@@ -35,7 +35,7 @@ const answerPart = ({ pages, params, answerSize, errors }) => {
   }
   const cursor = params.get('sitemap.cursor')
   const start = cursor
-    ? pages.findIndex(({ url }) => url === decode(cursor)) + 1
+    ? pages.filter(({ url }) => url <= decode(cursor)).length
     : 0
   const end = Math.min(start + Math.min(limit, answerSize), pages.length)
   return {
@@ -51,16 +51,29 @@ const answerPart = ({ pages, params, answerSize, errors }) => {
   }
 }
 
+export const OUT_OF_TIME = {
+  url: `${SITE}/slow.xml`,
+  message: 'The sitemap was not read in time'
+}
+
+const FILES_READ_IN_TIME = 3
+
+/** A call that read one file of each few lists fewer pages, from further ahead. */
+const readInPart = pages =>
+  pages.filter((_, index) => index % FILES_READ_IN_TIME === 0)
+
 /**
  * The `sitemap` parameter as its contract describes it, on a local server.
  * `answerSize` is where an answer stops below the limit, as the 8 MB cap does,
- * and `failAt` is the first call that fails.
+ * and `failAt` is the first call that fails. The time of a call ends early when
+ * `isPartialAt(call)`. The answer to a call is cached, unless it has `force`.
  */
 export const serveSitemap = async (
   t,
-  { pages, answerSize = Infinity, errorsOf = () => [], failAt = Infinity, isQueued = () => false }
+  { pages, answerSize = Infinity, errorsOf = () => [], failAt = Infinity, isQueued = () => false, isPartialAt = () => false }
 ) => {
   const requests = []
+  const cache = new Map()
   const server = http.createServer((req, res) => {
     const params = new URL(req.url, 'http://localhost').searchParams
     requests.push(Object.fromEntries(params))
@@ -70,10 +83,26 @@ export const serveSitemap = async (
       res.statusCode = QUEUED_STATUS
       return res.end(JSON.stringify({ status: 'pending' }))
     }
-    const body =
-      call >= failAt
-        ? { status: 'fail', code: 'EUNREACHABLE', message: 'The site is down' }
-        : answerPart({ pages, params, answerSize, errors: errorsOf(call) })
+    const isForced = params.has('force')
+    params.delete('force')
+    const key = params.toString()
+    const answer = () => {
+      if (call >= failAt) {
+        return { status: 'fail', code: 'EUNREACHABLE', message: 'The site is down' }
+      }
+      if (!isForced && cache.has(key)) return cache.get(key)
+      const errors = errorsOf(call)
+      return isPartialAt(call)
+        ? answerPart({
+          pages: readInPart(pages),
+          params,
+          answerSize,
+          errors: [...errors, OUT_OF_TIME]
+        })
+        : answerPart({ pages, params, answerSize, errors })
+    }
+    const body = answer()
+    cache.set(key, body)
     res.statusCode = body.status === 'success' ? 200 : ERROR_STATUS
     res.end(JSON.stringify(body))
   })
