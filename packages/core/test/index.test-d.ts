@@ -300,6 +300,7 @@ expectType<Promise<string[]>>(client.videos('https://example.com'))
     expectType<SitemapPage>(page)
   }
   expectType<string>(list.errors[0].message)
+  expectType<number>(list.total)
   const queued = await client.sitemap('https://example.com', {
     detach: { webhook: 'https://example.com/microlink' }
   })

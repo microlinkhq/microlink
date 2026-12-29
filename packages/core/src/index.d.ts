@@ -425,6 +425,8 @@ type PagedAnswer<Joined, Item, Failure> = Joined &
   AsyncIterable<Item> & {
     /** What could not be read so far. Read it after the loop: when it is not empty, items can be missing. */
     readonly errors: Failure[]
+    /** The highest `total` so far, `0` before the first answer. Without `limit`, fewer items than this after the loop means that the list ended early. */
+    readonly total: number
   }
 
 type RequestOptions = Options | (FunctionOptions & { function: string })

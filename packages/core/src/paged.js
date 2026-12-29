@@ -90,8 +90,8 @@ const joinAnswers = async (answers, items) => {
  * items, which `limit` decides, nor any that is not partial: a repeat that the
  * site blocks has nothing.
  *
- * `errors` of the list has the ones of the last read so far, for a loop, which
- * only gives items.
+ * `errors` and `total` of the list are the ones of the last read so far, for a
+ * loop, which only gives items.
  *
  * `ask` resolves `undefined` when it was queued for a webhook. A queued call has
  * no items to give, so `for await` throws instead of ending like an empty list.
@@ -100,6 +100,7 @@ class Paged extends Promise {
   #query
   #joined
   #errors = []
+  #total = 0
 
   static get [Symbol.species] () {
     return Promise
@@ -114,10 +115,16 @@ class Paged extends Promise {
     return this.#errors
   }
 
+  get total () {
+    return this.#total
+  }
+
   async * #read () {
     this.#errors = []
+    this.#total = 0
     for await (const answer of readAnswers(this.#query)) {
       if (answer) {
+        this.#total = Math.max(this.#total, answer.total)
         this.#errors = withoutRepeats([
           ...this.#errors,
           ...(answer.errors ?? [])

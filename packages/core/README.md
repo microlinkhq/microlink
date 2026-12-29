@@ -376,7 +376,7 @@ for await (const page of list) {
 if (list.errors.length > 0) console.warn('Pages can be missing', list.errors)
 ```
 
-`errors` is the place that says that pages are missing: the call does not reject, and the loop ends as usual. After `await` it is in the result, and after a loop it is in the list, so read it once at the end. If a list without `limit` ends with fewer pages than `total`, the site stopped answering part way, even when `errors` is empty: run it again later.
+`errors` is the place that says that pages are missing: the call does not reject, and the loop ends as usual. After `await` it is in the result, and after a loop it is in the list, so read it once at the end. `list.total` is there too, the highest `total` of the requests so far. If a list without `limit` ends with fewer pages than `total`, the site stopped answering part way, even when `errors` is empty: run it again later.
 
 The first request is sent when you `await` or loop, not when you call the method. If a later request fails, `await` rejects with its error, and `for await` throws it after the pages it already gave. With `detach: { webhook }`, a queued call resolves `undefined` and the webhook gets one answer of up to 50,000 pages, with a `cursor` when there are more. `for await` has no pages to give then, so it throws `EDETACHED`. When the first answer is already cached, the call waits for the whole list and no webhook follows.
 
