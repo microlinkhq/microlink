@@ -653,7 +653,7 @@ List the pages of a site from its sitemaps, or from the links of the page when i
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `url` | `string` | URL of the site *(required)* |
-| `include` | `string \| string[]` | Only the pages with these paths, where `*` matches anything, such as `/blog/*` |
+| `include` | `string \| string[]` | Only the pages with these paths, which start with `/` and where `*` matches anything, such as `/blog/*` |
 | `exclude` | `string \| string[]` | Not the pages with these paths. It wins over `include` |
 | `subdomains` | `boolean` | Also the pages of the subdomains |
 | `limit` | `number` | Pages in this answer, `100` by default, about 3,000 tokens |

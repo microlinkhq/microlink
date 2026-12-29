@@ -946,7 +946,7 @@ export const sitemapInputSchema = baseSchema
     include: pathPatternsSchema
       .optional()
       .describe(
-        'Only the pages with these paths, where `*` matches anything: "/blog/*" or ["/blog/*", "/docs/*"].'
+        'Only the pages with these paths, which start with `/` and where `*` matches anything: "/blog/*" or ["/blog/*", "/docs/*"].'
       ),
     exclude: pathPatternsSchema
       .optional()

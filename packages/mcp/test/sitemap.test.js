@@ -196,6 +196,30 @@ test('the `limit` of the hint always gives an answer with a cursor, for any URL'
   }
 })
 
+test('an answer of one page that cannot fit never says to repeat it', async t => {
+  const giant = [
+    { pages: createPages(3, `/${'x'.repeat(200_000)}/`), cursorPadding: 0 },
+    { pages: createPages(3), cursorPadding: 200_000 }
+  ]
+  for (const site of giant) {
+    const { read } = await connect(t, site)
+    const answer = await read({ limit: 1 })
+    assert.equal(answer.pagesTruncated, true)
+    assert.equal('cursor' in answer, false)
+    assert.equal('cursorTruncated' in answer, false)
+    assert.match(answer.hint, /a lower `limit` cannot make it fit/)
+  }
+})
+
+test('a cursor that does not fit next to its pages is never cut', async t => {
+  const pages = createPages(300)
+  const { read } = await connect(t, { pages, cursorPadding: 149_000 })
+  const answer = await read()
+  assert.equal('cursor' in answer, false)
+  assert.equal('cursorTruncated' in answer, false)
+  assert.ok(Number(/`limit`: (\d+)/.exec(answer.hint)[1]) < 100)
+})
+
 test('following the hints reaches the end of the site, however long the cursors are', async t => {
   const pages = createPages(3000)
   for (const cursorPadding of [300, 1000, 4000, 20_000]) {

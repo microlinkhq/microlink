@@ -43,7 +43,9 @@ const STILL_PARTIAL_LAST_HINT = `${PARTIAL}, also with \`force\`. Do not try aga
 
 const hintOf = (sitemap, { force }) => {
   const hasMore = Boolean(sitemap.cursor)
-  if (!isPartial(sitemap, 0)) { return hasMore ? moreHint(sitemap.total) : undefined }
+  if (!isPartial(sitemap, 0)) {
+    return hasMore ? moreHint(sitemap.total) : undefined
+  }
   if (force) {
     return hasMore
       ? stillPartialMoreHint(sitemap.total)
@@ -54,6 +56,12 @@ const hintOf = (sitemap, { force }) => {
 
 const cutHint = (kept, listed) =>
   `Only the first ${kept} of the ${listed} pages of this answer fit in a tool result. To go on without missing any, repeat this call with \`limit\`: ${kept}. That answer has the \`cursor\` of the next pages.`
+
+const DEAD_END_HINT =
+  'This answer does not fit a tool result, and a lower `limit` cannot make it fit. Read the list from code with `sitemap` of `microlink.io`.'
+
+const isCut = ({ pagesTruncated, cursorTruncated }) =>
+  Boolean(pagesTruncated || cursorTruncated)
 
 const withHint = ({ total, pages, cursor, errors }, hint) => ({
   total,
@@ -93,19 +101,20 @@ const cursorRoom = ({ pages, cursor }) => {
  * The cursor continues after the last page the API listed, so with some pages
  * cut it would skip them: it is left out, and the hint says how to go on. The
  * repeated call has a cursor, so the pages that fit are counted next to one. The
- * `limit` of the hint is always lower than the last one, so no call repeats.
+ * `limit` of the hint is always lower than the last one, so no call repeats: an
+ * answer of one page that is still cut has no lower one to ask for.
  */
 const fitPages = (sitemap, options) => {
   const answer = shareFields(withHint(sitemap, hintOf(sitemap, options)))
-  if (!answer.pagesTruncated) return answer
+  if (!isCut(answer)) return answer
   const listed = sitemap.pages.length
-  const { cursor, ...cut } = shareFields(
+  const { cursor, cursorTruncated, ...cut } = shareFields(
     withHint({ ...sitemap, cursor: cursorRoom(sitemap) }, hintRoom(sitemap))
   )
   const kept = Math.max(Math.min(cut.pages.length, listed - 1), 1)
   return {
     ...cut,
-    hint: cutHint(kept, listed),
+    hint: listed > 1 ? cutHint(kept, listed) : DEAD_END_HINT,
     pages: cut.pages.slice(0, kept),
     pagesTruncated: true
   }

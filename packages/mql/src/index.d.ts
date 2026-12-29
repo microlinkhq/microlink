@@ -472,6 +472,8 @@ declare namespace mql {
   /** A sitemap that could not be read, or a count of the ones left out. */
   interface SitemapError {
     url: string
+    /** What failed, such as `ESTATUS`. One that ends in `TIMEOUT` means the answer is partial. */
+    code?: string
     message: string
   }
 

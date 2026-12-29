@@ -353,7 +353,7 @@ const { pages, total, errors } = await microlink.sitemap('https://shop.com')
 console.log(total, pages[0]) // → 248 { url: 'https://shop.com/about', lastmod: '2026-12-01' }
 ```
 
-`lastmod` is copied from the sitemap, and `null` when it has none. `errors` lists what could not be read as `{ url, message }`: when it is not empty, pages can be missing. Each request reads at most 500 sitemaps, and `errors` says how many were left out. A very large site can take 90 seconds per request.
+`lastmod` is copied from the sitemap, and `null` when it has none. `errors` lists what could not be read as `{ url, code, message }`: when it is not empty, pages can be missing. Each request reads at most 500 sitemaps, and `errors` says how many were left out. A very large site can take 90 seconds per request.
 
 `total` can change between calls, because the site can answer each one differently.
 
