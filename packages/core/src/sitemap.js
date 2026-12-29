@@ -30,7 +30,7 @@ const isOutOfTime = errors =>
  * The call did not read every sitemap, so its cursor can pass over pages.
  * `highestTotal` is the one of the calls before it.
  */
-const isPartial = ({ errors = [], total }, highestTotal = 0) =>
+const isPartial = ({ errors, total }, highestTotal) =>
   total < leastTotal(highestTotal) || isOutOfTime(errors)
 
 module.exports = { isPartial, leastTotal }

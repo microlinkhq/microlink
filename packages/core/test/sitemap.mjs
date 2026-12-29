@@ -3,7 +3,7 @@ import $ from 'tinyspawn'
 import test from 'ava'
 import path from 'path'
 
-import { BLOCKED, OUT_OF_TIME, SITE, createSite, serveSitemap } from './helpers/sitemap-api.mjs'
+import { BLOCKED, OUT_OF_TIME, SITE, createSite, serveAnswer, serveSitemap } from './helpers/sitemap-api.mjs'
 import create from '../src/main.mjs'
 import Paged from '../src/paged.js'
 import { isPartial } from '../src/sitemap.js'
@@ -161,6 +161,56 @@ test('the filters, the client options and `cursor` travel in every call', async 
   t.is(typeof cursor, 'string')
 })
 
+test('the options also come from the client, and in their `sitemap` spellings', async t => {
+  const { requests, endpoint } = await serveSitemap(t, { pages: createSite(3) })
+  const filters = { include: '/p/*', subdomains: true, limit: 2 }
+  const sent = {
+    'sitemap.include': '/p/*',
+    'sitemap.subdomains': 'true',
+    'sitemap.limit': '2'
+  }
+  const calls = [
+    create({ endpoint, ...filters }).sitemap(SITE),
+    create({ endpoint, sitemap: filters }).sitemap(SITE),
+    create({ endpoint }).sitemap(SITE, { sitemap: filters }),
+    create({ endpoint }).sitemap(SITE, {
+      'sitemap.include': '/p/*',
+      'sitemap.subdomains': true,
+      'sitemap.limit': 2
+    })
+  ]
+  for (const call of calls) {
+    requests.length = 0
+    t.is((await call).pages.length, 2)
+    t.deepEqual(requests, [{ url: SITE, meta: 'false', ...sent }])
+  }
+})
+
+test('a `sitemap.cursor` starts the list from there', async t => {
+  const pages = createSite(5)
+  const { requests, endpoint } = await serveSitemap(t, { pages, answerSize: 2 })
+  const client = create({ endpoint })
+  await client.sitemap(SITE, { limit: 2 })
+  await client.sitemap(SITE, { limit: 3 })
+  const cursor = Buffer.from(JSON.stringify({ after: pages[2].url })).toString(
+    'base64url'
+  )
+  requests.length = 0
+  const sitemap = await client.sitemap(SITE, { sitemap: { cursor } })
+  t.deepEqual(sitemap.pages, pages.slice(3))
+  t.is(requests[0]['sitemap.cursor'], cursor)
+})
+
+test('an answer without a `sitemap` is read as a queued one', async t => {
+  const { endpoint } = await serveAnswer(t, { status: 'success', data: {} })
+  const sitemap = () => create({ endpoint }).sitemap(SITE)
+  t.is(await sitemap(), undefined)
+  const error = await t.throwsAsync(async () => {
+    for await (const { url } of sitemap()) t.fail(url)
+  })
+  t.is(error.code, 'EDETACHED')
+})
+
 test('the Markdown `exclude` of the client is not read as paths', async t => {
   const { requests, endpoint } = await serveSitemap(t, { pages: createSite(1) })
   await create({ endpoint, exclude: 'nav' }).sitemap(SITE)
@@ -267,6 +317,7 @@ test('a partial call is repeated before its cursor is followed, in both forms', 
       forced(joined.requests),
       [1, 2, 3, 4, 5, 6, 7].map(call => call === partial + 1)
     )
+    t.deepEqual(limits(joined.requests), Array(7).fill(50_000))
 
     const looped = await serveSitemap(t, stub)
     const seen = []
@@ -306,6 +357,35 @@ test('when every repeat is partial, the walk goes on with the most complete answ
   })
   t.deepEqual(await list, { total: 12, pages, errors: [OUT_OF_TIME] })
   t.is(calls, 4)
+})
+
+test('a repeat that answers without pages throws', async t => {
+  const list = new Paged({
+    items: 'pages',
+    size: 100,
+    isPartial,
+    ask: async ({ repeat }) =>
+      repeat
+        ? undefined
+        : { total: 2, pages: createSite(1), cursor: 'next', errors: [OUT_OF_TIME] }
+  })
+  const error = await t.throwsAsync(async () => list)
+  t.is(error.code, 'EDETACHED')
+})
+
+test('a repeat with a lower `total` never wins by having fewer errors', async t => {
+  const list = new Paged({
+    items: 'pages',
+    size: 100,
+    isPartial,
+    ask: async ({ cursor, repeat }) => {
+      if (cursor) return { total: 3, pages: createSite(3).slice(2), cursor: null, errors: [] }
+      return repeat
+        ? { total: 1, pages: createSite(1), cursor: 'next', errors: [] }
+        : { total: 3, pages: createSite(2), cursor: 'next', errors: [OUT_OF_TIME] }
+    }
+  })
+  t.deepEqual(await list, { total: 3, pages: createSite(3), errors: [OUT_OF_TIME] })
 })
 
 test('a partial call is not repeated when no cursor is followed', async t => {
@@ -421,6 +501,7 @@ test('when the errors have a code, only the code says that a call is partial', t
     t.true(isPartial({ total: 49, errors: [entry(code)] }, 100), code)
   }
   t.true(isPartial({ errors: [{ url: SITE, message }] }))
+  t.false(isPartial({ errors: [{ url: SITE, message }, entry('ESTATUS')] }))
 })
 
 test('a partial call is repeated when its errors have codes', async t => {

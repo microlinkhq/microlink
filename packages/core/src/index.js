@@ -303,7 +303,7 @@ const create = (ctx = {}) => {
         return higher <= SITEMAP_PAGES_PER_CALL ? higher : limit - repeat
       }
       const firstPages = (answer, { limit }) =>
-        answer?.pages?.length > limit
+        answer?.pages.length > limit
           ? { ...answer, pages: answer.pages.slice(0, limit) }
           : answer
       return new Paged({
