@@ -353,7 +353,7 @@ const { pages, total, errors } = await microlink.sitemap('https://shop.com')
 console.log(total, pages[0]) // → 248 { url: 'https://shop.com/about', lastmod: '2026-12-01' }
 ```
 
-`lastmod` is copied from the sitemap, and `null` when it has none. `errors` lists what could not be read as `{ url, message }`: when it is not empty, pages can be missing. Each request reads at most 500 sitemaps, and `errors` says how many were left out. A very large site can take 90 seconds per request.
+`lastmod` is copied from the sitemap, and `null` when it has none. `errors` lists what could not be read as `{ url, code, message }`: when it is not empty, pages can be missing. Each request reads at most 500 sitemaps, and `errors` says how many were left out. A very large site can take 90 seconds per request.
 
 `total` can change between calls, because the site can answer each one differently.
 
@@ -380,7 +380,7 @@ if (list.errors.length > 0) console.warn('Pages can be missing', list.errors)
 
 The first request is sent when you `await` or loop, not when you call the method. If a later request fails, `await` rejects with its error, and `for await` throws it after the pages it already gave. With `detach: { webhook }`, a queued call resolves `undefined` and the webhook gets one answer of up to 50,000 pages, with a `cursor` when there are more. `for await` has no pages to give then, so it throws `EDETACHED`. When the first answer is already cached, the call waits for the whole list and no webhook follows.
 
-When a list takes several requests and one runs out of time before every sitemap is read, or has a `total` under half of the highest one so far because the site blocked or failed it, going on from it would skip pages. The method repeats that request first, up to 3 times per list, and each repeat counts as one more request. If that does not help, the list goes on without those pages, or ends there, and `errors` says so with what failed: with an entry such as `The sitemap was not read in time`, a count that ends in `or more`, or 100 entries, the most a request lists. When the first request is partial and has no more pages after it, it is not repeated: `errors` says so too.
+When a list takes several requests and one runs out of time before every sitemap is read, or has a `total` under half of the highest one so far because the site blocked or failed it, going on from it would skip pages. The method repeats that request first, up to 3 times per list, and each repeat counts as one more request. If that does not help, the list goes on without those pages, or ends there, and `errors` says so with what failed: with an entry whose `code` ends in `TIMEOUT`, such as `ETIMEOUT`, when it ran out of time. When the first request is partial and has no more pages after it, it is not repeated: `errors` says so too.
 
 ```bash
 npx microlink.io sitemap https://shop.com --include='/shoes/*' --limit=100

@@ -472,6 +472,8 @@ declare namespace mql {
   /** A sitemap that could not be read, or a count of the ones left out. */
   interface SitemapError {
     url: string
+    /** Ends in `TIMEOUT`, such as `ETIMEOUT`, when the request ran out of time, so it did not read or count everything. */
+    code: string
     message: string
   }
 
@@ -481,8 +483,8 @@ declare namespace mql {
     pages: SitemapPage[]
     /**
      * Asks for the pages after these, `null` when there are no more. It can pass
-     * over pages when `errors` says that something was not read or counted in
-     * time, or has 100 entries: repeat the call with `force` first.
+     * over pages when the `code` of an error ends in `TIMEOUT`: repeat the call
+     * with `force` first.
      */
     cursor: string | null
     errors: SitemapError[]
