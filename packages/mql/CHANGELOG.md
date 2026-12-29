@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.34.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmql%400.33.0...%40microlink%2Fmql%400.34.0) (2026-12-29)
+
+### Features
+
+* give the sitemap errors their code in the types ([#192](https://github.com/microlinkhq/microlink/issues/192)) ([29d5b27](https://github.com/microlinkhq/microlink/commit/29d5b27ba3a68acc5b4b082f8d23b8bae9be9513))
+
 ## [0.33.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmql%400.32.0...%40microlink%2Fmql%400.33.0) (2026-12-29)
 
 ### Features
