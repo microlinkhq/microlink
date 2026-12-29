@@ -664,7 +664,7 @@ List the pages of a site from its sitemaps, or from the links of the page when i
 ```json
 {
   "total": 248,
-  "hint": "There are more pages. To read the next ones, one more request, repeat this call with this `cursor`.",
+  "hint": "There are more pages. To read the next ones, one more request, repeat this call with this `cursor`. If the `total` of a next answer is under 124, half of this one, the site blocked or failed that call: repeat it once with `force`: true, and keep the answer with the higher `total`.",
   "cursor": "eyJhZnRlciI6Imh0dHBzOi8vc2hvcC5jb20vc2hvZXMvdHJhaWwtMSJ9",
   "errors": [
     { "url": "https://shop.com/sitemap-old.xml", "message": "The sitemap answered 404" }
@@ -679,6 +679,7 @@ List the pages of a site from its sitemaps, or from the links of the page when i
 - `total` counts every page that matches the filters. `cursor` is `null` on the last answer.
 - `errors` lists what could not be read: up to 100 entries, with a count of the sitemaps left out. When it is not empty, the list can be incomplete.
 - An error that says `not read in time` or `not all counted in time`, a count that ends in `or more`, or a list of 100 errors, means that the call was partial and its `cursor` can skip pages. `hint` then says to repeat the call once with `force` before using the `cursor`, and to keep the answer with the higher `total`.
+- When the `total` of a next answer is under half of the highest one so far, the site blocked or failed that call, and the list did not end there. `hint` gives that number, to repeat the call once with `force`.
 - `total` can change between calls, because the site can answer each one differently.
 - A tool result has room for about 1,000 pages. When more were asked for than fit, `pagesTruncated` is `true`, there is no `cursor`, since it would skip the pages that were cut, and `hint` says which `limit` to repeat the call with.
 

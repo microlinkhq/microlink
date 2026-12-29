@@ -237,6 +237,29 @@ test('a partial answer says to repeat the call with `force` before using its cur
   assert.match(again.hint, /this `cursor` and without `force`/)
 })
 
+test('the hint says under which `total` the next answer was blocked', async t => {
+  const pages = createPages(251)
+  const blocked = {
+    pages: [],
+    errors: [{ url: SITE, message: 'The sitemap answered 429' }]
+  }
+  const first = await (await connect(t, { pages })).read()
+  const under = Number(
+    /`total` of a next answer is under (\d+)/.exec(first.hint)[1]
+  )
+  assert.equal(under, 126)
+  assert.match(first.hint, /repeat it once with `force`: true/)
+
+  const site = await connect(t, blocked)
+  const next = await site.read({ cursor: first.cursor })
+  assert.equal(next.cursor, null)
+  assert.ok(next.total < under)
+
+  const partial = await connect(t, { pages, errors: [OUT_OF_TIME] })
+  const forced = await partial.read({ force: true })
+  assert.match(forced.hint, /is under 126, half of this one/)
+})
+
 test('a full list of errors is partial, whatever its messages say', async t => {
   const errors = Array.from({ length: 100 }, (_, index) => ({
     url: `${SITE}/${index}.xml`,
@@ -281,6 +304,19 @@ test('a cut partial answer still gives the lower `limit` first', async t => {
   assert.equal('cursor' in cut, false)
   const limit = Number(/`limit`: (\d+)/.exec(cut.hint)[1])
   assert.match((await read({ limit })).hint, /`force`: true/)
+})
+
+test('the `limit` of the hint has room for every other hint', async t => {
+  const pages = createPages(3000)
+  for (const force of [undefined, true]) {
+    const { read } = await connect(t, { pages, errors: [OUT_OF_TIME] })
+    const options = { ...(force && { force }) }
+    const cut = await read({ limit: pages.length, ...options })
+    const limit = Number(/`limit`: (\d+)/.exec(cut.hint)[1])
+    const whole = await read({ limit, ...options })
+    assert.equal(whole.pages.length, limit)
+    assert.equal(decode(whole.cursor), pages[limit - 1].url)
+  }
 })
 
 test('microlink_sitemap keeps the cursor when only the errors are cut', async t => {
