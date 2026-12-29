@@ -35,6 +35,12 @@ const answerWith =
       if (!(limit >= 1 && limit <= MAX_PAGES_PER_ANSWER)) {
         return refuse('The limit is from 1 to 50000')
       }
+      const patterns = [...params].filter(([key]) =>
+        /^sitemap\.(?:in|ex)clude\b/.test(key)
+      )
+      if (patterns.some(([, path]) => !path.startsWith('/'))) {
+        return refuse('Each path starts with `/`')
+      }
       const cursor = params.get('sitemap.cursor')
       if (cursor === 'not-ours') return refuse('The cursor is not valid')
       const start = cursor
