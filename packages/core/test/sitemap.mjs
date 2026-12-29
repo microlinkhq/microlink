@@ -336,6 +336,41 @@ test('errors that a repeat does not clear are not repeated', async t => {
   t.is(requests.length, 3)
 })
 
+test('after a loop, `errors` of the list says what is missing', async t => {
+  const pages = createSite(30)
+  const { requests, endpoint } = await serveSitemap(t, {
+    pages,
+    answerSize: 10,
+    errorsOf: call => [broken('old'), broken(`part-${call}`)]
+  })
+  const list = create({ endpoint }).sitemap(SITE)
+  t.deepEqual(list.errors, [])
+  for await (const page of list) {
+    if (page.url === pages[0].url) {
+      t.deepEqual(list.errors, [broken('old'), broken('part-1')])
+    }
+  }
+  const all = ['old', 'part-1', 'part-2', 'part-3'].map(broken)
+  t.deepEqual(list.errors, all)
+  t.is(requests.length, 3)
+
+  const again = create({ endpoint }).sitemap(SITE)
+  t.deepEqual((await again).errors, again.errors)
+})
+
+test('a loop over one partial answer is not repeated, and `errors` says so', async t => {
+  const { requests, endpoint } = await serveSitemap(t, {
+    pages: createSite(30),
+    isPartialAt: () => true
+  })
+  const list = create({ endpoint }).sitemap(SITE)
+  const seen = []
+  for await (const { url } of list) seen.push(url)
+  t.is(seen.length, 10)
+  t.deepEqual(list.errors, [OUT_OF_TIME])
+  t.is(requests.length, 1)
+})
+
 test('every way a call says that it is partial', t => {
   const entries = (count, message) =>
     Array.from({ length: count }, (_, index) => ({

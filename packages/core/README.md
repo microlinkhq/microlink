@@ -369,14 +369,18 @@ const { pages } = await microlink.sitemap('https://shop.com', {
 Each request answers up to 50,000 pages, and the method sends as many as the list needs: 120,000 pages usually cost 3 requests, or a few more when the URLs are very long. Use `for await` to start before the whole list is there and without keeping it in memory. The next request is sent only when the current pages run out, so leaving the loop stops it, and each loop asks for the list again:
 
 ```mjs
-for await (const page of microlink.sitemap('https://shop.com')) {
+const list = microlink.sitemap('https://shop.com')
+for await (const page of list) {
   console.log(page.url, page.lastmod)
 }
+if (list.errors.length > 0) console.warn('Pages can be missing', list.errors)
 ```
+
+`errors` is the only place that says that pages are missing: the call does not reject, and the loop ends as usual. After `await` it is in the result, and after a loop it is in the list, so read it once at the end.
 
 The first request is sent when you `await` or loop, not when you call the method. If a later request fails, `await` rejects with its error, and `for await` throws it after the pages it already gave. With `detach: { webhook }`, a queued call resolves `undefined` and the webhook gets one answer of up to 50,000 pages, with a `cursor` when there are more. `for await` has no pages to give then, so it throws `EDETACHED`. When the first answer is already cached, the call waits for the whole list and no webhook follows.
 
-When a list takes several requests and one runs out of time before every sitemap is read, going on from it would skip pages. The method repeats that request first, up to 3 times per list, and each repeat counts as one more request. If the site is still too slow, the list goes on without those pages, and `errors` says so: with an entry such as `The sitemap was not read in time`, or with 100 entries, the most a request lists. `for await` does not show `errors`: use `await` when you need to know that nothing is missing.
+When a list takes several requests and one runs out of time before every sitemap is read, going on from it would skip pages. The method repeats that request first, up to 3 times per list, and each repeat counts as one more request. If the site is still too slow, the list goes on without those pages, and `errors` says so: with an entry such as `The sitemap was not read in time`, or with 100 entries, the most a request lists. A partial answer that has no more pages after it is not repeated: `errors` says so too.
 
 ```bash
 npx microlink.io sitemap https://shop.com --include='/shoes/*' --limit=100

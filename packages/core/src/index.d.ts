@@ -421,7 +421,11 @@ type Answer<C, O, T> = Promise<
 >
 
 /** `await` joins every part of the list, `for await` gives one item at a time. */
-type PagedAnswer<Joined, Item> = Joined & AsyncIterable<Item>
+type PagedAnswer<Joined, Item, Failure> = Joined &
+  AsyncIterable<Item> & {
+    /** What could not be read so far. Read it after the loop: when it is not empty, items can be missing. */
+    readonly errors: Failure[]
+  }
 
 type RequestOptions = Options | (FunctionOptions & { function: string })
 
@@ -489,7 +493,11 @@ interface MicrolinkClient<C extends Options | undefined = {}> {
   sitemap<O extends SitemapOptions = {}> (
     url: string,
     options?: O
-  ): PagedAnswer<Answer<C, O, create.SitemapResult>, create.SitemapPage>
+  ): PagedAnswer<
+    Answer<C, O, create.SitemapResult>,
+    create.SitemapPage,
+    create.SitemapError
+  >
   technologies<O extends Options = {}> (url: string, options?: O): Answer<C, O, unknown[]>
   lighthouse<O extends LighthouseOptions = {}> (
     url: string,

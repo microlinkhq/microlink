@@ -81,13 +81,16 @@ const joinAnswers = async (answers, items) => {
  * errors }`. When `isPartial(part)`, its cursor can pass over items, so the part
  * is asked for again before the next one, with `repeat` to get a fresh answer.
  * A list has a few repeats: then it goes on with the most complete answer, whose
- * `errors` say what is missing. `ask` resolves
- * `undefined` when it was queued for a webhook. A queued call has no items to
- * give, so `for await` throws instead of ending like an empty list.
+ * `errors` say what is missing. `errors` of the list has the ones of the last
+ * read so far, for a loop, which only gives items.
+ *
+ * `ask` resolves `undefined` when it was queued for a webhook. A queued call has
+ * no items to give, so `for await` throws instead of ending like an empty list.
  */
 class Paged extends Promise {
   #query
   #joined
+  #errors = []
 
   static get [Symbol.species] () {
     return Promise
@@ -98,13 +101,30 @@ class Paged extends Promise {
     this.#query = query
   }
 
+  get errors () {
+    return this.#errors
+  }
+
+  async * #read () {
+    this.#errors = []
+    for await (const answer of readAnswers(this.#query)) {
+      if (answer) {
+        this.#errors = withoutRepeats([
+          ...this.#errors,
+          ...(answer.errors ?? [])
+        ])
+      }
+      yield answer
+    }
+  }
+
   then (onFulfilled, onRejected) {
-    this.#joined ??= joinAnswers(readAnswers(this.#query), this.#query.items)
+    this.#joined ??= joinAnswers(this.#read(), this.#query.items)
     return this.#joined.then(onFulfilled, onRejected)
   }
 
   async * [Symbol.asyncIterator] () {
-    for await (const answer of readAnswers(this.#query)) {
+    for await (const answer of this.#read()) {
       if (!answer) throw queuedError(this.#query.items)
       yield * answer[this.#query.items]
     }
