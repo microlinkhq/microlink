@@ -89,9 +89,9 @@ const joinAnswers = async (answers, items) => {
  * followed, with `repeat` to get a fresh answer.
  *
  * A repeat that is not partial, even next to the `total` of the best answer so
- * far, wins: a repeat that the site blocks has nothing, and the `total` of a live one moves a
- * little. Among partial answers the highest `total` wins, not the most items,
- * which `limit` decides.
+ * far, wins: a repeat that the site blocks has nothing, and the `total` of a
+ * live one moves a little. Among partial answers the highest `total` wins, not
+ * the most items, which `limit` decides.
  *
  * `errors` and `total` of the list start over with each read, unless another one
  * is still going, so that one read never hides what another one missed.
