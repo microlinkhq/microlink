@@ -399,6 +399,20 @@ test('a site that keeps blocking ends the list after 3 repeats, and `errors` say
   t.is(requests.length, 6)
 })
 
+test('a list that a block without errors ends has fewer pages than its `total`', async t => {
+  const pages = createSite(60)
+  const { endpoint } = await serveSitemap(t, {
+    pages,
+    answerSize: 10,
+    isBlockedAt: call => call >= 3,
+    blockedErrors: []
+  })
+  const sitemap = await create({ endpoint }).sitemap(SITE)
+  t.deepEqual(sitemap.errors, [])
+  t.is(sitemap.pages.length, 20)
+  t.is(sitemap.total, pages.length)
+})
+
 test('a `total` is partial under half of the highest one, not when it moves a little', t => {
   const isPartialAt = (total, highestTotal) =>
     isPartial({ total, errors: [] }, highestTotal)

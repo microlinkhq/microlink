@@ -75,7 +75,7 @@ const readInPart = pages =>
  */
 export const serveSitemap = async (
   t,
-  { pages, answerSize = Infinity, errorsOf = () => [], failAt = Infinity, isQueued = () => false, isPartialAt = () => false, isBlockedAt = () => false }
+  { pages, answerSize = Infinity, errorsOf = () => [], failAt = Infinity, isQueued = () => false, isPartialAt = () => false, isBlockedAt = () => false, blockedErrors = [BLOCKED] }
 ) => {
   const requests = []
   const cache = new Map()
@@ -97,7 +97,7 @@ export const serveSitemap = async (
       }
       if (!isForced && cache.has(key)) return cache.get(key)
       if (isBlockedAt(call)) {
-        return answerPart({ pages: [], params, answerSize, errors: [BLOCKED] })
+        return answerPart({ pages: [], params, answerSize, errors: blockedErrors })
       }
       const errors = errorsOf(call)
       return isPartialAt(call)
