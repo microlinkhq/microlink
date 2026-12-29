@@ -485,6 +485,10 @@ declare namespace mql {
      * Asks for the pages after these, `null` when there are no more. It can pass
      * over pages when the `code` of an error ends in `TIMEOUT`: repeat the call
      * with `force` first.
+     *
+     * When `total` is under half of the highest one of the calls before, the
+     * site blocked or failed this call: repeat it with `force` too, even when
+     * this is `null`.
      */
     cursor: string | null
     errors: SitemapError[]
