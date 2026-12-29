@@ -10,8 +10,7 @@ const DESCRIPTION =
 const MORE_HINT =
   'There are more pages. To read the next ones, one more request, repeat this call with this `cursor`.'
 
-const PARTIAL =
-  'The time ended before every sitemap was read, so pages can be missing'
+const PARTIAL = 'This call did not read every sitemap, so pages can be missing'
 
 const PARTIAL_MORE_HINT = `${PARTIAL}, and this \`cursor\` can skip them. Before you use it, repeat this same call once with \`force\`: true.`
 

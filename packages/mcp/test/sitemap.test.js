@@ -236,6 +236,18 @@ test('a partial answer says to repeat the call with `force` before using its cur
   assert.match(again.hint, /this `cursor` and without `force`/)
 })
 
+test('a full list of errors is partial, whatever its messages say', async t => {
+  const errors = Array.from({ length: 100 }, (_, index) => ({
+    url: `${SITE}/${index}.xml`,
+    message: 'The sitemap answered 503'
+  }))
+  const { read } = await connect(t, { pages: createPages(250), errors })
+  assert.match(
+    (await read()).hint,
+    /Before you use it, repeat .* `force`: true/
+  )
+})
+
 test('a partial answer without a cursor says that pages can be missing', async t => {
   const { read } = await connect(t, {
     pages: createPages(3),
