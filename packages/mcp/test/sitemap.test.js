@@ -208,7 +208,24 @@ test('an answer of one page that cannot fit never says to repeat it', async t =>
     assert.equal('cursor' in answer, false)
     assert.equal('cursorTruncated' in answer, false)
     assert.match(answer.hint, /a lower `limit` cannot make it fit/)
+    assert.equal(answer.pages.length, 1)
   }
+})
+
+test('two pages that do not fit together are read one at a time', async t => {
+  const pages = createPages(3, `/${'x'.repeat(60_000)}/`)
+  const { read } = await connect(t, { pages })
+  const cut = await read({ limit: 2 })
+  assert.match(cut.hint, /repeat this call with `limit`: 1\./)
+})
+
+test('the `limit` of the hint counts the cursor the repeated call has', async t => {
+  const pages = createPages(3000)
+  const { read, requests } = await connect(t, { pages, cursorPadding: 20_000 })
+  const cut = await read({ limit: 2000 })
+  const limit = Number(/`limit`: (\d+)/.exec(cut.hint)[1])
+  assert.equal((await read({ limit })).pages.length, limit)
+  assert.equal(requests.length, 2)
 })
 
 test('a cursor that does not fit next to its pages is never cut', async t => {
@@ -353,15 +370,21 @@ test('a cut partial answer still gives the lower `limit` first', async t => {
 })
 
 test('the `limit` of the hint has room for every other hint', async t => {
-  const pages = createPages(3000)
-  for (const force of [undefined, true]) {
-    const { read } = await connect(t, { pages, errors: [OUT_OF_TIME] })
-    const options = { ...(force && { force }) }
-    const cut = await read({ limit: pages.length, ...options })
-    const limit = Number(/`limit`: (\d+)/.exec(cut.hint)[1])
-    const whole = await read({ limit, ...options })
-    assert.equal(whole.pages.length, limit)
-    assert.equal(decode(whole.cursor), pages[limit - 1].url)
+  const paths = ['p', 'xxx', 'x'.repeat(6), 'x'.repeat(10)]
+  for (const path of paths) {
+    const pages = createPages(3000, `/${path}/`).map(({ url }) => ({
+      url,
+      lastmod: null
+    }))
+    for (const force of [undefined, true]) {
+      const { read } = await connect(t, { pages, errors: [OUT_OF_TIME] })
+      const options = { ...(force && { force }) }
+      const cut = await read({ limit: pages.length, ...options })
+      const limit = Number(/`limit`: (\d+)/.exec(cut.hint)[1])
+      const whole = await read({ limit, ...options })
+      assert.equal(whole.pages.length, limit)
+      assert.equal(decode(whole.cursor), pages[limit - 1].url)
+    }
   }
 })
 
@@ -386,6 +409,21 @@ test('microlink_sitemap returns the error of the API for a cursor it refuses', a
   const result = await list({ cursor: 'not-ours' })
   assert.equal(result.isError, true)
   assert.equal(JSON.parse(result.content[0].text).code, 'EINVALQUERY')
+})
+
+test('microlink_sitemap passes on fields it does not know', async t => {
+  const pages = [{ url: `${SITE}/a`, lastmod: null, priority: 1 }]
+  const errors = [{ url: `${SITE}/old.xml`, message: 'Gone', statusCode: 410 }]
+  const { read } = await connect(t, { pages, errors })
+  const answer = await read()
+  assert.deepEqual(answer.pages, pages)
+  assert.deepEqual(answer.errors, errors)
+})
+
+test('microlink_sitemap refuses an empty cursor before any request', async t => {
+  const { list, requests } = await connect(t)
+  assert.equal((await list({ cursor: '' })).isError, true)
+  assert.equal(requests.length, 0)
 })
 
 test('microlink_sitemap refuses a limit out of range before any request', async t => {

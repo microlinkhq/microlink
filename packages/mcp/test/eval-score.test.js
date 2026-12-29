@@ -1755,6 +1755,15 @@ test('a page list passes only when the sitemap tool comes first and reads the la
   assert.equal(passes([question, answer]), false)
   const seo = siteCall('1', 'seo', { action: 'audit' }, { next: null })
   assert.equal(passes(seo, last), false)
+  const other = siteCall(
+    '3',
+    'markdown',
+    { url: 'https://a.com' },
+    {
+      cursor: null
+    }
+  )
+  assert.equal(passes(more, other), false)
 })
 
 test('tweets pass only when they are the first Microlink call', () => {

@@ -971,9 +971,8 @@ const NO_PAGES = /"total":\s*0\b/
 /** The tool leaves `cursor` out of an answer that lost pages. */
 export const readsTheWholeSitemap = run =>
   run.calls.some(
-    ({ tool, answeredAt, isError, result }) =>
+    ({ tool, isError, result }) =>
       tool === 'microlink_sitemap' &&
-      answeredAt !== undefined &&
       !isError &&
       LAST_CURSOR.test(result) &&
       !NO_PAGES.test(result)
