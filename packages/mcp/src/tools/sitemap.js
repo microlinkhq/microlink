@@ -19,11 +19,20 @@ const moreHint = total =>
 
 const PARTIAL = 'This call did not read every sitemap, so pages can be missing'
 
-const KEEP_HINT = 'If that answer has a lower `total`, keep this one.'
+const keepHint = total =>
+  `Keep that answer, unless its \`total\` is under ${leastTotal(
+    total
+  )}, or it is partial too and its \`total\` is lower than this one.`
 
-const PARTIAL_MORE_HINT = `${PARTIAL}, and this \`cursor\` can skip them. Before you use it, repeat this same call once with \`force\`: true. ${KEEP_HINT}`
+const partialMoreHint = total =>
+  `${PARTIAL}, and this \`cursor\` can skip them. Before you use it, repeat this same call once with \`force\`: true. ${keepHint(
+    total
+  )}`
 
-const PARTIAL_LAST_HINT = `${PARTIAL}. To try again, repeat this same call once with \`force\`: true. ${KEEP_HINT}`
+const partialLastHint = total =>
+  `${PARTIAL}. To try again, repeat this same call once with \`force\`: true. ${keepHint(
+    total
+  )}`
 
 const stillPartialMoreHint = total =>
   `${PARTIAL}, also with \`force\`. Do not try again: say so in your answer. To read the next pages, repeat this call with this \`cursor\` and without \`force\`. ${blockedHint(
@@ -34,13 +43,13 @@ const STILL_PARTIAL_LAST_HINT = `${PARTIAL}, also with \`force\`. Do not try aga
 
 const hintOf = (sitemap, { force }) => {
   const hasMore = Boolean(sitemap.cursor)
-  if (!isPartial(sitemap)) return hasMore ? moreHint(sitemap.total) : undefined
+  if (!isPartial(sitemap, 0)) { return hasMore ? moreHint(sitemap.total) : undefined }
   if (force) {
     return hasMore
       ? stillPartialMoreHint(sitemap.total)
       : STILL_PARTIAL_LAST_HINT
   }
-  return hasMore ? PARTIAL_MORE_HINT : PARTIAL_LAST_HINT
+  return (hasMore ? partialMoreHint : partialLastHint)(sitemap.total)
 }
 
 const cutHint = (kept, listed) =>
@@ -59,7 +68,7 @@ const hintRoom = ({ total, pages }) =>
   [
     cutHint(pages.length, pages.length),
     moreHint(total),
-    PARTIAL_MORE_HINT,
+    partialMoreHint(total),
     stillPartialMoreHint(total)
   ].reduce((longest, hint) => (hint.length > longest.length ? hint : longest))
 

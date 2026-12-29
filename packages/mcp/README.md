@@ -678,7 +678,7 @@ List the pages of a site from its sitemaps, or from the links of the page when i
 
 - `total` counts every page that matches the filters. `cursor` is `null` on the last answer.
 - `errors` lists what could not be read: up to 100 entries, with a count of the sitemaps left out. When it is not empty, the list can be incomplete.
-- An error that says `not read in time` or `not all counted in time`, a count that ends in `or more`, or a list of 100 errors, means that the call was partial and its `cursor` can skip pages. `hint` then says to repeat the call once with `force` before using the `cursor`, and to keep the answer with the higher `total`.
+- An error that says `not read in time` or `not all counted in time`, a count that ends in `or more`, or a list of 100 errors, means that the call was partial and its `cursor` can skip pages. `hint` then says to repeat the call once with `force` before using the `cursor`, and to keep the new answer, unless the site blocked it or it is partial too with a lower `total`.
 - When the `total` of a next answer is under half of the highest one so far, the site blocked or failed that call, and the list did not end there. `hint` gives that number, to repeat the call once with `force`.
 - `total` can change between calls, because the site can answer each one differently.
 - A tool result has room for about 1,000 pages. When more were asked for than fit, `pagesTruncated` is `true`, there is no `cursor`, since it would skip the pages that were cut, and `hint` says which `limit` to repeat the call with.

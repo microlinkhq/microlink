@@ -230,7 +230,10 @@ test('a partial answer says to repeat the call with `force` before using its cur
   const partial = await read()
   assert.equal(decode(partial.cursor), pages[99].url)
   assert.match(partial.hint, /Before you use it, repeat .* `force`: true/)
-  assert.match(partial.hint, /lower `total`, keep this one/)
+  assert.match(
+    partial.hint,
+    /Keep that answer, unless its `total` is under 125, or it is partial too and its `total` is lower/
+  )
 
   const again = await read({ force: true })
   assert.match(again.hint, /Do not try again/)
