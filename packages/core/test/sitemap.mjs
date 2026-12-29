@@ -621,6 +621,24 @@ test('between answers with the same `total`, the one with fewer errors is kept',
   t.deepEqual(await list, { total: 2, pages: createSite(2), errors: [OUT_OF_TIME] })
 })
 
+test('a repeat far under the `total` of the list is not taken as complete', async t => {
+  const seen = []
+  const next = new Paged({
+    items: 'pages',
+    size: 1000,
+    isPartial,
+    ask: async ({ cursor, repeat }) => {
+      if (!cursor) return { total: 100, pages: createSite(10), cursor: 'second', errors: [] }
+      return repeat
+        ? { total: 30, pages: createSite(30).slice(10, 30), cursor: null, errors: [] }
+        : { total: 40, pages: createSite(40).slice(10, 40), cursor: null, errors: [BLOCKED] }
+    }
+  })
+  for await (const page of next) seen.push(page)
+  t.is(seen.length, 40)
+  t.deepEqual(next.errors, [BLOCKED])
+})
+
 test('a repeat that read everything wins, even without a higher `total`', async t => {
   for (const total of [100, 98]) {
     let calls = 0
