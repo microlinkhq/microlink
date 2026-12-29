@@ -6,6 +6,7 @@ import path from 'path'
 import { OUT_OF_TIME, SITE, createSite, serveSitemap } from './helpers/sitemap-api.mjs'
 import create from '../src/main.mjs'
 import Paged from '../src/paged.js'
+import { isPartial } from '../src/sitemap.js'
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const bin = path.join(root, 'bin/index.js')
@@ -319,7 +320,6 @@ test('errors that a repeat does not clear are not repeated', async t => {
   const errors = [
     'Only 500 sitemaps are read per request. Not read: 1,200',
     'Some sitemap addresses are not valid. Not listed: 4',
-    'The pages were not all counted in time, and there may be more than `total`',
     'The sitemap answered 503'
   ].map(message => ({ url: SITE, message }))
   const pages = createSite(30)
@@ -334,6 +334,26 @@ test('errors that a repeat does not clear are not repeated', async t => {
     errors
   })
   t.is(requests.length, 3)
+})
+
+test('every way a call says that it is partial', t => {
+  const entries = (count, message) =>
+    Array.from({ length: count }, (_, index) => ({
+      url: `${SITE}/${index}.xml`,
+      message
+    }))
+  const failed = 'The sitemap answered 503'
+  for (const message of [
+    'The sitemap was not read in time',
+    'The links of the page were not all read in time',
+    'The robots.txt was not read to its end in time, and it may name other sitemaps',
+    'The pages were not all counted in time, and there may be more than `total`'
+  ]) {
+    t.true(isPartial({ errors: [...entries(3, failed), ...entries(1, message)] }), message)
+  }
+  t.true(isPartial({ errors: entries(100, failed) }))
+  t.false(isPartial({ errors: entries(99, failed) }))
+  t.false(isPartial({ errors: [] }))
 })
 
 test('with `detach`, which refuses `force`, a repeat still gets a fresh answer', async t => {

@@ -1,12 +1,16 @@
 'use strict'
 
-const READ_OUT_OF_TIME = /\bread\b.* in time/
+const OUT_OF_TIME = /\b(?:read|counted)\b.* in time/
+
+const MAX_ERRORS = 100
 
 /**
- * The time of the call ended before every sitemap was read, so its cursor can
- * pass over pages. The answer only says it in the text of its `errors`.
+ * The call did not read every sitemap, so its cursor can pass over pages. The
+ * answer only says it in the text of its `errors`, and a full list can have left
+ * that entry out.
  */
 const isPartial = ({ errors = [] }) =>
-  errors.some(({ message }) => READ_OUT_OF_TIME.test(message))
+  errors.length >= MAX_ERRORS ||
+  errors.some(({ message }) => OUT_OF_TIME.test(message))
 
 module.exports = { isPartial }
