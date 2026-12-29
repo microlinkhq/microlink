@@ -230,6 +230,7 @@ test('a partial answer says to repeat the call with `force` before using its cur
   const partial = await read()
   assert.equal(decode(partial.cursor), pages[99].url)
   assert.match(partial.hint, /Before you use it, repeat .* `force`: true/)
+  assert.match(partial.hint, /lower `total`, keep this one/)
 
   const again = await read({ force: true })
   assert.match(again.hint, /Do not try again/)
@@ -261,7 +262,7 @@ test('a partial answer without a cursor says that pages can be missing', async t
 
 test('errors that a repeat does not clear keep the usual hint', async t => {
   const errors = [
-    'Only 500 sitemaps are read per request. Not read: 1,200 or more',
+    'Only 500 sitemaps are read per request. Not read: 1,200',
     'Some sitemap addresses are not valid. Not listed: 4',
     'The sitemap answered 503'
   ].map(message => ({ url: SITE, message }))

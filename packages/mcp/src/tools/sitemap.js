@@ -12,9 +12,11 @@ const MORE_HINT =
 
 const PARTIAL = 'This call did not read every sitemap, so pages can be missing'
 
-const PARTIAL_MORE_HINT = `${PARTIAL}, and this \`cursor\` can skip them. Before you use it, repeat this same call once with \`force\`: true.`
+const KEEP_HINT = 'If that answer has a lower `total`, keep this one.'
 
-const PARTIAL_LAST_HINT = `${PARTIAL}. To try again, repeat this same call once with \`force\`: true.`
+const PARTIAL_MORE_HINT = `${PARTIAL}, and this \`cursor\` can skip them. Before you use it, repeat this same call once with \`force\`: true. ${KEEP_HINT}`
+
+const PARTIAL_LAST_HINT = `${PARTIAL}. To try again, repeat this same call once with \`force\`: true. ${KEEP_HINT}`
 
 const STILL_PARTIAL_MORE_HINT = `${PARTIAL}, also with \`force\`. Do not try again: say so in your answer. To read the next pages, repeat this call with this \`cursor\` and without \`force\`.`
 
