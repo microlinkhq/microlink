@@ -298,6 +298,25 @@ test('errors that a repeat does not clear keep the usual hint', async t => {
   assert.deepEqual(answer.errors, errors)
 })
 
+test('the code of an error says that an answer is partial, not its text', async t => {
+  const pages = createPages(250)
+  const message = OUT_OF_TIME.message
+  const readWith = async code => {
+    const { read } = await connect(t, {
+      pages,
+      errors: [{ url: SITE, code, message }]
+    })
+    return read({ limit: 10 })
+  }
+  const partial = await readWith('ETIMEOUT')
+  assert.equal(partial.errors[0].code, 'ETIMEOUT')
+  assert.match(partial.hint, /did not read every sitemap/)
+  assert.doesNotMatch(
+    (await readWith('ESTATUS')).hint,
+    /did not read every sitemap/
+  )
+})
+
 test('a cut partial answer still gives the lower `limit` first', async t => {
   const { read } = await connect(t, {
     pages: createPages(5000),

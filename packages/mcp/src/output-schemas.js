@@ -93,7 +93,16 @@ const sitemapSchema = z
       ),
     errors: z
       .array(
-        z.object({ url: z.string(), message: z.string() }).catchall(z.unknown())
+        z
+          .object({
+            url: z.string(),
+            code: z
+              .string()
+              .optional()
+              .describe('One that ends in TIMEOUT: the call was partial.'),
+            message: z.string()
+          })
+          .catchall(z.unknown())
       )
       .describe(
         'The sitemaps that could not be read, and counts of the ones left out.'
