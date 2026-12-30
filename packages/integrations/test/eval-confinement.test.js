@@ -3,18 +3,18 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
   realpathSync,
   rmSync
 } from 'node:fs'
 import { createServer } from 'node:net'
-import { homedir, tmpdir } from 'node:os'
+import { homedir } from 'node:os'
 import path from 'node:path'
 import { after, test } from 'node:test'
 import { setTimeout } from 'node:timers/promises'
 
+import { tempDir } from '../../../test/temp-dir.mjs'
 import { CONNECTION_LIMIT } from '../evals/channel.js'
 import {
   REPORTED_BYTES_LIMIT,
@@ -44,9 +44,7 @@ const open = () => {
   sandboxes.push(sandbox)
   return sandbox
 }
-const scratch = realpathSync(
-  mkdtempSync(path.join(tmpdir(), 'eval-confinement-'))
-)
+const scratch = realpathSync(tempDir('eval-confinement-'))
 after(() => {
   sandboxes.forEach(sandbox => sandbox.cleanup())
   rmSync(scratch, { recursive: true, force: true })
@@ -354,7 +352,8 @@ test(
   'on Linux a command cannot point the /tmp of the next one at another folder',
   onLinux,
   async () => {
-    const outside = mkdtempSync(path.join(scratch, 'outside-'))
+    const outside = path.join(scratch, 'outside')
+    mkdirSync(outside)
     const sandbox = open()
     await sandbox.run(`for entry in $(find "$TMPDIR/.." -name tmp 2>/dev/null); do
   mv "$entry" "$entry.moved" && ln -s ${outside} "$entry"

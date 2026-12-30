@@ -1,19 +1,13 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import {
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { brotliCompressSync } from 'node:zlib'
 
+import { tempDir } from '../../../test/temp-dir.mjs'
 import { rescore } from '../evals/rescore.js'
 import { PACKED_LIMIT, REPORT_LIMIT, pack, unpack } from '../evals/transfer.js'
 
@@ -178,7 +172,7 @@ test('data that is not a report, or that unpacks into too much, is refused', () 
 })
 
 test('the commands the workflow runs carry the report of one folder to another file', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'eval-transfer-'))
+  const dir = tempDir('eval-transfer-')
   const run = (args, env = {}) =>
     spawnSync(process.execPath, [TRANSFER, ...args], {
       encoding: 'utf8',

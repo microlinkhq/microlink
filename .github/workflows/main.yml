@@ -74,6 +74,8 @@ jobs:
         run: pnpm install --dangerously-allow-all-builds
       - name: Lint
         run: pnpm lint
+      - name: Temp folders
+        run: node --test test/*.test.mjs
 
   test:
     name: Test ${{ matrix.package.name }}

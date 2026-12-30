@@ -20,3 +20,7 @@ That includes product methods, options, return types (including nullability), CL
 - Run `pnpm eval` (needs `AI_GATEWAY_API_KEY`) before merging a change an agent reads.
 - The manifest's shape (`version`, `mcpServerUrl`, `listing`, `hub`, `clients[].{id,label,path,copy}`, `useCases[].{text,href}`) is the contract microlinkhq/www reads (`scripts/fetch-data/providers/fetch-integrations.js`, which refuses any `version` but the one it knows). A new field keeps `version`; renaming, removing or retyping one changes the shape only together with that repo, and bumps `version`.
 - `src/use-cases.js` is the use cases list (`useCases`). Until microlinkhq/www reads it from the manifest, `src/components/pages/integrations/use-cases-data.js` there holds a copy: change both together.
+
+## Temp folders in tests
+
+A test makes temp folders only with `tempDir(prefix)` from `test/temp-dir.mjs`, never `mkdtemp`: the folder is removed when its process or worker thread ends, and one left by a killed or timed out run is removed by the next. `test/temp-dir.test.mjs` fails on a direct call.

@@ -1,9 +1,9 @@
-import { readFile, access, constants, mkdtemp, readdir, rm } from 'fs/promises'
+import { readFile, access, constants, readdir, rm } from 'fs/promises'
 import { fileURLToPath } from 'url'
-import { tmpdir } from 'os'
 import $ from 'tinyspawn'
 import test from 'ava'
 import path from 'path'
+import { tempDir } from '../../../test/temp-dir.mjs'
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -109,7 +109,7 @@ test('ships puppeteer-core types next to the package dts', async t => {
   t.true(dts.includes('export declare abstract class Page'))
   t.true(dts.includes('export declare abstract class HTTPResponse'))
 
-  const dest = await mkdtemp(path.join(tmpdir(), 'microlink-pack-'))
+  const dest = tempDir('microlink-pack-')
   t.teardown(() => rm(dest, { recursive: true, force: true }))
   await $('pnpm', ['pack', '--pack-destination', dest], { cwd: root })
   const [tarball] = (await readdir(dest)).filter(name => name.endsWith('.tgz'))

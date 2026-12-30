@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { delimiter, join } from 'node:path'
+
+import { tempDir } from '../../../test/temp-dir.mjs'
 
 const workflow = await readFile(
   new URL('../../../.github/workflows/hosted-mcp.yml', import.meta.url),
@@ -56,7 +57,7 @@ const runBump = async (
     gateway = { dependencies: { '@microlink/mcp': '~0.0.1' } }
   } = {}
 ) => {
-  const cwd = await mkdtemp(join(tmpdir(), 'hosted-mcp-workflow-'))
+  const cwd = tempDir('hosted-mcp-workflow-')
   t.after(() => rm(cwd, { recursive: true }))
   await writeFile(join(cwd, 'commands.log'), '')
   await mkdir(join(cwd, 'dashboard'))

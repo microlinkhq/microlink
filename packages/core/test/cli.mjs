@@ -3,7 +3,6 @@ import { fileURLToPath } from 'url'
 import { spawn } from 'child_process'
 import {
   mkdirSync,
-  mkdtempSync,
   writeFileSync,
   existsSync,
   readFileSync,
@@ -14,11 +13,11 @@ import {
   readdirSync,
   rmSync
 } from 'fs'
-import { tmpdir } from 'os'
 import http from 'http'
 import path from 'path'
 import $ from 'tinyspawn'
 import test from 'ava'
+import { tempDir } from '../../../test/temp-dir.mjs'
 
 const require = createRequire(import.meta.url)
 const run = require('../bin/run')
@@ -594,7 +593,7 @@ test('every reason reported by the API is printed, aligned', async t => {
 })
 
 const configHome = apiKey => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'microlink-'))
+  const dir = tempDir('microlink-')
   mkdirSync(path.join(dir, 'microlink'))
   if (apiKey != null) {
     writeFileSync(
@@ -1057,7 +1056,7 @@ test('prints command help for setup', async t => {
 })
 
 test('setup installs the skill and connects detected agents', async t => {
-  const home = mkdtempSync(path.join(tmpdir(), 'microlink-setup-'))
+  const home = tempDir('microlink-setup-')
   mkdirSync(path.join(home, '.claude'))
   mkdirSync(path.join(home, '.codex'))
   mkdirSync(path.join(home, '.cursor'))
@@ -1103,8 +1102,8 @@ test('setup installs the skill and connects detected agents', async t => {
 })
 
 test('setup links through a symlinked agent directory', async t => {
-  const home = mkdtempSync(path.join(tmpdir(), 'microlink-setup-'))
-  const real = mkdtempSync(path.join(tmpdir(), 'microlink-dotfiles-'))
+  const home = tempDir('microlink-setup-')
+  const real = tempDir('microlink-dotfiles-')
   symlinkSync(real, path.join(home, '.claude'))
   const host = setupHost(home)
   t.is(await run(['setup'], host), 0)
@@ -1117,7 +1116,7 @@ test('setup links through a symlinked agent directory', async t => {
 })
 
 test('setup links an agent found by its binary', async t => {
-  const home = mkdtempSync(path.join(tmpdir(), 'microlink-setup-'))
+  const home = tempDir('microlink-setup-')
   const host = setupHost(home, {
     which: name => (name === 'claude' ? '/usr/local/bin/claude' : ''),
     exec: fakeAgents(home)
@@ -1129,7 +1128,7 @@ test('setup links an agent found by its binary', async t => {
 })
 
 test('setup installs the shared skill when no agent is installed', async t => {
-  const home = mkdtempSync(path.join(tmpdir(), 'microlink-setup-'))
+  const home = tempDir('microlink-setup-')
   const host = setupHost(home)
   t.is(await run(['setup'], host), 0)
   t.true(existsSync(path.join(home, '.agents', 'skills', 'microlink', 'SKILL.md')))
@@ -1139,7 +1138,7 @@ test('setup installs the shared skill when no agent is installed', async t => {
 })
 
 test('setup refuses to overwrite a skill it did not write', async t => {
-  const home = mkdtempSync(path.join(tmpdir(), 'microlink-setup-'))
+  const home = tempDir('microlink-setup-')
   const dir = path.join(home, '.agents', 'skills', 'microlink')
   mkdirSync(dir, { recursive: true })
   writeFileSync(path.join(dir, 'SKILL.md'), 'mine')
@@ -1197,7 +1196,7 @@ const agentHost = (home, { binaries = [], respond = fakeAgents(home) } = {}) => 
   return { host, calls }
 }
 
-const freshHome = () => mkdtempSync(path.join(tmpdir(), 'microlink-setup-'))
+const freshHome = () => tempDir('microlink-setup-')
 
 test('setup adds the remote MCP server to Claude Code and asks to sign in with /mcp', async t => {
   const { host, calls } = agentHost(freshHome(), { binaries: ['claude'] })
@@ -1787,7 +1786,7 @@ const WEBHOOK_COMMANDS = {
   screenshot: () => ['screenshot', 'https://example.com'],
   search: () => ['search', 'web scraping', '--from=2026-11-01'],
   function: () => {
-    const file = path.join(mkdtempSync(path.join(tmpdir(), 'mql-')), 'fn.js')
+    const file = path.join(tempDir('mql-'), 'fn.js')
     writeFileSync(file, '() => 1')
     return ['function', 'https://example.com', '--file', file]
   }

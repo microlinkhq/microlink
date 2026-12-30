@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+import { tempDir } from '../../../test/temp-dir.mjs'
 
 const workflowScript = name =>
   fileURLToPath(new URL(`../../../.github/workflows/${name}`, import.meta.url))
@@ -27,8 +28,8 @@ const server = {
   packages: [{ identifier: '@microlink/mcp', version: '2.0.0' }]
 }
 
-const tempDir = async (t, prefix) => {
-  const cwd = await mkdtemp(join(tmpdir(), prefix))
+const testDir = async (t, prefix) => {
+  const cwd = tempDir(prefix)
   t.after(() => rm(cwd, { recursive: true }))
   return cwd
 }
@@ -55,7 +56,7 @@ const runCheck = async (
   t,
   { routes, files = { 'package.json': pkg, 'server.json': server } }
 ) => {
-  const cwd = await tempDir(t, 'registry-check-')
+  const cwd = await testDir(t, 'registry-check-')
   for (const [name, content] of Object.entries(files)) {
     await writeFile(join(cwd, name), JSON.stringify(content))
   }
@@ -211,7 +212,7 @@ test('any one version in server.json that differs from package.json publishes no
 })
 
 const versionRepo = async t => {
-  const root = await tempDir(t, 'registry-sync-')
+  const root = await testDir(t, 'registry-sync-')
   const cwd = join(root, 'packages/mcp')
   const git = (...args) =>
     execFileSync('git', args, { cwd: root, encoding: 'utf8' })
