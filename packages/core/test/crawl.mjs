@@ -461,6 +461,17 @@ test('`pageSize` is the most pages in each answer, and names no crawl', async t 
   t.is(started.length, 1)
 })
 
+test('the pause is the one of each answer, so a small crawl is checked sooner', async t => {
+  const small = seconds => (seconds < 30 ? '5' : '30')
+  const { list, sentAt } = withClock(now =>
+    now >= 50_000
+      ? endedAnswer([])
+      : pendingAnswer({ total: 9, completed: 1, failed: 0 }, small(now / 1000))
+  )
+  await list
+  t.deepEqual(sentAt.map(ms => ms / 1000), [0, 5, 10, 15, 20, 25, 30, 60])
+})
+
 test('a crawl of 24 hours and the last wait fit, and one that never ends is given up', async t => {
   const pendingUntil = end =>
     withClock(now =>

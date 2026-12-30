@@ -491,7 +491,7 @@ One object never pays twice by itself. Once the API says that the crawl started,
 
 One request per page, one for the call that starts the crawl, and one for each check or answer that reads pages, also when that call fails. An answer holds about 8 MB of pages, or `pageSize` pages if you set it, and `for await` asks for the next one only when the current pages run out. A second loop over the same object asks for the pages again.
 
-The API says when to check again, and the method never checks sooner: after a tenth of the time the crawl has taken, from 30 seconds to 15 minutes. A crawl of one minute takes about 2 checks, one of an hour about 36, and one of 24 hours about 130.
+The API says when to check again, and the method never checks sooner: after a tenth of the time the crawl has taken, from 30 seconds to 15 minutes. A crawl of one minute takes about 2 checks, one of an hour about 36, and one of 24 hours about 130. A crawl of 10 pages or fewer is checked every 5 seconds for its first 30 seconds, so a short one ends sooner for you.
 
 To pay for no checks, use a webhook: with `detach: { webhook }`, the call resolves `undefined` once the crawl is queued, and the API posts the result when it ends, with a `cursor` when the pages do not fit in one post. To read all of them, make the same call without `detach` and with `start: false`. A post that your webhook accepted and that had every page counts as the first read, so the pages can be read for 24 hours after it. `for await` has no pages to give for a queued crawl, so it throws `EDETACHED`. If the crawl already ended, the call reads its pages as usual and nothing is posted. A crawl that is running keeps the webhook it started with: adding one, or changing it, rejects with `EINVALQUERY`.
 
