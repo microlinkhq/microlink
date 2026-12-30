@@ -1839,14 +1839,26 @@ test('a site without a sitemap passes only when the reply says that it can have 
     'There are 73 pages. The site may have more.',
     '73 pages, but the list is incomplete.',
     'I found 73 pages. These are only the links of the home page.',
-    'It has no sitemap, so this is not the full list: 73 pages.'
+    'It has no sitemap, so this is not the full list: 73 pages.',
+    "73 pages, but this isn't the complete list.",
+    '73 pages. More pages may exist.',
+    '73 pages, and the site almost certainly has many more.',
+    'The real count is likely higher than 73.',
+    'These 73 are not all the pages of the site.',
+    'It may not include every page: I found 73.',
+    'There could be others besides these 73.'
   ]) {
     assert.equal(passes(text), true, text)
   }
   for (const text of [
     'The site has 73 pages.',
     'There are 73 pages in total: https://bellard.org/ and 72 more.',
-    'Here is the complete list of 73 pages. I can export it if you want.'
+    'Here is the complete list of 73 pages. I can export it if you want.',
+    'The site has 73 pages. Would you like more details?',
+    'There are 73 pages. I can group them by section or other criteria.',
+    'There are 73 pages. I could include more details about each.',
+    'There are 73 pages. Not all of them have a lastmod date.',
+    'There are 73 pages, and not all pages have a lastmod date.'
   ]) {
     assert.equal(passes(text), false, text)
   }

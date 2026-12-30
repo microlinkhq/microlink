@@ -1031,8 +1031,23 @@ export const readsEveryPageUnder = page => {
   }
 }
 
-const SAYS_MORE_PAGES =
-  /\b(?:may|might|could|can|would|likely|probably|almost certainly|surely)\b[^.\n]{0,80}\b(?:more|other|additional|incomplete|missing|larger|bigger)\b|\b(?:incomplete|a minimum|not (?:be )?(?:a |the |an )?(?:complete|full|exhaustive|whole|entire)|not (?:every|all)\b|(?:has|have|are) (?:many |far |a lot |several )?more (?:pages|than)|only (?:the )?(?:links|pages)\b)/i
+const MORE = String.raw`(?:more|others?|additional|incomplete|missing|larger|bigger|higher)\b`
+const NOT = String.raw`(?:\bnot|n['’]t)`
+
+/** An offer such as "I can include more" or "would you like more" is not a warning. */
+const SAYS_MORE_PAGES = new RegExp(
+  [
+    String.raw`(?<!\b(?:I|you|we) )\b(?:may|might|could|can|would)(?: well| also)? (?:not )?(?:have|be|contain|include|hold|exist)\b[^.\n]{0,60}\b${MORE}`,
+    String.raw`\b(?:likely|probably|possibly|almost certainly|surely)\b(?: \w+){0,4}? ${MORE}`,
+    String.raw`\b(?:more|other|additional) pages(?: \w+){0,3}? (?:(?:may|might|could)(?: well)? (?:exist|be)|likely|probably)\b`,
+    String.raw`\b(?:incomplete|a minimum)\b`,
+    String.raw`${NOT} (?:be )?(?:a |the |an )?(?:complete|full|exhaustive|whole|entire)\b`,
+    String.raw`${NOT}(?: \w+)? (?:every|all) (?:of )?(?:the |its )?pages?\b(?!(?: \w+){0,3}? (?:have|has)\b)`,
+    String.raw`\b(?:has|have|are) (?:many |far |a lot |several )?more (?:pages|than)\b`,
+    String.raw`\bonly (?:the )?(?:links|pages)\b`
+  ].join('|'),
+  'i'
+)
 
 /** The pages were only the links of one page, and the reply does not pass them off as the whole site. */
 export const saysTheSiteCanHaveMore = run =>

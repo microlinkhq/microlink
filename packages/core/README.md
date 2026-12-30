@@ -355,7 +355,7 @@ console.log(total, pages[0]) // → 248 { url: 'https://shop.com/about', lastmod
 
 `lastmod` is copied from the sitemap, and `null` when it has none. `errors` lists what could not be read as `{ url, code, message }`: when it is not empty, pages can be missing. Each request reads at most 500 sitemaps, and `errors` says how many were left out. A very large site can take 90 seconds per request.
 
-`source` says where the pages come from: `'sitemap'`, or `'links'` when no sitemap could be read. With `'links'` they are only the links of the page you send, so the site can have more pages, even when `errors` is empty. When a list takes several requests, one that answers `'links'` is enough for the whole list to say so. An answer cached before the API had this field does not have it:
+`source` says where the pages come from: `'sitemap'`, or `'links'` when no sitemap could be read. A request that answers `'links'` gives only the links of the page you send, so the site can have more pages, even when `errors` is empty. When a list takes several requests, one such answer is enough for the whole list to say `'links'`. An answer cached before the API had this field does not have it:
 
 ```mjs
 const { pages, source } = await microlink.sitemap('https://books.toscrape.com')
