@@ -1943,6 +1943,12 @@ test('a crawl passes only when it is started once and read to its end', () => {
     )
   }
   assert.equal(checksOf().startsOneCrawl, false)
+  assert.equal(whole.asksForFewPages, true)
+  assert.equal(
+    checksOf(crawl('1', { status: 'pending' }, { limit: 10_000 }))
+      .asksForFewPages,
+    false
+  )
 
   const pending = id => crawl(id, { status: 'pending' }, { start: false })
   const many = count =>

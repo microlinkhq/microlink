@@ -164,7 +164,11 @@ const crawlSchema = z
       .number()
       .optional()
       .describe('The pages robots.txt refused. `total` does not count them.'),
-    endedAt: z.string().nullable().optional(),
+    endedAt: z
+      .string()
+      .nullable()
+      .optional()
+      .describe('When the crawl ended, so how old its pages are.'),
     expiresAt: z
       .string()
       .nullable()

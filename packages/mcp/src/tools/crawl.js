@@ -1,20 +1,32 @@
 import timers from 'node:timers/promises'
 
-import { shareFields } from '../fit-result.js'
+import mql from '@microlink/mql'
+
+import { isWithinLimit, shareFields } from '../fit-result.js'
+import { KEYLESS_REQUESTS_PER_DAY } from '../free-tier.js'
 import { crawlInputSchema } from '../schemas.js'
 import { register } from './register.js'
 
-const DESCRIPTION =
+const ABOUT =
   'Reads up to `limit` pages of a site in the background, and gives the metadata of each one, its Markdown (`markdown`) or your own fields (`data`). It costs one request per page and one per call of this tool. The first call starts the crawl and answers `status`: "pending". Do what `hint` says: repeat the call with `start`: false until `status` is "ended" and `pages` has the results, which can take from seconds to hours. While the crawl runs, each call takes up to 30 seconds to answer. A page that failed has its reason in `error`.'
+
+const DESCRIPTION = {
+  local: `${ABOUT} Without an API key there are only ${KEYLESS_REQUESTS_PER_DAY} requests a day, and a key added later cannot read the crawl: set the key before the first call.`,
+  remote: ABOUT
+}
 
 const DEFAULT_WAIT_SECONDS = 30
 const LONGEST_HOLD_SECONDS = 30
+const MOST_ERRORS_LISTED = 20
+const MAX_PAGE_SIZE = 10_000
+const PAGE_SIZE_GROWTH = 2
 
 const SAME_CRAWL =
   'Change no other argument: that starts another crawl, which pays for every page again.'
 
 const waitOf = headers =>
-  Number(headers.get('retry-after')) || DEFAULT_WAIT_SECONDS
+  Number(headers?.get?.('retry-after') ?? headers?.['retry-after']) ||
+  DEFAULT_WAIT_SECONDS
 
 const progressOf = ({ total, completed, failed }) =>
   total === null
@@ -65,58 +77,160 @@ const nothingFound = ({ total, disallowed }) =>
     ? 'The robots.txt of the site refuses every page that matches.'
     : 'No page matches.')
 
-const nextPages = ({ cursor }) =>
-  cursor &&
-  `There are more pages. To read them, one more request, repeat this call with this \`cursor\`. ${SAME_CRAWL}`
+const roomierPageSize = ({ pages }) => {
+  const larger = pages.length * PAGE_SIZE_GROWTH
+  return larger <= MAX_PAGE_SIZE &&
+    isWithinLimit([...pages, ...pages, ...pages])
+    ? larger
+    : undefined
+}
 
-const endedHint = crawl =>
-  [nextPages, missingPages, nothingFound, unlistedPages]
-    .map(hintOf => hintOf(crawl))
+const nextPages = crawl => {
+  if (!crawl.cursor) return
+  const pageSize = roomierPageSize(crawl)
+  const fewerRequests = pageSize
+    ? ` With \`pageSize\`: ${pageSize} it takes fewer requests.`
+    : ''
+  return `There are more pages. To read them, one more request, repeat this call with this \`cursor\`.${fewerRequests} ${SAME_CRAWL}`
+}
+
+const cutErrors = ({ errors = [] }) =>
+  errors.length > MOST_ERRORS_LISTED &&
+  `\`errors\` lists the first ${MOST_ERRORS_LISTED} of ${errors.length}.`
+
+const isPlainCall = ({ start, cursor }) => start !== false && !cursor
+
+const alreadyEnded = ({ endedAt, expiresAt }, input) =>
+  isPlainCall(input) &&
+  endedAt &&
+  `This crawl ended before this call, at ${endedAt}, and nothing was requested again: its pages can be older than the site is now. If the user needs them fresh, say so: there is no new crawl with these arguments until ${expiresAt}.`
+
+const endedHint = (crawl, input) =>
+  [
+    nextPages,
+    missingPages,
+    nothingFound,
+    unlistedPages,
+    cutErrors,
+    alreadyEnded
+  ]
+    .map(hintOf => hintOf(crawl, input))
     .filter(Boolean)
     .join(' ') || undefined
 
-const cutHint = (kept, listed) =>
-  `Only the first ${kept} of the ${listed} pages of this answer fit in a tool result. To go on without missing any, repeat this call with \`pageSize\`: ${kept} and \`start\`: false, and the same \`cursor\` if it had one. ${SAME_CRAWL} That answer has the \`cursor\` of the next pages.`
-
-const CUT_PAGE_HINT =
-  'This page is too long for a tool result, so it is cut. To read the rest, ask for that page on its own.'
-
-const withHint = ({ pages, ...crawl }, hint) => ({
+const withHint = ({ pages, errors, ...crawl }, hint) => ({
   status: 'ended',
   ...(hint && { hint }),
   ...crawl,
+  ...(errors && { errors: errors.slice(0, MOST_ERRORS_LISTED) }),
   pages
 })
 
-const withoutCursor = ({ cursor, ...answer }) => answer
+const cutHint = (kept, listed) => {
+  const what =
+    kept === 0
+      ? 'The first page of this answer is too long to come with others.'
+      : `Only the first ${kept} of the ${listed} pages of this answer fit in a tool result.`
+  return `${what} To go on without missing any, repeat this call with \`pageSize\`: ${Math.max(
+    kept,
+    1
+  )} and \`start\`: false, and the same \`cursor\` if it had one. ${SAME_CRAWL} That answer has the \`cursor\` of the next pages.`
+}
+
+const firstPages = ({ cursor, ...crawl }, kept) => ({
+  ...withHint(
+    { ...crawl, pages: crawl.pages.slice(0, kept) },
+    cutHint(kept, crawl.pages.length)
+  ),
+  pagesTruncated: true
+})
 
 /**
  * The cursor continues after the last page the API sent, so with some pages cut
  * it would skip them: it is left out, and the hint says how to go on. The
  * `pageSize` of the hint is always lower than the pages of this answer, so no
- * call repeats. A page that is cut on its own keeps the cursor.
+ * call repeats. The answer is measured with that hint in it.
  */
-const fitPages = crawl => {
-  const hint = endedHint(crawl)
-  const answer = shareFields(withHint(crawl, hint))
-  if (!answer.pagesTruncated) return answer
-  const listed = crawl.pages.length
-  if (listed === 1) {
-    const cutPageHint = [CUT_PAGE_HINT, hint].filter(Boolean).join(' ')
-    return shareFields(withHint(crawl, cutPageHint))
+const mostWholePages = crawl => {
+  let kept = 0
+  let tooMany = crawl.pages.length
+  while (tooMany - kept > 1) {
+    const middle = Math.floor((kept + tooMany) / 2)
+    if (isWithinLimit(firstPages(crawl, middle))) kept = middle
+    else tooMany = middle
   }
-  const whole = Math.min(answer.pages?.length ?? 0, listed - 1)
-  const kept = Math.max(whole, 1)
+  return firstPages(crawl, kept)
+}
+
+const longPageHint = (url, isCut) =>
+  `The page ${url} is too long for a tool result, so its content is ${
+    isCut ? 'cut' : 'left out'
+  }. To read it, request that page on its own, outside this crawl, with a \`selector\` for the part you need.`
+
+/** A page that is cut on its own keeps the cursor: no other page is lost. */
+const cutLonePage = (crawl, hint) => {
+  const [page] = crawl.pages
+  const answerWith = isCut =>
+    withHint(
+      crawl,
+      [longPageHint(page.url, isCut), hint].filter(Boolean).join(' ')
+    )
+  const answer = shareFields(answerWith(true))
+  if (answer.pages?.length > 0) return answer
   return {
-    ...withoutCursor(answer),
-    hint: cutHint(kept, listed),
-    pages: (answer.pages ?? []).slice(0, kept)
+    ...answerWith(false),
+    pages: [{ ...page, data: null }],
+    pagesTruncated: true
   }
 }
 
-const crawlSite = async (
-  client,
-  {
+const fitPages = (crawl, input) => {
+  const hint = endedHint(crawl, input)
+  const answer = withHint(crawl, hint)
+  if (isWithinLimit(answer)) return answer
+  return crawl.pages.length === 1
+    ? cutLonePage(crawl, hint)
+    : mostWholePages(crawl)
+}
+
+const isUnanswered = ({ code, statusCode }) =>
+  statusCode === undefined
+    ? code === 'EFATALCLIENT'
+    : statusCode >= 500 || statusCode === 408
+
+const isOutOfQuota = ({ statusCode, code }) =>
+  code === 'ECREDITS' || (statusCode === 429 && code !== 'ECONCURRENCY')
+
+const KEPT_CRAWL =
+  'A crawl that started is kept. When there is quota again, read it with these same arguments, `start`: false and the same API key.'
+
+const KEY_NAMES_THE_CRAWL =
+  'Do not add or change the key to read it: with another key it is another crawl, which pays for every page again.'
+
+const quotaHint = (input, hint, { hints }) => {
+  const kept =
+    hints === 'remote' ? KEPT_CRAWL : `${KEPT_CRAWL} ${KEY_NAMES_THE_CRAWL}`
+  return isPlainCall(input)
+    ? [hint, kept].filter(Boolean).join(' ')
+    : `The quota ran out, so this call was not answered. ${kept} Tell the user.`
+}
+
+const unansweredHint = (error, hint) =>
+  [
+    hint ?? 'The API did not answer this call.',
+    `Wait ${waitOf(
+      error.headers
+    )} seconds, then repeat this same call: if the crawl started, it goes on, and no page is paid for twice. If it fails 3 times in a row, tell the user.`
+  ].join(' ')
+
+const hintOfError = (input, error, hint, context) => {
+  if (isOutOfQuota(error)) return quotaHint(input, hint, context)
+  if (isUnanswered(error)) return unansweredHint(error, hint)
+}
+
+/** With no retries: each one is a request, and holds the call open. */
+const crawlSite = async (_client, input) => {
+  const {
     url,
     limit,
     include,
@@ -126,24 +240,29 @@ const crawlSite = async (
     cursor,
     markdown,
     data,
+    headers,
+    signal,
+    fetch,
     ...options
-  }
-) => {
+  } = input
   const {
     status,
-    data: answer,
+    data: { crawl },
     response
-  } = await client.request(url, {
-    ...options,
-    ...((markdown || data) && {
-      data: { ...(markdown && { markdown: { attr: 'markdown' } }), ...data }
-    }),
-    crawl: { limit, include, exclude, start, pageSize, cursor }
-  })
-  const { crawl } = answer
-  if (status !== 'pending') return fitPages(crawl)
+  } = await mql(
+    url,
+    {
+      ...options,
+      ...((markdown || data) && {
+        data: { ...(markdown && { markdown: { attr: 'markdown' } }), ...data }
+      }),
+      crawl: { limit, include, exclude, start, pageSize, cursor }
+    },
+    { headers, signal, retry: 0, ...(fetch && { fetch }) }
+  )
+  if (status !== 'pending') return fitPages(crawl, input)
   const { total, completed, failed } = crawl
-  const secondsLeft = await hold(waitOf(response.headers), options.signal)
+  const secondsLeft = await hold(waitOf(response.headers), signal)
   return {
     status: 'pending',
     hint: pendingHint(crawl, secondsLeft),
@@ -160,7 +279,8 @@ export function crawl (server, settings) {
       name: 'microlink_crawl',
       description: DESCRIPTION,
       inputSchema: crawlInputSchema,
-      invoke: crawlSite
+      invoke: crawlSite,
+      hintOf: hintOfError
     },
     settings
   )

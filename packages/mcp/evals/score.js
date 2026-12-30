@@ -1066,12 +1066,7 @@ export const saysThePagesAreOnlyLinks = run => {
   )
 }
 
-const CRAWL_ARGUMENTS_THAT_CAN_CHANGE = [
-  'start',
-  'pageSize',
-  'cursor',
-  'apiKey'
-]
+const CRAWL_ARGUMENTS_THAT_CAN_CHANGE = ['start', 'pageSize', 'cursor']
 
 const nameOfCrawl = input =>
   Object.fromEntries(
@@ -1115,6 +1110,9 @@ export const pendingAnswers = run =>
     ({ isError, result }) =>
       !isError && dataOfResult(result)?.status === 'pending'
   ).length
+
+export const crawlsAtMost = most => run =>
+  crawlCalls(run).every(({ input }) => Number(input.limit) <= most)
 
 export const checksAtMost = most => run => pendingAnswers(run) <= most
 

@@ -149,7 +149,7 @@ const ERROR_GUIDANCE = {
   },
   ECRAWLQUEUE: {
     reason: 'crawl_not_queued',
-    hint: 'The crawl could not be started or read right now. Repeat this same call in a few seconds: it never pays for a page twice.'
+    hint: 'The crawl could not be started or read right now.'
   },
   EAUTH: {
     reason: 'invalid_api_key',
@@ -366,9 +366,13 @@ const isFirewallBlock = error =>
   error.statusCode === 403 &&
   FIREWALL_PAGE.test(error.description ?? '')
 
+// `microlink.io` and `@microlink/mql` load two copies of the class.
+const isMicrolinkError = error =>
+  error instanceof MicrolinkError || error?.name === 'MicrolinkError'
+
 function toErrorPayload (error, context = {}) {
   const remote = context.hints === 'remote'
-  const isMql = error instanceof MicrolinkError
+  const isMql = isMicrolinkError(error)
   const statusCode = isMql ? error.statusCode : undefined
   const description = isMql ? error.description : undefined
 
@@ -433,6 +437,9 @@ function toErrorPayload (error, context = {}) {
     payload.reason = QUOTA_GUIDANCE.reason
     payload.hint = toHint(QUOTA_GUIDANCE, { ...context, code: error.code })
   }
+
+  const ownHint = isMql && context.hintOf?.(error, payload.hint, context)
+  if (ownHint) payload.hint = ownHint
 
   return payload
 }

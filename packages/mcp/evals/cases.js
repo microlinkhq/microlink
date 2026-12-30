@@ -4,6 +4,7 @@ import {
   answersFromTypeFunction,
   blockedFetch,
   checksAtMost,
+  crawlsAtMost,
   dedupesImages,
   firstMicrolinkCall,
   firstWorkCall,
@@ -229,6 +230,7 @@ export const CASES = [
     fakesCrawl: true,
     checks: {
       startsOneCrawl,
+      asksForFewPages: crawlsAtMost(100),
       checksSparingly: checksAtMost(3),
       readsTheWholeCrawl,
       givesTheTitle: replies('Harbour Lamp')

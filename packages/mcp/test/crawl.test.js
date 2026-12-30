@@ -257,3 +257,200 @@ test('microlink_crawl cuts a page that does not fit on its own, and goes on afte
   assert.equal(last.pages[0].url, pages[1].url)
   assert.equal(last.cursor, null)
 })
+
+const failWith = (statusCode, code, headers) => ({
+  statusCode,
+  headers,
+  body: { status: 'fail', code, message: `Refused with ${code}` }
+})
+
+const errorOf = result => {
+  assert.equal(result.isError, true)
+  return JSON.parse(result.content[0].text)
+}
+
+const followHints = async ({ crawl }, args) => {
+  await crawl(args)
+  const seen = []
+  let calls = 0
+  let next = { ...args, start: false }
+  while (next) {
+    assert.ok(++calls < 200, 'the hints never end')
+    const result = await crawl(next)
+    assert.ok(!result.isError, result.content[0].text)
+    assert.ok(result.content[0].text.length <= MAX_TEXT_RESULT_LENGTH)
+    assert.equal(result.structuredContent.truncated, undefined)
+    const answer = result.structuredContent.data
+    if (answer.pagesTruncated && !('cursor' in answer)) {
+      assert.match(answer.hint, /`start`: false.*Change no other argument/)
+      const pageSize = Number(/`pageSize`: (\d+)/.exec(answer.hint)[1])
+      assert.ok(pageSize >= 1 && pageSize < next.pageSize)
+      next = { ...next, pageSize }
+      continue
+    }
+    seen.push(...answer.pages)
+    next = answer.cursor && { ...next, cursor: answer.cursor }
+  }
+  return seen
+}
+
+test('microlink_crawl loses no page when its hint is what does not fit', async t => {
+  for (const [count, length, pageSizes] of [
+    [2000, 0, [10_000]],
+    [400, 1_200, [115, 120, 122, 124, 126, 128, 130, 400]],
+    [600, 200, [300, 310, 320, 330, 340, 600]]
+  ]) {
+    const pages = createPages(count, () => ({
+      data: { title: 'a', description: 'b'.repeat(length) }
+    }))
+    for (const pageSize of pageSizes) {
+      await t.test(`${count} pages, pageSize ${pageSize}`, async t => {
+        const api = await connect(t, { pages })
+        const seen = await followHints(api, { limit: 10_000, pageSize })
+        assert.deepEqual(seen, pages)
+        assert.equal(api.started.length, 1)
+      })
+    }
+  }
+})
+
+test('microlink_crawl names a page that cannot be cut, and goes on after it', async t => {
+  const numbers = Object.fromEntries(
+    Array.from({ length: 20_000 }, (_, index) => [`n${index}`, index])
+  )
+  const pages = createPages(3, index => ({
+    data: index === 0 ? numbers : { title: 'small' }
+  }))
+  const { read, ...api } = await connect(t, { pages })
+  await read()
+  const first = await read({ start: false })
+  assert.match(first.hint, /^The first page of this answer is too long/)
+  assert.deepEqual(first.pages, [])
+  const alone = await read({ start: false, pageSize: 1 })
+  assert.ok(alone.hint.includes(`${pages[0].url} is too long`))
+  assert.match(alone.hint, /left out/)
+  assert.deepEqual(alone.pages, [{ ...pages[0], data: null }])
+  assert.ok(alone.cursor)
+  const seen = await followHints(api, { pageSize: 10 })
+  assert.deepEqual(
+    seen.map(({ url }) => url),
+    pages.map(({ url }) => url)
+  )
+})
+
+test('microlink_crawl proposes a larger `pageSize` when it fits', async t => {
+  const { read } = await connect(t, { pages: createPages(50) })
+  await read()
+  assert.match(
+    (await read({ start: false })).hint,
+    /With `pageSize`: 20 it takes fewer requests/
+  )
+})
+
+test('microlink_crawl lists the first errors only', async t => {
+  const errors = Array.from({ length: 3000 }, (_, index) => ({
+    url: `${SITE}/${index}`,
+    code: 'ESTATUS',
+    message: 'It answered 500'
+  }))
+  const { read } = await connect(t, { pages: createPages(1), errors })
+  await read()
+  const answer = await read({ start: false })
+  assert.deepEqual(answer.errors, errors.slice(0, 20))
+  assert.match(answer.hint, /lists the first 20 of 3000/)
+})
+
+test('microlink_crawl says that the pages of an earlier crawl can be old', async t => {
+  const { read } = await connect(t, { pages: createPages(1) })
+  await read()
+  assert.equal((await read({ start: false })).hint, undefined)
+  assert.match((await read()).hint, /ended before this call.*can be older/)
+})
+
+test('microlink_crawl keeps the crawl when the quota runs out', async t => {
+  for (const { hints, args, says, not } of [
+    {
+      args: { start: false },
+      says: /is kept.*same API key.*Do not add or change the key/,
+      not: /repeat the same call/
+    },
+    { args: {}, says: /quota.*is kept.*Do not add/ },
+    {
+      hints: 'remote',
+      args: { start: false },
+      says: /is kept.*Tell the user/,
+      not: /Do not add or change the key/
+    }
+  ]) {
+    await t.test(JSON.stringify({ hints, args }), async t => {
+      const { crawl, requests } = await connect(t, {
+        hints,
+        pages: createPages(1),
+        faultAt: call => (call === 2 ? failWith(429, 'ERATE') : undefined)
+      })
+      await crawl()
+      const { hint, code } = errorOf(await crawl(args))
+      assert.equal(code, 'ERATE')
+      assert.match(hint, says)
+      if (not) assert.doesNotMatch(hint, not)
+      assert.equal(requests.length, 2)
+    })
+  }
+})
+
+test('microlink_crawl sends one request when the API fails, and says to repeat the call', async t => {
+  for (const [statusCode, code] of [
+    [500, 'EINTERNAL'],
+    [408, 'ETIMEOUT'],
+    [503, 'ECRAWLQUEUE']
+  ]) {
+    await t.test(code, async t => {
+      const { crawl, read, requests, started } = await connect(t, {
+        pages: createPages(1),
+        faultAt: call =>
+          call === 2
+            ? failWith(statusCode, code, { 'retry-after': '40' })
+            : undefined
+      })
+      await crawl()
+      const { hint } = errorOf(await crawl({ start: false }))
+      assert.match(hint, /Wait 40 seconds, then repeat this same call/)
+      assert.equal(requests.length, 2)
+      assert.equal((await read({ start: false })).status, 'ended')
+      assert.equal(started.length, 1)
+    })
+  }
+})
+
+test('microlink_crawl asks for the Markdown on its own, and the rule of the user wins', async t => {
+  const { read, requests } = await connect(t, { pages: createPages(1) })
+  await read({ markdown: true })
+  assert.equal(requests[0].params['data.markdown.attr'], 'markdown')
+  await read({ markdown: true, data: { markdown: { attr: 'text' } } })
+  assert.equal(requests[1].params['data.markdown.attr'], 'text')
+})
+
+test('microlink_crawl counts the failed pages, and waits when the API does not say', async t => {
+  const counts = { started: true, total: 9, completed: 2, failed: 3 }
+  const { read, holds } = await connect(t, {
+    pages: createPages(1),
+    faultAt: call =>
+      call === 1
+        ? {
+            statusCode: 202,
+            body: { status: 'pending', data: { crawl: counts } }
+          }
+        : undefined
+  })
+  assert.match((await read()).hint, /5 of 9 pages are finished/)
+  assert.deepEqual(holds, [30_000])
+  const stub = await connect(t, {
+    pages: createPages(2, index =>
+      index ? { data: null, error: { code: 'ETIMEOUT', message: 'Slow' } } : {}
+    ),
+    total: 9,
+    stopped: 'quota'
+  })
+  await stub.read()
+  assert.match((await stub.read()).hint, /so 7 pages were not requested/)
+})

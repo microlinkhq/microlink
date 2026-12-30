@@ -697,7 +697,7 @@ Read many pages of a site in the background, with the same request on each one: 
 2. The same call with `start: false` answers the progress again, or `status: "ended"` with the first `pages`.
 3. The same call with the `cursor` of that answer reads the next pages.
 
-**What it costs:** one request per page, and one per call of this tool, checks included. Without an API key they count towards the free daily quota.
+**What it costs:** one request per page, and one per call of this tool, checks included. Without an API key they count towards the free daily quota, which is too small for most crawls. Set the key before the first call: with another key, or none, the same arguments are another crawl.
 
 **Key parameters:**
 
@@ -754,7 +754,7 @@ Read many pages of a site in the background, with the same request on each one: 
 - On a site with no sitemap, the crawl reads the links of the `url` you send, and `truncated` does not say that there can be more pages: it speaks of the pages in the sitemap.
 - `stopped` says why a crawl ended early: `"quota"`, `"time"` (24 hours) or `"error"`. `truncated` says that the site has, or may have, pages that are not in the crawl. `hint` tells the agent to say so.
 - The pages can be read until `expiresAt`: 24 hours after they are first read, or up to 32 days after the end if nobody reads them. Until then the same call gives the same pages, and `endedAt` says how old they are.
-- When the pages of an answer do not fit in a tool result, `pagesTruncated` is `true`, there is no `cursor`, since it would skip the ones that were cut, and `hint` says which `pageSize` to repeat the call with. A page that does not fit on its own is cut.
+- When the pages of an answer do not fit in a tool result, `pagesTruncated` is `true`, there is no `cursor`, since it would skip the ones that were cut, and `hint` says which `pageSize` to repeat the call with. A page that does not fit on its own is cut, or comes without its `data` when it cannot be, and `hint` names it.
 - When there is no crawl to read, the call fails with `ECRAWLNOTFOUND`, and nothing is paid.
 
 ---
