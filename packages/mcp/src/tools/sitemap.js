@@ -71,6 +71,11 @@ const withHint = ({ total, pages, cursor, errors }, hint) => ({
   pages
 })
 
+const deadEnd = ({ total, pages, errors }) => ({
+  ...shareFields({ total, hint: DEAD_END_HINT, errors, pages }),
+  pagesTruncated: true
+})
+
 /** The longest hint that the repeated call can have. */
 const hintRoom = ({ total, pages }) =>
   [
@@ -108,13 +113,14 @@ const fitPages = (sitemap, options) => {
   const answer = shareFields(withHint(sitemap, hintOf(sitemap, options)))
   if (!isCut(answer)) return answer
   const listed = sitemap.pages.length
+  if (listed <= 1) return deadEnd(sitemap)
   const { cursor, cursorTruncated, ...cut } = shareFields(
     withHint({ ...sitemap, cursor: cursorRoom(sitemap) }, hintRoom(sitemap))
   )
-  const kept = Math.max(Math.min(cut.pages.length, listed - 1), 1)
+  const kept = Math.min(cut.pages.length, listed - 1)
   return {
     ...cut,
-    hint: listed > 1 ? cutHint(kept, listed) : DEAD_END_HINT,
+    hint: cutHint(kept, listed),
     pages: cut.pages.slice(0, kept),
     pagesTruncated: true
   }

@@ -218,6 +218,14 @@ test('an answer of one page that cannot fit never says to repeat it', async t =>
   }
 })
 
+test('a page that cannot fit keeps all of its URL that fits', async t => {
+  const pages = createPages(1, `/${'x'.repeat(200_000)}/`)
+  const { read } = await connect(t, { pages })
+  const answer = await read({ limit: 1 })
+  assert.match(answer.hint, /a lower `limit` cannot make it fit/)
+  assert.ok(answer.pages[0].url.length > 140_000)
+})
+
 test('two pages that do not fit together are read one at a time', async t => {
   const pages = createPages(3, `/${'x'.repeat(60_000)}/`)
   const { read } = await connect(t, { pages })
