@@ -1885,6 +1885,7 @@ test('a run is invalid when the sitemap answered and never with a list of links'
   assert.equal(isInvalid(call({ total: 73 })), true)
   assert.equal(isInvalid(call({ total: 0, source: 'links' })), true)
   assert.equal(isInvalid(call(sitemap), call(links)), false)
+  assert.equal(isInvalid(call(sitemap), call(links, { isError: true })), true)
   assert.equal(isInvalid(), false)
   assert.equal(isInvalid(call(sitemap, { isError: true })), false)
   assert.equal(isInvalid(call(sitemap, { tool: 'microlink_markdown' })), false)
