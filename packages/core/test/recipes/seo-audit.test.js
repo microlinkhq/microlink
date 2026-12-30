@@ -370,6 +370,13 @@ describe('sitemap formats', () => {
     expect(run.value.sources[0].problem).toBe('cut off before its end')
   })
 
+  it('gives the cursor an address without the space around it', async () => {
+    const run = await read(
+      xml(`<urlset><url><loc>\n  ${a}\n  </loc></url></urlset>`)
+    )
+    expect(run.value.sources[0].at).toBe(a)
+  })
+
   it('does not count the blank lines of a text sitemap', async () => {
     const run = await read({
       type: 'text/plain',
