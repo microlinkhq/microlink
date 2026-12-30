@@ -101,7 +101,7 @@ const withoutCrawlError = url =>
     status: 'fail',
     code: 'ENOCRAWL',
     message:
-      'The API answered without `crawl`, so there are no pages to read. If you use `filter`, leave it out.',
+      'The API answered without `crawl`, so there are no pages to read. If you use `filter`, leave it out: that starts another crawl, which pays for every page.',
     url
   })
 
@@ -122,7 +122,7 @@ const readAnswer = async (
   { url, send, signal, isWebhook, seen, sleep = pause },
   cursor
 ) => {
-  let retries = cursor ? RETRIES_ONCE_STARTED : RETRIES_TO_START
+  let retries = seen.isKept ? RETRIES_ONCE_STARTED : RETRIES_TO_START
   let waited = 0
 
   const wait = async ms => {
@@ -152,7 +152,7 @@ const readAnswer = async (
     const { status, data, response } = await ask()
     const crawl = data?.crawl
     if (crawl) remember(seen, crawl)
-    if (status === 'pending' && isWebhook) return
+    if (status === 'pending' && isWebhook && seen.isKept) return
     if (!crawl && status !== 'pending') throw withoutCrawlError(url)
     if (status !== 'pending') return crawl
     if (waited >= LONGEST_CRAWL) throw stillRunningError(url)

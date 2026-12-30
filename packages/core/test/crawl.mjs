@@ -262,7 +262,7 @@ test('failures that pass do not end or restart a crawl', async t => {
     2: refused(429, 'ECONCURRENCY', { 'retry-after': '0.01' }),
     4: 'drop',
     5: { statusCode: 502, body: 'Bad gateway' },
-    7: refused(503, 'ECRAWLQUEUE', { 'retry-after': '0.01' })
+    7: refused(408, 'ETIMEOUT', { 'retry-after': '0.01' })
   }
   const pages = createPages(3)
   const { requests, started, endpoint } = await serveCrawl(t, {
@@ -546,6 +546,65 @@ test('with a webhook, a queued crawl takes one call and resolves `undefined`', a
     t.is(requests.length, 1)
     t.is(requests[0].params['detach.webhook'], WEBHOOK.webhook)
   }
+})
+
+test('with a webhook, it does not end before the crawl starts', async t => {
+  const answers = [false, true]
+  const sent = []
+  const list = new Crawl({
+    url: SITE,
+    isWebhook: true,
+    sleep: async () => {},
+    send: async part => {
+      sent.push(part)
+      return pendingAnswer({ started: answers.shift(), total: null, completed: 0, failed: 0 })
+    }
+  })
+  t.is(await list, undefined)
+  t.deepEqual(sent, [{}, {}])
+})
+
+test('`start: true` does not make a check start a crawl', async t => {
+  const { requests, endpoint } = await serveCrawl(t, { pages: createPages(1), checks: 1 })
+  await create({ endpoint }).crawl(SITE, { limit: 1, start: true })
+  t.deepEqual(starts(requests), ['true', 'false', 'false'])
+})
+
+test('a later read is as patient as the first one once it started', async t => {
+  const { list, sentAt } = withClock((now, call) => {
+    if (call > 1) throw lost()
+    return endedAnswer(createPages(1))
+  })
+  await list
+  await t.throwsAsync(() => list[Symbol.asyncIterator]().next())
+  t.is(sentAt.length, 14)
+})
+
+test('a check that is refused for another reason does not say that the crawl is kept', async t => {
+  const { requests, endpoint } = await serveCrawl(t, {
+    pages: createPages(1),
+    checks: 1,
+    faultAt: call => (call === 2 ? refused(401, 'EAUTH') : undefined)
+  })
+  const error = await t.throwsAsync(async () => create({ endpoint }).crawl(SITE, { limit: 1 }))
+  t.is(error.message, 'EAUTH, Refused with EAUTH')
+  t.is(requests.length, 2)
+})
+
+test('the progress is the one of the last answer', async t => {
+  const { list } = withClock((now, call) => {
+    if (call === 1) {
+      const answer = endedAnswer([])
+      Object.assign(answer.data.crawl, { total: 2, stopped: 'quota', endedAt: '2026-12-30T00:00:00.000Z' })
+      return answer
+    }
+    if (call === 2) return pendingAnswer({ total: 9, completed: 1, failed: 0 })
+    t.deepEqual([list.total, list.stopped, list.endedAt], [9, null, null])
+    return endedAnswer([])
+  })
+  await list
+  await list[Symbol.asyncIterator]().next()
+  t.plan(1)
 })
 
 test('with a webhook that is not the one of the running crawl, it rejects', async t => {

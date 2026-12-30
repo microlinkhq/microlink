@@ -68,11 +68,19 @@ const refusalOf = params => {
   if (other) return invalid(`\`crawl\` cannot be combined with \`${other}\``)
 }
 
-const nameOf = params => {
-  const named = new URLSearchParams(params)
-  for (const name of NOT_IN_THE_NAME) named.delete(name)
-  named.sort()
-  return named.toString()
+const PATTERN = /^crawl\.(in|ex)clude(\.\d+)?$/
+
+const NAMING_HEADER = /^x-api-(key|header-.+)$/
+
+const withoutOrder = ([name, value]) =>
+  PATTERN.test(name) ? [name.replace(/\.\d+$/, ''), value] : [name, value]
+
+const nameOf = (params, headers) => {
+  const named = [
+    ...[...params].filter(([name]) => !NOT_IN_THE_NAME.includes(name)),
+    ...Object.entries(headers).filter(([name]) => NAMING_HEADER.test(name))
+  ].map(entry => JSON.stringify(withoutOrder(entry)))
+  return [...new Set(named)].sort().join()
 }
 
 /**
@@ -171,11 +179,11 @@ export const serveCrawl = async (
     }
   }
 
-  const answer = (params, call) => {
+  const answer = ({ params, headers }, call) => {
     const refusal = refusalOf(params)
     if (refusal) return refusal
     if (call === expiresAt) crawls.clear()
-    const name = nameOf(params)
+    const name = nameOf(params, headers)
     const cursor = params.get('crawl.cursor')
     const webhook = params.get('detach.webhook')
     if (!crawls.has(name)) {
@@ -211,7 +219,7 @@ export const serveCrawl = async (
     const call = requests.length
     const fault = faultAt(call)
     if (fault === 'drop') return req.socket.destroy()
-    const { statusCode, headers = {}, body } = fault ?? answer(params, call)
+    const { statusCode, headers = {}, body } = fault ?? answer({ params, headers: req.headers }, call)
     res.writeHead(statusCode, { 'content-type': 'application/json', ...headers })
     res.end(JSON.stringify(body))
   })

@@ -398,7 +398,7 @@ Repeat `--include` or `--exclude` for several paths.
 
 ### crawl(url, options)
 
-The same request on every page of a site. `limit` is required: it is the most pages to request, from 1 to 10,000, and each page counts as one request. The pages that robots.txt refuses are not requested. `include` and `exclude` choose the pages by path, as in `sitemap`. Every other option goes to each page:
+The same request on every page of a site. `limit` is required: it is the most pages to request, from 1 to 10,000, and each page counts as one request. The pages that robots.txt refuses are not requested. On a site with no sitemap, the pages are the ones that the URL you send links to, and `truncated` does not say that there can be more. `include` and `exclude` choose the pages by path, as in `sitemap`. Set `exclude` in the call: one set in the client is only for Markdown. Every other option goes to each page:
 
 ```mjs
 const { pages } = await microlink.crawl('https://shop.com', {
@@ -485,7 +485,7 @@ const { pages } = await microlink.crawl('https://shop.com', {
 })
 ```
 
-One object never pays twice by itself. Once the API says that the crawl started, its next calls only read. If your computer sleeps for two days in the middle, the call rejects with `ECRAWLNOTFOUND` instead of starting again.
+One object never pays twice by itself. Once the API says that the crawl started, its next calls only read. If your computer sleeps for days in the middle, the call reads the pages when it wakes up, or rejects with `ECRAWLNOTFOUND` when they are not kept anymore. It does not start again.
 
 #### What it costs
 
@@ -493,11 +493,11 @@ One request per page, one for the call that starts the crawl, and one for each c
 
 The API says when to check again, and the method never checks sooner: after a tenth of the time the crawl has taken, from 30 seconds to 15 minutes. A crawl of one minute takes about 2 checks, one of an hour about 36, and one of 24 hours about 130.
 
-To pay for no checks, use a webhook: with `detach: { webhook }`, the call resolves `undefined` once the crawl is queued, and the API posts the result when it ends, with a `cursor` when the pages do not fit in one post. The same call without `detach` reads all of them. `for await` has no pages to give for a queued crawl, so it throws `EDETACHED`. If the crawl already ended, the call reads its pages as usual and nothing is posted. A crawl that is running keeps the webhook it started with: adding one, or changing it, rejects with `EINVALQUERY`.
+To pay for no checks, use a webhook: with `detach: { webhook }`, the call resolves `undefined` once the crawl is queued, and the API posts the result when it ends, with a `cursor` when the pages do not fit in one post. To read all of them, make the same call without `detach` and with `start: false`. A post that your webhook accepted and that had every page counts as the first read, so the pages can be read for 24 hours after it. `for await` has no pages to give for a queued crawl, so it throws `EDETACHED`. If the crawl already ended, the call reads its pages as usual and nothing is posted. A crawl that is running keeps the webhook it started with: adding one, or changing it, rejects with `EINVALQUERY`.
 
 #### When something fails
 
-A lost connection, a busy API or a server error is tried again, with a longer pause each time. Before the API has answered once, the call rejects after 5 retries, about a minute. After that, it rejects after 12 retries in a row, about half an hour. Both take longer when the API asks for longer pauses. Any other error rejects at once:
+A lost connection, a busy API or a server error is tried again, with a longer pause each time. Before the API has answered once, the call rejects after 5 retries, and after that, after 12 retries in a row. That is about a minute and about half an hour, unless the API says how long to pause. Any other error rejects at once:
 
 | `code` | What happened, and what to do |
 |---|---|
@@ -789,7 +789,7 @@ With `embed` or `stream`, the API answers with the asset itself as binary conten
 
 ## Background requests
 
-Add `detach: true` to any call to run it in the background, with up to 5 minutes for the request instead of the usual limit. The method resolves with the same value as without it: the API answers `202` while the request is queued or running, and the method sends the same request again until the result is ready.
+Add `detach: true` to any call to run it in the background (`crawl` always does, with [its own waits and costs](#what-it-costs)), with up to 5 minutes for the request instead of the usual limit. The method resolves with the same value as without it: the API answers `202` while the request is queued or running, and the method sends the same request again until the result is ready.
 
 ```mjs
 import createClient from 'microlink.io'
