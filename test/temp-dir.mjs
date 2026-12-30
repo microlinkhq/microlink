@@ -10,13 +10,10 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const pidNamespace = () => {
-  try {
-    return readlinkSync('/proc/self/ns/pid').replace(/\D/g, '')
-  } catch {
-    return 'host'
-  }
-}
+const pidNamespace = () =>
+  process.platform === 'linux'
+    ? readlinkSync('/proc/self/ns/pid').replace(/\D/g, '')
+    : 'host'
 
 const USER = process.getuid?.()
 const ROOT = join(

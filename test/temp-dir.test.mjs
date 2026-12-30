@@ -111,21 +111,32 @@ test('only the folders of this process and of dead ones are removed', () => {
   )
 })
 
-test('the folders of another pid namespace are kept', () => {
-  const inNamespace = id => `
+test('the folders of another or an unknown pid namespace are kept', () => {
+  const onLinux = readNamespace => `
     import fs from 'node:fs'
     import { syncBuiltinESMExports } from 'node:module'
-    fs.readlinkSync = () => 'pid:[${id}]'
+    Object.defineProperty(process, 'platform', { value: 'linux' })
+    fs.readlinkSync = () => { ${readNamespace} }
     syncBuiltinESMExports()
   `
+  const inNamespace = id => onLinux(`return 'pid:[${id}]'`)
+  const unreadable = onLinux('throw new Error("no /proc")')
   const tmp = tempDir('temp-dir-')
   const kill = 'process.kill(process.pid, "SIGKILL")'
   const other = runScript(tmp, kill, inNamespace(1)).stdout
   assert.match(basename(dirname(other)), /^[\w-]+-1$/)
   assert.equal(runScript(tmp, '', inNamespace(2)).status, 0)
+  assert.match(runScript(tmp, '', unreadable).stderr, /no \/proc/)
   assert.ok(existsSync(other))
   assert.equal(runScript(tmp, '', inNamespace(1)).status, 0)
   assert.equal(existsSync(other), false)
+})
+
+test('a platform without pid namespaces needs no /proc', () => {
+  const onMac = 'Object.defineProperty(process, "platform", { value: "darwin" })'
+  const run = runScript(tempDir('temp-dir-'), '', onMac)
+  assert.equal(run.status, 0)
+  assert.match(basename(dirname(run.stdout)), /-host$/)
 })
 
 test('a folder the test already removed is not reported', () => {
