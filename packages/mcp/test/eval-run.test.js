@@ -540,7 +540,7 @@ test('runs stay with the case that started them, and an invalid key never reads 
   )
   assert.deepEqual(
     report.report.map(item => item.total),
-    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
   )
   assert.deepEqual(
     report.report.map(item => item.ok),
@@ -548,6 +548,7 @@ test('runs stay with the case that started them, and an invalid key never reads 
       true,
       false,
       true,
+      false,
       false,
       false,
       false,
