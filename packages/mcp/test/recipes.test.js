@@ -13,6 +13,7 @@ import {
   shareSpace,
   toResultText
 } from '../src/fit-result.js'
+import { SITE_RECIPES as exportedRecipes } from '../src/schemas.js'
 import { search as registerSearch } from '../src/tools/search.js'
 
 const { page: pageRecipes, ...SITE_RECIPES } = RECIPES
@@ -60,6 +61,7 @@ const errorOf = ({ content }) => JSON.parse(content[0].text)
 test('every recipe of the SDK is an action of its site tool', async t => {
   const { client } = await connect(t)
   const { tools } = await client.listTools()
+  assert.deepEqual(exportedRecipes, SITE_RECIPES)
   for (const [site, actions] of Object.entries(SITE_RECIPES)) {
     const tool = tools.find(({ name }) => name === `microlink_${site}`)
     assert.ok(tool, `microlink_${site} exists`)
