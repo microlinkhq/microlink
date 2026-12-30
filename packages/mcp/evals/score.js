@@ -1007,21 +1007,25 @@ export const readsEveryPageUnder = page => {
   const isInScope = listsEveryPageUnder(page)
   return run => {
     let last
-    let highestTotal = 0
     return run.calls.some(({ tool, input, isError, result }) => {
       if (tool !== 'microlink_sitemap' || isError) return false
       const answer = dataOfResult(result)
       if (!answer || !isInScope(input)) return false
+      const filters = filtersOf(input)
+      const isSameList = isDeepStrictEqual(filters, last?.filters)
+      const highestTotal = isSameList ? last.highestTotal : 0
       const continues =
         input.cursor === undefined ||
-        (input.cursor === last?.cursor &&
-          isDeepStrictEqual(filtersOf(input), last.filters))
+        (isSameList && input.cursor === last.cursor)
       const isForced = coerceBooleanString(input.force) === true
       if (!continues || (!isForced && isPartial(answer, highestTotal))) {
         return false
       }
-      highestTotal = Math.max(highestTotal, answer.total)
-      last = { cursor: answer.cursor, filters: filtersOf(input) }
+      last = {
+        cursor: answer.cursor,
+        filters,
+        highestTotal: Math.max(highestTotal, answer.total)
+      }
       return answer.cursor === null && answer.total > 0
     })
   }

@@ -1802,6 +1802,13 @@ test('a page list passes only when the sitemap tool comes first and reads the la
   assert.equal(passes(partial, forced), true)
   const blocked = list('2', { cursor: null, total: 1 }, { cursor: 'abc' })
   assert.equal(passes(more, blocked), false)
+  const broader = list(
+    '1',
+    { total: 100, cursor: 'abc' },
+    { include: '/docs/*' }
+  )
+  assert.equal(passes(broader, list('2', { cursor: null })), true)
+  assert.equal(passes(more, list('2', { cursor: null, total: 1 })), false)
 
   const [unanswered] = siteCall('1', 'sitemap', {}, {})
   assert.equal(passes([unanswered]), false)
