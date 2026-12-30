@@ -91,7 +91,7 @@ test('microlink_crawl starts, checks and reads a crawl with one request per call
 
 test('microlink_crawl holds a pending answer as the API says, for 30 seconds at most', async t => {
   for (const { retryAfter, held, next } of [
-    { retryAfter: 1, held: 1000, next: /so now repeat this call/ },
+    { retryAfter: 5, held: 5000, next: /so now repeat this call/ },
     { retryAfter: 30, held: 30_000, next: /so now repeat this call/ },
     { retryAfter: 900, held: 30_000, next: /Wait 870 seconds more, then/ }
   ]) {
