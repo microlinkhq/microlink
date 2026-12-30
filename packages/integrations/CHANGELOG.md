@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.12.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.11.0...%40microlink%2Fintegrations%400.12.0) (2026-12-30)
+
+### ⚠ BREAKING CHANGES
+
+* **mcp:** `microlink_seo` has no `sitemap` action. Call `microlink_sitemap` to list the pages of a site.
+
+### Features
+
+* **mcp:** add microlink_sitemap, the pages of a site ([#190](https://github.com/microlinkhq/microlink/issues/190)) ([1c5e7aa](https://github.com/microlinkhq/microlink/commit/1c5e7aadcae52f3ace8068d478ed56680a92d28b)), closes [#188](https://github.com/microlinkhq/microlink/issues/188)
+
 ## [0.11.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.10.0...%40microlink%2Fintegrations%400.11.0) (2026-12-26)
 
 ### ⚠ BREAKING CHANGES
