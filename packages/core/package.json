@@ -2,7 +2,7 @@
   "name": "microlink.io",
   "description": "The Microlink API organized into products, each returning a direct result",
   "homepage": "https://microlink.io",
-  "version": "1.22.0",
+  "version": "2.0.0",
   "types": "./src/index.d.ts",
   "main": "./src/index.js",
   "exports": {

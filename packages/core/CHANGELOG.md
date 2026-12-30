@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.0.0](https://github.com/microlinkhq/microlink/compare/microlink.io%401.22.0...microlink.io%402.0.0) (2026-12-30)
+
+### ⚠ BREAKING CHANGES
+
+* **core:** `microlink.io/recipes` has no `seo` `sitemap` recipe, no `SEO_SITEMAP_FUNCTION_CODE` and no `SEO_LIMITS.sitemapFiles`. Call `microlink.sitemap(url)` to list the pages of a site.
+
+### Features
+
+* **core:** remove the `seo` `sitemap` recipe ([#195](https://github.com/microlinkhq/microlink/issues/195)) ([8d7c273](https://github.com/microlinkhq/microlink/commit/8d7c273762da94460b840e4e2b88e26fce7d7624)), closes [#193](https://github.com/microlinkhq/microlink/issues/193)
+
 ## [1.22.0](https://github.com/microlinkhq/microlink/compare/microlink.io%401.21.0...microlink.io%401.22.0) (2026-12-29)
 
 ### Features
