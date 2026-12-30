@@ -152,10 +152,12 @@ test('a root folder that is a link or belongs to another user is refused untouch
     plant(target, root)
     const file = join(root, `${deadPid()}.data`)
     writeFileSync(file, '')
+    chmodSync(root, 0o755)
     const run = runScript(tmp, '', before)
     assert.equal(run.status, 1)
     assert.match(run.stderr, /is not a folder of this user/)
     assert.ok(existsSync(file))
+    assert.equal(statSync(root).mode & 0o777, 0o755)
   }
 })
 
