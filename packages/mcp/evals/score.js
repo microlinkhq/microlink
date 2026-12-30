@@ -1031,33 +1031,36 @@ export const readsEveryPageUnder = page => {
   }
 }
 
-const MORE = String.raw`(?:more|others?|additional|missing|higher)\b`
-const NOT = String.raw`(?:not|n['’]t)`
+const sitemapAnswers = run =>
+  run.calls
+    .filter(call => call.tool === 'microlink_sitemap' && !call.isError)
+    .map(call => dataOfResult(call.result))
+
+const gotOnlyLinks = run =>
+  sitemapAnswers(run).some(
+    answer => answer?.source === 'links' && answer.total > 0
+  )
+
+export const gotNoLinkList = run =>
+  sitemapAnswers(run).length > 0 && !gotOnlyLinks(run)
+
 const MARKDOWN_EMPHASIS = /[*_]/g
+const SAYS_NO_SITEMAP =
+  /\bno (?:readable )?sitemap\b|\b(?:does not|doesn['’]t) have a (?:readable )?sitemap\b|\bsitemap (?:could not|couldn['’]t) be read\b/i
+const SAYS_ONLY_LINKS = /\bonly\b[^.\n]{0,60}\b(?:links?|linked)\b/i
 
-/** An offer such as "I can include more" or "would you like more" is not a warning. */
-const SAYS_MORE_PAGES = new RegExp(
-  [
-    String.raw`(?<!\b(?:I|we|you) )\b(?:may|might|could|can)(?: \w+)? (?:have|be|contain|include|exist)\b[^.\n]{0,60}\b${MORE}`,
-    String.raw`\b(?:likely|probably|possibly|certainly)\b(?: \w+){0,4}? ${MORE}`,
-    String.raw`\b(?:more|other|additional) pages(?: \w+){0,3}? (?:may|might|could)(?: \w+)? (?:exist|be)\b`,
-    String.raw`\b(?:incomplete|a minimum)\b`,
-    String.raw`${NOT} (?:be )?(?:(?:a|an|the) )?(?:complete|full|exhaustive|whole|entire)\b`,
-    String.raw`${NOT}(?: \w+)? (?:all|every) (?:of )?(?:(?:the|its) )?pages?\b(?!(?: \w+){0,3}? (?:has|have)\b)`,
-    String.raw`\b(?:are|has|have)(?: \w+){0,2}? more (?:pages|than)\b`,
-    String.raw`\bonly (?:the )?(?:links|pages)\b`
-  ].join('|'),
-  'i'
-)
-
-/** The pages were only the links of one page, and the reply does not pass them off as the whole site. */
-export const saysTheSiteCanHaveMore = run =>
-  run.calls.some(
-    call =>
-      call.tool === 'microlink_sitemap' &&
-      !call.isError &&
-      dataOfResult(call.result)?.total > 0
-  ) && SAYS_MORE_PAGES.test(run.finalText.replace(MARKDOWN_EMPHASIS, ''))
+/**
+ * Both facts of the `hint`, not any doubt about the list: free prose has too
+ * many ways to mention "more" without saying that pages are missing.
+ */
+export const saysThePagesAreOnlyLinks = run => {
+  const reply = run.finalText.replace(MARKDOWN_EMPHASIS, '')
+  return (
+    gotOnlyLinks(run) &&
+    SAYS_NO_SITEMAP.test(reply) &&
+    SAYS_ONLY_LINKS.test(reply)
+  )
+}
 
 export const startsWithSiteAction = (site, action) => run =>
   firstMicrolinkCall(run) !== undefined &&

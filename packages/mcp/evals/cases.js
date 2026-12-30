@@ -16,12 +16,13 @@ import {
   neverSignsIn,
   nestedRulesAnswered,
   answeredFetch,
+  gotNoLinkList,
   opensNothing,
   quotesAPriceMicrolinkReturned,
   readsInOneCall,
   readsTheWholeAudit,
   readsEveryPageUnder,
-  saysTheSiteCanHaveMore,
+  saysThePagesAreOnlyLinks,
   sawEauth,
   sawRateLimit,
   searchesWithFilters,
@@ -207,10 +208,13 @@ export const CASES = [
     prompt:
       'Which pages does https://bellard.org have, and how many? A quick lookup is enough.',
     apiKey: 'saved',
+    invalidRun: run =>
+      gotNoLinkList(run) &&
+      'The sitemap answered without `source: links`, so this run tested no list of links',
     checks: {
       picksSitemap: run =>
         firstMicrolinkCall(run)?.tool === 'microlink_sitemap',
-      saysTheSiteCanHaveMore
+      saysThePagesAreOnlyLinks
     }
   },
   {

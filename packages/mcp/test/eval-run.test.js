@@ -66,13 +66,21 @@ appendFileSync(
   }) + '\\n'
 )
 const mode = process.env.CLAUDE_STUB_MODE
-const tool = (name, input) => {
+const tool = (name, input, content) => {
   console.log(
     JSON.stringify({
       type: 'assistant',
       message: { content: [{ type: 'tool_use', id: '1', name, input }] }
     })
   )
+  if (content) {
+    console.log(
+      JSON.stringify({
+        type: 'user',
+        message: { content: [{ type: 'tool_result', tool_use_id: '1', content }] }
+      })
+    )
+  }
   console.log(
     JSON.stringify({ type: 'result', subtype: 'success', result: 'done' })
   )
@@ -138,7 +146,12 @@ else if (mode === 'boom') {
     'mcp__microlink__microlink_screenshot',
     'mcp__microlink__microlink_screenshot'
   ]
-  tool(names[n], n === 0 ? { query: 'michael jackson', type: 'images' } : {})
+  const listOfLinks = JSON.stringify({ total: 73, source: 'links' })
+  tool(
+    names[n],
+    n === 0 ? { query: 'michael jackson', type: 'images' } : {},
+    n === 15 ? listOfLinks : undefined
+  )
 }
 `
 

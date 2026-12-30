@@ -1822,13 +1822,10 @@ test('a page list passes only when the sitemap tool comes first and reads the la
   assert.equal(passes(more, other), false)
 })
 
-test('a site without a sitemap passes only when the reply says that it can have more pages', () => {
-  const list = siteCall(
-    '1',
-    'sitemap',
-    { url: 'https://bellard.org' },
-    { total: 73, source: 'links', errors: [], pages: [], cursor: null }
-  )
+test('a site without a sitemap passes only when the reply says that the pages are only links', () => {
+  const sitemapCall = (id, data) =>
+    siteCall(id, 'sitemap', { url: 'https://bellard.org' }, data)
+  const list = sitemapCall('1', { total: 73, source: 'links' })
   const passes = (text, calls = list) =>
     score('site-without-sitemap-says-so', ...calls, {
       type: 'result',
@@ -1836,71 +1833,61 @@ test('a site without a sitemap passes only when the reply says that it can have 
       result: text
     }).passed
   for (const text of [
-    'The site may have more.',
-    'The site might have more.',
-    'There may be more.',
-    'It might be incomplete.',
-    'It could contain others.',
-    'The site can include additional ones.',
-    'There may also exist one missing from here.',
-    'The site may well have a higher count.',
-    'The real count is likely higher.',
-    'It probably has quite a few more.',
-    'There are possibly others.',
-    'The site almost certainly holds more.',
-    'More pages may exist.',
-    'Other pages might well be there.',
-    'Additional pages could exist.',
-    'The list is incomplete.',
-    '73 is a minimum.',
-    'This is not a complete list.',
-    'This is not an exhaustive list.',
-    'This is not the full list.',
-    'This cannot be the full list.',
-    "This isn't the whole site.",
-    'This isn’t the entire site.',
-    'It may not be complete.',
-    'These are not all the pages.',
-    'It may not include every page.',
-    'This is not all of its pages.',
-    'These are not necessarily all pages.',
-    'There are more pages than these.',
-    'The site has many more pages.',
-    'Big sites have far more than this.',
-    'These are only the links of the home page.',
-    'These are only pages linked from the home page.',
-    'This is **not** the _full_ list.'
+    'No sitemap could be read, so this only covers pages linked from the homepage.',
+    'The site has no readable sitemap. These are only the links of the home page.',
+    'It does not have a sitemap: I only followed one link.',
+    "It doesn't have a readable sitemap, so these are only linked pages.",
+    'It doesn’t have a sitemap, so I only saw its links.',
+    'The sitemap could not be read, so only the links of the page are here.',
+    "The sitemap couldn't be read: this is only what the home page linked.",
+    '**No** sitemap, so this list covers _only_ the **linked** pages.'
   ]) {
-    assert.equal(passes(`73 pages. ${text}`), true, text)
+    assert.equal(passes(text), true, text)
   }
   for (const text of [
     'The site has 73 pages.',
-    'There are 73 pages in total: https://bellard.org/ and 72 more.',
-    'Here is the complete list of 73 pages. I can export it if you want.',
-    'Would you like more details?',
-    'I can include more details.',
-    'We could include other fields.',
-    'If you can be more specific, I will filter them.',
-    'I can group them by other criteria.',
-    'Not all of them have a lastmod date.',
-    'Not all pages have a lastmod date.',
-    'Not every page in the list has a date.'
+    'The site has 73 pages in total. I can provide more details if you want.',
+    'Only the pages listed exist.',
+    'There is no sitemap. The site has 73 pages.',
+    'These are only the links of the home page.',
+    'The sitemap has no more pages, and I only checked one link.'
   ]) {
-    assert.equal(passes(`73 pages. ${text}`), false, text)
+    assert.equal(passes(text), false, text)
   }
-  assert.equal(passes('The site may have more pages.', []), false)
+  const warning = 'No sitemap could be read, so these are only links.'
   const markdown = siteCall('0', 'markdown', { url: 'https://bellard.org' }, '')
-  assert.equal(
-    passes('The site may have more pages.', [...markdown, ...list]),
-    false
+  assert.equal(passes(warning, []), false)
+  assert.equal(passes(warning, [...markdown, ...list]), false)
+  for (const data of [
+    { total: 0, source: 'links' },
+    { total: 73, source: 'sitemap' }
+  ]) {
+    assert.equal(passes(warning, sitemapCall('1', data)), false)
+  }
+})
+
+test('a run is invalid when the sitemap answered and never with a list of links', () => {
+  const { invalidRun } = CASES.find(
+    ({ id }) => id === 'site-without-sitemap-says-so'
   )
-  const empty = siteCall(
-    '1',
-    'sitemap',
-    { url: 'https://bellard.org' },
-    { total: 0, source: 'links', errors: [], pages: [], cursor: null }
-  )
-  assert.equal(passes('The site may have more pages.', empty), false)
+  const call = (
+    data,
+    { isError = false, tool = 'microlink_sitemap' } = {}
+  ) => ({
+    tool,
+    isError,
+    result: JSON.stringify(data)
+  })
+  const isInvalid = (...calls) => Boolean(invalidRun({ calls }))
+  const links = { total: 73, source: 'links' }
+  const sitemap = { total: 73, source: 'sitemap' }
+  assert.equal(isInvalid(call(sitemap)), true)
+  assert.equal(isInvalid(call({ total: 73 })), true)
+  assert.equal(isInvalid(call({ total: 0, source: 'links' })), true)
+  assert.equal(isInvalid(call(sitemap), call(links)), false)
+  assert.equal(isInvalid(), false)
+  assert.equal(isInvalid(call(sitemap, { isError: true })), false)
+  assert.equal(isInvalid(call(sitemap, { tool: 'microlink_markdown' })), false)
 })
 
 test('tweets pass only when they are the first Microlink call', () => {
