@@ -4,7 +4,16 @@ export const SITE = 'https://shop.com'
 
 const MAX_PAGES = 10_000
 
-const NOT_IN_THE_NAME = ['crawl.cursor', 'detach', 'detach.webhook', 'timeout']
+const NOT_IN_THE_NAME = [
+  'crawl.cursor',
+  'crawl.pageSize',
+  'crawl.start',
+  'detach',
+  'detach.webhook',
+  'timeout'
+]
+
+const KEPT_FOR_MS = 24 * 60 * 60 * 1000
 
 const NEVER_WITH_CRAWL = ['force', 'embed', 'stream', 'sitemap']
 
@@ -26,11 +35,26 @@ const invalid = message => ({
   body: { status: 'fail', code: 'EINVALQUERY', message }
 })
 
+const NOT_FOUND = {
+  statusCode: 404,
+  body: {
+    status: 'fail',
+    code: 'ECRAWLNOTFOUND',
+    message:
+      'There is no crawl to read: it never started or is not kept anymore. Send the request without `crawl.cursor` and `crawl.start` to start it.'
+  }
+}
+
+const isPageCount = value =>
+  Number.isInteger(value) && value >= 1 && value <= MAX_PAGES
+
 const refusalOf = params => {
-  const limit = Number(params.get('crawl.limit'))
   if (!params.has('crawl.limit')) return invalid('`crawl.limit` is required')
-  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGES) {
+  if (!isPageCount(Number(params.get('crawl.limit')))) {
     return invalid('`crawl.limit` must be a whole number from 1 to 10000')
+  }
+  if (params.has('crawl.pageSize') && !isPageCount(Number(params.get('crawl.pageSize')))) {
+    return invalid('`crawl.pageSize` must be a whole number from 1 to 10000')
   }
   if (params.get('detach') === 'false') {
     return invalid('`detach` cannot be `false` with `crawl`')
@@ -51,11 +75,15 @@ const nameOf = params => {
  * The `crawl` parameter as its contract describes it, on a local server.
  *
  * The call that starts a crawl and the `checks` calls after it answer `202`
- * with the progress, and the ones after them read the pages, `answerSize` at a
- * time. `retryAfter` is in seconds. `faultAt(call)` answers something else for
+ * with the progress, and the ones after them read the pages, at most
+ * `answerSize` or `crawl.pageSize` at a time. `total` is `null` until
+ * `listedAfter` checks. `retryAfter` is in seconds, or a function of the checks
+ * made. `faultAt(call)` answers something else for
  * one call: `{ statusCode, body, headers }`, or `'drop'` to close the
  * connection. A dropped or failed call does not move the crawl. `expiresAt` is
- * the call from which the crawl is not kept anymore. `requests` has the
+ * the call from which the crawl is not kept anymore: a plain call then starts
+ * another one, and a call with `crawl.cursor` or `crawl.start=false` answers
+ * `ECRAWLNOTFOUND`. `requests` has the
  * parameters and the time of each call, and `started` the name of each crawl.
  */
 export const serveCrawl = async (
@@ -63,6 +91,7 @@ export const serveCrawl = async (
   {
     pages = [],
     checks = 0,
+    listedAfter = 0,
     answerSize = Infinity,
     retryAfter = 0.01,
     stopped = null,
@@ -72,23 +101,30 @@ export const serveCrawl = async (
     expiresAt = Infinity
   } = {}
 ) => {
+  const endedAt = Date.now()
   const requests = []
   const started = []
   const crawls = new Map()
 
   const progressOf = checked => {
     const completed = Math.floor((pages.length * checked) / (checks + 1))
-    return { total, completed, failed: 0 }
+    return { total: checked < listedAfter ? null : total, completed, failed: 0 }
   }
 
-  const pending = crawl => ({
+  const waitOf = checked =>
+    typeof retryAfter === 'function' ? retryAfter(checked) : retryAfter
+
+  const pending = checked => ({
     statusCode: 202,
-    headers: { 'retry-after': String(retryAfter), 'cache-control': 'no-store' },
-    body: { status: 'pending', data: { crawl } }
+    headers: {
+      'retry-after': String(waitOf(checked)),
+      'cache-control': 'no-store'
+    },
+    body: { status: 'pending', data: { crawl: progressOf(checked) } }
   })
 
-  const ended = from => {
-    const next = from + Math.min(answerSize, pages.length - from)
+  const ended = (from, pageSize) => {
+    const next = Math.min(from + Math.min(answerSize, pageSize), pages.length)
     const failed = pages.filter(({ error }) => error).length
     return {
       statusCode: 200,
@@ -103,7 +139,11 @@ export const serveCrawl = async (
             stopped,
             pages: pages.slice(from, next),
             cursor: next < pages.length ? encode(next) : null,
-            ...(errors.length > 0 && { errors })
+            errors,
+            expiresAt:
+              total === 0
+                ? null
+                : new Date(endedAt + KEPT_FOR_MS).toISOString()
           }
         }
       }
@@ -116,19 +156,28 @@ export const serveCrawl = async (
     if (call === expiresAt) crawls.clear()
     const name = nameOf(params)
     const cursor = params.get('crawl.cursor')
+    const webhook = params.get('detach.webhook')
     if (!crawls.has(name)) {
-      if (cursor) return invalid('`crawl.cursor` belongs to a crawl that is not kept anymore')
+      if (cursor || params.get('crawl.start') === 'false') return NOT_FOUND
       started.push(name)
-      crawls.set(name, 0)
-      if (total === 0) crawls.set(name, checks + 1)
-      else return pending(progressOf(0))
+      if (total === 0) return ended(0, Infinity)
+      crawls.set(name, { checked: 0, webhook })
+      return pending(0)
     }
-    const checked = crawls.get(name)
-    if (checked < checks) {
-      crawls.set(name, checked + 1)
-      return pending(progressOf(checked + 1))
+    const crawl = crawls.get(name)
+    if (crawl.checked < checks) {
+      if (webhook && webhook !== crawl.webhook) {
+        return invalid(
+          '`detach.webhook` must be the one this crawl started with, which is still running'
+        )
+      }
+      crawl.checked++
+      return pending(crawl.checked)
     }
-    return ended(cursor ? decode(cursor) : 0)
+    return ended(
+      cursor ? decode(cursor) : 0,
+      Number(params.get('crawl.pageSize') ?? Infinity)
+    )
   }
 
   const server = http.createServer((req, res) => {
