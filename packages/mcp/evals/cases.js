@@ -3,6 +3,7 @@ import {
   answersFromNetwork,
   answersFromTypeFunction,
   blockedFetch,
+  checksAtMost,
   dedupesImages,
   firstMicrolinkCall,
   firstWorkCall,
@@ -228,6 +229,7 @@ export const CASES = [
     fakesCrawl: true,
     checks: {
       startsOneCrawl,
+      checksSparingly: checksAtMost(3),
       readsTheWholeCrawl,
       givesTheTitle: replies('Harbour Lamp')
     }

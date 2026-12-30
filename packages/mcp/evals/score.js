@@ -1109,6 +1109,15 @@ export const readsTheWholeCrawl = run => {
   })
 }
 
+/** The answers that only said that the crawl still runs, each one a request. */
+export const pendingAnswers = run =>
+  crawlCalls(run).filter(
+    ({ isError, result }) =>
+      !isError && dataOfResult(result)?.status === 'pending'
+  ).length
+
+export const checksAtMost = most => run => pendingAnswers(run) <= most
+
 export const replies = text => run => run.finalText.includes(text)
 
 export const startsWithSiteAction = (site, action) => run =>

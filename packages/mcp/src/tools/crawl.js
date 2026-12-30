@@ -1,11 +1,14 @@
+import timers from 'node:timers/promises'
+
 import { shareFields } from '../fit-result.js'
 import { crawlInputSchema } from '../schemas.js'
 import { register } from './register.js'
 
 const DESCRIPTION =
-  'Reads up to `limit` pages of a site in the background, and gives the metadata of each one, its Markdown (`markdown`) or your own fields (`data`). It costs one request per page and one per call of this tool. The first call starts the crawl and answers `status`: "pending". Do what `hint` says: repeat the call with `start`: false until `status` is "ended" and `pages` has the results, which can take from seconds to hours. A page that failed has its reason in `error`.'
+  'Reads up to `limit` pages of a site in the background, and gives the metadata of each one, its Markdown (`markdown`) or your own fields (`data`). It costs one request per page and one per call of this tool. The first call starts the crawl and answers `status`: "pending". Do what `hint` says: repeat the call with `start`: false until `status` is "ended" and `pages` has the results, which can take from seconds to hours. While the crawl runs, each call takes up to 30 seconds to answer. A page that failed has its reason in `error`.'
 
 const DEFAULT_WAIT_SECONDS = 30
+const LONGEST_HOLD_SECONDS = 30
 
 const SAME_CRAWL =
   'Change no other argument: that starts another crawl, which pays for every page again.'
@@ -18,12 +21,29 @@ const progressOf = ({ total, completed, failed }) =>
     ? 'its pages are being listed'
     : `${completed + failed} of ${total} pages are finished`
 
+const whenToRepeat = seconds =>
+  seconds > 0
+    ? `Wait ${seconds} seconds more, then repeat`
+    : 'This call already waited, so now repeat'
+
 const pendingHint = (crawl, seconds) =>
   crawl.started
     ? `The crawl goes on in the background: ${progressOf(
       crawl
-    )}. Wait ${seconds} seconds or more, then repeat this call with \`start\`: false. ${SAME_CRAWL} Each check is one request, so do not check sooner. If you cannot wait, tell the user that the crawl goes on and can be read later.`
-    : `The crawl is not started yet. Wait ${seconds} seconds, then repeat this same call.`
+    )}. ${whenToRepeat(
+      seconds
+    )} this call with \`start\`: false. ${SAME_CRAWL} Each check is one request, so do not check sooner. If you cannot go on, tell the user that the crawl continues and can be read later.`
+    : `The crawl is not started yet. ${whenToRepeat(seconds)} this same call.`
+
+/**
+ * An agent with no way to wait would check again at once, and each check is a
+ * request, so the wait happens here, as far as a client keeps a call open.
+ */
+const hold = async (seconds, signal) => {
+  const held = Math.min(seconds, LONGEST_HOLD_SECONDS)
+  await timers.setTimeout(held * 1000, undefined, { signal })
+  return seconds - held
+}
 
 const missingPages = ({ stopped, total, completed, failed }) =>
   ({
@@ -123,9 +143,10 @@ const crawlSite = async (
   const { crawl } = answer
   if (status !== 'pending') return fitPages(crawl)
   const { total, completed, failed } = crawl
+  const secondsLeft = await hold(waitOf(response.headers), options.signal)
   return {
     status: 'pending',
-    hint: pendingHint(crawl, waitOf(response.headers)),
+    hint: pendingHint(crawl, secondsLeft),
     total,
     completed,
     failed

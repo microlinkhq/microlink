@@ -693,7 +693,7 @@ List the pages of a site from its sitemaps, or only the links of the page when n
 
 Read many pages of a site in the background, with the same request on each one: its metadata, its Markdown, or your own fields. A tool call cannot wait for a crawl, which takes from seconds to 24 hours, so the same call starts it, checks it and reads it:
 
-1. The first call starts the crawl. It answers `status: "pending"` with the progress, and `hint` says how long to wait.
+1. The first call starts the crawl. It answers `status: "pending"` with the progress, and `hint` says when to call again. The tool waits before it answers, as long as the API asks for and 30 seconds at most, so that an agent that cannot wait does not pay for checks that come too soon.
 2. The same call with `start: false` answers the progress again, or `status: "ended"` with the first `pages`.
 3. The same call with the `cursor` of that answer reads the next pages.
 
@@ -718,7 +718,7 @@ Read many pages of a site in the background, with the same request on each one: 
 ```json
 {
   "status": "pending",
-  "hint": "The crawl goes on in the background: 6 of 12 pages are finished. Wait 45 seconds or more, then repeat this call with `start`: false. …",
+  "hint": "The crawl goes on in the background: 6 of 12 pages are finished. Wait 15 seconds more, then repeat this call with `start`: false. …",
   "total": 12,
   "completed": 6,
   "failed": 0

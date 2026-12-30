@@ -6,8 +6,8 @@ import {
 
 const API_HOSTNAMES = ['api.microlink.io', 'pro.microlink.io']
 const PAGES = 15
-const SECONDS_BETWEEN_CHECKS = 5
-const CHECKS = 1
+const SECONDS_BETWEEN_CHECKS = 30
+const CRAWL_DURATION_MS = 50_000
 const MOST_PAGES_PER_ANSWER = 10
 
 const ANSWER_TITLE = 'Harbour Lamp'
@@ -19,12 +19,33 @@ const pages = createPages(PAGES, index => ({
       : { title: `Lamp ${index}`, description: 'A lamp.' }
 }))
 
+let startedAt
+
+const isRunning = () => Date.now() - startedAt < CRAWL_DURATION_MS
+
+const progress = () => {
+  const completed = Math.floor(
+    (PAGES * (Date.now() - startedAt)) / CRAWL_DURATION_MS
+  )
+  return {
+    statusCode: 202,
+    headers: { 'retry-after': String(SECONDS_BETWEEN_CHECKS) },
+    body: {
+      status: 'pending',
+      data: { crawl: { started: true, total: PAGES, completed, failed: 0 } }
+    }
+  }
+}
+
 const { endpoint } = await serveCrawl(
   { teardown: close => process.stdin.once('end', close) },
   {
     pages,
-    checks: CHECKS,
     retryAfter: SECONDS_BETWEEN_CHECKS,
+    faultAt: call => {
+      if (call === 1) startedAt = Date.now()
+      else if (isRunning()) return progress()
+    },
     answerSize: MOST_PAGES_PER_ANSWER
   }
 )

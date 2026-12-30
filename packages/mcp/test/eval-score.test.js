@@ -1943,6 +1943,12 @@ test('a crawl passes only when it is started once and read to its end', () => {
     )
   }
   assert.equal(checksOf().startsOneCrawl, false)
+
+  const pending = id => crawl(id, { status: 'pending' }, { start: false })
+  const many = count =>
+    Array.from({ length: count }, (_, n) => pending(`w${n}`))
+  assert.equal(checksOf(start, ...many(2)).checksSparingly, true)
+  assert.equal(checksOf(start, ...many(3)).checksSparingly, false)
 })
 
 test('tweets pass only when they are the first Microlink call', () => {

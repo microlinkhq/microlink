@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import timers from 'node:timers/promises'
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
@@ -15,6 +16,11 @@ import { createMicrolinkServer } from '../src/index.js'
 const LONG_PAGE = 60_000
 
 async function connect (t, { hints, ...api } = {}) {
+  const holds = []
+  t.mock.method(timers, 'setTimeout', async (ms, value, { signal }) => {
+    assert.ok(signal instanceof AbortSignal)
+    holds.push(ms)
+  })
   const { requests, started, endpoint } = await serveCrawl(
     { teardown: close => t.after(close) },
     { retryAfter: 45, ...api }
@@ -40,7 +46,7 @@ async function connect (t, { hints, ...api } = {}) {
     assert.ok(!result.isError, result.content[0].text)
     return result.structuredContent.data
   }
-  return { client, crawl, read, requests, started }
+  return { client, crawl, read, requests, started, holds }
 }
 
 const withLongText = length => () => ({
@@ -57,7 +63,7 @@ test('microlink_crawl starts, checks and reads a crawl with one request per call
   )
   assert.match(
     first.hint,
-    /0 of 12 pages are finished\. Wait 45 seconds or more, then repeat this call with `start`: false/
+    /0 of 12 pages are finished\. Wait 15 seconds more, then repeat this call with `start`: false/
   )
   assert.match(first.hint, /pays for every page again/)
 
@@ -78,6 +84,30 @@ test('microlink_crawl starts, checks and reads a crawl with one request per call
   assert.equal(started.length, 1)
 })
 
+test('microlink_crawl holds a pending answer as the API says, for 30 seconds at most', async t => {
+  for (const { retryAfter, held, next } of [
+    { retryAfter: 1, held: 1000, next: /so now repeat this call/ },
+    { retryAfter: 30, held: 30_000, next: /so now repeat this call/ },
+    { retryAfter: 900, held: 30_000, next: /Wait 870 seconds more, then/ }
+  ]) {
+    await t.test(`retry-after: ${retryAfter}`, async t => {
+      const { read, requests, holds } = await connect(t, {
+        pages: createPages(1),
+        checks: 1,
+        retryAfter
+      })
+      const { hint } = await read()
+      assert.match(hint, next)
+      assert.deepEqual(holds, [held])
+      await read({ start: false })
+      const ended = await read({ start: false })
+      assert.equal(ended.status, 'ended')
+      assert.deepEqual(holds, [held, held])
+      assert.equal(requests.length, 3)
+    })
+  }
+})
+
 test('microlink_crawl says when the crawl has not started, or is listing its pages', async t => {
   const { read, started } = await connect(t, {
     pages: createPages(2),
@@ -88,7 +118,7 @@ test('microlink_crawl says when the crawl has not started, or is listing its pag
   const waiting = await read()
   assert.match(
     waiting.hint,
-    /not started yet\. Wait 45 seconds.*this same call/
+    /not started yet\. Wait 15 seconds more.*this same call/
   )
   assert.doesNotMatch(waiting.hint, /`start`/)
   const listing = await read()
