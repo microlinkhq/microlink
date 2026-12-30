@@ -686,7 +686,11 @@ declare namespace create {
     stopped: CrawlStopped
     /** What could not be listed: those pages are missing. */
     errors: CrawlError[]
-    /** Whether the site has, or may have, pages that are not in the crawl: over `limit`, or in a part that `errors` names. */
+    /**
+     * Whether the site has, or may have, pages that are not in the crawl: over
+     * `limit`, in a part that `errors` names, or because no sitemap could be read
+     * and only the links of the URL are in it.
+     */
     truncated: boolean
     /** The pages that robots.txt refused. `total` does not count them. */
     disallowed: number

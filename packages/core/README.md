@@ -398,7 +398,7 @@ Repeat `--include` or `--exclude` for several paths.
 
 ### crawl(url, options)
 
-The same request on every page of a site. `limit` is required: it is the most pages to request, from 1 to 10,000, and each page counts as one request. The pages that robots.txt refuses are not requested. On a site with no sitemap, the pages are the ones that the URL you send links to, and `truncated` does not say that there can be more. `include` and `exclude` choose the pages by path, as in `sitemap`. Set `exclude` in the call: one set in the client is only for Markdown. Every other option goes to each page:
+The same request on every page of a site. `limit` is required: it is the most pages to request, from 1 to 10,000, and each page counts as one request. The pages that robots.txt refuses are not requested. When no sitemap could be read, the pages are only the ones that the URL you send links to, and `truncated` is `true`, since the site may have more. `include` and `exclude` choose the pages by path, as in `sitemap`. Set `exclude` in the call: one set in the client is only for Markdown. Every other option goes to each page:
 
 ```mjs
 const { pages } = await microlink.crawl('https://shop.com', {
@@ -420,7 +420,7 @@ A page is `{ url, statusCode, data, error }`. When a page fails, its `data` is `
 | `total` | the pages that were found, up to `limit`. In `sitemap` it counts every page of the site |
 | `completed`, `failed` | how many of them worked, and how many did not |
 | `stopped` | why the crawl ended early, or `null`. With `'quota'` your quota ran out, and the pages after that are not in `pages`. With `'time'` (24 hours) or `'error'`, the pages without a result are in `pages`, failed with `ECRAWLFAILED` |
-| `truncated` | `true` when the site has, or may have, pages that are not in the crawl: over `limit`, or in a part that could not be listed |
+| `truncated` | `true` when the site has, or may have, pages that are not in the crawl: over `limit`, in a part that could not be listed, or because no sitemap could be read and only the links of the URL are in it |
 | `disallowed` | how many pages robots.txt refused. `total` does not count them |
 | `errors` | the parts of the site that could not be listed, as `{ url, code, message }`. With `EROBOTS`, the robots.txt of that host failed, so none of its pages is in the crawl |
 | `endedAt` | when the crawl ended, as an ISO date, or `null` when the site has no page |
