@@ -34,7 +34,7 @@ test('the faked crawl runs, ends and has the answer on its last page', async t =
   const crawl = args => call('crawl', { limit: 30, include: '/p/*', ...args })
   assert.equal((await crawl()).status, 'pending')
   assert.equal((await crawl({ start: false })).status, 'pending')
-  const first = await crawl({ start: false })
+  const first = await crawl({ start: false, pageSize: 50 })
   assert.equal(first.status, 'ended')
   assert.doesNotMatch(JSON.stringify(first), /kingfisher/)
   const last = await crawl({ start: false, cursor: first.cursor })

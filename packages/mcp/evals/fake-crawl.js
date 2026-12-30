@@ -8,6 +8,7 @@ const API_HOSTNAMES = ['api.microlink.io', 'pro.microlink.io']
 const PAGES = 15
 const SECONDS_BETWEEN_CHECKS = 5
 const CHECKS = 1
+const MOST_PAGES_PER_ANSWER = 10
 
 const ANSWER_TITLE = 'Harbour Lamp'
 
@@ -20,7 +21,12 @@ const pages = createPages(PAGES, index => ({
 
 const { endpoint } = await serveCrawl(
   { teardown: close => process.stdin.once('end', close) },
-  { pages, checks: CHECKS, retryAfter: SECONDS_BETWEEN_CHECKS }
+  {
+    pages,
+    checks: CHECKS,
+    retryAfter: SECONDS_BETWEEN_CHECKS,
+    answerSize: MOST_PAGES_PER_ANSWER
+  }
 )
 
 const isSitemap = params =>
