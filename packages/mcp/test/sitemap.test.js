@@ -226,6 +226,22 @@ test('a page that cannot fit keeps all of its URL that fits', async t => {
   assert.ok(answer.pages[0].url.length > 140_000)
 })
 
+test('a dead end that fills a tool result is not cut a second time', async t => {
+  for (let room = 200; room < 500; room += 10) {
+    const path = `/${'x'.repeat(MAX_TEXT_RESULT_LENGTH - room)}/`
+    const { list } = await connect(t, {
+      pages: createPages(2, path),
+      cursorPadding: MAX_TEXT_RESULT_LENGTH
+    })
+    const result = await list({ limit: 1 })
+    assert.match(
+      result.structuredContent.data.hint,
+      /a lower `limit` cannot make it fit/
+    )
+    assert.equal(result.structuredContent.truncated, undefined, `${room}`)
+  }
+})
+
 test('two pages that do not fit together are read one at a time', async t => {
   const pages = createPages(3, `/${'x'.repeat(60_000)}/`)
   const { read } = await connect(t, { pages })

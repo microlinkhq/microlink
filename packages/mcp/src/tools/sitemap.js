@@ -71,10 +71,14 @@ const withHint = ({ total, pages, cursor, errors }, hint) => ({
   pages
 })
 
-const deadEnd = ({ total, pages, errors }) => ({
-  ...shareFields({ total, hint: DEAD_END_HINT, errors, pages }),
-  pagesTruncated: true
-})
+const deadEnd = ({ total, pages, errors }) =>
+  shareFields({
+    total,
+    hint: DEAD_END_HINT,
+    errors,
+    pages,
+    pagesTruncated: true
+  })
 
 /** The longest hint that the repeated call can have. */
 const hintRoom = ({ total, pages }) =>
