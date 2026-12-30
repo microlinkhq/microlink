@@ -15,9 +15,7 @@ import {
 } from '../src/fit-result.js'
 import { search as registerSearch } from '../src/tools/search.js'
 
-const { page: pageRecipes, seo, ...otherRecipes } = RECIPES
-const { sitemap: _sitemap, ...seoActions } = seo
-const SITE_RECIPES = { seo: seoActions, ...otherRecipes }
+const { page: pageRecipes, ...SITE_RECIPES } = RECIPES
 
 const REMOTE = {
   hints: 'remote',
