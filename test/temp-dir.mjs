@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -38,8 +39,9 @@ const assertOwned = dir => {
   }
 }
 
-mkdirSync(ROOT, { recursive: true, mode: 0o700 })
+mkdirSync(ROOT, { recursive: true })
 assertOwned(ROOT)
+chmodSync(ROOT, 0o700)
 for (const entry of readdirSync(ROOT)) {
   const owner = OWNED.exec(entry)?.[1]
   if (owner && !isRunning(Number(owner))) remove(join(ROOT, entry))

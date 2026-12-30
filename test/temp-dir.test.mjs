@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -129,10 +130,13 @@ test('a folder that cannot be removed is reported and does not fail the run', ()
   assert.ok(run.stderr.startsWith(`temp-dir: EACCES: ${run.stdout}\n`))
 })
 
-test('only this user can open the root folder', () => {
+test('only this user can open the root folder, even one left open before', () => {
   const tmp = tempDir('temp-dir-')
+  const root = join(tmp, ROOT_NAME)
+  mkdirSync(root)
+  chmodSync(root, 0o777)
   assert.equal(runScript(tmp).status, 0)
-  assert.equal(statSync(join(tmp, ROOT_NAME)).mode & 0o777, 0o700)
+  assert.equal(statSync(root).mode & 0o777, 0o700)
 })
 
 test('a root folder that is a link or belongs to another user is refused untouched', () => {

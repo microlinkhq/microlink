@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -30,6 +30,7 @@ import {
   reportBytes,
   sayToEval
 } from './fixtures/shell-attacks.js'
+import { startEval } from './fixtures/start-eval.js'
 
 const onLinux = { skip: process.platform !== 'linux' }
 const onDarwin = { skip: process.platform !== 'darwin' }
@@ -332,22 +333,14 @@ test(
       while (!matches() && Date.now() < deadline) await setTimeout(50)
       assert.ok(matches(), `running: ${!expected}`)
     }
-    const evaluator = spawn(
-      process.execPath,
-      [
-        '--input-type=module',
-        '-e',
-        `import { createSandbox } from ${JSON.stringify(SANDBOX_MODULE)}
-createSandbox({ pages: {} }).run('sleep ${marker}; true')`
-      ],
-      {
-        stdio: 'ignore',
-        env: { ...process.env, TMPDIR: tempDir('eval-killed-') }
-      }
-    )
-    await until(true)
-    evaluator.kill('SIGKILL')
-    await until(false)
+    const { child, cleanup } = startEval(`sleep ${marker}; true`)
+    try {
+      await until(true)
+      child.kill('SIGKILL')
+      await until(false)
+    } finally {
+      cleanup()
+    }
   }
 )
 
