@@ -357,8 +357,8 @@ const ENTRY_TAGS = { urlset: 'url', sitemapindex: 'sitemap' }
 const readSitemap = async (href, onEntry) => {
   const sitemap = { url: href, format: '', entries: 0 }
   let prefix = ''
-  let entry = {}
-  let field = ''
+  let loc = ''
+  let isLoc = false
   let isClosed = false
   let pending = ''
   const add = loc => {
@@ -373,16 +373,16 @@ const readSitemap = async (href, onEntry) => {
         prefix = name.slice(0, -sitemap.format.length)
         ensure(ENTRY_TAGS[sitemap.format], 'not a sitemap: its first tag is ' + name.slice(0, 50))
       }
-      if (depth === 2) entry = { loc: '' }
-      field = depth === 3 && name.startsWith(prefix) ? name.slice(prefix.length) : ''
+      if (depth === 2) loc = ''
+      isLoc = depth === 3 && name === prefix + 'loc'
     },
     text (text) {
-      if (Object.hasOwn(entry, field) && entry[field].length <= ${SEO_LIMITS.urlLength}) entry[field] = (entry[field] + text).trimStart()
+      if (isLoc && loc.length <= ${SEO_LIMITS.urlLength}) loc = (loc + text).trimStart()
     },
     close (name, depth) {
       if (depth === 1) isClosed = true
-      if (depth === 2 && name === prefix + ENTRY_TAGS[sitemap.format]) add(entry.loc)
-      field = ''
+      if (depth === 2 && name === prefix + ENTRY_TAGS[sitemap.format]) add(loc)
+      isLoc = false
     }
   }, { xmlMode: true })
 
