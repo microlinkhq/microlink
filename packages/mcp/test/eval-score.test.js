@@ -1780,6 +1780,8 @@ test('a page list passes only when the sitemap tool comes first and reads the la
     { include: ['/docs/sdk/a*', '/docs/sdk/z*'] },
     { include: '/docs/sdk/getting-started' },
     { include: '/docs.sdk/*' },
+    { include: '/docs/sdk/' },
+    { include: '/sdk/*' },
     { exclude: '/docs/sdk/methods/*' },
     { url: 'https://example.com' }
   ]) {
