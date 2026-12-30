@@ -265,6 +265,35 @@ describe('sitemap formats', () => {
       )
     ],
     [
+      'loc in the namespace of the sitemap only',
+      xml(
+        `<sm:urlset><sm:url><im:loc>${SITE}/no</im:loc><sm:loc>${a}</sm:loc></sm:url></sm:urlset>`
+      )
+    ],
+    [
+      'loc of the entry itself, not of a tag inside it',
+      xml(
+        `<urlset><url><x><loc>${SITE}/no</loc></x><loc>${a}</loc></url></urlset>`
+      )
+    ],
+    [
+      'loc without the text after it',
+      xml(`<urlset><url><loc>${a}</loc>/no</url></urlset>`)
+    ],
+    [
+      'url entries only',
+      xml(
+        `<urlset><other><loc>${SITE}/no</loc></other><url><loc>${a}</loc></url></urlset>`
+      )
+    ],
+    [
+      'plain text whose first bytes come apart',
+      {
+        type: 'text/plain',
+        body: chunks(' ', '\n h', 'TTP', 's', '://example.com/a')
+      }
+    ],
+    [
       'plain text with a byte order mark and no final newline',
       { type: 'text/plain', body: `\uFEFF\r\n${a}` }
     ],
@@ -323,6 +352,7 @@ describe('sitemap formats', () => {
   it.each([
     ['a web page', html(), 'not a sitemap: its first tag is html'],
     ['plain words', { type: 'text/plain', body: 'Not found' }, 'not a sitemap'],
+    ['half a protocol', { type: 'text/plain', body: 'htt' }, 'not a sitemap'],
     ['nothing', xml(' \n '), 'empty'],
     ['an error', { status: 503 }, 'HTTP 503'],
     [
@@ -342,6 +372,40 @@ describe('sitemap formats', () => {
     )
     expect(fromSitemaps(run)).toEqual([a])
     expect(run.value.sources[0].problem).toBe('cut off before its end')
+  })
+
+  it('gives the cursor an address without the space around it', async () => {
+    const run = await read(
+      xml(`<urlset><url><loc>\n  ${a}\n  </loc></url></urlset>`)
+    )
+    expect(run.value.sources[0].at).toBe(a)
+  })
+
+  it('does not count the blank lines of a text sitemap', async () => {
+    const run = await read({
+      type: 'text/plain',
+      body: `${a}\n\n \n${SITE}/b\n`
+    })
+    expect(run.value.sources).toMatchObject([{ entries: 2, invalid: 0 }])
+    expect(fromSitemaps(run)).toEqual([a, `${SITE}/b`])
+  })
+
+  it('leaves out the last line of a text sitemap that broke off', async () => {
+    let pulls = 0
+    const body = new ReadableStream({
+      async pull (controller) {
+        if (pulls++) {
+          await new Promise(resolve => setTimeout(resolve, 20))
+          return controller.error(new Error('connection lost'))
+        }
+        controller.enqueue(
+          new TextEncoder().encode(`${a}\n${SITE}/b${' '.repeat(2000)}`)
+        )
+      }
+    })
+    const run = await read({ type: 'text/plain', body })
+    expect(fromSitemaps(run)).toEqual([a])
+    expect(run.value.sources[0].problem).toBe('connection lost')
   })
 
   it.each([

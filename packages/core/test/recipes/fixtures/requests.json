@@ -10,11 +10,6 @@
     "function": "SEO_PAGE_FUNCTION_CODE",
     "meta": "false"
   },
-  "seo.sitemap": {
-    "url": "https://example.com/",
-    "function": "SEO_SITEMAP_FUNCTION_CODE",
-    "meta": "false"
-  },
   "seo.crawlers": {
     "url": "https://example.com/",
     "function": "SEO_CRAWLERS_FUNCTION_CODE",

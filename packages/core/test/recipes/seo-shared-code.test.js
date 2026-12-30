@@ -4,8 +4,7 @@ import {
   SEO_CRAWLERS_FUNCTION_CODE,
   SEO_LIMITS,
   SEO_LINKS_FUNCTION_CODE,
-  SEO_PAGE_FUNCTION_CODE,
-  SEO_SITEMAP_FUNCTION_CODE
+  SEO_PAGE_FUNCTION_CODE
 } from '../../src/recipes/index.js'
 import {
   AUDIT_CODE,
@@ -223,62 +222,5 @@ describe('page tags', () => {
     })
     expect(value.issues).toEqual([])
     expect(value.coverage).toMatchObject({ found: 1, checked: 1 })
-  })
-})
-
-describe('sitemap entries', () => {
-  const read = async sitemap =>
-    (await run(SEO_SITEMAP_FUNCTION_CODE, { [SITEMAP]: sitemap })).value
-  const locations = ({ data }) => data.pages.map(([url]) => url)
-
-  it.each([
-    [
-      'the namespace of the sitemap',
-      `<sm:urlset><sm:url><im:loc>${SITE}/no</im:loc><sm:loc>${SITE}/a</sm:loc></sm:url></sm:urlset>`
-    ],
-    [
-      'the entry itself, not a tag inside it',
-      `<urlset><url><x><loc>${SITE}/no</loc></x><loc>${SITE}/a</loc></url></urlset>`
-    ],
-    [
-      'url entries only',
-      `<urlset><other><loc>${SITE}/no</loc></other><url><loc>${SITE}/a</loc></url></urlset>`
-    ]
-  ])('takes the address from %s', async (_label, body) => {
-    expect(locations(await read(xml(body)))).toEqual([`${SITE}/a`])
-  })
-
-  it('does not count the blank lines of a text sitemap', async () => {
-    const report = await read({
-      type: 'text/plain',
-      body: `${SITE}/a\n\n \n${SITE}/b\n`
-    })
-    expect(report.data.sitemaps).toMatchObject([{ entries: 2 }])
-    expect(report.issues).toEqual([])
-  })
-
-  it('leaves out the last line of a text sitemap that broke off', async () => {
-    let pulls = 0
-    const body = new ReadableStream({
-      async pull (controller) {
-        if (pulls++) {
-          await new Promise(resolve => setTimeout(resolve, 20))
-          return controller.error(new Error('connection lost'))
-        }
-        controller.enqueue(
-          new TextEncoder().encode(`${SITE}/a\n${SITE}/b${' '.repeat(2000)}`)
-        )
-      }
-    })
-    const report = await read({ type: 'text/plain', body })
-    expect(locations(report)).toEqual([`${SITE}/a`])
-    expect(evidenceOf(report)).toEqual(['connection lost'])
-  })
-
-  it('counts every invalid entry and lists the first ones', async () => {
-    const count = SEO_LIMITS.issueItems + 5
-    const report = await read(urlset(...Array(count).fill('/relative')))
-    expect(report.issues).toMatchObject([{ id: 'sitemap-invalid', count }])
-    expect(report.issues[0].items).toHaveLength(SEO_LIMITS.issueItems)
   })
 })
