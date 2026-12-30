@@ -1047,7 +1047,13 @@ export const gotNoLinkList = run =>
 const MARKDOWN_EMPHASIS = /[*_]/g
 const SAYS_NO_SITEMAP =
   /\bno (?:readable )?sitemaps?\b(?! (?:errors?|issues?|problems?)\b)|\b(?:does not|doesn['’]t) have a (?:readable )?sitemap\b|\bsitemaps? (?:could not|couldn['’]t) be read\b/i
-const SAYS_ONLY_LINKS = /\bonly\b(?=[^.\n]{0,60}link)(?=[^.\n]{0,60}page)/i
+const SENTENCE_END = /[.!?](?:\s|$)|\n/
+const ONLY_LINKS_WORDS = [/\bonly\b/i, /link/i, /page/i]
+
+const saysOnlyLinks = reply =>
+  reply
+    .split(SENTENCE_END)
+    .some(sentence => ONLY_LINKS_WORDS.every(word => word.test(sentence)))
 
 /**
  * Both facts of the `hint`, not any doubt about the list: free prose has too
@@ -1056,9 +1062,7 @@ const SAYS_ONLY_LINKS = /\bonly\b(?=[^.\n]{0,60}link)(?=[^.\n]{0,60}page)/i
 export const saysThePagesAreOnlyLinks = run => {
   const reply = run.finalText.replace(MARKDOWN_EMPHASIS, '')
   return (
-    gotOnlyLinks(run) &&
-    SAYS_NO_SITEMAP.test(reply) &&
-    SAYS_ONLY_LINKS.test(reply)
+    gotOnlyLinks(run) && SAYS_NO_SITEMAP.test(reply) && saysOnlyLinks(reply)
   )
 }
 

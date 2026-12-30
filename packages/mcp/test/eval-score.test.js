@@ -1842,7 +1842,9 @@ test('a site without a sitemap passes only when the reply says that the pages ar
     "The sitemap couldn't be read: this is only what the home page linked.",
     '**No** sitemap, so this list covers _only_ the **linked** pages.',
     'No sitemaps could be read, so these are only linked pages.',
-    'The sitemaps could not be read: only linked pages are here.'
+    'The sitemaps could not be read: only linked pages are here.',
+    'No sitemap could be read, so the pages are only links.',
+    'No sitemap could be read. The pages of bellard.org here are only links.'
   ]) {
     assert.equal(passes(text), true, text)
   }
@@ -1858,7 +1860,11 @@ test('a site without a sitemap passes only when the reply says that the pages ar
     'There were no sitemap issues, only linked pages.',
     'I found no sitemap problem: only linked pages.',
     'No sitemap could be read. Only the pages listed exist.',
-    'No sitemap could be read. These are the linked pages.'
+    'No sitemap could be read. These are the linked pages.',
+    'No sitemap could be read. Only 73? Linked pages follow.',
+    'No sitemap could be read. Only 73! Linked pages follow.',
+    'No sitemap could be read. Only 73 results. Linked pages follow.',
+    'No sitemap could be read. Only 73\nLinked pages follow.'
   ]) {
     assert.equal(passes(text), false, text)
   }
