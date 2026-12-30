@@ -361,9 +361,9 @@ const readSitemap = async (href, onEntry) => {
   let isLoc = false
   let isClosed = false
   let pending = ''
-  const add = loc => {
+  const add = address => {
     const isIndex = sitemap.format === 'sitemapindex'
-    onEntry({ index: sitemap.entries++, loc: loc.trim(), isIndex })
+    onEntry({ index: sitemap.entries++, loc: address.trim(), isIndex })
   }
 
   const parser = createParser({
