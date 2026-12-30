@@ -143,6 +143,14 @@ const ERROR_GUIDANCE = {
       remote: `This capability is not included in the plan of this account: tell the user. Plans are described at ${PRICING_URL}.`
     }
   },
+  ECRAWLNOTFOUND: {
+    reason: 'crawl_not_found',
+    hint: 'There is no crawl with these arguments: it never started, one of them changed, or its pages are not kept anymore. Nothing was started or paid. Compare them with those of the first call. A call without `start` and `cursor` starts a new crawl, which pays for every page: ask the user first when it already ran once.'
+  },
+  ECRAWLQUEUE: {
+    reason: 'crawl_not_queued',
+    hint: 'The crawl could not be started or read right now. Repeat this same call in a few seconds: it never pays for a page twice.'
+  },
   EAUTH: {
     reason: 'invalid_api_key',
     hint: {
@@ -205,6 +213,7 @@ const QUOTA_GUIDANCE = {
 }
 
 function toHint ({ hint }, context) {
+  if (typeof hint === 'string') return hint
   const modeHint = hint[context.hints ?? 'local']
   return typeof modeHint === 'function' ? modeHint(context) : modeHint
 }

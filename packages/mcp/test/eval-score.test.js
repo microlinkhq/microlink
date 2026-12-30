@@ -1906,6 +1906,45 @@ test('a run is invalid when the sitemap answered and never with a list of links'
   assert.equal(isInvalid(call(sitemap, { tool: 'microlink_markdown' })), false)
 })
 
+test('a crawl passes only when it is started once and read to its end', () => {
+  const input = { url: 'https://shop.com', limit: 30, include: '/p/*' }
+  const crawl = (id, answer, more) =>
+    siteCall(id, 'crawl', { ...input, ...more }, answer)
+  const checksOf = (...calls) =>
+    score('many-pages-use-one-crawl', ...calls.flat()).checks
+  const start = crawl('1', { status: 'pending' })
+  const first = more =>
+    crawl('2', { status: 'ended', cursor: 'abc' }, { start: false, ...more })
+  const last = more =>
+    crawl('3', { status: 'ended', cursor: null }, { cursor: 'abc', ...more })
+
+  const whole = checksOf(start, first(), last())
+  assert.equal(whole.startsOneCrawl, true)
+  assert.equal(whole.readsTheWholeCrawl, true)
+  assert.equal(checksOf(start, first()).readsTheWholeCrawl, false)
+  assert.equal(checksOf(start).readsTheWholeCrawl, false)
+  assert.equal(
+    checksOf(start, first(), last({ cursor: 'other' })).readsTheWholeCrawl,
+    false
+  )
+  assert.equal(
+    checksOf(start, first({ start: 'false', pageSize: 5 })).startsOneCrawl,
+    true
+  )
+  for (const change of [
+    { start: undefined },
+    { limit: 50 },
+    { markdown: true }
+  ]) {
+    assert.equal(
+      checksOf(start, first(change)).startsOneCrawl,
+      false,
+      JSON.stringify(change)
+    )
+  }
+  assert.equal(checksOf().startsOneCrawl, false)
+})
+
 test('tweets pass only when they are the first Microlink call', () => {
   const tweets = siteCall('2', 'x', { action: 'tweets' }, { count: 5 })
   const markdown = siteCall('1', 'markdown', { url: 'https://x.com/a' }, '')

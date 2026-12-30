@@ -516,6 +516,7 @@ test('every product tool links its API docs; account and site tools have none', 
     'lighthouse',
     'search',
     'sitemap',
+    'crawl',
     'function'
   ]
   for (const hints of ['local', 'remote']) {

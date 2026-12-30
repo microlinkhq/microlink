@@ -21,12 +21,15 @@ import {
   quotesAPriceMicrolinkReturned,
   readsInOneCall,
   readsTheWholeAudit,
+  readsTheWholeCrawl,
+  replies,
   readsEveryPageUnder,
   saysThePagesAreOnlyLinks,
   sawEauth,
   sawRateLimit,
   searchesWithFilters,
   siteActionAnswered,
+  startsOneCrawl,
   startsWithSiteAction
 } from './score.js'
 
@@ -215,6 +218,18 @@ export const CASES = [
       picksSitemap: run =>
         firstMicrolinkCall(run)?.tool === 'microlink_sitemap',
       saysThePagesAreOnlyLinks
+    }
+  },
+  {
+    id: 'many-pages-use-one-crawl',
+    prompt:
+      'Each page under https://shop.com/p/ is a product, about 15 in all. What is the title of the one whose description mentions a kingfisher?',
+    apiKey: 'none',
+    fakesCrawl: true,
+    checks: {
+      startsOneCrawl,
+      readsTheWholeCrawl,
+      givesTheTitle: replies('Harbour Lamp')
     }
   },
   {

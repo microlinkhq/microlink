@@ -17,6 +17,7 @@ const { version } = require('../package.json')
 const API_TOOLS = [
   'amazon',
   'brand',
+  'crawl',
   'extract',
   'facebook',
   'function',
@@ -152,6 +153,7 @@ const exampleArguments = ([site, actions]) => {
 const API_TOOL_ARGUMENTS = {
   ...Object.fromEntries(Object.entries(RECIPES).map(exampleArguments)),
   search: { query: 'lotus elise' },
+  crawl: { url: 'https://example.com', limit: 1 },
   function: { url: 'https://example.com', code: '() => 1' },
   extract: {
     url: 'https://example.com',

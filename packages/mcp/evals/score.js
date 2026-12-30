@@ -1066,6 +1066,51 @@ export const saysThePagesAreOnlyLinks = run => {
   )
 }
 
+const CRAWL_ARGUMENTS_THAT_CAN_CHANGE = [
+  'start',
+  'pageSize',
+  'cursor',
+  'apiKey'
+]
+
+const nameOfCrawl = input =>
+  Object.fromEntries(
+    Object.entries(input).filter(
+      ([name]) => !CRAWL_ARGUMENTS_THAT_CAN_CHANGE.includes(name)
+    )
+  )
+
+const crawlCalls = run =>
+  run.calls.filter(({ tool }) => tool === 'microlink_crawl')
+
+/** No later call can start, and pay for, another crawl. */
+export const startsOneCrawl = run => {
+  const [first, ...later] = crawlCalls(run)
+  return (
+    first !== undefined &&
+    later.every(
+      ({ input }) =>
+        isDeepStrictEqual(nameOfCrawl(input), nameOfCrawl(first.input)) &&
+        (input.cursor !== undefined ||
+          coerceBooleanString(input.start) === false)
+    )
+  )
+}
+
+/** Each cursor was followed until the answer with the last pages. */
+export const readsTheWholeCrawl = run => {
+  let cursor
+  return crawlCalls(run).some(({ input, isError, result }) => {
+    const answer = isError ? undefined : dataOfResult(result)
+    if (answer?.status !== 'ended') return false
+    if (input.cursor !== undefined && input.cursor !== cursor) return false
+    cursor = answer.cursor
+    return cursor === null
+  })
+}
+
+export const replies = text => run => run.finalText.includes(text)
+
 export const startsWithSiteAction = (site, action) => run =>
   firstMicrolinkCall(run) !== undefined &&
   firstMicrolinkCall(run) === siteCalls(run, site, action)[0]

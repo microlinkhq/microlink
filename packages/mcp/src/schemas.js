@@ -972,6 +972,53 @@ export const sitemapInputSchema = baseSchema
   })
   .strict()
 
+const DEFAULT_CRAWL_PAGE_SIZE = 10
+const MAX_CRAWL_PAGES = 10_000
+
+export const crawlInputSchema = baseSchema
+  .extend({
+    url: baseSchema.shape.url.describe(
+      'URL of the site, with the protocol, for example https://example.com. On a site with no sitemap, only the pages it links to are read.'
+    ),
+    limit: integerSchema(1, MAX_CRAWL_PAGES).describe(
+      `The most pages to read, from 1 to ${MAX_CRAWL_PAGES.toLocaleString(
+        'en-US'
+      )}. Each one is a request of the user, so ask for no more than the task needs.`
+    ),
+    include: sitemapInputSchema.shape.include,
+    exclude: sitemapInputSchema.shape.exclude,
+    markdown: booleanSchema
+      .optional()
+      .describe('true to also get the content of each page as Markdown.'),
+    data: visualSchema.data.describe(
+      'Your own fields of each page, as the `data` rules of a single page: { "price": { "selector": ".price", "attr": "text" } }.'
+    ),
+    meta: z
+      .union([booleanSchema, metaConfigSchema])
+      .optional()
+      .describe(
+        'false to leave out the metadata of each page (title, description, image...).'
+      ),
+    start: booleanSchema
+      .optional()
+      .describe(
+        'false to only check or read the crawl of the same arguments: it never starts one, so it never pays for one. Leave it out in the first call.'
+      ),
+    pageSize: integerSchema(1, MAX_CRAWL_PAGES)
+      .default(DEFAULT_CRAWL_PAGE_SIZE)
+      .describe(
+        `Pages in each answer once the crawl ended, ${DEFAULT_CRAWL_PAGE_SIZE} by default. It can change between calls. Each answer is one request: with metadata only, about 100 fit in a tool result.`
+      ),
+    cursor: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        'The `cursor` of the last answer, unchanged, to read the next pages, with the other arguments as they were.'
+      )
+  })
+  .strict()
+
 const FUNCTION_KEY =
   'Microlink API key. Required for this tool; the free one works. Omit it to use the key saved by `microlink_login` or MICROLINK_API_KEY.'
 
