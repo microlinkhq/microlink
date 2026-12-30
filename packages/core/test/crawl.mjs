@@ -370,7 +370,7 @@ test('without quota it rejects at once, and says that the crawl is kept', async 
     })
     t.is(error.code, code)
     t.is(error.statusCode, 429)
-    t.regex(error.message, /The crawl is kept/)
+    t.regex(error.message, /The crawl is kept.*starts another crawl and pays for every page, unless you pass `start: false`/)
     t.is(seen.length, 2)
     t.is(requests.length, 3)
   }

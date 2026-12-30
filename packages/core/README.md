@@ -472,7 +472,7 @@ You can stop this program at any moment and run it again. The crawl runs in the 
 
 That works while the call is the same: the same URL, options, `headers` and API key. A call that changes any of them starts another crawl, except for `start`, `pageSize`, `detach`, `timeout`, `ttl` and `staleTtl`.
 
-It also works until `expiresAt`: 24 hours after the pages are first read, or up to 32 days after the end if nobody reads them. When no page worked, it is 24 hours after the end. Until then the same call always gives the same pages, and there is no way to ask for new ones. After that, it starts a new crawl and pays for it.
+It also works until `expiresAt`: 24 hours after the pages are first read, or up to 28 days after the end if nobody reads them. When no page worked, it is 24 hours after the end. Until then the same call always gives the same pages, and there is no way to ask for new ones. After that, it starts a new crawl and pays for it.
 
 So a crawl that you repeat every week can give the pages of last week, when nobody read those: look at `endedAt` to know how old they are.
 
@@ -489,7 +489,7 @@ One object never pays twice by itself. Once the API says that the crawl started,
 
 #### What it costs
 
-One request per page, one for the call that starts the crawl, and one for each check or answer that reads pages, also when that call fails. An answer holds about 8 MB of pages, or `pageSize` pages if you set it, and `for await` asks for the next one only when the current pages run out. A second loop over the same object asks for the pages again.
+The call that starts a crawl is one request, each call that checks it or reads its pages is one request, also when that call fails, and each page is one request, except pages served from the edge cache. An answer holds about 8 MB of pages, or `pageSize` pages if you set it, and `for await` asks for the next one only when the current pages run out. A second loop over the same object asks for the pages again.
 
 The API says when to check again, and the method never checks sooner: after a tenth of the time the crawl has taken, from 30 seconds to 15 minutes. A crawl of one minute takes about 2 checks, one of an hour about 36, and one of 24 hours about 130. A crawl of 10 pages or fewer is checked every 5 seconds for its first 30 seconds, so a short one ends sooner for you.
 
@@ -501,12 +501,14 @@ A lost connection, a busy API or a server error is tried again, with a longer pa
 
 | `code` | What happened, and what to do |
 |---|---|
-| `ERATE`, `ECREDITS` | Your quota ran out, and a check needs quota too. A crawl that started is kept: make the same call when you have quota |
+| `ERATE`, `ECREDITS` | Your quota ran out, and a check needs quota too. A crawl that started is kept until its `expiresAt`: when you have quota, make the same call with `start: false`, which never pays for the pages again |
 | `EDETACHPENDING` | The crawl was still running after 25 hours of waiting. Make the same call later |
 | `ECRAWLNOTFOUND` | There is no crawl to read: it is not kept anymore, or with `start: false` it never started. A call without `start: false` starts one, and pays for every page |
 | `EINVALQUERY` | An option is not valid, or `limit` is missing |
 
 When the crawl is known to be kept, the message of the error says so.
+
+A crawl that used up your quota can expire before the quota resets. Then its pages are lost, and the same call without `start: false` starts the crawl again and pays for it. A webhook avoids that for the pages that fit in its post: the API sends them when the crawl ends, and you need no quota to read them.
 
 To stop waiting sooner, pass a `signal`. The call rejects with its reason at once, and the crawl goes on in the API:
 
