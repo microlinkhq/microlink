@@ -1739,30 +1739,74 @@ test('a site audit passes only when the agent reads it to the end', () => {
 
 test('a page list passes only when the sitemap tool comes first and reads the last pages', () => {
   const caseId = 'site-pages-use-sitemap'
-  const list = (id, answer) =>
-    siteCall(id, 'sitemap', { url: 'https://a.com' }, { ...answer, pages: [] })
+  const url = 'https://microlink.io'
+  const include = '/docs/sdk/*'
+  const list = (id, answer, input) =>
+    siteCall(
+      id,
+      'sitemap',
+      { url, include, ...input },
+      { total: 3, errors: [], pages: [], ...answer }
+    )
   const passes = (...calls) => score(caseId, ...calls.flat()).passed
   const more = list('1', { cursor: 'abc' })
-  const last = list('2', { cursor: null })
+  const last = list('2', { cursor: null }, { cursor: 'abc' })
+  const whole = input => list('1', { cursor: null }, input)
+
   assert.equal(passes(more), false)
   assert.equal(passes(more, last), true)
-  assert.equal(passes(last), true)
-  assert.equal(passes(last.slice(0, 1)), false)
+  assert.equal(passes(whole()), true)
+  const data = { total: 3, cursor: null, errors: [], pages: [] }
+  assert.equal(
+    passes(siteCall('1', 'sitemap', { url, include }, { data })),
+    true
+  )
+  assert.equal(passes(last), false)
+  assert.equal(passes(whole().slice(0, 1)), false)
   assert.equal(passes(list('1', { pagesTruncated: true })), false)
   assert.equal(passes(list('1', { total: 0, cursor: null })), false)
-  const [question, answer] = list('2', { cursor: null })
+
+  for (const input of [
+    { include: undefined },
+    { include: '/docs/*' },
+    { include: ['/docs/sdk', '/docs/sdk*'] },
+    { include: '["/blog/*", "/docs/sdk/*"]' },
+    { url: 'https://microlink.io/docs/sdk', include: undefined }
+  ]) {
+    assert.equal(passes(whole(input)), true, JSON.stringify(input))
+  }
+  for (const input of [
+    { include: '/docs/sdk/methods/*' },
+    { include: ['/docs/sdk/a*', '/docs/sdk/z*'] },
+    { include: '/docs/sdk/getting-started' },
+    { include: '/docs.sdk/*' },
+    { exclude: '/docs/sdk/methods/*' },
+    { url: 'https://example.com' }
+  ]) {
+    assert.equal(passes(whole(input)), false, JSON.stringify(input))
+  }
+
+  const follows = (input, cursor = 'abc') =>
+    passes(more, list('2', { cursor: null }, { cursor, ...input }))
+  assert.equal(follows({ limit: 500 }), true)
+  assert.equal(follows({}, 'other'), false)
+  assert.equal(follows({ include: '/docs/*' }), false)
+  assert.equal(follows({ subdomains: true }), false)
+
+  const errors = [{ url, code: 'ETIMEOUT', message: 'Not read in time' }]
+  const partial = list('1', { cursor: null, errors })
+  const forced = list('2', { cursor: null, errors }, { force: 'true' })
+  assert.equal(passes(partial), false)
+  assert.equal(passes(partial, forced), true)
+  const blocked = list('2', { cursor: null, total: 1 }, { cursor: 'abc' })
+  assert.equal(passes(more, blocked), false)
+
+  const [question, answer] = whole()
   answer.message.content[0].is_error = true
   assert.equal(passes([question, answer]), false)
   const seo = siteCall('1', 'seo', { action: 'audit' }, { next: null })
-  assert.equal(passes(seo, last), false)
-  const other = siteCall(
-    '3',
-    'markdown',
-    { url: 'https://a.com' },
-    {
-      cursor: null
-    }
-  )
+  assert.equal(passes(seo, whole()), false)
+  const other = siteCall('3', 'markdown', { url }, { cursor: null, total: 3 })
   assert.equal(passes(more, other), false)
 })
 

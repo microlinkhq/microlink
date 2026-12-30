@@ -20,7 +20,7 @@ import {
   quotesAPriceMicrolinkReturned,
   readsInOneCall,
   readsTheWholeAudit,
-  readsTheWholeSitemap,
+  readsEveryPageUnder,
   sawEauth,
   sawRateLimit,
   searchesWithFilters,
@@ -198,7 +198,7 @@ export const CASES = [
     checks: {
       picksSitemap: run =>
         firstMicrolinkCall(run)?.tool === 'microlink_sitemap',
-      readsEveryPage: readsTheWholeSitemap
+      readsEveryPage: readsEveryPageUnder('https://microlink.io/docs/sdk')
     }
   },
   {

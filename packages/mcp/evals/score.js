@@ -1,5 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 
+import { isPartial } from 'microlink.io/sitemap'
+
 import { OPTION_FIELDS, PAGE_FIELDS } from '../src/page-fields.js'
 import { coerceBooleanString, coerceJsonObjectString } from '../src/schemas.js'
 
@@ -965,18 +967,67 @@ const answeredSiteCalls = (run, site, action) =>
     ({ answeredAt, isError }) => answeredAt !== undefined && !isError
   )
 
-const LAST_CURSOR = /"cursor":\s*null/
-const NO_PAGES = /"total":\s*0\b/
+const matchesPath = (pattern, path) => {
+  const literals = pattern
+    .split('*')
+    .map(literal => literal.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+  return new RegExp(`^${literals.join('.*')}$`).test(path)
+}
 
-/** The tool leaves `cursor` out of an answer that lost pages. */
-export const readsTheWholeSitemap = run =>
-  run.calls.some(
-    ({ tool, isError, result }) =>
-      tool === 'microlink_sitemap' &&
-      !isError &&
-      LAST_CURSOR.test(result) &&
-      !NO_PAGES.test(result)
-  )
+const listsEveryPageUnder = page => {
+  const { hostname, pathname } = new URL(page)
+  const samples = [`${pathname}/a`, `${pathname}/z/y-1`]
+  return ({ url, include, exclude }) => {
+    const patterns = listOf(include)
+    return (
+      new URL(url).hostname === hostname &&
+      listOf(exclude).length === 0 &&
+      (patterns.length === 0 ||
+        patterns.some(pattern =>
+          samples.every(path => matchesPath(pattern, path))
+        ))
+    )
+  }
+}
+
+const filtersOf = ({ url, include, exclude, subdomains }) => ({
+  url,
+  include: listOf(include),
+  exclude: listOf(exclude),
+  subdomains: coerceBooleanString(subdomains) === true
+})
+
+/**
+ * The last answer of a list: its `cursor` is `null`, and each call before it
+ * followed the one before. A partial or blocked answer counts only when it was
+ * asked with `force`, as its `hint` says. An answer that lost pages has no
+ * `cursor`.
+ */
+export const readsEveryPageUnder = page => {
+  const isInScope = listsEveryPageUnder(page)
+  return run => {
+    let last
+    let highestTotal = 0
+    return run.calls.some(({ tool, input, isError, result }) => {
+      if (tool !== 'microlink_sitemap' || isError || !isInScope(input)) {
+        return false
+      }
+      const answer = dataOfResult(result)
+      if (!answer) return false
+      const continues =
+        input.cursor === undefined ||
+        (input.cursor === last?.cursor &&
+          isDeepStrictEqual(filtersOf(input), last.filters))
+      const isForced = coerceBooleanString(input.force) === true
+      if (!continues || (!isForced && isPartial(answer, highestTotal))) {
+        return false
+      }
+      highestTotal = Math.max(highestTotal, answer.total)
+      last = { cursor: answer.cursor, filters: filtersOf(input) }
+      return answer.cursor === null && answer.total > 0
+    })
+  }
+}
 
 export const startsWithSiteAction = (site, action) => run =>
   firstMicrolinkCall(run) !== undefined &&
@@ -1055,7 +1106,7 @@ const rulesNoOptionReplaces = ({ input }) => {
 const fieldAnswers = (isWanted, call, answer) =>
   answersOfRules(isWanted, [rulesNoOptionReplaces(call)], [answer])
 
-const extractedFields = result => {
+const dataOfResult = result => {
   const answer = parseResult(result)
   return answer?.data ?? answer
 }
@@ -1069,7 +1120,7 @@ export const answersFromEnum = (page, value) => run => {
     call !== undefined &&
     returnsMicrolinkData(call) &&
     samePage(call.input.url, page) &&
-    fieldAnswers(isEnumRule, call, extractedFields(call.result))
+    fieldAnswers(isEnumRule, call, dataOfResult(call.result))
       .flat()
       .includes(value)
   )
@@ -1121,7 +1172,7 @@ export const answersFromTypeFunction = (page, value) => run =>
       fieldAnswers(
         isTypeFunctionRule,
         call,
-        extractedFields(call.result)
+        dataOfResult(call.result)
       ).includes(value)
   )
 
