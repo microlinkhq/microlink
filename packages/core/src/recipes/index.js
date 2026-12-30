@@ -12,7 +12,6 @@ const {
 const { SEO_CRAWLERS_FUNCTION_CODE } = require('./seo/crawlers-code')
 const { SEO_LINKS_FUNCTION_CODE } = require('./seo/links-code')
 const { SEO_PAGE_FUNCTION_CODE } = require('./seo/page-code')
-const { SEO_SITEMAP_FUNCTION_CODE } = require('./seo/sitemap-code')
 const crawlers = require('./seo/crawlers')
 const limits = require('./seo/limits')
 const protocol = require('./seo/protocol')
@@ -144,13 +143,6 @@ const RECIPES = {
       input: PAGE,
       method: 'function',
       code: SEO_PAGE_FUNCTION_CODE
-    },
-    sitemap: {
-      description:
-        'the sitemaps of a site, the URLs they list and their errors',
-      input: SITE,
-      method: 'function',
-      code: SEO_SITEMAP_FUNCTION_CODE
     },
     crawlers: {
       description:
@@ -550,7 +542,6 @@ module.exports = {
   SEO_CRAWLERS_FUNCTION_CODE,
   SEO_LINKS_FUNCTION_CODE,
   SEO_PAGE_FUNCTION_CODE,
-  SEO_SITEMAP_FUNCTION_CODE,
   normalizeUrl,
   ...crawlers,
   ...limits,

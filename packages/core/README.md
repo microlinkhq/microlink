@@ -569,7 +569,6 @@ const readme = await runRecipe(microlink, 'github', 'readme', 'microlinkhq/brows
 |---|---|---|
 | `seo`, `audit` | site URL | facts of every page in the sitemaps (status, title, description, headings, noindex, canonicals, words), a batch per call |
 | `seo`, `page` | page URL | search tags, headings, structured data, social tags and image alt text of one page, with its issues |
-| `seo`, `sitemap` | site URL | the sitemaps of a site, the URLs they list and their errors |
 | `seo`, `crawlers` | site URL | which search and AI crawlers robots.txt allows (Googlebot, GPTBot, ClaudeBot…) |
 | `seo`, `links` | page URL | broken links among up to 500 same-site links of a page |
 | `x`, `tweet` | tweet URL or id | text, author, likes, replies, media and quoted tweet |

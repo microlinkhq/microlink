@@ -30,7 +30,6 @@ const SEO_LIMITS = {
   sniffBytes: 1024,
   links: 5000,
   checkedLinks: 500,
-  sitemapFiles: 100,
   issueItems: 200,
   listedItems: 500,
   jsonLdLength: 500_000,

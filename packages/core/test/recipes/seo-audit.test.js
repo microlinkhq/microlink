@@ -265,6 +265,31 @@ describe('sitemap formats', () => {
       )
     ],
     [
+      'loc in the namespace of the sitemap only',
+      xml(
+        `<sm:urlset><sm:url><im:loc>${SITE}/no</im:loc><sm:loc>${a}</sm:loc></sm:url></sm:urlset>`
+      )
+    ],
+    [
+      'loc of the entry itself, not of a tag inside it',
+      xml(
+        `<urlset><url><x><loc>${SITE}/no</loc></x><loc>${a}</loc></url></urlset>`
+      )
+    ],
+    [
+      'url entries only',
+      xml(
+        `<urlset><other><loc>${SITE}/no</loc></other><url><loc>${a}</loc></url></urlset>`
+      )
+    ],
+    [
+      'plain text whose first bytes come apart',
+      {
+        type: 'text/plain',
+        body: chunks(' ', '\n h', 'TTP', 's', '://example.com/a')
+      }
+    ],
+    [
       'plain text with a byte order mark and no final newline',
       { type: 'text/plain', body: `\uFEFF\r\n${a}` }
     ],
@@ -323,6 +348,7 @@ describe('sitemap formats', () => {
   it.each([
     ['a web page', html(), 'not a sitemap: its first tag is html'],
     ['plain words', { type: 'text/plain', body: 'Not found' }, 'not a sitemap'],
+    ['half a protocol', { type: 'text/plain', body: 'htt' }, 'not a sitemap'],
     ['nothing', xml(' \n '), 'empty'],
     ['an error', { status: 503 }, 'HTTP 503'],
     [
@@ -342,6 +368,33 @@ describe('sitemap formats', () => {
     )
     expect(fromSitemaps(run)).toEqual([a])
     expect(run.value.sources[0].problem).toBe('cut off before its end')
+  })
+
+  it('does not count the blank lines of a text sitemap', async () => {
+    const run = await read({
+      type: 'text/plain',
+      body: `${a}\n\n \n${SITE}/b\n`
+    })
+    expect(run.value.sources).toMatchObject([{ entries: 2, invalid: 0 }])
+    expect(fromSitemaps(run)).toEqual([a, `${SITE}/b`])
+  })
+
+  it('leaves out the last line of a text sitemap that broke off', async () => {
+    let pulls = 0
+    const body = new ReadableStream({
+      async pull (controller) {
+        if (pulls++) {
+          await new Promise(resolve => setTimeout(resolve, 20))
+          return controller.error(new Error('connection lost'))
+        }
+        controller.enqueue(
+          new TextEncoder().encode(`${a}\n${SITE}/b${' '.repeat(2000)}`)
+        )
+      }
+    })
+    const run = await read({ type: 'text/plain', body })
+    expect(fromSitemaps(run)).toEqual([a])
+    expect(run.value.sources[0].problem).toBe('connection lost')
   })
 
   it.each([

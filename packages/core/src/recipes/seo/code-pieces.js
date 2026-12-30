@@ -361,9 +361,9 @@ const readSitemap = async (href, onEntry) => {
   let field = ''
   let isClosed = false
   let pending = ''
-  const add = (loc, lastmod = '') => {
+  const add = loc => {
     const isIndex = sitemap.format === 'sitemapindex'
-    onEntry({ index: sitemap.entries++, loc: loc.trim(), lastmod: lastmod.trim(), isIndex })
+    onEntry({ index: sitemap.entries++, loc: loc.trim(), isIndex })
   }
 
   const parser = createParser({
@@ -373,7 +373,7 @@ const readSitemap = async (href, onEntry) => {
         prefix = name.slice(0, -sitemap.format.length)
         ensure(ENTRY_TAGS[sitemap.format], 'not a sitemap: its first tag is ' + name.slice(0, 50))
       }
-      if (depth === 2) entry = { loc: '', lastmod: '' }
+      if (depth === 2) entry = { loc: '' }
       field = depth === 3 && name.startsWith(prefix) ? name.slice(prefix.length) : ''
     },
     text (text) {
@@ -381,7 +381,7 @@ const readSitemap = async (href, onEntry) => {
     },
     close (name, depth) {
       if (depth === 1) isClosed = true
-      if (depth === 2 && name === prefix + ENTRY_TAGS[sitemap.format]) add(entry.loc, entry.lastmod)
+      if (depth === 2 && name === prefix + ENTRY_TAGS[sitemap.format]) add(entry.loc)
       field = ''
     }
   }, { xmlMode: true })

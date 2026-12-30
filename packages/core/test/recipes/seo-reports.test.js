@@ -4,22 +4,13 @@ import {
   SEO_CRAWLERS_FUNCTION_CODE,
   SEO_LIMITS,
   SEO_LINKS_FUNCTION_CODE,
-  SEO_PAGE_FUNCTION_CODE,
-  SEO_SITEMAP_FUNCTION_CODE
+  SEO_PAGE_FUNCTION_CODE
 } from '../../src/recipes/index.js'
-import {
-  chunks,
-  html,
-  runSeoFunction,
-  sitemapIndex,
-  urlset,
-  xml
-} from './test-site.js'
+import { chunks, html, runSeoFunction } from './test-site.js'
 
 const SITE = 'https://example.com'
 const START = `${SITE}/`
 const ROBOTS = `${SITE}/robots.txt`
-const SITEMAP = `${SITE}/sitemap.xml`
 
 const run = async (code, site) =>
   await runSeoFunction(code, START, { [START]: html(), ...site })
@@ -102,112 +93,14 @@ describe('page report', () => {
       ['image-alt-missing', START, 'An image with no address']
     ])
   })
-})
 
-describe('sitemap report', () => {
-  const report = async site =>
-    (await run(SEO_SITEMAP_FUNCTION_CODE, site)).value
-
-  it('names the sitemap of an entry with no address', async () => {
-    expect(issuesOf(await report({ [SITEMAP]: urlset('') }))).toEqual([
-      ['sitemap-invalid', SITEMAP, 'not a full web address']
-    ])
-  })
-
-  it('refuses a date that only JavaScript can read, and drops the hash of a page', async () => {
-    const { issues, data } = await report({
-      [SITEMAP]: xml(
-        `<urlset><url><loc>${SITE}/a#b</loc><lastmod>12/22/2026</lastmod></url></urlset>`
-      )
+  it('counts every issue and lists the first ones', async () => {
+    const count = SEO_LIMITS.issueItems + 5
+    const { issues } = await page({
+      body: '<h1>x</h1>' + '<img src="/a.png">'.repeat(count)
     })
-    expect(issues).toMatchObject([
-      { items: [{ evidence: 'invalid lastmod: 12/22/2026' }] }
-    ])
-    expect(data.pages).toEqual([[`${SITE}/a`, '12/22/2026', SITEMAP]])
-  })
-
-  it.each(['2026-02-30', '2026-02-30T10:00:00+02:00', '2026-13-01'])(
-    'refuses the date %s, which is not in the calendar',
-    async date => {
-      const { issues } = await report({
-        [SITEMAP]: xml(
-          `<urlset><url><loc>${SITE}/a</loc><lastmod>${date}</lastmod></url></urlset>`
-        )
-      })
-      expect(issues).toMatchObject([
-        { items: [{ evidence: `invalid lastmod: ${date}` }] }
-      ])
-    }
-  )
-
-  it('refuses a date with a space before its time', async () => {
-    const { issues } = await report({
-      [SITEMAP]: xml(
-        `<urlset><url><loc>${SITE}/a</loc><lastmod>2026-01-01 10:00</lastmod></url></urlset>`
-      )
-    })
-    expect(issues).toMatchObject([{ id: 'sitemap-invalid', count: 1 }])
-  })
-
-  it('reads a text sitemap whose first bytes come apart', async () => {
-    const { data } = await report({
-      [SITEMAP]: {
-        type: 'text/plain',
-        body: chunks(' ', '\n h', 'TTP', 's', `://example.com/a\n${SITE}/b`)
-      }
-    })
-    expect(data.pages.map(([url]) => url)).toEqual([`${SITE}/a`, `${SITE}/b`])
-  })
-
-  it.each([
-    ['htt', 'not a sitemap'],
-    ['hello', 'not a sitemap'],
-    [' ', 'empty']
-  ])('says why it cannot read %j', async (body, evidence) => {
-    const result = await report({ [SITEMAP]: { type: 'text/plain', body } })
-    expect(issuesOf(result)).toEqual([['sitemap-not-read', SITEMAP, evidence]])
-  })
-
-  it('keeps the first parent of a sitemap that two indexes list', async () => {
-    const [first, second, child] = ['a', 'b', 'c'].map(
-      name => `${SITE}/${name}.xml`
-    )
-    const { data } = await report({
-      [ROBOTS]: `Sitemap: ${first}\nSitemap: ${second}`,
-      [first]: sitemapIndex(child),
-      [second]: sitemapIndex(child),
-      [child]: urlset(START)
-    })
-    expect(data.sitemaps).toMatchObject([
-      { url: first },
-      { url: second },
-      { url: child, parent: first }
-    ])
-  })
-
-  it('gives a minimum when one of the sitemaps could not be read', async () => {
-    const { coverage } = await report({
-      [ROBOTS]: `Sitemap: ${SITE}/a.xml\nSitemap: ${SITE}/b.xml`,
-      [`${SITE}/a.xml`]: urlset(START),
-      [`${SITE}/b.xml`]: { status: 500 }
-    })
-    expect(coverage).toMatchObject({
-      checked: 1,
-      unchecked: 1,
-      foundIsMinimum: true
-    })
-  })
-
-  it('follows a bounded number of sitemaps, and gives a minimum', async () => {
-    const children = Array.from(
-      { length: SEO_LIMITS.sitemapEntries },
-      (_, index) => `${SITE}/${index}.xml`
-    )
-    const { coverage } = await report({ [SITEMAP]: sitemapIndex(...children) })
-    expect(coverage).toMatchObject({
-      found: SEO_LIMITS.sitemapEntries,
-      foundIsMinimum: true
-    })
+    expect(issues).toMatchObject([{ id: 'image-alt-missing', count }])
+    expect(issues[0].items).toHaveLength(SEO_LIMITS.issueItems)
   })
 })
 

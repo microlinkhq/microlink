@@ -36,7 +36,7 @@ declare namespace recipes {
   }
 
   interface Recipes {
-    seo: Site<'audit' | 'page' | 'sitemap' | 'crawlers' | 'links'>
+    seo: Site<'audit' | 'page' | 'crawlers' | 'links'>
     x: Site<'tweet' | 'screenshot' | 'tweets' | 'profile' | 'article'>
     instagram: Site<'post' | 'embed' | 'screenshot' | 'profile'>
     youtube: Site<'transcript' | 'metadata' | 'video' | 'audio' | 'embed'>
@@ -129,7 +129,6 @@ declare namespace recipes {
     | 'sniffBytes'
     | 'links'
     | 'checkedLinks'
-    | 'sitemapFiles'
     | 'issueItems'
     | 'listedItems'
     | 'jsonLdLength'
@@ -205,7 +204,6 @@ declare namespace recipes {
   const SEO_CRAWLERS_FUNCTION_CODE: string
   const SEO_LINKS_FUNCTION_CODE: string
   const SEO_PAGE_FUNCTION_CODE: string
-  const SEO_SITEMAP_FUNCTION_CODE: string
   const HTMLPARSER_VERSION: string
   const ROBOTS_PARSER_VERSION: string
   const AUDIT_TOOL: string

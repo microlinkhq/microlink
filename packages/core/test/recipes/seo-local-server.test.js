@@ -10,8 +10,7 @@ import {
   HTMLPARSER_VERSION,
   ROBOTS_PARSER_VERSION,
   SEO_LINKS_FUNCTION_CODE,
-  SEO_PAGE_FUNCTION_CODE,
-  SEO_SITEMAP_FUNCTION_CODE
+  SEO_PAGE_FUNCTION_CODE
 } from '../../src/recipes/index.js'
 import { AUDIT_CODE } from './test-site.js'
 
@@ -104,7 +103,6 @@ async function run (code, args = {}) {
 describe('every tool against a local HTTP server, with the real fetch', () => {
   it.each([
     ['seopage', SEO_PAGE_FUNCTION_CODE],
-    ['seositemap', SEO_SITEMAP_FUNCTION_CODE],
     ['seocrawlers', SEO_CRAWLERS_FUNCTION_CODE],
     ['seolinks', SEO_LINKS_FUNCTION_CODE]
   ])('%s returns a valid report', async (tool, code) => {
