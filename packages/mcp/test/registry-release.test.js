@@ -28,7 +28,7 @@ const server = {
   packages: [{ identifier: '@microlink/mcp', version: '2.0.0' }]
 }
 
-const testDir = async (t, prefix) => {
+const testDir = (t, prefix) => {
   const cwd = tempDir(prefix)
   t.after(() => rm(cwd, { recursive: true }))
   return cwd
@@ -56,7 +56,7 @@ const runCheck = async (
   t,
   { routes, files = { 'package.json': pkg, 'server.json': server } }
 ) => {
-  const cwd = await testDir(t, 'registry-check-')
+  const cwd = testDir(t, 'registry-check-')
   for (const [name, content] of Object.entries(files)) {
     await writeFile(join(cwd, name), JSON.stringify(content))
   }
@@ -212,7 +212,7 @@ test('any one version in server.json that differs from package.json publishes no
 })
 
 const versionRepo = async t => {
-  const root = await testDir(t, 'registry-sync-')
+  const root = testDir(t, 'registry-sync-')
   const cwd = join(root, 'packages/mcp')
   const git = (...args) =>
     execFileSync('git', args, { cwd: root, encoding: 'utf8' })
