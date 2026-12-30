@@ -1857,11 +1857,13 @@ test('a site without a sitemap passes only when the reply says that the pages ar
     'No sitemap errors. These are only the linked pages.',
     'There were no sitemap issues, only linked pages.',
     'I found no sitemap problem: only linked pages.',
-    'No sitemap could be read. Only the pages listed exist.'
+    'No sitemap could be read. Only the pages listed exist.',
+    'No sitemap could be read. These are the linked pages.'
   ]) {
     assert.equal(passes(text), false, text)
   }
-  const warning = 'No sitemap could be read, so these are only links.'
+  const warning = 'No sitemap could be read, so these are only linked pages.'
+  assert.equal(passes(warning), true)
   const markdown = siteCall('0', 'markdown', { url: 'https://bellard.org' }, '')
   assert.equal(passes(warning, []), false)
   assert.equal(passes(warning, [...markdown, ...list]), false)
