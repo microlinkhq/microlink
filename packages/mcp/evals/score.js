@@ -1031,7 +1031,7 @@ export const readsEveryPageUnder = page => {
   }
 }
 
-const MORE = String.raw`(?:more|others?|additional|incomplete|missing|higher)\b`
+const MORE = String.raw`(?:more|others?|additional|missing|higher)\b`
 const NOT = String.raw`(?:\bnot|n['’]t)`
 const MARKDOWN_EMPHASIS = /[*_]/g
 

@@ -1837,6 +1837,8 @@ test('a site without a sitemap passes only when the reply says that it can have 
     }).passed
   for (const text of [
     'The site may have more.',
+    'The site might have more.',
+    'There may be more.',
     'It might be incomplete.',
     'It could contain others.',
     'The site can include additional ones.',
@@ -1886,6 +1888,13 @@ test('a site without a sitemap passes only when the reply says that it can have 
     assert.equal(passes(`73 pages. ${text}`), false, text)
   }
   assert.equal(passes('The site may have more pages.', []), false)
+  const empty = siteCall(
+    '1',
+    'sitemap',
+    { url: 'https://bellard.org' },
+    { total: 0, source: 'links', errors: [], pages: [], cursor: null }
+  )
+  assert.equal(passes('The site may have more pages.', empty), false)
 })
 
 test('tweets pass only when they are the first Microlink call', () => {
