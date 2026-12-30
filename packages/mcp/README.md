@@ -751,7 +751,7 @@ Read many pages of a site in the background, with the same request on each one: 
 
 - A changed argument starts another crawl, which pays for every page again. Only `start`, `pageSize` and `cursor` can change.
 - A page that failed has `data: null` and its reason in `error`.
-- On a site with no sitemap, the crawl reads the links of the `url` you send, and `truncated` does not say that there can be more pages: it speaks of the pages in the sitemap.
+- When no sitemap could be read, the crawl only reads the links of the `url` you send, and `truncated` is `true`, since the site may have more pages.
 - `stopped` says why a crawl ended early: `"quota"`, `"time"` (24 hours) or `"error"`. `truncated` says that the site has, or may have, pages that are not in the crawl. `hint` tells the agent to say so.
 - The pages can be read until `expiresAt`: 24 hours after they are first read, or up to 32 days after the end if nobody reads them. Until then the same call gives the same pages, and `endedAt` says how old they are.
 - When the pages of an answer do not fit in a tool result, `pagesTruncated` is `true`, there is no `cursor`, since it would skip the ones that were cut, and `hint` says which `pageSize` to repeat the call with. A page that does not fit on its own is cut, or comes without its `data` when it cannot be, and `hint` names it.

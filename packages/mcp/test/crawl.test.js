@@ -204,7 +204,10 @@ test('microlink_crawl says what is missing from an ended crawl', async t => {
     errors
   })
   assert.match(quota.hint, /quota ran out, so 7 pages were not requested/)
-  assert.match(quota.hint, /can|may have, pages that are not in this crawl/)
+  assert.match(
+    quota.hint,
+    /may have, pages that are not in this crawl.*no sitemap could be read.*only the links of `url`.*Say so/
+  )
   assert.deepEqual(quota.errors, errors)
   for (const [stopped, reason] of [
     ['time', /reached its 24 hours/],

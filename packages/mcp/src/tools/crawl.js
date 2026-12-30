@@ -73,7 +73,7 @@ const missingPages = ({ stopped, total, completed, failed }) =>
 
 const unlistedPages = ({ truncated }) =>
   truncated &&
-  'The site has, or may have, pages that are not in this crawl: `limit` left them out, or `errors` says what could not be listed. Say so in your answer. A higher `limit` starts another crawl, which pays for every page again.'
+  'The site has, or may have, pages that are not in this crawl: `limit` left them out, `errors` says what could not be listed, or no sitemap could be read and these are only the links of `url`. Say so in your answer. A higher `limit` helps only when `limit` left them out, and starts another crawl, which pays for every page again.'
 
 const nothingFound = ({ total, disallowed }) =>
   total === 0 &&
