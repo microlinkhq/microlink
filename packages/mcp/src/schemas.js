@@ -1054,9 +1054,9 @@ function describeInputs (actions) {
     .join('; ')
 }
 
-const { page: _page, ...siteRecipes } = RECIPES
+const { page: _page, ...SITE_RECIPES } = RECIPES
 
-export const SITE_RECIPES = siteRecipes
+export { SITE_RECIPES }
 
 const siteInputSchema = (site, fields) =>
   z
