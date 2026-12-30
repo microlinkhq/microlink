@@ -32,8 +32,10 @@ const waitOf = headers =>
 
 const progressOf = ({ total, completed, failed }) =>
   total === null
-    ? 'its pages are being listed'
-    : `${completed + failed} of ${total} pages are finished`
+    ? 'its pages were being listed when this call began'
+    : `${
+      completed + failed
+    } of ${total} pages were finished when this call began`
 
 const whenToRepeat = seconds =>
   seconds > 0

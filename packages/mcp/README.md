@@ -718,7 +718,7 @@ Read many pages of a site in the background, with the same request on each one: 
 ```json
 {
   "status": "pending",
-  "hint": "The crawl goes on in the background: 6 of 12 pages are finished. Wait 15 seconds more, then repeat this call with `start`: false. …",
+  "hint": "The crawl goes on in the background: 6 of 12 pages were finished when this call began. Wait 15 seconds more, then repeat this call with `start`: false. …",
   "total": 12,
   "completed": 6,
   "failed": 0

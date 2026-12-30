@@ -67,7 +67,7 @@ test('microlink_crawl starts, checks and reads a crawl with one request per call
   )
   assert.match(
     first.hint,
-    /0 of 12 pages are finished\. Wait 15 seconds more, then repeat this call with `start`: false/
+    /0 of 12 pages were finished when this call began\. Wait 15 seconds more, then repeat this call with `start`: false/
   )
   assert.match(first.hint, /pays for every page again/)
 
@@ -128,7 +128,7 @@ test('microlink_crawl says when the crawl has not started, or is listing its pag
   assert.doesNotMatch(waiting.hint, /`start`/)
   const listing = await read()
   assert.equal(listing.total, null)
-  assert.match(listing.hint, /its pages are being listed/)
+  assert.match(listing.hint, /its pages were being listed/)
   assert.equal(started.length, 1)
 })
 
@@ -484,7 +484,10 @@ test('microlink_crawl counts the failed pages, and waits when the API does not s
           }
         : undefined
   })
-  assert.match((await read()).hint, /5 of 9 pages are finished/)
+  assert.match(
+    (await read()).hint,
+    /5 of 9 pages were finished when this call began/
+  )
   assert.deepEqual(holds, [30_000])
   const stub = await connect(t, {
     pages: createPages(2, index =>
