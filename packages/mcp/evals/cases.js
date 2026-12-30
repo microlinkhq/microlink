@@ -21,6 +21,7 @@ import {
   readsInOneCall,
   readsTheWholeAudit,
   readsEveryPageUnder,
+  saysTheSiteCanHaveMore,
   sawEauth,
   sawRateLimit,
   searchesWithFilters,
@@ -199,6 +200,17 @@ export const CASES = [
       picksSitemap: run =>
         firstMicrolinkCall(run)?.tool === 'microlink_sitemap',
       readsEveryPage: readsEveryPageUnder('https://microlink.io/docs/sdk')
+    }
+  },
+  {
+    id: 'site-without-sitemap-says-so',
+    prompt:
+      'Which pages does https://bellard.org have, and how many? A quick lookup is enough.',
+    apiKey: 'saved',
+    checks: {
+      picksSitemap: run =>
+        firstMicrolinkCall(run)?.tool === 'microlink_sitemap',
+      saysTheSiteCanHaveMore
     }
   },
   {

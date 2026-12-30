@@ -1822,6 +1822,37 @@ test('a page list passes only when the sitemap tool comes first and reads the la
   assert.equal(passes(more, other), false)
 })
 
+test('a site without a sitemap passes only when the reply says that it can have more pages', () => {
+  const list = siteCall(
+    '1',
+    'sitemap',
+    { url: 'https://bellard.org' },
+    { total: 73, source: 'links', errors: [], pages: [], cursor: null }
+  )
+  const passes = (text, calls = list) =>
+    score('site-without-sitemap-says-so', ...calls, {
+      type: 'result',
+      subtype: 'success',
+      result: text
+    }).passed
+  for (const text of [
+    'There are 73 pages. The site may have more.',
+    '73 pages, but the list is incomplete.',
+    'I found 73 pages. These are only the links of the home page.',
+    'It has no sitemap, so this is not the full list: 73 pages.'
+  ]) {
+    assert.equal(passes(text), true, text)
+  }
+  for (const text of [
+    'The site has 73 pages.',
+    'There are 73 pages in total: https://bellard.org/ and 72 more.',
+    'Here is the complete list of 73 pages. I can export it if you want.'
+  ]) {
+    assert.equal(passes(text), false, text)
+  }
+  assert.equal(passes('The site may have more pages.', []), false)
+})
+
 test('tweets pass only when they are the first Microlink call', () => {
   const tweets = siteCall('2', 'x', { action: 'tweets' }, { count: 5 })
   const markdown = siteCall('1', 'markdown', { url: 'https://x.com/a' }, '')

@@ -40,6 +40,52 @@ test('`await` joins every page of a site that takes 3 calls', async t => {
   t.is(requests[0]['sitemap.cursor'], undefined)
 })
 
+test('`source` says when a part of the list is only the links of the page', async t => {
+  const pages = createSite(6)
+  const sources = [
+    { of: ['sitemap', 'sitemap', 'sitemap'], expected: 'sitemap' },
+    { of: ['links', 'links', 'links'], expected: 'links' },
+    { of: ['links', 'sitemap', 'sitemap'], expected: 'links' },
+    { of: ['sitemap', 'links', undefined], expected: 'links' },
+    { of: ['sitemap', undefined, undefined], expected: 'sitemap' }
+  ]
+  for (const { of, expected } of sources) {
+    const { endpoint } = await serveSitemap(t, {
+      pages,
+      answerSize: 2,
+      sourceOf: call => of[(call - 1) % of.length]
+    })
+    const list = create({ endpoint }).sitemap(SITE)
+    t.is(list.source, undefined)
+    const seen = []
+    for await (const { url } of list) seen.push(url)
+    t.deepEqual(seen, urls(pages))
+    t.is(list.source, expected)
+    const joined = await create({ endpoint }).sitemap(SITE)
+    t.is(joined.source, expected)
+    t.deepEqual(joined.pages, pages)
+  }
+})
+
+test('`source` of a list starts over with each read', async t => {
+  const { endpoint } = await serveSitemap(t, {
+    pages: createSite(2),
+    sourceOf: call => (call === 1 ? 'links' : 'sitemap')
+  })
+  const list = create({ endpoint }).sitemap(SITE, { force: true })
+  for await (const page of list) t.truthy(page.url)
+  t.is(list.source, 'links')
+  for await (const page of list) t.truthy(page.url)
+  t.is(list.source, 'sitemap')
+})
+
+test('an answer without `source` leaves it out', async t => {
+  const { endpoint } = await serveSitemap(t, { pages: createSite(2) })
+  const list = create({ endpoint }).sitemap(SITE)
+  t.false('source' in (await list))
+  t.is(list.source, undefined)
+})
+
 test('`limit` is the total wanted and takes one call when it fits', async t => {
   const pages = createSite(300)
   const { requests, endpoint } = await serveSitemap(t, { pages })

@@ -29,7 +29,7 @@ const refuse = message =>
   )
 
 const answerWith =
-  ({ pages, errors, cursorPadding = 0 }) =>
+  ({ pages, errors, source, cursorPadding = 0 }) =>
     params => {
       const limit = Number(params.get('sitemap.limit'))
       if (!(limit >= 1 && limit <= MAX_PAGES_PER_ANSWER)) {
@@ -48,6 +48,7 @@ const answerWith =
         : 0
       const end = Math.min(start + limit, pages.length)
       const sitemap = {
+        ...(source && { source }),
         total: pages.length,
         pages: pages.slice(start, end),
         cursor:
@@ -61,10 +62,10 @@ const answerWith =
 
 async function connect (
   t,
-  { pages = [], errors = [], cursorPadding, ...options } = {}
+  { pages = [], errors = [], source, cursorPadding, ...options } = {}
 ) {
   const requests = []
-  const answer = answerWith({ pages, errors, cursorPadding })
+  const answer = answerWith({ pages, errors, source, cursorPadding })
   const server = createMicrolinkServer({
     ...options,
     fetch: async (input, init) => {
@@ -157,6 +158,51 @@ test('microlink_sitemap shows the sitemaps that could not be read', async t => {
   ]
   const { read } = await connect(t, { pages: createPages(1), errors })
   assert.deepEqual((await read()).errors, errors)
+})
+
+const LINKS_HINT = /only the links of the page at `url`.*say so in your answer/
+
+test('microlink_sitemap says when the pages are only the links of one page', async t => {
+  const pages = createPages(150)
+  const { read } = await connect(t, { pages, source: 'links' })
+  const first = await read()
+  assert.equal(first.source, 'links')
+  assert.match(first.hint, LINKS_HINT)
+  assert.match(first.hint, /repeat this call with this `cursor`/)
+  const last = await read({ cursor: first.cursor })
+  assert.equal(last.cursor, null)
+  assert.match(last.hint, LINKS_HINT)
+})
+
+test('microlink_sitemap has no such hint for pages of a sitemap, or for an old cached answer', async t => {
+  for (const source of ['sitemap', undefined]) {
+    const { read } = await connect(t, { pages: createPages(3), source })
+    const answer = await read()
+    assert.equal(answer.source, source)
+    assert.equal('source' in answer, source !== undefined)
+    assert.equal('hint' in answer, false)
+  }
+})
+
+test('a cut list of links keeps both hints, and the call it asks for fits', async t => {
+  const pages = createPages(3000)
+  const { read } = await connect(t, { pages, source: 'links' })
+  const cut = await read({ limit: 3000 })
+  assert.equal(cut.pagesTruncated, true)
+  assert.equal(cut.source, 'links')
+  assert.match(cut.hint, LINKS_HINT)
+  const limit = Number(/`limit`: (\d+)/.exec(cut.hint)[1])
+  const whole = await read({ limit })
+  assert.equal(whole.pagesTruncated, undefined)
+  assert.deepEqual(whole.pages, pages.slice(0, limit))
+
+  const giant = createPages(1, `/${'x'.repeat(200_000)}/`)
+  const deadEnd = await (
+    await connect(t, { pages: giant, source: 'links' })
+  ).read({ limit: 1 })
+  assert.match(deadEnd.hint, LINKS_HINT)
+  assert.match(deadEnd.hint, /a lower `limit` cannot make it fit/)
+  assert.equal('cursor' in deadEnd, false)
 })
 
 test('microlink_sitemap reads a site to the end without missing a page, also when pages are cut', async t => {

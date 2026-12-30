@@ -427,6 +427,8 @@ type PagedAnswer<Joined, Item, Failure> = Joined &
     readonly errors: Failure[]
     /** The highest `total` so far, `0` before the first answer. Without `limit`, fewer items than this after the loop means that the list ended early. */
     readonly total: number
+    /** Where the items come from so far, `undefined` before the first answer. */
+    readonly source?: create.SitemapSource
   }
 
 type RequestOptions = Options | (FunctionOptions & { function: string })
@@ -488,7 +490,8 @@ interface MicrolinkClient<C extends Options | undefined = {}> {
     options?: O
   ): Answer<C, O, mql.NetworkResponse[]>
   /**
-   * Every page of a site, from its sitemaps. `await` gives the whole list, and
+   * Every page of a site, from its sitemaps, or only the links of the page when
+   * none could be read, which `source` says. `await` gives the whole list, and
    * `for await` one page at a time, with a request for each 50,000 pages. Nothing
    * is requested before one of the two.
    */
@@ -552,8 +555,15 @@ declare namespace create {
   type Price = mql.Price
   type SitemapPage = mql.SitemapPage
   type SitemapError = mql.SitemapError
+  type SitemapSource = mql.SitemapSource
 
   interface SitemapResult {
+    /**
+     * `links` when a request could read no sitemap: its pages are only the links
+     * of the page sent, so the site can have more. An answer cached before the
+     * API had this field does not have it.
+     */
+    source?: SitemapSource
     pages: SitemapPage[]
     /** Every page that matches the filters, also the ones `limit` leaves out. */
     total: number

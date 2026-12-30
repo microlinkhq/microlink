@@ -5,7 +5,7 @@ import { sitemapInputSchema } from '../schemas.js'
 import { readData, register } from './register.js'
 
 const DESCRIPTION =
-  'Lists the pages of a site, each as { url, lastmod }, from its sitemaps, or from the links of the page when it has none. It does not open or check them. `total` counts every page that matches. When there are more than `limit`, `hint` and `cursor` say how to read the next ones. `errors` says what could not be read: when it is not empty, the list can be incomplete.'
+  'Lists the pages of a site, each as { url, lastmod }, from its sitemaps. It does not open or check them. When no sitemap could be read, `source` is `links`: the pages are only the links of the page at `url`, so the site can have more. `total` counts every page that matches. When there are more than `limit`, `hint` and `cursor` say how to read the next ones. `errors` says what could not be read: when it is not empty, the list can be incomplete.'
 
 const blockedHint = total =>
   `If the \`total\` of a next answer is under ${leastTotal(
@@ -41,6 +41,12 @@ const stillPartialMoreHint = total =>
 
 const STILL_PARTIAL_LAST_HINT = `${PARTIAL}, also with \`force\`. Do not try again: say so in your answer.`
 
+const LINKS_HINT =
+  'No sitemap could be read, so these pages are only the links of the page at `url`. The site can have more: say so in your answer.'
+
+const withLinksHint = ({ source }, hint) =>
+  [source === 'links' && LINKS_HINT, hint].filter(Boolean).join(' ')
+
 const hintOf = (sitemap, { force }) => {
   const hasMore = Boolean(sitemap.cursor)
   if (!isPartial(sitemap, 0)) {
@@ -63,22 +69,23 @@ const DEAD_END_HINT =
 const isCut = ({ pagesTruncated, cursorTruncated }) =>
   Boolean(pagesTruncated || cursorTruncated)
 
-const withHint = ({ total, pages, cursor, errors }, hint) => ({
-  total,
-  ...(hint && { hint }),
-  cursor,
-  errors,
-  pages
-})
-
-const deadEnd = ({ total, pages, errors }) =>
-  shareFields({
+const withHint = (sitemap, ownHint) => {
+  const { source, total, pages, cursor, errors } = sitemap
+  const hint = withLinksHint(sitemap, ownHint)
+  return {
     total,
-    hint: DEAD_END_HINT,
+    ...(source && { source }),
+    ...(hint && { hint }),
+    cursor,
     errors,
-    pages,
-    pagesTruncated: true
-  })
+    pages
+  }
+}
+
+const deadEnd = sitemap => {
+  const { cursor, ...answer } = withHint(sitemap, DEAD_END_HINT)
+  return shareFields({ ...answer, pagesTruncated: true })
+}
 
 /** The longest hint that the repeated call can have. */
 const hintRoom = ({ total, pages }) =>
@@ -124,7 +131,7 @@ const fitPages = (sitemap, options) => {
   const kept = Math.min(cut.pages.length, listed - 1)
   return {
     ...cut,
-    hint: cutHint(kept, listed),
+    hint: withLinksHint(sitemap, cutHint(kept, listed)),
     pages: cut.pages.slice(0, kept),
     pagesTruncated: true
   }

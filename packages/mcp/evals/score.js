@@ -1031,6 +1031,18 @@ export const readsEveryPageUnder = page => {
   }
 }
 
+const SAYS_MORE_PAGES =
+  /\b(?:may|might|could|can|would|likely|probably|almost certainly|surely)\b[^.\n]{0,80}\b(?:more|other|additional|incomplete|missing|larger|bigger)\b|\b(?:incomplete|a minimum|not (?:be )?(?:a |the |an )?(?:complete|full|exhaustive|whole|entire)|not (?:every|all)\b|(?:has|have|are) (?:many |far |a lot |several )?more (?:pages|than)|only (?:the )?(?:links|pages)\b)/i
+
+/** The pages were only the links of one page, and the reply does not pass them off as the whole site. */
+export const saysTheSiteCanHaveMore = run =>
+  run.calls.some(
+    call =>
+      call.tool === 'microlink_sitemap' &&
+      !call.isError &&
+      dataOfResult(call.result)?.total > 0
+  ) && SAYS_MORE_PAGES.test(run.finalText)
+
 export const startsWithSiteAction = (site, action) => run =>
   firstMicrolinkCall(run) !== undefined &&
   firstMicrolinkCall(run) === siteCalls(run, site, action)[0]

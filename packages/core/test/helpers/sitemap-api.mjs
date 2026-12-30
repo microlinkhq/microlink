@@ -28,7 +28,7 @@ const encode = after => Buffer.from(JSON.stringify({ after })).toString('base64u
 
 const decode = cursor => JSON.parse(Buffer.from(cursor, 'base64url')).after
 
-const answerPart = ({ pages, params, answerSize, errors }) => {
+const answerPart = ({ pages, params, answerSize, errors, source }) => {
   const limit = Number(params.get('sitemap.limit') ?? DEFAULT_LIMIT)
   const isValidLimit =
     Number.isInteger(limit) && limit >= 1 && limit <= MAX_PAGES_PER_ANSWER
@@ -48,6 +48,7 @@ const answerPart = ({ pages, params, answerSize, errors }) => {
     status: 'success',
     data: {
       sitemap: {
+        ...(source && { source }),
         total: pages.length,
         pages: pages.slice(start, end),
         cursor: end < pages.length ? encode(pages[end - 1].url) : null,
@@ -91,11 +92,12 @@ export const serveAnswer = async (t, body) => {
  * The `sitemap` parameter as its contract describes it, on a local server.
  * `answerSize` is where an answer stops below the limit, as the 8 MB cap does,
  * and `failAt` is the first call that fails. The time of a call ends early when
- * `isPartialAt(call)`. The answer to a call is cached, unless it has `force`.
+ * `isPartialAt(call)`. `sourceOf(call)` is the `source` of an answer, which old
+ * cached ones do not have. The answer to a call is cached, unless it has `force`.
  */
 export const serveSitemap = async (
   t,
-  { pages, answerSize = Infinity, errorsOf = () => [], failAt = Infinity, isQueued = () => false, isPartialAt = () => false, isBlockedAt = () => false, blockedErrors = [BLOCKED] }
+  { pages, answerSize = Infinity, errorsOf = () => [], sourceOf = () => undefined, failAt = Infinity, isQueued = () => false, isPartialAt = () => false, isBlockedAt = () => false, blockedErrors = [BLOCKED] }
 ) => {
   const requests = []
   const cache = new Map()
@@ -125,14 +127,16 @@ export const serveSitemap = async (
         return answerPart({ pages: [], params, answerSize, errors: blockedErrors })
       }
       const errors = errorsOf(call)
+      const source = sourceOf(call)
       return isPartialAt(call)
         ? answerPart({
           pages: readInPart(pages),
           params,
           answerSize,
-          errors: [...errors, OUT_OF_TIME]
+          errors: [...errors, OUT_OF_TIME],
+          source
         })
-        : answerPart({ pages, params, answerSize, errors })
+        : answerPart({ pages, params, answerSize, errors, source })
     }
     const body = answer()
     cache.set(key, body)

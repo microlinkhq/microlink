@@ -80,10 +80,16 @@ const searchPageSchema = z
 const sitemapSchema = z
   .object({
     total: z.number(),
+    source: z
+      .string()
+      .optional()
+      .describe(
+        '`sitemap`, or `links` when no sitemap could be read: the pages are only the links of the page at `url`. Absent in an answer cached before the API had it.'
+      ),
     hint: z
       .string()
       .optional()
-      .describe('What to do to read the pages that are not here.'),
+      .describe('What to do or say about the pages that are not here.'),
     cursor: z
       .string()
       .nullable()

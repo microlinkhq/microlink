@@ -346,7 +346,7 @@ Repeat `--network` for several patterns. `metadata` and `extract` also take `net
 
 ### sitemap(url, options)
 
-Every page of a site, from its sitemaps, or from the links of the page when it has none. The listed pages are never opened:
+Every page of a site, from its sitemaps, or only the links of the page when no sitemap could be read. The listed pages are never opened:
 
 ```mjs
 const { pages, total, errors } = await microlink.sitemap('https://shop.com')
@@ -354,6 +354,13 @@ console.log(total, pages[0]) // → 248 { url: 'https://shop.com/about', lastmod
 ```
 
 `lastmod` is copied from the sitemap, and `null` when it has none. `errors` lists what could not be read as `{ url, code, message }`: when it is not empty, pages can be missing. Each request reads at most 500 sitemaps, and `errors` says how many were left out. A very large site can take 90 seconds per request.
+
+`source` says where the pages come from: `'sitemap'`, or `'links'` when no sitemap could be read. With `'links'` they are only the links of the page you send, so the site can have more pages, even when `errors` is empty. When a list takes several requests, one that answers `'links'` is enough for the whole list to say so. An answer cached before the API had this field does not have it:
+
+```mjs
+const { pages, source } = await microlink.sitemap('https://books.toscrape.com')
+if (source === 'links') console.warn('The site may have more pages')
+```
 
 `total` can change between calls, because the site can answer each one differently.
 
@@ -376,7 +383,7 @@ for await (const page of list) {
 if (list.errors.length > 0) console.warn('Pages can be missing', list.errors)
 ```
 
-`errors` is the place that says that pages are missing: the call does not reject, and the loop ends as usual. After `await` it is in the result, and after a loop it is in the list, so read it once at the end. `list.total` is there too, the highest `total` of the requests so far. If a list without `limit` ends with fewer pages than `total`, the site stopped answering part way, even when `errors` is empty: run it again later.
+`errors` is the place that says that pages are missing: the call does not reject, and the loop ends as usual. After `await` it is in the result, and after a loop it is in the list, so read it once at the end. `list.total` is there too, the highest `total` of the requests so far, and so is `list.source`. If a list without `limit` ends with fewer pages than `total`, the site stopped answering part way, even when `errors` is empty: run it again later.
 
 The first request is sent when you `await` or loop, not when you call the method. If a later request fails, `await` rejects with its error, and `for await` throws it after the pages it already gave. With `detach: { webhook }`, a queued call resolves `undefined` and the webhook gets one answer of up to 50,000 pages, with a `cursor` when there are more. `for await` has no pages to give then, so it throws `EDETACHED`. When the first answer is already cached, the call waits for the whole list and no webhook follows.
 
