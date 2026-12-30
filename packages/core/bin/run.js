@@ -146,7 +146,7 @@ const run = async (argvInput, host) => {
   if (Object.keys(headers).length > 0) options.headers = headers
 
   let rules
-  if (command === 'extract') {
+  if (command === 'extract' || (command === 'crawl' && data !== undefined)) {
     try {
       rules = JSON.parse(data)
     } catch {
@@ -169,6 +169,9 @@ const run = async (argvInput, host) => {
     if (command === 'extract') {
       return client.extract(target, rules, options)
     }
+    if (command === 'crawl') {
+      return client.crawl(target, { ...options, ...(rules && { data: rules }) })
+    }
     if (command === 'function') {
       const code = host.readFile(file)
       return client.function(target, code, options)
@@ -186,10 +189,17 @@ const run = async (argvInput, host) => {
     return client[command](target, options)
   }
 
+  let answer
+  const progress = () =>
+    command === 'crawl' && answer?.total > 0
+      ? ` ${answer.completed + answer.failed} of ${answer.total} pages`
+      : ''
+
   const spin =
     !isTrace && shouldSpin()
       ? spinner({
         stderr,
+        progress,
         onInterrupt: host.onInterrupt,
         onAbort () {
           aborted = true
@@ -201,7 +211,8 @@ const run = async (argvInput, host) => {
   spin?.start()
   const started = Date.now()
   try {
-    const result = await invoke()
+    answer = invoke()
+    const result = await answer
     if (aborted) return 130
     const duration = Date.now() - started
     spin?.stop()

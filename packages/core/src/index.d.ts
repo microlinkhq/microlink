@@ -215,6 +215,19 @@ interface SitemapOptions extends Options {
   limit?: number
 }
 
+interface CrawlOptions extends Options {
+  /** The most pages to request, from 1 to 10,000. Each one counts as a request. */
+  limit: number
+  /** Only the pages whose path matches, where `*` matches anything, such as `/shoes/*`. */
+  include?: string | string[]
+  /** Leaves out the pages whose path matches. It wins over `include`. */
+  exclude?: string | string[]
+  /** `false` only reads a crawl that exists: it never starts nor pays for one, and rejects with `ECRAWLNOTFOUND` when there is none. */
+  start?: boolean
+  /** The most pages in each answer, from 1 to 10,000. Each answer counts as a request. */
+  pageSize?: number
+}
+
 interface LighthouseOptions extends Options {
   onlyCategories?: string[]
   onlyAudits?: string[]
@@ -431,6 +444,23 @@ type PagedAnswer<Joined, Item, Failure> = Joined &
     readonly source?: create.SitemapSource
   }
 
+/** What each page of a crawl answers: the fields of `data` when it has rules, the metadata otherwise. */
+type CrawlData<R> = [keyof R] extends [never] ? Metadata : ExtractData<R>
+
+/** `await` waits for the end and gives every page, `for await` waits for the end and gives one page at a time. */
+type CrawlAnswer<Joined, Item> = Omit<PagedAnswer<Joined, Item, create.CrawlError>, 'total'> & Joined & {
+  /** The pages of the crawl, `null` until all of them are listed. */
+  readonly total: number | null
+  /** The pages that worked, as of the last check. */
+  readonly completed: number
+  /** The pages that failed, as of the last check. */
+  readonly failed: number
+  /** `'quota'` when the quota ran out before the last page. Read it after the loop. */
+  readonly stopped: create.CrawlStopped
+  /** Until when the pages can be read, as an ISO date. `null` before the end, and when the site has no page. */
+  readonly expiresAt: string | null
+}
+
 type RequestOptions = Options | (FunctionOptions & { function: string })
 
 type BinaryOptions = RequestOptions & ({ embed: string } | { stream: string })
@@ -503,6 +533,20 @@ interface MicrolinkClient<C extends Options | undefined = {}> {
     create.SitemapPage,
     create.SitemapError
   >
+  /**
+   * The same request on every page of a site. Every option but `limit`,
+   * `include` and `exclude` goes to each page. The pages come when the crawl
+   * ends, which can take hours: `total`, `completed` and `failed` say how far it
+   * is. Nothing is requested before `await` or `for await`, and the same call
+   * made again joins the crawl that exists.
+   */
+  crawl<O extends CrawlOptions, const R extends ExtractRules = {}> (
+    url: string,
+    options: O & { data?: R & KnownRulesKeys<R> }
+  ): CrawlAnswer<
+    Answer<C, O, create.CrawlResult<CrawlData<R>>>,
+    create.CrawlPage<CrawlData<R>>
+  >
   technologies<O extends Options = {}> (url: string, options?: O): Answer<C, O, unknown[]>
   lighthouse<O extends LighthouseOptions = {}> (
     url: string,
@@ -569,6 +613,35 @@ declare namespace create {
     total: number
     /** What could not be read, sitemap by sitemap or as a count: those pages are missing. */
     errors: SitemapError[]
+  }
+
+  interface CrawlPage<Data = Metadata> {
+    url: string
+    statusCode: number | null
+    /** What the same request gives for one page, `null` when it failed. */
+    data: Data | null
+    error: { code: string; message: string } | null
+  }
+
+  /** A part of the site that could not be listed. */
+  interface CrawlError {
+    url: string
+    code: string
+    message: string
+  }
+
+  /** `'quota'` when the quota of the account ran out: the pages after that are missing. */
+  type CrawlStopped = 'quota' | null
+
+  interface CrawlResult<Data = Metadata> {
+    pages: CrawlPage<Data>[]
+    total: number
+    completed: number
+    failed: number
+    stopped: CrawlStopped
+    errors: CrawlError[]
+    /** Until when the pages can be read, as an ISO date. `null` when the site has no page. */
+    expiresAt: string | null
   }
 
   type HTTPResponse = PuppeteerHTTPResponse

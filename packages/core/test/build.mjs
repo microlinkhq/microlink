@@ -20,6 +20,7 @@ const PRODUCTS = [
   'audio',
   'audios',
   'brand',
+  'crawl',
   'emails',
   'embed',
   'extract',

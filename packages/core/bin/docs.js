@@ -21,6 +21,7 @@ const products = [
   'embed',
   'network',
   'sitemap',
+  'crawl',
   'technologies',
   'lighthouse',
   'search',

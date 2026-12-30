@@ -5,6 +5,7 @@ const fn = require('@microlink/function')
 const mql = require('@microlink/mql')
 
 const { isPartial } = require('./sitemap')
+const Crawl = require('./crawl')
 const Paged = require('./paged')
 const nestWebhook = require('./nest-webhook')
 
@@ -67,6 +68,10 @@ const SITEMAP_KEYS = ['include', 'exclude', 'subdomains', 'limit']
 
 const SITEMAP_PAGES_PER_CALL = 50_000
 
+const CRAWL_KEYS = ['include', 'exclude', 'limit', 'pageSize', 'start']
+
+const CRAWL_CALL_TIMEOUT = 2 * 60_000
+
 const HTTP_KEYS = ['headers', 'signal', 'fetch']
 
 const isEmpty = obj => Object.keys(obj).length === 0
@@ -107,11 +112,16 @@ const countryAsTypeOption = ({ country, ...rule }) =>
 const create = (ctx = {}) => {
   const googleClient = createGoogleClient()
   const last = googleClient.last ?? {}
-  const request = (url, options, got, pick) => {
+  const request = (
+    url,
+    options,
+    got,
+    pick,
+    send = options?.detach ? mql.detached : mql
+  ) => {
     const [requestUrl, requestOptions] = mql.getApiUrl(url, options, got)
     last.requestUrl = requestUrl
     last.requestOptions = requestOptions
-    const send = options?.detach ? mql.detached : mql
     return send(url, options, got).then(result => {
       last.response = result.response
       if (!pick) return result
@@ -326,6 +336,26 @@ const create = (ctx = {}) => {
             ({ data }) => firstPages(data.sitemap, part)
           )
         }
+      })
+    },
+    crawl: (url, options) => {
+      const { top, sub, got } = route(options, CRAWL_KEYS, 'crawl', nestWebhook)
+      const send = part =>
+        request(
+          url,
+          {
+            ...top,
+            crawl: hasNoValue(sub) ? true : { ...sub, ...part }
+          },
+          { ...got, retry: 0, timeout: CRAWL_CALL_TIMEOUT },
+          undefined,
+          mql
+        )
+      return new Crawl({
+        url,
+        send,
+        signal: got?.signal,
+        isWebhook: Boolean(top.detach?.webhook)
       })
     },
     technologies: (url, options) => {
