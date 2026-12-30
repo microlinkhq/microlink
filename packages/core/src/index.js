@@ -72,6 +72,13 @@ const CRAWL_KEYS = ['include', 'exclude', 'limit', 'pageSize', 'start']
 
 const CRAWL_CALL_TIMEOUT = 2 * 60_000
 
+const CRAWL_WITHOUT_LIMIT = {
+  status: 'fail',
+  code: 'EINVALQUERY',
+  message:
+    '`limit` is required: the most pages to request, from 1 to 10,000. Each page is one request.'
+}
+
 const HTTP_KEYS = ['headers', 'signal', 'fetch']
 
 const isEmpty = obj => Object.keys(obj).length === 0
@@ -340,17 +347,18 @@ const create = (ctx = {}) => {
     },
     crawl: (url, options) => {
       const { top, sub, got } = route(options, CRAWL_KEYS, 'crawl', nestWebhook)
-      const send = part =>
-        request(
+      const send = async part => {
+        if (sub.limit === undefined || sub.limit === null) {
+          throw new mql.MicrolinkError(CRAWL_WITHOUT_LIMIT)
+        }
+        return request(
           url,
-          {
-            ...top,
-            crawl: hasNoValue(sub) ? true : { ...sub, ...part }
-          },
+          { ...top, crawl: { ...sub, ...part } },
           { ...got, retry: 0, timeout: CRAWL_CALL_TIMEOUT },
           undefined,
           mql
         )
+      }
       return new Crawl({
         url,
         send,

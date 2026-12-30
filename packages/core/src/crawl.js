@@ -23,7 +23,21 @@ const IS_KEPT =
   'The crawl is kept in the API: the same call joins it while it runs, and reads its pages for at least 24 hours after its end, without paying for them again.'
 
 const IS_GONE =
-  'The API does not keep this crawl anymore: its pages can be read for a limited time after it ends, usually 24 hours. No page was requested or paid for again. A new call to `crawl`, without `start: false`, starts another crawl and pays for every page.'
+  'The API does not keep this crawl anymore: its pages can be read until 24 hours after someone first read them. No page was requested or paid for again. A new call to `crawl`, without `start: false`, starts another crawl and pays for every page.'
+
+const NOT_FOUND =
+  'There is no crawl to read: it never started, or it is not kept anymore. This call started none. A new call without `start: false` starts one, and pays for every page.'
+
+const NOTHING_YET = {
+  total: null,
+  completed: 0,
+  failed: 0,
+  stopped: null,
+  truncated: false,
+  disallowed: 0,
+  endedAt: null,
+  expiresAt: null
+}
 
 const pause = (ms, signal) =>
   new Promise((resolve, reject) => {
@@ -64,10 +78,10 @@ const withIsKept = error =>
     cause: error
   })
 
-const goneError = error =>
+const notFoundError = (error, message) =>
   new MicrolinkError({
     ...error,
-    message: IS_GONE,
+    message,
     data: undefined,
     cause: error
   })
@@ -82,23 +96,26 @@ const stillRunningError = url =>
     url
   })
 
+const withoutCrawlError = url =>
+  new MicrolinkError({
+    status: 'fail',
+    code: 'ENOCRAWL',
+    message:
+      'The API answered without `crawl`, so there are no pages to read. If you use `filter`, leave it out.',
+    url
+  })
+
 const explain = (error, isKept) => {
+  if (error.code === 'ECRAWLNOTFOUND') {
+    return notFoundError(error, isKept ? IS_GONE : NOT_FOUND)
+  }
   if (!isKept) return error
-  if (error.code === 'ECRAWLNOTFOUND') return goneError(error)
   return isPassing(error) || isOutOfQuota(error) ? withIsKept(error) : error
 }
 
-const remember = (
-  seen,
-  { total, completed, failed, stopped = null, expiresAt = null }
-) =>
-  Object.assign(seen, {
-    isKept: seen.isKept || total > 0,
-    total,
-    completed,
-    failed,
-    stopped,
-    expiresAt
+const remember = (seen, { started, ...crawl }) =>
+  Object.assign(seen, NOTHING_YET, crawl, {
+    isKept: seen.isKept || (started ?? crawl.total > 0)
   })
 
 const readAnswer = async (
@@ -135,8 +152,9 @@ const readAnswer = async (
     const { status, data, response } = await ask()
     const crawl = data?.crawl
     if (crawl) remember(seen, crawl)
+    if (status === 'pending' && isWebhook) return
+    if (!crawl && status !== 'pending') throw withoutCrawlError(url)
     if (status !== 'pending') return crawl
-    if (isWebhook) return
     if (waited >= LONGEST_CRAWL) throw stillRunningError(url)
     retries = RETRIES_ONCE_STARTED
     await wait(retryAfterOf(response.headers) ?? PAUSE_WITHOUT_RETRY_AFTER)
@@ -147,14 +165,7 @@ class Crawl extends Paged {
   #seen
 
   constructor (query) {
-    const seen = {
-      isKept: false,
-      total: null,
-      completed: 0,
-      failed: 0,
-      stopped: null,
-      expiresAt: null
-    }
+    const seen = { isKept: false, ...NOTHING_YET }
     super({
       items: 'pages',
       ask: ({ cursor }) => readAnswer({ ...query, seen }, cursor)
@@ -176,6 +187,18 @@ class Crawl extends Paged {
 
   get stopped () {
     return this.#seen.stopped
+  }
+
+  get truncated () {
+    return this.#seen.truncated
+  }
+
+  get disallowed () {
+    return this.#seen.disallowed
+  }
+
+  get endedAt () {
+    return this.#seen.endedAt
   }
 
   get expiresAt () {

@@ -398,28 +398,32 @@ Repeat `--include` or `--exclude` for several paths.
 
 ### crawl(url, options)
 
-The same request on every page of a site. `limit` is required: it is the most pages to request, from 1 to 10,000, and each page counts as one request. `include` and `exclude` choose the pages by path, as in `sitemap`. Every other option goes to each page:
+The same request on every page of a site. `limit` is required: it is the most pages to request, from 1 to 10,000, and each page counts as one request. The pages that robots.txt refuses are not requested. `include` and `exclude` choose the pages by path, as in `sitemap`. Every other option goes to each page:
 
 ```mjs
 const { pages } = await microlink.crawl('https://shop.com', {
   limit: 500,
   include: '/shoes/*',
+  meta: false,
   data: { price: { selector: '.price', attr: 'text', type: 'price' } }
 })
 console.log(pages[0].url, pages[0].data)
 // → 'https://shop.com/shoes/1' { price: { amount: 51.77, currency: 'GBP', symbol: '£' } }
 ```
 
-Without `data`, each page gives its metadata. For the text of every page, pass `meta: false` and `data: { markdown: { attr: 'markdown' } }`.
+`data` adds your fields to the metadata of each page, and `meta: false` leaves the metadata out. For the text of every page, pass `meta: false` and `data: { markdown: { attr: 'markdown' } }`.
 
 A page is `{ url, statusCode, data, error }`. When a page fails, its `data` is `null` and its `error` is `{ code, message }`: one bad page does not stop the others. Next to `pages`, the result has:
 
 | Field | What it says |
 |---|---|
-| `total` | the pages of the crawl, up to `limit` |
+| `total` | the pages that were found, up to `limit`. In `sitemap` it counts every page of the site |
 | `completed`, `failed` | how many of them worked, and how many did not |
-| `stopped` | `'quota'` when your quota ran out before the last page, so the pages after it are missing, or `null` |
-| `errors` | the parts of the site that could not be listed, as `{ url, code, message }`. When it is not empty, pages can be missing |
+| `stopped` | why the crawl ended early, or `null`. With `'quota'` your quota ran out, and the pages after that are not in `pages`. With `'time'` (24 hours) or `'error'`, the pages without a result are in `pages`, failed with `ECRAWLFAILED` |
+| `truncated` | `true` when the site has, or may have, pages that are not in the crawl: over `limit`, or in a part that could not be listed |
+| `disallowed` | how many pages robots.txt refused. `total` does not count them |
+| `errors` | the parts of the site that could not be listed, as `{ url, code, message }`. With `EROBOTS`, the robots.txt of that host failed, so none of its pages is in the crawl |
+| `endedAt` | when the crawl ended, as an ISO date, or `null` when the site has no page |
 | `expiresAt` | until when the pages can be read again, as an ISO date, or `null` when the site has no page |
 
 #### Show the progress
@@ -440,7 +444,7 @@ const { pages, failed } = await crawl.finally(() => clearInterval(timer))
 console.log(`\nDone: ${pages.length} pages, ${failed} failed`)
 ```
 
-The numbers change when the method checks the crawl, which can be minutes apart in a long one. `total` is `null` until every page is listed.
+The numbers change when the method checks the crawl, which can be minutes apart in a long one. `total` is `null` until every page is listed. The other fields are there too: read them after the loop, or after `await`.
 
 #### Save the pages to a file, and stop and start again
 
@@ -460,15 +464,19 @@ for await (const page of crawl) {
 await file.close()
 
 console.log(`Saved ${crawl.completed + crawl.failed} pages`)
-if (crawl.stopped === 'quota') console.warn('The quota ran out: pages are missing')
-if (crawl.errors.length > 0) console.warn('Pages can be missing', crawl.errors)
+if (crawl.stopped) console.warn(`It ended early: ${crawl.stopped}`)
+if (crawl.truncated) console.warn('Pages can be missing', crawl.errors)
 ```
 
 You can stop this program at any moment and run it again. The crawl runs in the API, not in your program, so the second run joins it, or reads its pages if it ended. The pages are not requested or paid for again.
 
-That works while the call is the same: the same URL, options, `headers` and API key. A call that changes any of them starts another crawl, except for `start`, `pageSize`, `detach` and `timeout`.
+That works while the call is the same: the same URL, options, `headers` and API key. A call that changes any of them starts another crawl, except for `start`, `pageSize`, `detach`, `timeout`, `ttl` and `staleTtl`.
 
-It also works until `expiresAt`, usually 24 hours after the crawl ends, or up to 32 days when it stopped for the quota and nobody read it. Until then the same call always gives the same pages. After that, it starts a new crawl and pays for it. To be sure that a call never starts one, pass `start: false`: it reads the crawl if there is one, and rejects with `ECRAWLNOTFOUND` if not:
+It also works until `expiresAt`: 24 hours after the pages are first read, or up to 32 days after the end if nobody reads them. When no page worked, it is 24 hours after the end. Until then the same call always gives the same pages, and there is no way to ask for new ones. After that, it starts a new crawl and pays for it.
+
+So a crawl that you repeat every week can give the pages of last week, when nobody read those: look at `endedAt` to know how old they are.
+
+To be sure that a call never starts a crawl, pass `start: false`: it reads the crawl if there is one, and rejects with `ECRAWLNOTFOUND` if not:
 
 ```mjs
 const { pages } = await microlink.crawl('https://shop.com', {
@@ -477,11 +485,11 @@ const { pages } = await microlink.crawl('https://shop.com', {
 })
 ```
 
-One object never pays twice by itself. Once the API has listed the pages, its next calls only read. If your computer sleeps for two days in the middle, the call rejects with `ECRAWLNOTFOUND` instead of starting again.
+One object never pays twice by itself. Once the API says that the crawl started, its next calls only read. If your computer sleeps for two days in the middle, the call rejects with `ECRAWLNOTFOUND` instead of starting again.
 
 #### What it costs
 
-One request per page, one for the call that starts the crawl, and one for each check or answer that reads pages. An answer holds about 8 MB of pages, or `pageSize` pages if you set it, and `for await` asks for the next one only when the current pages run out.
+One request per page, one for the call that starts the crawl, and one for each check or answer that reads pages, also when that call fails. An answer holds about 8 MB of pages, or `pageSize` pages if you set it, and `for await` asks for the next one only when the current pages run out. A second loop over the same object asks for the pages again.
 
 The API says when to check again, and the method never checks sooner: after a tenth of the time the crawl has taken, from 30 seconds to 15 minutes. A crawl of one minute takes about 2 checks, one of an hour about 36, and one of 24 hours about 130.
 
@@ -489,11 +497,16 @@ To pay for no checks, use a webhook: with `detach: { webhook }`, the call resolv
 
 #### When something fails
 
-- A lost connection, a busy API or a server error is tried again, with a longer pause each time. Before the API has answered once, the call rejects after 5 retries, about a minute. After that, it rejects after 12 retries in a row, about half an hour. Both take longer when the API asks for longer pauses.
-- When your quota runs out, `ERATE` or `ECREDITS`, the call rejects at once, because a check needs quota too.
-- After 25 hours of waiting, the call rejects with `EDETACHPENDING`.
+A lost connection, a busy API or a server error is tried again, with a longer pause each time. Before the API has answered once, the call rejects after 5 retries, about a minute. After that, it rejects after 12 retries in a row, about half an hour. Both take longer when the API asks for longer pauses. Any other error rejects at once:
 
-In all of these a crawl that started is kept with its pages, and the error message says so once the pages are listed: make the same call later to go on.
+| `code` | What happened, and what to do |
+|---|---|
+| `ERATE`, `ECREDITS` | Your quota ran out, and a check needs quota too. A crawl that started is kept: make the same call when you have quota |
+| `EDETACHPENDING` | The crawl was still running after 25 hours of waiting. Make the same call later |
+| `ECRAWLNOTFOUND` | There is no crawl to read: it is not kept anymore, or with `start: false` it never started. A call without `start: false` starts one, and pays for every page |
+| `EINVALQUERY` | An option is not valid, or `limit` is missing |
+
+When the crawl is known to be kept, the message of the error says so.
 
 To stop waiting sooner, pass a `signal`. The call rejects with its reason at once, and the crawl goes on in the API:
 

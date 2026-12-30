@@ -381,7 +381,8 @@ const PRODUCTS = {
       ['--limit', 'Most pages to request, 1 to 10000 (required)'],
       ['--include', 'Only these paths, * matches anything (repeatable)'],
       ['--exclude', 'Not these paths, wins over --include (repeatable)'],
-      ['--start=false', 'Only read a crawl that exists, never pay for one'],
+      ['--no-start', 'Only read a crawl that exists, never pay for one'],
+      ['--pageSize', 'Most pages in each answer, 1 to 10000'],
       ['--data', 'What to extract from each page, as JSON rules'],
       ['--detach.webhook <url>', 'Post the pages to <url> and do not wait']
     ],

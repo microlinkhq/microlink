@@ -323,57 +323,75 @@ expectError(client.sitemap('https://example.com', { subdomains: 'yes' }))
 
 ;(async () => {
   const crawl = await client.crawl('https://example.com', {
+    include: ['/blog/*', '/docs/*'],
+    exclude: '/blog/old',
     limit: 100,
-    include: '/shoes/*',
-    exclude: ['/shoes/old/*'],
-    device: 'iPhone 11'
+    screenshot: { fullPage: true },
+    detach: true
   })
-  expectAssignable<CrawlResult>(crawl)
-  expectType<number | null>(crawl.pages[0].statusCode)
-  expectType<string | null | undefined>(crawl.pages[0].data?.title)
-  expectType<string | undefined>(crawl.pages[0].error?.code)
-  expectType<'quota' | null>(crawl.stopped)
+  expectType<CrawlResult>(crawl)
+  expectType<number>(crawl.completed)
   expectType<number>(crawl.total)
   expectType<string | null>(crawl.expiresAt)
-  expectType<string>(crawl.errors[0].message)
+  expectType<'quota' | 'time' | 'error' | null>(crawl.stopped)
+  expectType<boolean>(crawl.truncated)
+  expectType<number>(crawl.disallowed)
+  expectType<string | null>(crawl.endedAt)
+  expectType<string>(crawl.errors[0].code)
+  expectType<number | null>(crawl.pages[0].statusCode)
   expectError(crawl.cursor)
-
-  const list = client.crawl('https://example.com', {
-    limit: 100,
-    data: { price: { selector: '.price', attr: 'text', type: 'price' } }
-  })
+  const list = client.crawl('https://example.com', { limit: 100 })
   for await (const page of list) {
-    expectType<Price | null | undefined>(page.data?.price)
-    expectError(page.data?.price?.cost)
+    expectType<CrawlPage>(page)
+    if (page.error) {
+      expectType<string>(page.error.message)
+      expectType<null>(page.data)
+    } else {
+      expectType<string | null | undefined>(page.data.title)
+    }
   }
   expectType<number | null>(list.total)
   expectType<string | null>(list.expiresAt)
   expectType<number>(list.completed)
   expectType<number>(list.failed)
-  expectType<'quota' | null>(list.stopped)
+  expectType<'quota' | 'time' | 'error' | null>(list.stopped)
+  expectType<boolean>(list.truncated)
+  expectType<number>(list.disallowed)
+  expectType<string | null>(list.endedAt)
   expectType<string>(list.errors[0].message)
   expectError((list.completed = 0))
-  await list.finally(() => {})
-
+  const { pages } = await client.crawl('https://example.com', {
+    limit: 100,
+    data: { price: { selector: '.price', type: 'price' } }
+  })
+  if (pages[0].data) {
+    expectType<Price | null>(pages[0].data.price)
+    expectType<string | null | undefined>(pages[0].data.title)
+  }
   const queued = await client.crawl('https://example.com', {
     limit: 100,
     detach: { webhook: 'https://example.com/microlink' }
   })
-  expectType<undefined>(queued as Exclude<typeof queued, object>)
-  for await (const page of client.crawl('https://example.com', { limit: 1 })) {
-    expectType<CrawlPage>(page)
-  }
+  expectType<CrawlResult | undefined>(queued)
 })()
-expectError(client.crawl('https://example.com'))
+expectAssignable<Promise<CrawlResult>>(client.crawl('https://example.com', { crawl: { limit: 100 } }))
+expectAssignable<Promise<CrawlResult>>(client.crawl('https://example.com', { 'crawl.limit': 100 }))
+expectAssignable<Promise<CrawlResult>>(create({ limit: 100 }).crawl('https://example.com'))
 expectAssignable<Promise<CrawlResult>>(
-  client.crawl('https://example.com', { limit: 1, start: false, pageSize: 10 })
+  create({ limit: 100 }).crawl('https://example.com', { include: '/blog/*' })
 )
-expectError(client.crawl('https://example.com', { limit: 1, pageSize: '10' }))
-expectError(client.crawl('https://example.com', { limit: 1, start: 'no' }))
-expectError(client.crawl('https://example.com', {}))
+expectError(client.crawl('https://example.com'))
+expectError(client.crawl('https://example.com', { include: '/blog/*' }))
 expectError(client.crawl('https://example.com', { limit: '100' }))
-expectError(client.crawl('https://example.com', { limit: 1, include: 1 }))
-expectError(client.crawl('https://example.com', { limit: 1, data: { title: { selectr: 'h1' } } }))
+expectAssignable<Promise<CrawlResult>>(
+  client.crawl('https://example.com', { limit: 100, pageSize: 50, start: false })
+)
+expectError(client.crawl('https://example.com', { limit: 100, pageSize: '50' }))
+expectError(client.crawl('https://example.com', { limit: 100, start: 'no' }))
+expectError(client.crawl('https://example.com', { limit: 100, include: 1 }))
+expectError(client.crawl('https://example.com', { limit: 100, force: true }))
+expectError(client.crawl('https://example.com', { limit: 100, detach: false }))
+expectError(client.crawl('https://example.com', { limit: 100, data: { title: { selectr: 'h1' } } }))
 
 expectType<Promise<string[]>>(client.audios('https://example.com'))
 

@@ -1,3 +1,5 @@
+import { getEventListeners } from 'events'
+import { mock } from 'node:test'
 import { mkdtemp, readFile, rm } from 'fs/promises'
 import { setTimeout as sleep } from 'timers/promises'
 import { fileURLToPath } from 'url'
@@ -37,14 +39,14 @@ const lost = () =>
 
 const pendingAnswer = (crawl, retryAfter = '30') => ({
   status: 'pending',
-  data: { crawl },
+  data: { crawl: { started: true, ...crawl } },
   response: { headers: new Headers({ 'retry-after': retryAfter }) }
 })
 
 const endedAnswer = pages => ({
   status: 'success',
   data: {
-    crawl: { total: pages.length, completed: pages.length, failed: 0, stopped: null, pages, cursor: null, errors: [], expiresAt: null }
+    crawl: { total: pages.length, completed: pages.length, failed: 0, stopped: null, pages, cursor: null, errors: [], truncated: false, disallowed: 0, endedAt: null, expiresAt: null }
   }
 })
 
@@ -77,17 +79,18 @@ test('`await` waits for the end and joins every answer', async t => {
   const errors = [{ url: `${SITE}/sitemap.xml`, code: 'EHTTP', message: 'It answered 500' }]
   const { requests, started, endpoint } = await serveCrawl(t, { pages, errors, checks: 2, answerSize: 2 })
   const crawl = await create({ endpoint }).crawl(SITE, { limit: 5 })
-  const { expiresAt, ...rest } = crawl
-  t.deepEqual(rest, { pages, total: 5, completed: 4, failed: 1, stopped: null, errors })
+  const { endedAt, expiresAt, ...rest } = crawl
+  t.deepEqual(rest, { pages, total: 5, completed: 4, failed: 1, stopped: null, errors, truncated: true, disallowed: 0 })
+  t.true(isDate(endedAt))
   t.true(isDate(expiresAt))
   t.is(requests.length, 6)
   t.is(started.length, 1)
 })
 
 test('a site with no page answers at once', async t => {
-  const { requests, endpoint } = await serveCrawl(t)
+  const { requests, endpoint } = await serveCrawl(t, { disallowed: 4 })
   const crawl = await create({ endpoint }).crawl(SITE, { limit: 5 })
-  t.deepEqual(crawl, { pages: [], total: 0, completed: 0, failed: 0, stopped: null, errors: [], expiresAt: null })
+  t.deepEqual(crawl, { pages: [], total: 0, completed: 0, failed: 0, stopped: null, errors: [], truncated: false, disallowed: 4, endedAt: null, expiresAt: null })
   t.is(requests.length, 1)
 })
 
@@ -102,7 +105,7 @@ test('nothing is requested before `await` or a loop, and awaiting twice asks onc
 
 test('`for await` asks for the next answer only when the current pages run out', async t => {
   const pages = createPages(5)
-  const { requests, endpoint } = await serveCrawl(t, { pages, answerSize: 2, stopped: 'quota' })
+  const { requests, endpoint } = await serveCrawl(t, { pages, answerSize: 2, stopped: 'quota', truncated: true, disallowed: 2 })
   const list = create({ endpoint }).crawl(SITE, { limit: 5 })
   const seen = []
   const callsWhenSeen = []
@@ -113,7 +116,8 @@ test('`for await` asks for the next answer only when the current pages run out',
   t.deepEqual(seen, pages)
   t.deepEqual(callsWhenSeen, [2, 2, 3, 3, 4])
   t.deepEqual([list.total, list.completed, list.failed, list.stopped], [5, 5, 0, 'quota'])
-  t.deepEqual(list.errors, [])
+  t.deepEqual([list.truncated, list.disallowed, list.errors], [true, 2, []])
+  t.true(isDate(list.endedAt))
   t.true(isDate(list.expiresAt))
 })
 
@@ -175,13 +179,76 @@ test('the options of the crawl also work in their `crawl` spellings and from the
 test('a call the API refuses rejects with its error, and is not sent again', async t => {
   const { requests, endpoint } = await serveCrawl(t, { pages: createPages(1) })
   const client = create({ endpoint })
-  const options = [undefined, {}, { limit: null }, { limit: 0 }, { limit: 10_001 }, { limit: 1, force: true }]
+  const options = [{ limit: 0 }, { limit: 10_001 }, { limit: 1, force: true }]
   for (const option of options) {
     const error = await t.throwsAsync(async () => client.crawl(SITE, option))
     t.is(error.code, 'EINVALQUERY')
   }
   t.is(requests.length, options.length)
-  t.is(requests[0].params.crawl, 'true', 'it never becomes an ordinary request')
+})
+
+test('without `limit` it rejects before it requests anything', async t => {
+  const { requests, endpoint } = await serveCrawl(t, { pages: createPages(1) })
+  for (const options of [undefined, {}, { limit: null }, { include: '/p/*' }]) {
+    const error = await t.throwsAsync(async () => create({ endpoint }).crawl(SITE, options))
+    t.is(error.code, 'EINVALQUERY')
+    t.regex(error.message, /`limit` is required/)
+  }
+  t.is(requests.length, 0)
+})
+
+test('an answer without `crawl` rejects, in both forms', async t => {
+  const answer = { statusCode: 200, body: { status: 'success', data: { title: 'Shop' } } }
+  const { requests, endpoint } = await serveCrawl(t, { faultAt: () => answer })
+  const crawl = () => create({ endpoint }).crawl(SITE, { limit: 1 })
+  for (const read of [async () => crawl(), () => crawl()[Symbol.asyncIterator]().next()]) {
+    t.is((await t.throwsAsync(read)).code, 'ENOCRAWL')
+  }
+  t.is(requests.length, 2)
+})
+
+test.serial('a call that gets no answer in 2 minutes is sent again', async t => {
+  mock.timers.enable({ apis: ['setTimeout'] })
+  t.teardown(() => mock.timers.reset())
+  let calls = 0
+  const fetch = async request => {
+    if (++calls > 1) return Response.json(endedAnswer([]))
+    return new Promise((resolve, reject) =>
+      request.signal.addEventListener('abort', () => reject(request.signal.reason))
+    )
+  }
+  const settle = async () => {
+    for (let turn = 0; turn < 50; turn++) await new Promise(resolve => setImmediate(resolve))
+  }
+  const result = create({ fetch }).crawl(SITE, { limit: 1 }).then(crawl => crawl)
+  await settle()
+  mock.timers.tick(2 * MINUTE - 1)
+  await settle()
+  t.is(calls, 1)
+  mock.timers.tick(1)
+  await settle()
+  mock.timers.tick(2 * SECOND)
+  t.is((await result).total, 0)
+  t.is(calls, 2)
+})
+
+test('the waits leave no listener on `signal`', async t => {
+  const { signal } = new AbortController()
+  let calls = 0
+  let most = 0
+  const list = new Crawl({
+    url: SITE,
+    signal,
+    send: async () => {
+      most = Math.max(most, getEventListeners(signal, 'abort').length)
+      return ++calls < 20
+        ? pendingAnswer({ total: 9, completed: 1, failed: 0 }, '0.001')
+        : endedAnswer([])
+    }
+  })
+  await list
+  t.is(calls, 20)
+  t.is(most, 0)
 })
 
 test('a url that is not valid rejects without a request', async t => {
@@ -191,11 +258,11 @@ test('a url that is not valid rejects without a request', async t => {
 
 test('failures that pass do not end or restart a crawl', async t => {
   const faults = {
-    1: refused(503, 'EDETACHQUEUE', { 'retry-after': '0.01' }),
+    1: refused(503, 'ECRAWLQUEUE', { 'retry-after': '0.01' }),
     2: refused(429, 'ECONCURRENCY', { 'retry-after': '0.01' }),
     4: 'drop',
     5: { statusCode: 502, body: 'Bad gateway' },
-    7: refused(503, 'EDETACHQUEUE', { 'retry-after': '0.01' })
+    7: refused(503, 'ECRAWLQUEUE', { 'retry-after': '0.01' })
   }
   const pages = createPages(3)
   const { requests, started, endpoint } = await serveCrawl(t, {
@@ -230,10 +297,10 @@ test('once started, it goes on for half an hour, and says that the crawl is kept
   t.is((sentAt.at(-1) - sentAt[1]) / MINUTE, 28.5)
 })
 
-test('while the pages are listed, it goes on as long, and does not say that the crawl is kept', async t => {
+test('while another call starts the crawl, it goes on as long, and does not say that the crawl is kept', async t => {
   const { list, sentAt } = withClock((now, call) => {
     if (call > 1) throw lost()
-    return pendingAnswer({ total: null, completed: 0, failed: 0 })
+    return pendingAnswer({ started: false, total: null, completed: 0, failed: 0 })
   })
   const error = await t.throwsAsync(async () => list)
   t.is(error.message, 'EFATALCLIENT, fetch failed')
@@ -251,7 +318,7 @@ test('an answer between failures starts the count of retries again', async t => 
 
 test('the API says when to check again, and nothing is added to it', async t => {
   const answers = [
-    () => { throw failure(refused(503, 'EDETACHQUEUE', { 'retry-after': '600' })) },
+    () => { throw failure(refused(503, 'ECRAWLQUEUE', { 'retry-after': '600' })) },
     ...['30', '31', '900', '45', '99999999999'].map(retryAfter => () =>
       pendingAnswer({ total: 9, completed: 1, failed: 0 }, retryAfter)
     ),
@@ -316,27 +383,27 @@ test('without quota from the first call, nothing says that a crawl is kept', asy
   t.is(requests.length, 1)
 })
 
-test('it only reads from the moment the pages are listed', async t => {
+test('it only reads from the moment the crawl started', async t => {
   const pages = createPages(3)
-  const { requests, started, endpoint } = await serveCrawl(t, { pages, checks: 3, listedAfter: 2, answerSize: 2 })
+  const { requests, started, endpoint } = await serveCrawl(t, { pages, checks: 3, startingFor: 1, listedAfter: 2, answerSize: 2 })
   const list = create({ endpoint }).crawl(SITE, { limit: 3 })
   t.deepEqual((await list).pages, pages)
-  t.deepEqual(starts(requests), [undefined, undefined, undefined, 'false', 'false', 'false'])
+  t.deepEqual(starts(requests), [undefined, undefined, 'false', 'false', 'false', 'false', 'false'])
   for await (const page of list) t.truthy(page)
-  t.deepEqual(starts(requests).slice(6), ['false', 'false'])
+  t.deepEqual(starts(requests).slice(7), ['false', 'false'])
   t.is(started.length, 1)
 })
 
-test('once the pages were listed, a later answer without `total` does not make it start again', async t => {
-  const totals = [null, 9, null, null]
+test('once it started, a later answer that says otherwise does not make it start again', async t => {
+  const started = [false, true, false, false]
   const sent = []
   const list = new Crawl({
     url: SITE,
     sleep: async () => {},
     send: async part => {
       sent.push(part)
-      return totals.length > 0
-        ? pendingAnswer({ total: totals.shift(), completed: 1, failed: 0 })
+      return started.length > 0
+        ? pendingAnswer({ started: started.shift(), total: null, completed: 0, failed: 0 })
         : endedAnswer([])
     }
   })
@@ -346,8 +413,8 @@ test('once the pages were listed, a later answer without `total` does not make i
 })
 
 test('a crawl that is not kept anymore rejects, says what a new call does, and never starts another one', async t => {
-  for (const expiresAt of [2, 3]) {
-    const { requests, started, endpoint } = await serveCrawl(t, { pages: createPages(3), answerSize: 2, expiresAt })
+  for (const [expiresAt, options] of [[2], [2, { checks: 1, listedAfter: 1 }], [3]]) {
+    const { requests, started, endpoint } = await serveCrawl(t, { pages: createPages(3), answerSize: 2, expiresAt, ...options })
     const error = await t.throwsAsync(async () => create({ endpoint }).crawl(SITE, { limit: 3 }))
     t.is(error.code, 'ECRAWLNOTFOUND')
     t.is(error.statusCode, 404)
@@ -357,13 +424,13 @@ test('a crawl that is not kept anymore rejects, says what a new call does, and n
   }
 })
 
-test('a start that fails while the pages are listed is sent again', async t => {
+test('while another call starts the crawl, it repeats the same plain call', async t => {
   const pages = createPages(3)
-  const { requests, started, endpoint } = await serveCrawl(t, { pages, checks: 1, listedAfter: 1, expiresAt: 2 })
+  const { requests, started, endpoint } = await serveCrawl(t, { pages, startingFor: 2 })
   const crawl = await create({ endpoint }).crawl(SITE, { limit: 3 })
   t.deepEqual(crawl.pages, pages)
-  t.is(started.length, 2)
-  t.is(requests.length, 4)
+  t.deepEqual(starts(requests), [undefined, undefined, undefined, 'false'])
+  t.is(started.length, 1)
 })
 
 test('with `start: false` every call only reads, also in its other spellings', async t => {
@@ -373,7 +440,7 @@ test('with `start: false` every call only reads, also in its other spellings', a
   for (const options of spellings) {
     const error = await t.throwsAsync(async () => client.crawl(SITE, { limit: 3, ...options }))
     t.is(error.code, 'ECRAWLNOTFOUND')
-    t.notRegex(error.message, /anymore: its pages/, 'nothing says that there was a crawl')
+    t.regex(error.message, /it never started, or it is not kept anymore.*without `start: false` starts one/)
   }
   t.is(started.length, 0)
   await client.crawl(SITE, { limit: 3 })
@@ -550,8 +617,8 @@ test('the CLI waits for the end and prints the crawl', async t => {
   ])
   const { status, data } = JSON.parse(stdout.slice(0, stdout.lastIndexOf('}') + 1))
   t.is(status, 'success')
-  const { expiresAt, ...rest } = data
-  t.deepEqual(rest, { pages, total: 3, completed: 3, failed: 0, stopped: null, errors: [] })
+  const { endedAt, expiresAt, ...rest } = data
+  t.deepEqual(rest, { pages, total: 3, completed: 3, failed: 0, stopped: null, errors: [], truncated: false, disallowed: 0 })
   t.true(isDate(expiresAt))
   t.deepEqual(requests[0].params, {
     url: SITE,
@@ -619,10 +686,10 @@ test('the CLI shows how far the crawl is on a terminal', async t => {
   t.true(shown.includes(' of 4 pages'), shown)
 })
 
-test('the CLI only reads with `--start=false`, and says why there is nothing', async t => {
+test('the CLI only reads with `--no-start`, and says why there is nothing', async t => {
   const { started, endpoint } = await serveCrawl(t, { pages: createPages(3) })
   const { stderr } = await t.throwsAsync(() =>
-    $('node', [bin, 'crawl', SITE, '--endpoint', endpoint, '--limit=3', '--start=false'])
+    $('node', [bin, 'crawl', SITE, '--endpoint', endpoint, '--limit=3', '--no-start'])
   )
   t.true(stderr.includes('There is no crawl to read'))
   t.is(started.length, 0)
@@ -630,7 +697,7 @@ test('the CLI only reads with `--start=false`, and says why there is nothing', a
 
 test('crawl help lists its flags and says how to go on', async t => {
   const { stdout } = await $('node', [bin, 'crawl', '--help'])
-  for (const flag of ['--limit', '--include', '--exclude', '--start=false', '--data', '--detach.webhook <url>']) {
+  for (const flag of ['--limit', '--include', '--exclude', '--no-start', '--pageSize', '--data', '--detach.webhook <url>']) {
     t.regex(stdout, new RegExp(`^ *${flag} {2,}\\S`, 'm'))
   }
   t.true(stdout.includes('run the same command again'))

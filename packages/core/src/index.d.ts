@@ -215,18 +215,47 @@ interface SitemapOptions extends Options {
   limit?: number
 }
 
+/** Every other option goes to the request made on each page, such as `data`, `screenshot` or `meta`. */
 interface CrawlOptions extends Options {
-  /** The most pages to request, from 1 to 10,000. Each one counts as a request. */
-  limit: number
-  /** Only the pages whose path matches, where `*` matches anything, such as `/shoes/*`. */
+  /** Only the pages whose path matches, where `*` matches anything, such as `/blog/*`. */
   include?: string | string[]
   /** Leaves out the pages whose path matches. It wins over `include`. */
   exclude?: string | string[]
-  /** `false` only reads a crawl that exists: it never starts nor pays for one, and rejects with `ECRAWLNOTFOUND` when there is none. */
-  start?: boolean
-  /** The most pages in each answer, from 1 to 10,000. Each answer counts as a request. */
+  /** The most pages to request, from 1 to 10,000. Each one is a request. Required. */
+  limit?: number
+  /** The most pages in one answer, 1 to 10,000. Each answer costs a request. As many as fit in about 8 MB by default. */
   pageSize?: number
+  /** `false` only reads a crawl that exists: it never starts one, nor pays for its pages. */
+  start?: boolean
+  /** The rules to read from each page, as in `extract`. */
+  data?: ExtractRules
+  /** `true` changes nothing: a crawl always runs in the background. */
+  detach?: true | WebhookDetach
+  /** The API refuses it in a crawl. */
+  force?: never
+  /** The API refuses it in a crawl. */
+  embed?: never
+  /** The API refuses it in a crawl. */
+  stream?: never
+  /** The API refuses it in a crawl. */
+  sitemap?: never
 }
+
+type CrawlLimit =
+  | { limit: number }
+  | { 'crawl.limit': number }
+  | { crawl: { limit: number } }
+
+type CrawlCallOptions<C> = CrawlOptions &
+  (C extends CrawlLimit ? unknown : CrawlLimit)
+
+type CrawlData<O> = O extends { data: infer Rules }
+  ? Metadata & ExtractData<Rules>
+  : Metadata
+
+type KnownCrawlRules<O> = O extends { data: infer Rules }
+  ? { data: KnownRulesKeys<Rules> }
+  : unknown
 
 interface LighthouseOptions extends Options {
   onlyCategories?: string[]
@@ -444,22 +473,28 @@ type PagedAnswer<Joined, Item, Failure> = Joined &
     readonly source?: create.SitemapSource
   }
 
-/** What each page of a crawl answers: the fields of `data` when it has rules, the metadata otherwise. */
-type CrawlData<R> = [keyof R] extends [never] ? Metadata : ExtractData<R>
-
-/** `await` waits for the end and gives every page, `for await` waits for the end and gives one page at a time. */
-type CrawlAnswer<Joined, Item> = Omit<PagedAnswer<Joined, Item, create.CrawlError>, 'total'> & Joined & {
-  /** The pages of the crawl, `null` until all of them are listed. */
-  readonly total: number | null
-  /** The pages that worked, as of the last check. */
-  readonly completed: number
-  /** The pages that failed, as of the last check. */
-  readonly failed: number
-  /** `'quota'` when the quota ran out before the last page. Read it after the loop. */
-  readonly stopped: create.CrawlStopped
-  /** Until when the pages can be read, as an ISO date. `null` before the end, and when the site has no page. */
-  readonly expiresAt: string | null
-}
+/** `await` waits for the crawl and gives every page, `for await` gives one page at a time once it ends. */
+type CrawlAnswer<Joined, Page> = Joined &
+  AsyncIterable<Page> & {
+    /** The pages found, `null` until every page is listed. */
+    readonly total: number | null
+    /** The pages that worked, as the last check said. */
+    readonly completed: number
+    /** The pages that failed, as the last check said. */
+    readonly failed: number
+    /** Why it ended before every page had a result, `null` when none is missing. Read it after the loop. */
+    readonly stopped: create.CrawlStopped
+    /** What could not be listed. Read it after the loop: when it is not empty, pages can be missing. */
+    readonly errors: create.CrawlError[]
+    /** Whether the site has, or may have, pages that are not in the crawl. Read it after the loop. */
+    readonly truncated: boolean
+    /** The pages that robots.txt refused, which `total` does not count. Read it after the loop. */
+    readonly disallowed: number
+    /** When the crawl ended, as an ISO date. `null` before that, or when the site has no page. */
+    readonly endedAt: string | null
+    /** Until when the pages can be read, as an ISO date. `null` before the crawl ends, or when the site has no page. */
+    readonly expiresAt: string | null
+  }
 
 type RequestOptions = Options | (FunctionOptions & { function: string })
 
@@ -534,18 +569,19 @@ interface MicrolinkClient<C extends Options | undefined = {}> {
     create.SitemapError
   >
   /**
-   * The same request on every page of a site. Every option but `limit`,
-   * `include` and `exclude` goes to each page. The pages come when the crawl
-   * ends, which can take hours: `total`, `completed` and `failed` say how far it
-   * is. Nothing is requested before `await` or `for await`, and the same call
-   * made again joins the crawl that exists.
+   * The same request on up to `limit` pages of a site. Nothing is requested
+   * before you `await` it or loop over it. It costs one request per page, and one
+   * per check while it waits.
    */
-  crawl<O extends CrawlOptions, const R extends ExtractRules = {}> (
+  crawl (
+    url: C extends CrawlLimit ? string : never
+  ): CrawlAnswer<Answer<C, {}, create.CrawlResult>, create.CrawlPage>
+  crawl<const O extends CrawlCallOptions<C>> (
     url: string,
-    options: O & { data?: R & KnownRulesKeys<R> }
+    options: O & KnownCrawlRules<O>
   ): CrawlAnswer<
-    Answer<C, O, create.CrawlResult<CrawlData<R>>>,
-    create.CrawlPage<CrawlData<R>>
+    Answer<C, O, create.CrawlResult<CrawlData<O>>>,
+    create.CrawlPage<CrawlData<O>>
   >
   technologies<O extends Options = {}> (url: string, options?: O): Answer<C, O, unknown[]>
   lighthouse<O extends LighthouseOptions = {}> (
@@ -615,13 +651,15 @@ declare namespace create {
     errors: SitemapError[]
   }
 
-  interface CrawlPage<Data = Metadata> {
+  /** `data` is what the same request on that page alone gives, `null` when it failed. */
+  type CrawlPage<Data = Metadata> = {
     url: string
+    /** `null` when the page gave none. */
     statusCode: number | null
-    /** What the same request gives for one page, `null` when it failed. */
-    data: Data | null
-    error: { code: string; message: string } | null
-  }
+  } & (
+    | { data: Data; error: null }
+    | { data: null; error: { code: string; message: string } }
+  )
 
   /** A part of the site that could not be listed. */
   interface CrawlError {
@@ -630,16 +668,30 @@ declare namespace create {
     message: string
   }
 
-  /** `'quota'` when the quota of the account ran out: the pages after that are missing. */
-  type CrawlStopped = 'quota' | null
+  /**
+   * Why a crawl ended before every page had a result.
+   *
+   * - `'quota'`: the quota of the account ran out. The pages after that are not in `pages`.
+   * - `'time'`: it reached 24 hours. The pages without a result are in `pages`, failed with `ECRAWLFAILED`.
+   * - `'error'`: it could not go on. The same as with `'time'`.
+   */
+  type CrawlStopped = 'quota' | 'time' | 'error' | null
 
   interface CrawlResult<Data = Metadata> {
     pages: CrawlPage<Data>[]
+    /** The pages found, up to `limit`. */
     total: number
     completed: number
     failed: number
     stopped: CrawlStopped
+    /** What could not be listed: those pages are missing. */
     errors: CrawlError[]
+    /** Whether the site has, or may have, pages that are not in the crawl: over `limit`, or in a part that `errors` names. */
+    truncated: boolean
+    /** The pages that robots.txt refused. `total` does not count them. */
+    disallowed: number
+    /** When the crawl ended, as an ISO date. `null` when the site has no page. */
+    endedAt: string | null
     /** Until when the pages can be read, as an ISO date. `null` when the site has no page. */
     expiresAt: string | null
   }
