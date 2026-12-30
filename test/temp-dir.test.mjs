@@ -9,14 +9,16 @@ import {
   symlinkSync,
   writeFileSync
 } from 'node:fs'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { tempDir } from './temp-dir.mjs'
 
 const REPO = fileURLToPath(new URL('..', import.meta.url))
 const HELPER = new URL('temp-dir.mjs', import.meta.url).href
-const ROOT_NAME = `microlink-tests-${process.getuid?.() ?? 'user'}`
+const ROOT_NAME = basename(dirname(tempDir('root-')))
+const rootNameOf = user =>
+  ROOT_NAME.replace(/^microlink-tests-[^-]+/, `microlink-tests-${user}`)
 const MAKERS = ['test/temp-dir.mjs', 'test/temp-dir.test.mjs']
 
 const runScript = (TMPDIR, end = '', before = '') =>
@@ -109,6 +111,22 @@ test('only the folders of this process and of dead ones are removed', () => {
   )
 })
 
+test('the folders of another pid namespace are kept', () => {
+  const inNamespace = id => `
+    import fs from 'node:fs'
+    import { syncBuiltinESMExports } from 'node:module'
+    fs.readlinkSync = () => 'pid:[${id}]'
+    syncBuiltinESMExports()
+  `
+  const tmp = tempDir('temp-dir-')
+  const kill = 'process.kill(process.pid, "SIGKILL")'
+  const other = runScript(tmp, kill, inNamespace(1)).stdout
+  assert.equal(runScript(tmp, '', inNamespace(2)).status, 0)
+  assert.ok(existsSync(other))
+  assert.equal(runScript(tmp, '', inNamespace(1)).status, 0)
+  assert.equal(existsSync(other), false)
+})
+
 test('a folder the test already removed is not reported', () => {
   const run = runScript(
     tempDir('temp-dir-'),
@@ -143,7 +161,7 @@ test('a root folder that is a link or belongs to another user is refused untouch
   const asOtherUser = 'process.getuid = () => 12345'
   for (const [name, before, plant] of [
     [ROOT_NAME, '', (target, root) => symlinkSync(target, root)],
-    ['microlink-tests-12345', asOtherUser, (_, root) => mkdirSync(root)]
+    [rootNameOf(12345), asOtherUser, (_, root) => mkdirSync(root)]
   ]) {
     const tmp = tempDir('temp-dir-')
     const target = join(tmp, 'target')
@@ -165,7 +183,7 @@ test('a platform without user ids still gets temp folders', () => {
   const tmp = tempDir('temp-dir-')
   const run = runScript(tmp, '', 'process.getuid = undefined')
   assert.equal(run.status, 0)
-  assert.ok(run.stdout.startsWith(join(tmp, 'microlink-tests-user')))
+  assert.ok(run.stdout.startsWith(join(tmp, rootNameOf('user'))))
 })
 
 test('every temp folder a test makes comes from tempDir', () => {

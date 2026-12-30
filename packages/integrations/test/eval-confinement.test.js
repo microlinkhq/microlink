@@ -8,6 +8,7 @@ import {
   realpathSync,
   rmSync
 } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:net'
 import { homedir } from 'node:os'
 import path from 'node:path'
@@ -442,7 +443,7 @@ test(
   onLinux,
   async () => {
     const server = createServer()
-    const own = `/tmp/microlink-own-${process.pid}.sock`
+    const own = `/tmp/microlink-own-${randomUUID()}.sock`
     try {
       await listening(server, own)
       const sockets = new Set(

@@ -4,13 +4,25 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readlinkSync,
   rmSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+const pidNamespace = () => {
+  try {
+    return readlinkSync('/proc/self/ns/pid').replace(/\D/g, '')
+  } catch {
+    return 'host'
+  }
+}
+
 const USER = process.getuid?.()
-const ROOT = join(tmpdir(), `microlink-tests-${USER ?? 'user'}`)
+const ROOT = join(
+  tmpdir(),
+  `microlink-tests-${USER ?? 'user'}-${pidNamespace()}`
+)
 const OWNED = /^(\d+)\./
 
 const made = new Set()
