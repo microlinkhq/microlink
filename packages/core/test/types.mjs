@@ -1,10 +1,10 @@
-import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from 'fs/promises'
+import { cp, mkdir, rm, symlink, writeFile } from 'fs/promises'
 import { createRequire } from 'module'
 import { fileURLToPath } from 'url'
-import { tmpdir } from 'os'
 import $ from 'tinyspawn'
 import test from 'ava'
 import path from 'path'
+import { tempDir } from '../../../test/temp-dir.mjs'
 
 const require = createRequire(import.meta.url)
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -19,7 +19,7 @@ const copyTypes = async (nodeModules, dir) => {
 }
 
 const compile = async (t, { puppeteer, consumer }) => {
-  const cwd = await mkdtemp(path.join(tmpdir(), 'microlink-core-types-'))
+  const cwd = tempDir('microlink-core-types-')
   t.teardown(() => rm(cwd, { recursive: true, force: true }))
   const nodeModules = path.join(cwd, 'node_modules')
   await copyTypes(nodeModules, root)

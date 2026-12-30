@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { delimiter, join } from 'node:path'
+
+import { tempDir } from '../../../test/temp-dir.mjs'
 
 const workflow = await readFile(
   new URL('../../../.github/workflows/mcp-registry.yml', import.meta.url),
@@ -36,7 +37,7 @@ const runInstallStep = async (
     extraCommand = ''
   } = {}
 ) => {
-  const cwd = await mkdtemp(join(tmpdir(), 'registry-workflow-'))
+  const cwd = tempDir('registry-workflow-')
   t.after(() => rm(cwd, { recursive: true }))
   await writeFile(join(cwd, 'commands.log'), '')
   for (const command of ['curl', 'cosign', 'tar']) {

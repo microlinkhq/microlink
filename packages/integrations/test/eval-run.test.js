@@ -1,17 +1,11 @@
 import assert from 'node:assert/strict'
-import {
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 
 import { MockLanguageModelV4 } from 'ai/test'
 
+import { tempDir } from '../../../test/temp-dir.mjs'
 import { CASES } from '../evals/cases.js'
 import {
   ALL_MODELS,
@@ -584,7 +578,7 @@ test('rescore scores a saved report again, keeps errored runs and exits like the
   assert.equal(results[1], report.results[1])
   assert.equal(summary.couldNotRun, true)
 
-  const dir = mkdtempSync(path.join(tmpdir(), 'microlink-rescore-'))
+  const dir = tempDir('microlink-rescore-')
   try {
     const file = path.join(dir, 'report.json')
     writeFileSync(
@@ -662,7 +656,7 @@ test('the pool keeps order and never runs more than its concurrency', async () =
 const PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url))
 
 const runEval = async (trial, extraEnv = {}) => {
-  const out = mkdtempSync(path.join(tmpdir(), 'microlink-eval-out-'))
+  const out = tempDir('microlink-eval-out-')
   const lines = []
   const errors = []
   try {
@@ -818,7 +812,7 @@ test('a crash keeps the trials that finished in a report, still exiting 2', asyn
 })
 
 test('a report that cannot be written exits 2, not 1 like a failed case', async () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'microlink-eval-file-'))
+  const dir = tempDir('microlink-eval-file-')
   const file = path.join(dir, 'taken')
   writeFileSync(file, '')
   try {
@@ -840,7 +834,7 @@ test('the pool waits for the trials already running before it reports a crash', 
 })
 
 test('rescore exits 2 with the stack when a saved run cannot be scored', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'microlink-rescore-'))
+  const dir = tempDir('microlink-rescore-')
   const errors = []
   const consoleError = console.error
   console.error = message => errors.push(message)
@@ -889,7 +883,7 @@ test('a frozen crash still leaves its stack and the finished trials in the repor
 })
 
 test('rescoring a crashed run exits 2, even when every finished trial passes', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'microlink-eval-crashed-'))
+  const dir = tempDir('microlink-eval-crashed-')
   const file = path.join(dir, 'report.json')
   const errors = []
   const originalError = console.error

@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+import { tempDir } from '../../../test/temp-dir.mjs'
 
 const CHECK_SCRIPT = fileURLToPath(
   new URL('../../../.github/workflows/hosted-mcp-check.mjs', import.meta.url)
@@ -56,7 +57,7 @@ const runCheck = async (
   t,
   { routes, manifest = pkg, server, poll = 'short', githubOutput = true }
 ) => {
-  const cwd = await mkdtemp(join(tmpdir(), 'hosted-mcp-check-'))
+  const cwd = tempDir('hosted-mcp-check-')
   t.after(() => rm(cwd, { recursive: true }))
   await writeFile(join(cwd, 'package.json'), JSON.stringify(manifest))
   await writeFile(

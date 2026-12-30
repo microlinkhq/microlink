@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
@@ -20,6 +20,7 @@ import {
   findOnPath
 } from '../evals/sandbox.js'
 import { savedFiles } from './fixtures/saved-files.js'
+import { startEval } from './fixtures/start-eval.js'
 
 const environments = []
 const open = () => {
@@ -467,7 +468,6 @@ test('claude mcp add-json answers like the real CLI and shows up in mcp list', a
   )
 })
 
-const SANDBOX_MODULE = new URL('../evals/sandbox.js', import.meta.url).href
 const NO_PROCESS_MATCHED = 1
 const pidsMatching = pattern => {
   try {
@@ -500,16 +500,7 @@ const until = async (condition, timeoutMs = 5000) => {
 
 test('stopping the eval also stops the command it is running', async () => {
   const marker = `sleep 31.${process.pid}`
-  const script = `import { createSandbox } from ${JSON.stringify(
-    SANDBOX_MODULE
-  )}
-const sandbox = createSandbox({ pages: {} })
-const marker = ['sleep', '31.' + process.ppid].join(' ')
-sandbox.run(marker + '; echo late')
-setInterval(() => {}, 1000)`
-  const child = spawn(process.execPath, ['--input-type=module', '-e', script], {
-    stdio: 'ignore'
-  })
+  const { child, cleanup } = await startEval(`${marker}; echo late`)
   const exited = new Promise(resolve =>
     child.on('exit', (code, signal) => resolve(signal))
   )
@@ -522,7 +513,7 @@ setInterval(() => {}, 1000)`
     await until(() => !isAlive(sleepPid), 2000)
     assert.deepEqual(pidsMatching(marker), [])
   } finally {
-    child.kill('SIGKILL')
+    cleanup()
   }
 })
 

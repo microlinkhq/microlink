@@ -1,22 +1,21 @@
 import { createRequire } from 'module'
 import {
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   statSync,
   writeFileSync
 } from 'fs'
-import { tmpdir } from 'os'
 import path from 'path'
 import test from 'ava'
+import { tempDir } from '../../../test/temp-dir.mjs'
 
 const require = createRequire(import.meta.url)
 const config = require('../bin/config')
 
 const withConfigHome = t => {
   const previous = process.env.XDG_CONFIG_HOME
-  const dir = mkdtempSync(path.join(tmpdir(), 'microlink-config-'))
+  const dir = tempDir('microlink-config-')
   process.env.XDG_CONFIG_HOME = dir
   t.teardown(() => {
     if (previous == null) delete process.env.XDG_CONFIG_HOME

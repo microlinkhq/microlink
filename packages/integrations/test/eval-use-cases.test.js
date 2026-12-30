@@ -1,7 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import {
-  mkdtempSync,
   mkdirSync,
   readdirSync,
   existsSync,
@@ -10,11 +9,11 @@ import {
   statSync,
   writeFileSync
 } from 'node:fs'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
+import { tempDir } from '../../../test/temp-dir.mjs'
 import {
   ACCOUNT_TOOLS,
   listUseCases,
@@ -315,7 +314,7 @@ if (mode === 'crash') {
 `
 
 const fixture = t => {
-  const root = mkdtempSync(path.join(tmpdir(), 'use-cases-run-'))
+  const root = tempDir('use-cases-run-')
   const bin = path.join(root, 'bin')
   const log = path.join(root, 'claude.log')
   const out = path.join(root, 'out')

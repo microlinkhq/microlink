@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import {
   existsSync,
-  mkdtempSync,
   mkdirSync,
   readFileSync,
   rmSync,
@@ -11,10 +10,10 @@ import {
   symlinkSync,
   writeFileSync
 } from 'node:fs'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { tempDir } from '../../../test/temp-dir.mjs'
 import { shellQuote } from '../evals/shell.js'
 import { isolationFlags, killAfter, pool } from '../evals/run.js'
 import { traceStep } from '../evals/trace.js'
@@ -143,7 +142,7 @@ else if (mode === 'boom') {
 `
 
 function fixture (t) {
-  const root = mkdtempSync(path.join(tmpdir(), 'eval-run-'))
+  const root = tempDir('eval-run-')
   const bin = path.join(root, 'bin')
   const log = path.join(root, 'claude.log')
   const counter = path.join(root, 'counter')
@@ -208,7 +207,7 @@ function promptOf (record) {
 }
 
 function resolvedKey (record) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'eval-key-'))
+  const dir = tempDir('eval-key-')
   try {
     if (record.config) {
       mkdirSync(path.join(dir, 'microlink'), { recursive: true })

@@ -1,20 +1,21 @@
 import assert from 'node:assert/strict'
-import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
   realpathSync,
   rmSync
 } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:net'
-import { homedir, tmpdir } from 'node:os'
+import { homedir } from 'node:os'
 import path from 'node:path'
 import { after, test } from 'node:test'
 import { setTimeout } from 'node:timers/promises'
 
+import { tempDir } from '../../../test/temp-dir.mjs'
 import { CONNECTION_LIMIT } from '../evals/channel.js'
 import {
   REPORTED_BYTES_LIMIT,
@@ -30,6 +31,7 @@ import {
   reportBytes,
   sayToEval
 } from './fixtures/shell-attacks.js'
+import { startEval } from './fixtures/start-eval.js'
 
 const onLinux = { skip: process.platform !== 'linux' }
 const onDarwin = { skip: process.platform !== 'darwin' }
@@ -44,9 +46,7 @@ const open = () => {
   sandboxes.push(sandbox)
   return sandbox
 }
-const scratch = realpathSync(
-  mkdtempSync(path.join(tmpdir(), 'eval-confinement-'))
-)
+const scratch = realpathSync(tempDir('eval-confinement-'))
 after(() => {
   sandboxes.forEach(sandbox => sandbox.cleanup())
   rmSync(scratch, { recursive: true, force: true })
@@ -334,19 +334,14 @@ test(
       while (!matches() && Date.now() < deadline) await setTimeout(50)
       assert.ok(matches(), `running: ${!expected}`)
     }
-    const evaluator = spawn(
-      process.execPath,
-      [
-        '--input-type=module',
-        '-e',
-        `import { createSandbox } from ${JSON.stringify(SANDBOX_MODULE)}
-createSandbox({ pages: {} }).run('sleep ${marker}; true')`
-      ],
-      { stdio: 'ignore' }
-    )
-    await until(true)
-    evaluator.kill('SIGKILL')
-    await until(false)
+    const { child, cleanup } = await startEval(`sleep ${marker}; true`)
+    try {
+      await until(true)
+      child.kill('SIGKILL')
+      await until(false)
+    } finally {
+      cleanup()
+    }
   }
 )
 
@@ -354,7 +349,8 @@ test(
   'on Linux a command cannot point the /tmp of the next one at another folder',
   onLinux,
   async () => {
-    const outside = mkdtempSync(path.join(scratch, 'outside-'))
+    const outside = path.join(scratch, 'outside')
+    mkdirSync(outside)
     const sandbox = open()
     await sandbox.run(`for entry in $(find "$TMPDIR/.." -name tmp 2>/dev/null); do
   mv "$entry" "$entry.moved" && ln -s ${outside} "$entry"
@@ -447,7 +443,7 @@ test(
   onLinux,
   async () => {
     const server = createServer()
-    const own = path.join(scratch, 'own.sock')
+    const own = `/tmp/microlink-own-${randomUUID()}.sock`
     try {
       await listening(server, own)
       const sockets = new Set(

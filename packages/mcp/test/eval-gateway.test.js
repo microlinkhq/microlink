@@ -2,7 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   existsSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -10,9 +9,9 @@ import {
   statSync,
   writeFileSync
 } from 'node:fs'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 
+import { tempDir } from '../../../test/temp-dir.mjs'
 import { PROTECTED_PRODUCT_URL } from '../evals/cases.js'
 import { main } from '../evals/gateway.js'
 import {
@@ -1093,7 +1092,7 @@ test('a later answer cannot replace the address the connection checked', async (
 })
 
 const withEnv = async (t, env) => {
-  const out = mkdtempSync(path.join(tmpdir(), 'mcp-gateway-test-'))
+  const out = tempDir('mcp-gateway-test-')
   const all = {
     AI_GATEWAY_API_KEY: 'gateway_secret',
     VERCEL_OIDC_TOKEN: undefined,
