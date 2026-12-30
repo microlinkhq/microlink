@@ -16,7 +16,7 @@ import {
 import { search as registerSearch } from '../src/tools/search.js'
 
 const { page: pageRecipes, seo, ...otherRecipes } = RECIPES
-const { sitemap: sitemapRecipe, ...seoActions } = seo
+const { sitemap: _sitemap, ...seoActions } = seo
 const SITE_RECIPES = { seo: seoActions, ...otherRecipes }
 
 const REMOTE = {
@@ -79,8 +79,11 @@ test('every recipe of the SDK is an action of its site tool', async t => {
 test('microlink_seo has no sitemap action, and points to the tool that lists pages', async t => {
   const { client, call, requests } = await connect(t)
   const { tools } = await client.listTools()
-  const { description } = tools.find(({ name }) => name === 'microlink_seo')
-  assert.ok(!description.includes(sitemapRecipe.description))
+  const { description, inputSchema } = tools.find(
+    ({ name }) => name === 'microlink_seo'
+  )
+  assert.ok(!inputSchema.properties.action.enum.includes('sitemap'))
+  assert.doesNotMatch(description, /`sitemap`: /)
   assert.match(
     description,
     /list the pages of a site, call `microlink_sitemap`/
