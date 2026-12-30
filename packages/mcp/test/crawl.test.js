@@ -379,7 +379,9 @@ test('microlink_crawl lists the first errors only', async t => {
     .map(error => ({ ...error, message: 'a'.repeat(10_000) }))
   const api = await connect(t, { pages: createPages(1), errors: long })
   await api.read()
-  assert.equal((await api.read()).pagesTruncated, undefined)
+  const whole = await api.read()
+  assert.equal(whole.errorsTruncated, undefined)
+  assert.ok(whole.errors.every(({ message }) => message.length === 300))
 })
 
 test('microlink_crawl says that the pages of an earlier crawl can be old', async t => {
