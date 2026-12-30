@@ -442,7 +442,7 @@ test(
   onLinux,
   async () => {
     const server = createServer()
-    const own = path.join(scratch, 'own.sock')
+    const own = `/tmp/microlink-own-${process.pid}.sock`
     try {
       await listening(server, own)
       const sockets = new Set(
