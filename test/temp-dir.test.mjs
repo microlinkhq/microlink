@@ -17,6 +17,9 @@ import { tempDir } from './temp-dir.mjs'
 const REPO = fileURLToPath(new URL('..', import.meta.url))
 const HELPER = new URL('temp-dir.mjs', import.meta.url).href
 const ROOT_NAME = `microlink-tests-${process.getuid?.() ?? 'user'}`
+const unlessRoot = {
+  skip: process.getuid?.() === 0 && 'root can remove any folder'
+}
 const MAKERS = ['test/temp-dir.mjs', 'test/temp-dir.test.mjs']
 
 const runScript = (TMPDIR, end = '', before = '') =>
@@ -118,7 +121,7 @@ test('a folder the test already removed is not reported', () => {
   assert.equal(run.stderr, '')
 })
 
-test('a folder that cannot be removed is reported and does not fail the run', t => {
+test('a folder that cannot be removed is reported and does not fail the run', unlessRoot, t => {
   const tmp = tempDir('temp-dir-')
   const stuck = join(tmp, ROOT_NAME, `${deadPid()}.stuck`)
   const locked = join(stuck, 'locked')
