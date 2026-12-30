@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
-  chmodSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -17,9 +16,6 @@ import { tempDir } from './temp-dir.mjs'
 const REPO = fileURLToPath(new URL('..', import.meta.url))
 const HELPER = new URL('temp-dir.mjs', import.meta.url).href
 const ROOT_NAME = `microlink-tests-${process.getuid?.() ?? 'user'}`
-const unlessRoot = {
-  skip: process.getuid?.() === 0 && 'root can remove any folder'
-}
 const MAKERS = ['test/temp-dir.mjs', 'test/temp-dir.test.mjs']
 
 const runScript = (TMPDIR, end = '', before = '') =>
@@ -121,18 +117,16 @@ test('a folder the test already removed is not reported', () => {
   assert.equal(run.stderr, '')
 })
 
-test('a folder that cannot be removed is reported and does not fail the run', unlessRoot, t => {
-  const tmp = tempDir('temp-dir-')
-  const stuck = join(tmp, ROOT_NAME, `${deadPid()}.stuck`)
-  const locked = join(stuck, 'locked')
-  mkdirSync(locked, { recursive: true })
-  writeFileSync(join(locked, 'file'), '')
-  chmodSync(locked, 0o500)
-  t.after(() => chmodSync(locked, 0o700))
-  const run = runScript(tmp)
+test('a folder that cannot be removed is reported and does not fail the run', () => {
+  const failToRemove = `
+    import fs from 'node:fs'
+    import { syncBuiltinESMExports } from 'node:module'
+    fs.rmSync = dir => { throw new Error('EACCES: ' + dir) }
+    syncBuiltinESMExports()
+  `
+  const run = runScript(tempDir('temp-dir-'), '', failToRemove)
   assert.equal(run.status, 0)
-  assert.match(run.stderr, /^temp-dir: /)
-  assert.ok(run.stderr.includes(stuck))
+  assert.ok(run.stderr.startsWith(`temp-dir: EACCES: ${run.stdout}\n`))
 })
 
 test('only this user can open the root folder', () => {
