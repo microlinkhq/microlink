@@ -145,7 +145,8 @@ const ERROR_GUIDANCE = {
   },
   ECRAWLNOTFOUND: {
     reason: 'crawl_not_found',
-    hint: 'There is no crawl with these arguments: it never started, one of them changed, or its pages are not kept anymore. Nothing was started or paid. Compare them with those of the first call. A call without `start` and `cursor` starts a new crawl, which pays for every page: ask the user first when it already ran once.'
+    message: 'There is no crawl to read with these arguments and this API key.',
+    hint: 'There is no crawl with these arguments: it never started, one of them or the API key changed, or its pages are not kept anymore. Nothing was started or paid. Compare them with those of the first call. A call without `start` and `cursor` starts a new crawl, which pays for every page: ask the user first when it already ran once.'
   },
   ECRAWLQUEUE: {
     reason: 'crawl_not_queued',
@@ -366,13 +367,9 @@ const isFirewallBlock = error =>
   error.statusCode === 403 &&
   FIREWALL_PAGE.test(error.description ?? '')
 
-// `microlink.io` and `@microlink/mql` load two copies of the class.
-const isMicrolinkError = error =>
-  error instanceof MicrolinkError || error?.name === 'MicrolinkError'
-
 function toErrorPayload (error, context = {}) {
   const remote = context.hints === 'remote'
-  const isMql = isMicrolinkError(error)
+  const isMql = error instanceof MicrolinkError
   const statusCode = isMql ? error.statusCode : undefined
   const description = isMql ? error.description : undefined
 
@@ -426,6 +423,7 @@ function toErrorPayload (error, context = {}) {
     payload.reason =
       remote && guidance.capability ? 'not_in_plan' : guidance.reason
     payload.hint = toHint(guidance, context)
+    if (guidance.message) payload.message = guidance.message
     if (guidance.capability) {
       payload.capability = guidance.capability
       if (remote) payload.pricing = PRICING_URL

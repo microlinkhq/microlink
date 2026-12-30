@@ -1,11 +1,13 @@
+import { createRequire } from 'node:module'
 import timers from 'node:timers/promises'
 
-import mql from '@microlink/mql'
-
-import { isWithinLimit, shareFields } from '../fit-result.js'
+import { cutToLength, isWithinLimit, shareFields } from '../fit-result.js'
 import { KEYLESS_REQUESTS_PER_DAY } from '../free-tier.js'
 import { crawlInputSchema } from '../schemas.js'
 import { register } from './register.js'
+
+// The same copy that `microlink.io` loads, so its errors are of the same class.
+const mql = createRequire(import.meta.url)('@microlink/mql')
 
 const ABOUT =
   'Reads up to `limit` pages of a site in the background, and gives the metadata of each one, its Markdown (`markdown`) or your own fields (`data`). It costs one request per page and one per call of this tool. The first call starts the crawl and answers `status`: "pending". Do what `hint` says: repeat the call with `start`: false until `status` is "ended" and `pages` has the results, which can take from seconds to hours. While the crawl runs, each call takes up to 30 seconds to answer. A page that failed has its reason in `error`.'
@@ -18,7 +20,7 @@ const DESCRIPTION = {
 const DEFAULT_WAIT_SECONDS = 30
 const LONGEST_HOLD_SECONDS = 30
 const MOST_ERRORS_LISTED = 20
-const MAX_PAGE_SIZE = 10_000
+const MAX_ERROR_MESSAGE_LENGTH = 300
 const PAGE_SIZE_GROWTH = 2
 
 const SAME_CRAWL =
@@ -79,10 +81,7 @@ const nothingFound = ({ total, disallowed }) =>
 
 const roomierPageSize = ({ pages }) => {
   const larger = pages.length * PAGE_SIZE_GROWTH
-  return larger <= MAX_PAGE_SIZE &&
-    isWithinLimit([...pages, ...pages, ...pages])
-    ? larger
-    : undefined
+  return isWithinLimit([...pages, ...pages, ...pages]) ? larger : undefined
 }
 
 const nextPages = crawl => {
@@ -118,11 +117,17 @@ const endedHint = (crawl, input) =>
     .filter(Boolean)
     .join(' ') || undefined
 
+const listedErrors = errors =>
+  errors.slice(0, MOST_ERRORS_LISTED).map(error => ({
+    ...error,
+    message: cutToLength(error.message, MAX_ERROR_MESSAGE_LENGTH)
+  }))
+
 const withHint = ({ pages, errors, ...crawl }, hint) => ({
   status: 'ended',
   ...(hint && { hint }),
   ...crawl,
-  ...(errors && { errors: errors.slice(0, MOST_ERRORS_LISTED) }),
+  ...(errors && { errors: listedErrors(errors) }),
   pages
 })
 
@@ -137,10 +142,12 @@ const cutHint = (kept, listed) => {
   )} and \`start\`: false, and the same \`cursor\` if it had one. ${SAME_CRAWL} That answer has the \`cursor\` of the next pages.`
 }
 
-const firstPages = ({ cursor, ...crawl }, kept) => ({
+const joinHints = (...hints) => hints.filter(Boolean).join(' ') || undefined
+
+const firstPages = ({ cursor, ...crawl }, input, kept) => ({
   ...withHint(
     { ...crawl, pages: crawl.pages.slice(0, kept) },
-    cutHint(kept, crawl.pages.length)
+    joinHints(cutHint(kept, crawl.pages.length), alreadyEnded(crawl, input))
   ),
   pagesTruncated: true
 })
@@ -151,30 +158,27 @@ const firstPages = ({ cursor, ...crawl }, kept) => ({
  * `pageSize` of the hint is always lower than the pages of this answer, so no
  * call repeats. The answer is measured with that hint in it.
  */
-const mostWholePages = crawl => {
+const mostWholePages = (crawl, input) => {
   let kept = 0
   let tooMany = crawl.pages.length
   while (tooMany - kept > 1) {
     const middle = Math.floor((kept + tooMany) / 2)
-    if (isWithinLimit(firstPages(crawl, middle))) kept = middle
+    if (isWithinLimit(firstPages(crawl, input, middle))) kept = middle
     else tooMany = middle
   }
-  return firstPages(crawl, kept)
+  return firstPages(crawl, input, kept)
 }
 
 const longPageHint = (url, isCut) =>
   `The page ${url} is too long for a tool result, so its content is ${
-    isCut ? 'cut' : 'left out'
+    isCut ? 'cut, and the fields after the cut can be empty' : 'left out'
   }. To read it, request that page on its own, outside this crawl, with a \`selector\` for the part you need.`
 
 /** A page that is cut on its own keeps the cursor: no other page is lost. */
 const cutLonePage = (crawl, hint) => {
   const [page] = crawl.pages
   const answerWith = isCut =>
-    withHint(
-      crawl,
-      [longPageHint(page.url, isCut), hint].filter(Boolean).join(' ')
-    )
+    withHint(crawl, joinHints(longPageHint(page.url, isCut), hint))
   const answer = shareFields(answerWith(true))
   if (answer.pages?.length > 0) return answer
   return {
@@ -190,7 +194,7 @@ const fitPages = (crawl, input) => {
   if (isWithinLimit(answer)) return answer
   return crawl.pages.length === 1
     ? cutLonePage(crawl, hint)
-    : mostWholePages(crawl)
+    : mostWholePages(crawl, input)
 }
 
 const isUnanswered = ({ code, statusCode }) =>
@@ -211,7 +215,9 @@ const quotaHint = (input, hint, { hints }) => {
   const kept =
     hints === 'remote' ? KEPT_CRAWL : `${KEPT_CRAWL} ${KEY_NAMES_THE_CRAWL}`
   return isPlainCall(input)
-    ? [hint, kept].filter(Boolean).join(' ')
+    ? `If no earlier call with these arguments started the crawl: ${
+      hint ?? 'the quota ran out, so nothing was started. Tell the user.'
+    } If one did, or its answer was lost: ${kept}`
     : `The quota ran out, so this call was not answered. ${kept} Tell the user.`
 }
 

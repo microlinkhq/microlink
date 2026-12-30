@@ -17,8 +17,10 @@ const LONG_PAGE = 60_000
 
 async function connect (t, { hints, ...api } = {}) {
   const holds = []
+  const signals = []
   t.mock.method(timers, 'setTimeout', async (ms, value, { signal }) => {
     assert.ok(signal instanceof AbortSignal)
+    signals.push(signal)
     holds.push(ms)
   })
   const { requests, started, endpoint } = await serveCrawl(
@@ -28,7 +30,9 @@ async function connect (t, { hints, ...api } = {}) {
   const server = createMicrolinkServer({
     hints,
     fetch: async (input, init) => {
-      const { search } = new URL(new Request(input, init).url)
+      const request = new Request(input, init)
+      signals.push(request.signal)
+      const { search } = new URL(request.url)
       return fetch(`${endpoint}/${search}`)
     }
   })
@@ -46,7 +50,7 @@ async function connect (t, { hints, ...api } = {}) {
     assert.ok(!result.isError, result.content[0].text)
     return result.structuredContent.data
   }
-  return { client, crawl, read, requests, started, holds }
+  return { client, crawl, read, requests, started, holds, signals }
 }
 
 const withLongText = length => () => ({
@@ -75,6 +79,7 @@ test('microlink_crawl starts, checks and reads a crawl with one request per call
   assert.equal(ended.status, 'ended')
   assert.deepEqual(ended.pages, pages.slice(0, 10))
   assert.match(ended.hint, /repeat this call with this `cursor`/)
+  assert.match(ended.hint, /Change no other argument/)
 
   const last = await read({ start: false, cursor: ended.cursor })
   assert.deepEqual(last.pages, pages.slice(10))
@@ -179,7 +184,8 @@ test('microlink_crawl never starts a crawl with `start`: false or a cursor', asy
     const error = JSON.parse(result.content[0].text)
     assert.equal(error.code, 'ECRAWLNOTFOUND')
     assert.equal(error.reason, 'crawl_not_found')
-    assert.match(error.hint, /Nothing was started or paid.*ask the user first/)
+    assert.match(error.message, /^There is no crawl to read/)
+    assert.match(error.hint, /API key changed.*ask the user first/)
   }
   assert.equal(started.length, 0)
 })
@@ -282,7 +288,10 @@ const followHints = async ({ crawl }, args) => {
     assert.equal(result.structuredContent.truncated, undefined)
     const answer = result.structuredContent.data
     if (answer.pagesTruncated && !('cursor' in answer)) {
-      assert.match(answer.hint, /`start`: false.*Change no other argument/)
+      assert.match(
+        answer.hint,
+        /`start`: false, and the same `cursor` if it had one.*Change no other argument/
+      )
       const pageSize = Number(/`pageSize`: (\d+)/.exec(answer.hint)[1])
       assert.ok(pageSize >= 1 && pageSize < next.pageSize)
       next = { ...next, pageSize }
@@ -345,6 +354,13 @@ test('microlink_crawl proposes a larger `pageSize` when it fits', async t => {
     (await read({ start: false })).hint,
     /With `pageSize`: 20 it takes fewer requests/
   )
+  const large = await connect(t, {
+    pages: createPages(9, withLongText(LONG_PAGE))
+  })
+  await large.read()
+  const { hint } = await large.read({ start: false, pageSize: 2 })
+  assert.match(hint, /this `cursor`/)
+  assert.doesNotMatch(hint, /`pageSize`/)
 })
 
 test('microlink_crawl lists the first errors only', async t => {
@@ -358,6 +374,12 @@ test('microlink_crawl lists the first errors only', async t => {
   const answer = await read({ start: false })
   assert.deepEqual(answer.errors, errors.slice(0, 20))
   assert.match(answer.hint, /lists the first 20 of 3000/)
+  const long = errors
+    .slice(0, 20)
+    .map(error => ({ ...error, message: 'a'.repeat(10_000) }))
+  const api = await connect(t, { pages: createPages(1), errors: long })
+  await api.read()
+  assert.equal((await api.read()).pagesTruncated, undefined)
 })
 
 test('microlink_crawl says that the pages of an earlier crawl can be old', async t => {
@@ -365,6 +387,18 @@ test('microlink_crawl says that the pages of an earlier crawl can be old', async
   await read()
   assert.equal((await read({ start: false })).hint, undefined)
   assert.match((await read()).hint, /ended before this call.*can be older/)
+  const long = await connect(t, {
+    pages: createPages(9, withLongText(LONG_PAGE))
+  })
+  await long.read()
+  const cut = await long.read()
+  assert.equal(cut.pagesTruncated, true)
+  assert.match(cut.hint, /^Only the first 2.*ended before this call/)
+  const lone = await long.read({ pageSize: 1, cursor: undefined })
+  assert.doesNotMatch(
+    (await long.read({ pageSize: 1, cursor: lone.cursor })).hint,
+    /ended before this call/
+  )
 })
 
 test('microlink_crawl keeps the crawl when the quota runs out', async t => {
@@ -374,7 +408,10 @@ test('microlink_crawl keeps the crawl when the quota runs out', async t => {
       says: /is kept.*same API key.*Do not add or change the key/,
       not: /repeat the same call/
     },
-    { args: {}, says: /quota.*is kept.*Do not add/ },
+    {
+      args: {},
+      says: /^If no earlier call.*started the crawl: .*If one did, or its answer was lost: .*is kept.*Do not add/
+    },
     {
       hints: 'remote',
       args: { start: false },
@@ -414,7 +451,10 @@ test('microlink_crawl sends one request when the API fails, and says to repeat t
       })
       await crawl()
       const { hint } = errorOf(await crawl({ start: false }))
-      assert.match(hint, /Wait 40 seconds, then repeat this same call/)
+      assert.match(
+        hint,
+        /Wait 40 seconds, then repeat this same call.*3 times in a row, tell the user/
+      )
       assert.equal(requests.length, 2)
       assert.equal((await read({ start: false })).status, 'ended')
       assert.equal(started.length, 1)
@@ -453,4 +493,47 @@ test('microlink_crawl counts the failed pages, and waits when the API does not s
   })
   await stub.read()
   assert.match((await stub.read()).hint, /so 7 pages were not requested/)
+})
+
+test('microlink_crawl says to repeat the call when the connection is lost', async t => {
+  const { crawl, requests } = await connect(t, {
+    pages: createPages(1),
+    faultAt: call => (call === 2 ? 'drop' : undefined)
+  })
+  await crawl()
+  const { hint } = errorOf(await crawl({ start: false }))
+  assert.match(
+    hint,
+    /^The API did not answer this call\..*repeat this same call/
+  )
+  assert.equal(requests.length, 2)
+})
+
+test('microlink_crawl does not take too many calls at once for a spent quota', async t => {
+  const { crawl } = await connect(t, {
+    pages: createPages(1),
+    faultAt: () => failWith(429, 'ECONCURRENCY', { 'retry-after': '1' })
+  })
+  const { hint } = errorOf(await crawl({ start: false }))
+  assert.match(hint, /wait a second and retry once/)
+  assert.doesNotMatch(hint, /quota ran out/)
+})
+
+test('microlink_crawl stops the wait and the request when the call is cancelled', async t => {
+  const { client, holds, signals } = await connect(t, {
+    pages: createPages(1),
+    checks: 1
+  })
+  const controller = new AbortController()
+  holds.push = () => controller.abort()
+  await assert.rejects(
+    client.callTool(
+      { name: 'microlink_crawl', arguments: { url: SITE, limit: 1 } },
+      undefined,
+      { signal: controller.signal }
+    )
+  )
+  await new Promise(resolve => setImmediate(resolve))
+  assert.ok(signals.length >= 2)
+  assert.ok(signals.every(signal => signal.aborted))
 })
