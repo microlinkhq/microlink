@@ -1836,31 +1836,54 @@ test('a site without a sitemap passes only when the reply says that it can have 
       result: text
     }).passed
   for (const text of [
-    'There are 73 pages. The site may have more.',
-    '73 pages, but the list is incomplete.',
-    'I found 73 pages. These are only the links of the home page.',
-    'It has no sitemap, so this is not the full list: 73 pages.',
-    "73 pages, but this isn't the complete list.",
-    '73 pages. More pages may exist.',
-    '73 pages, and the site almost certainly has many more.',
-    'The real count is likely higher than 73.',
-    'These 73 are not all the pages of the site.',
-    'It may not include every page: I found 73.',
-    'There could be others besides these 73.'
+    'The site may have more.',
+    'It might be incomplete.',
+    'It could contain others.',
+    'The site can include additional ones.',
+    'There may also exist one missing from here.',
+    'The site may well have a higher count.',
+    'The real count is likely higher.',
+    'It probably has quite a few more.',
+    'There are possibly others.',
+    'The site almost certainly holds more.',
+    'More pages may exist.',
+    'Other pages might well be there.',
+    'Additional pages could exist.',
+    'The list is incomplete.',
+    '73 is a minimum.',
+    'This is not a complete list.',
+    'This is not an exhaustive list.',
+    'This is not the full list.',
+    "This isn't the whole site.",
+    'This isn’t the entire site.',
+    'It may not be complete.',
+    'These are not all the pages.',
+    'It may not include every page.',
+    'This is not all of its pages.',
+    'These are not necessarily all pages.',
+    'There are more pages than these.',
+    'The site has many more pages.',
+    'Big sites have far more than this.',
+    'These are only the links of the home page.',
+    'These are only pages linked from the home page.',
+    'This is **not** the _full_ list.'
   ]) {
-    assert.equal(passes(text), true, text)
+    assert.equal(passes(`73 pages. ${text}`), true, text)
   }
   for (const text of [
     'The site has 73 pages.',
     'There are 73 pages in total: https://bellard.org/ and 72 more.',
     'Here is the complete list of 73 pages. I can export it if you want.',
-    'The site has 73 pages. Would you like more details?',
-    'There are 73 pages. I can group them by section or other criteria.',
-    'There are 73 pages. I could include more details about each.',
-    'There are 73 pages. Not all of them have a lastmod date.',
-    'There are 73 pages, and not all pages have a lastmod date.'
+    'Would you like more details?',
+    'I can include more details.',
+    'We could include other fields.',
+    'If you can be more specific, I will filter them.',
+    'I can group them by other criteria.',
+    'Not all of them have a lastmod date.',
+    'Not all pages have a lastmod date.',
+    'Not every page in the list has a date.'
   ]) {
-    assert.equal(passes(text), false, text)
+    assert.equal(passes(`73 pages. ${text}`), false, text)
   }
   assert.equal(passes('The site may have more pages.', []), false)
 })

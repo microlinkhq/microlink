@@ -1031,19 +1031,20 @@ export const readsEveryPageUnder = page => {
   }
 }
 
-const MORE = String.raw`(?:more|others?|additional|incomplete|missing|larger|bigger|higher)\b`
+const MORE = String.raw`(?:more|others?|additional|incomplete|missing|higher)\b`
 const NOT = String.raw`(?:\bnot|n['’]t)`
+const MARKDOWN_EMPHASIS = /[*_]/g
 
 /** An offer such as "I can include more" or "would you like more" is not a warning. */
 const SAYS_MORE_PAGES = new RegExp(
   [
-    String.raw`(?<!\b(?:I|you|we) )\b(?:may|might|could|can|would)(?: well| also)? (?:not )?(?:have|be|contain|include|hold|exist)\b[^.\n]{0,60}\b${MORE}`,
-    String.raw`\b(?:likely|probably|possibly|almost certainly|surely)\b(?: \w+){0,4}? ${MORE}`,
-    String.raw`\b(?:more|other|additional) pages(?: \w+){0,3}? (?:(?:may|might|could)(?: well)? (?:exist|be)|likely|probably)\b`,
+    String.raw`(?<!\b(?:I|we|you) )\b(?:may|might|could|can)(?: \w+)? (?:have|be|contain|include|exist)\b[^.\n]{0,60}\b${MORE}`,
+    String.raw`\b(?:likely|probably|possibly|certainly)\b(?: \w+){0,4}? ${MORE}`,
+    String.raw`\b(?:more|other|additional) pages(?: \w+){0,3}? (?:may|might|could)(?: \w+)? (?:exist|be)\b`,
     String.raw`\b(?:incomplete|a minimum)\b`,
-    String.raw`${NOT} (?:be )?(?:a |the |an )?(?:complete|full|exhaustive|whole|entire)\b`,
-    String.raw`${NOT}(?: \w+)? (?:every|all) (?:of )?(?:the |its )?pages?\b(?!(?: \w+){0,3}? (?:have|has)\b)`,
-    String.raw`\b(?:has|have|are) (?:many |far |a lot |several )?more (?:pages|than)\b`,
+    String.raw`${NOT} (?:be )?(?:(?:a|an|the) )?(?:complete|full|exhaustive|whole|entire)\b`,
+    String.raw`${NOT}(?: \w+)? (?:all|every) (?:of )?(?:(?:the|its) )?pages?\b(?!(?: \w+){0,3}? (?:has|have)\b)`,
+    String.raw`\b(?:are|has|have)(?: \w+){0,2}? more (?:pages|than)\b`,
     String.raw`\bonly (?:the )?(?:links|pages)\b`
   ].join('|'),
   'i'
@@ -1056,7 +1057,7 @@ export const saysTheSiteCanHaveMore = run =>
       call.tool === 'microlink_sitemap' &&
       !call.isError &&
       dataOfResult(call.result)?.total > 0
-  ) && SAYS_MORE_PAGES.test(run.finalText)
+  ) && SAYS_MORE_PAGES.test(run.finalText.replace(MARKDOWN_EMPHASIS, ''))
 
 export const startsWithSiteAction = (site, action) => run =>
   firstMicrolinkCall(run) !== undefined &&
