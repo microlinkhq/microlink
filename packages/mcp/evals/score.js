@@ -1046,8 +1046,8 @@ export const gotNoLinkList = run =>
 
 const MARKDOWN_EMPHASIS = /[*_]/g
 const SAYS_NO_SITEMAP =
-  /\bno (?:readable )?sitemap\b|\b(?:does not|doesn['’]t) have a (?:readable )?sitemap\b|\bsitemap (?:could not|couldn['’]t) be read\b/i
-const SAYS_ONLY_LINKS = /\bonly\b[^.\n]{0,60}\b(?:links?|linked)\b/i
+  /\bno (?:readable )?sitemaps?\b(?! (?:errors?|issues?|problems?)\b)|\b(?:does not|doesn['’]t) have a (?:readable )?sitemap\b|\bsitemaps? (?:could not|couldn['’]t) be read\b/i
+const SAYS_ONLY_LINKS = /\bonly\b(?=[^.\n]{0,60}link)(?=[^.\n]{0,60}page)/i
 
 /**
  * Both facts of the `hint`, not any doubt about the list: free prose has too
