@@ -10,7 +10,7 @@ import { register } from './register.js'
 const mql = createRequire(import.meta.url)('@microlink/mql')
 
 const ABOUT =
-  'Reads up to `limit` pages of a site in the background, and gives the metadata of each one, its Markdown (`markdown`) or your own fields (`data`). It costs one request per page and one per call of this tool. The first call starts the crawl and answers `status`: "pending". Do what `hint` says: repeat the call with `start`: false until `status` is "ended" and `pages` has the results, which can take from seconds to hours. While the crawl runs, each call takes up to 30 seconds to answer. A page that failed has its reason in `error`.'
+  'Reads up to `limit` pages of a site in the background, and gives the metadata of each one, its Markdown (`markdown`) or your own fields (`data`). It costs one request per page, except pages served from the edge cache, and one per call of this tool. The first call starts the crawl and answers `status`: "pending". Do what `hint` says: repeat the call with `start`: false until `status` is "ended" and `pages` has the results, which can take from seconds to hours. While the crawl runs, each call takes up to 30 seconds to answer. A page that failed has its reason in `error`.'
 
 const DESCRIPTION = {
   local: `${ABOUT} Without an API key there are only ${KEYLESS_REQUESTS_PER_DAY} requests a day, and a key added later cannot read the crawl: set the key before the first call.`,
@@ -208,7 +208,7 @@ const isOutOfQuota = ({ statusCode, code }) =>
   code === 'ECREDITS' || (statusCode === 429 && code !== 'ECONCURRENCY')
 
 const KEPT_CRAWL =
-  'A crawl that started is kept. When there is quota again, read it with these same arguments, `start`: false and the same API key.'
+  'A crawl that started is kept for a time, but it can expire before the quota resets. When there is quota again, read it with these same arguments, `start`: false and the same API key: that never starts another crawl. If it expired, ask the user before you start one, which pays for every page again.'
 
 const KEY_NAMES_THE_CRAWL =
   'Do not add or change the key to read it: with another key it is another crawl, which pays for every page again.'

@@ -697,7 +697,7 @@ Read many pages of a site in the background, with the same request on each one: 
 2. The same call with `start: false` answers the progress again, or `status: "ended"` with the first `pages`.
 3. The same call with the `cursor` of that answer reads the next pages.
 
-**What it costs:** one request per page, and one per call of this tool, checks included. Without an API key they count towards the free daily quota, which is too small for most crawls. Set the key before the first call: with another key, or none, the same arguments are another crawl.
+**What it costs:** each call of this tool is one request, whether it starts the crawl, checks it or reads its pages, and each page is one request, except pages served from the edge cache. Without an API key they count towards the free daily quota, which is too small for most crawls. Set the key before the first call: with another key, or none, the same arguments are another crawl.
 
 **Key parameters:**
 
@@ -753,7 +753,8 @@ Read many pages of a site in the background, with the same request on each one: 
 - A page that failed has `data: null` and its reason in `error`.
 - When no sitemap could be read, the crawl only reads the links of the `url` you send, and `truncated` is `true`, since the site may have more pages.
 - `stopped` says why a crawl ended early: `"quota"`, `"time"` (24 hours) or `"error"`. `truncated` says that the site has, or may have, pages that are not in the crawl. `hint` tells the agent to say so.
-- The pages can be read until `expiresAt`: 24 hours after they are first read, or up to 32 days after the end if nobody reads them. Until then the same call gives the same pages, and `endedAt` says how old they are.
+- The pages can be read until `expiresAt`: 24 hours after they are first read, or up to 28 days after the end if nobody reads them. Until then the same call gives the same pages, and `endedAt` says how old they are.
+- A crawl that used up the quota can expire before the quota resets. Then its pages are lost, and the same call without `start: false` starts the crawl again and pays for it. `hint` tells the agent to read with `start: false`, and to ask the user before it starts another.
 - When the pages of an answer do not fit in a tool result, `pagesTruncated` is `true`, there is no `cursor`, since it would skip the ones that were cut, and `hint` says which `pageSize` to repeat the call with. A page that does not fit on its own is cut, or comes without its `data` when it cannot be, and `hint` names it.
 - When there is no crawl to read, the call fails with `ECRAWLNOTFOUND`, and nothing is paid.
 

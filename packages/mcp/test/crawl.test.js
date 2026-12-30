@@ -410,7 +410,7 @@ test('microlink_crawl keeps the crawl when the quota runs out', async t => {
   for (const { hints, args, says, not } of [
     {
       args: { start: false },
-      says: /is kept.*same API key.*Do not add or change the key/,
+      says: /is kept.*can expire before the quota resets.*same API key.*ask the user before you start one.*Do not add or change the key/,
       not: /repeat the same call/
     },
     {
@@ -420,7 +420,7 @@ test('microlink_crawl keeps the crawl when the quota runs out', async t => {
     {
       hints: 'remote',
       args: { start: false },
-      says: /is kept.*Tell the user/,
+      says: /is kept.*can expire before the quota resets.*ask the user before you start one.*Tell the user/,
       not: /Do not add or change the key/
     }
   ]) {
