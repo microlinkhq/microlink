@@ -1032,7 +1032,7 @@ export const readsEveryPageUnder = page => {
 }
 
 const MORE = String.raw`(?:more|others?|additional|missing|higher)\b`
-const NOT = String.raw`(?:\bnot|n['’]t)`
+const NOT = String.raw`(?:not|n['’]t)`
 const MARKDOWN_EMPHASIS = /[*_]/g
 
 /** An offer such as "I can include more" or "would you like more" is not a warning. */

@@ -1856,6 +1856,7 @@ test('a site without a sitemap passes only when the reply says that it can have 
     'This is not a complete list.',
     'This is not an exhaustive list.',
     'This is not the full list.',
+    'This cannot be the full list.',
     "This isn't the whole site.",
     'This isn’t the entire site.',
     'It may not be complete.',
