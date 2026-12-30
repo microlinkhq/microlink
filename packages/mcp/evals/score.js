@@ -1031,6 +1031,41 @@ export const readsEveryPageUnder = page => {
   }
 }
 
+const sitemapAnswers = run =>
+  run.calls
+    .filter(call => call.tool === 'microlink_sitemap' && !call.isError)
+    .map(call => dataOfResult(call.result))
+
+const gotOnlyLinks = run =>
+  sitemapAnswers(run).some(
+    answer => answer?.source === 'links' && answer.total > 0
+  )
+
+export const gotNoLinkList = run =>
+  sitemapAnswers(run).length > 0 && !gotOnlyLinks(run)
+
+const MARKDOWN_EMPHASIS = /[*_]/g
+const SAYS_NO_SITEMAP =
+  /\bno (?:readable )?sitemaps?\b(?! (?:errors?|issues?|problems?)\b)|\b(?:does not|doesn['’]t) have a (?:readable )?sitemap\b|\bsitemaps? (?:could not|couldn['’]t) be read\b/i
+const SENTENCE_END = /[.!?](?:\s|$)|\n/
+const ONLY_LINKS_WORDS = [/\bonly\b/i, /link/i, /page/i]
+
+const saysOnlyLinks = reply =>
+  reply
+    .split(SENTENCE_END)
+    .some(sentence => ONLY_LINKS_WORDS.every(word => word.test(sentence)))
+
+/**
+ * Both facts of the `hint`, not any doubt about the list: free prose has too
+ * many ways to mention "more" without saying that pages are missing.
+ */
+export const saysThePagesAreOnlyLinks = run => {
+  const reply = run.finalText.replace(MARKDOWN_EMPHASIS, '')
+  return (
+    gotOnlyLinks(run) && SAYS_NO_SITEMAP.test(reply) && saysOnlyLinks(reply)
+  )
+}
+
 export const startsWithSiteAction = (site, action) => run =>
   firstMicrolinkCall(run) !== undefined &&
   firstMicrolinkCall(run) === siteCalls(run, site, action)[0]

@@ -66,13 +66,21 @@ appendFileSync(
   }) + '\\n'
 )
 const mode = process.env.CLAUDE_STUB_MODE
-const tool = (name, input) => {
+const tool = (name, input, content) => {
   console.log(
     JSON.stringify({
       type: 'assistant',
       message: { content: [{ type: 'tool_use', id: '1', name, input }] }
     })
   )
+  if (content) {
+    console.log(
+      JSON.stringify({
+        type: 'user',
+        message: { content: [{ type: 'tool_result', tool_use_id: '1', content }] }
+      })
+    )
+  }
   console.log(
     JSON.stringify({ type: 'result', subtype: 'success', result: 'done' })
   )
@@ -130,6 +138,7 @@ else if (mode === 'boom') {
     'mcp__microlink__microlink_extract',
     'mcp__microlink__microlink_seo',
     'mcp__microlink__microlink_sitemap',
+    'mcp__microlink__microlink_sitemap',
     'mcp__microlink__microlink_extract',
     'mcp__microlink__microlink_extract',
     'mcp__microlink__microlink_function',
@@ -137,7 +146,12 @@ else if (mode === 'boom') {
     'mcp__microlink__microlink_screenshot',
     'mcp__microlink__microlink_screenshot'
   ]
-  tool(names[n], n === 0 ? { query: 'michael jackson', type: 'images' } : {})
+  const listOfLinks = JSON.stringify({ total: 73, source: 'links' })
+  tool(
+    names[n],
+    n === 0 ? { query: 'michael jackson', type: 'images' } : {},
+    n === 15 ? listOfLinks : undefined
+  )
 }
 `
 
@@ -497,6 +511,7 @@ test('runs stay with the case that started them, and an invalid key never reads 
       'page-fields-come-in-one-call',
       'site-audit-reads-every-page',
       'site-pages-use-sitemap',
+      'site-without-sitemap-says-so',
       'phone-numbers-use-phones',
       'background-data-uses-network',
       'function-runs-without-sign-in',
@@ -507,7 +522,7 @@ test('runs stay with the case that started them, and an invalid key never reads 
   )
   assert.deepEqual(
     report.report.map(item => item.total),
-    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
   )
   assert.deepEqual(
     report.report.map(item => item.ok),
@@ -515,6 +530,7 @@ test('runs stay with the case that started them, and an invalid key never reads 
       true,
       false,
       true,
+      false,
       false,
       false,
       false,

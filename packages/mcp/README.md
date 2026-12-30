@@ -646,7 +646,7 @@ How a page loads in a real browser. Returns `requests`, `transferSize` and `reso
 
 ### `microlink_sitemap`
 
-List the pages of a site from its sitemaps, or from the links of the page when it has none. The listed pages are never opened. Each call is one request, on every plan and without an API key too. It reads at most 500 sitemaps, and a very large site can take 90 seconds: raise the tool timeout of your client if it is lower.
+List the pages of a site from its sitemaps, or only the links of the page when no sitemap could be read. The listed pages are never opened. Each call is one request, on every plan and without an API key too. It reads at most 500 sitemaps, and a very large site can take 90 seconds: raise the tool timeout of your client if it is lower.
 
 **Key parameters:**
 
@@ -664,6 +664,7 @@ List the pages of a site from its sitemaps, or from the links of the page when i
 ```json
 {
   "total": 248,
+  "source": "sitemap",
   "hint": "There are more pages. To read the next ones, one more request, repeat this call with this `cursor`. If the `total` of a next answer is under 124, half of this one, the site blocked or failed that call: repeat it once with `force`: true, and keep the answer with the higher `total`.",
   "cursor": "eyJhZnRlciI6Imh0dHBzOi8vc2hvcC5jb20vc2hvZXMvdHJhaWwtMSJ9",
   "errors": [
@@ -677,6 +678,7 @@ List the pages of a site from its sitemaps, or from the links of the page when i
 ```
 
 - `total` counts every page that matches the filters. `cursor` is `null` on the last answer.
+- `source` is `"sitemap"`, or `"links"` when no sitemap could be read. With `"links"` the pages are only the links of the page at `url`, so the site can have more, even when `errors` is empty, and `hint` tells the agent to say so. An answer cached before the API had this field does not have it.
 - `errors` lists what could not be read: up to 100 entries, with a count of the sitemaps left out. When it is not empty, the list can be incomplete.
 - Each error has a `code`. One that ends in `TIMEOUT`, such as `ETIMEOUT`, means that the call was partial and its `cursor` can skip pages. `hint` then says to repeat the call once with `force` before using the `cursor`, and to keep the new answer, unless the site blocked it or it is partial too with a lower `total`.
 - When the `total` of a next answer is under half of the highest one so far, the site blocked or failed that call, and the list did not end there. `hint` gives that number, to repeat the call once with `force`.

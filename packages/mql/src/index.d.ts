@@ -477,7 +477,15 @@ declare namespace mql {
     message: string
   }
 
+  /**
+   * Where the pages come from. `links` means that no sitemap could be read, so
+   * they are only the links of the page sent, and the site can have more.
+   */
+  type SitemapSource = 'sitemap' | 'links'
+
   interface Sitemap {
+    /** An answer cached before the API had this field does not have it. */
+    source?: SitemapSource
     /** Every page that matches the filters, not only the ones in this answer. */
     total: number
     pages: SitemapPage[]

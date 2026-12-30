@@ -293,10 +293,12 @@ expectType<Promise<string[]>>(client.videos('https://example.com'))
   expectType<SitemapResult>(sitemap)
   expectType<string | null>(sitemap.pages[0].lastmod)
   expectType<number>(sitemap.total)
+  expectType<'sitemap' | 'links' | undefined>(sitemap.source)
   expectType<string>(sitemap.errors[0].message)
   expectType<string>(sitemap.errors[0].code)
   expectError(sitemap.cursor)
   const list = client.sitemap('https://example.com')
+  expectType<'sitemap' | 'links' | undefined>(list.source)
   for await (const page of list) {
     expectType<SitemapPage>(page)
   }

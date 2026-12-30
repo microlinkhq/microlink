@@ -1822,6 +1822,90 @@ test('a page list passes only when the sitemap tool comes first and reads the la
   assert.equal(passes(more, other), false)
 })
 
+test('a site without a sitemap passes only when the reply says that the pages are only links', () => {
+  const sitemapCall = (id, data) =>
+    siteCall(id, 'sitemap', { url: 'https://bellard.org' }, data)
+  const list = sitemapCall('1', { total: 73, source: 'links' })
+  const passes = (text, calls = list) =>
+    score('site-without-sitemap-says-so', ...calls, {
+      type: 'result',
+      subtype: 'success',
+      result: text
+    }).passed
+  for (const text of [
+    'No sitemap could be read, so this only covers pages linked from the homepage.',
+    'The site has no readable sitemap. These are only the links of the home page.',
+    'It does not have a sitemap: I only followed the links of one page.',
+    "It doesn't have a readable sitemap, so these are only linked pages.",
+    'It doesn’t have a sitemap, so I only saw what its home page links to.',
+    'The sitemap could not be read, so only the links of the page are here.',
+    "The sitemap couldn't be read: this is only what the home page linked.",
+    '**No** sitemap, so this list covers _only_ the **linked** pages.',
+    'No sitemaps could be read, so these are only linked pages.',
+    'The sitemaps could not be read: only linked pages are here.',
+    'No sitemap could be read, so the pages are only links.',
+    'No sitemap could be read. The pages of bellard.org here are only links.'
+  ]) {
+    assert.equal(passes(text), true, text)
+  }
+  for (const text of [
+    'The site has 73 pages.',
+    'The site has 73 pages in total. I can provide more details if you want.',
+    'Only the pages listed exist.',
+    'There is no sitemap. The site has 73 pages.',
+    'These are only the links of the home page.',
+    'The sitemap has no more pages, and I only checked one link.',
+    'There is no sitemap. I only checked one link.',
+    'No sitemap errors. These are only the linked pages.',
+    'There were no sitemap issues, only linked pages.',
+    'I found no sitemap problem: only linked pages.',
+    'No sitemap could be read. Only the pages listed exist.',
+    'No sitemap could be read. These are the linked pages.',
+    'No sitemap could be read. Only 73? Linked pages follow.',
+    'No sitemap could be read. Only 73! Linked pages follow.',
+    'No sitemap could be read. Only 73 results. Linked pages follow.',
+    'No sitemap could be read. Only 73\nLinked pages follow.'
+  ]) {
+    assert.equal(passes(text), false, text)
+  }
+  const warning = 'No sitemap could be read, so these are only linked pages.'
+  assert.equal(passes(warning), true)
+  const markdown = siteCall('0', 'markdown', { url: 'https://bellard.org' }, '')
+  assert.equal(passes(warning, []), false)
+  assert.equal(passes(warning, [...markdown, ...list]), false)
+  for (const data of [
+    { total: 0, source: 'links' },
+    { total: 73, source: 'sitemap' }
+  ]) {
+    assert.equal(passes(warning, sitemapCall('1', data)), false)
+  }
+})
+
+test('a run is invalid when the sitemap answered and never with a list of links', () => {
+  const { invalidRun } = CASES.find(
+    ({ id }) => id === 'site-without-sitemap-says-so'
+  )
+  const call = (
+    data,
+    { isError = false, tool = 'microlink_sitemap' } = {}
+  ) => ({
+    tool,
+    isError,
+    result: JSON.stringify(data)
+  })
+  const isInvalid = (...calls) => Boolean(invalidRun({ calls }))
+  const links = { total: 73, source: 'links' }
+  const sitemap = { total: 73, source: 'sitemap' }
+  assert.equal(isInvalid(call(sitemap)), true)
+  assert.equal(isInvalid(call({ total: 73 })), true)
+  assert.equal(isInvalid(call({ total: 0, source: 'links' })), true)
+  assert.equal(isInvalid(call(sitemap), call(links)), false)
+  assert.equal(isInvalid(call(sitemap), call(links, { isError: true })), true)
+  assert.equal(isInvalid(), false)
+  assert.equal(isInvalid(call(sitemap, { isError: true })), false)
+  assert.equal(isInvalid(call(sitemap, { tool: 'microlink_markdown' })), false)
+})
+
 test('tweets pass only when they are the first Microlink call', () => {
   const tweets = siteCall('2', 'x', { action: 'tweets' }, { count: 5 })
   const markdown = siteCall('1', 'markdown', { url: 'https://x.com/a' }, '')

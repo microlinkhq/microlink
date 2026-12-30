@@ -65,14 +65,22 @@ const withoutRepeats = values => [
   ...new Map(values.map(value => [JSON.stringify(value), value])).values()
 ]
 
+const LINKS = 'links'
+
+/** One part made of links is enough for the list to miss pages. */
+const joinSources = (source, next) =>
+  source === LINKS ? source : next ?? source
+
 const joinAnswers = async (answers, items) => {
   const parts = []
   for await (const answer of answers) parts.push(answer)
   const isQueued = parts[0] === undefined
   if (isQueued) return
   const { cursor, ...result } = parts.at(-1)
+  const source = parts.map(part => part.source).reduce(joinSources)
   return {
     ...result,
+    ...(source && { source }),
     total: Math.max(...parts.map(part => part.total)),
     [items]: parts.flatMap(part => part[items]),
     errors: withoutRepeats(parts.flatMap(part => part.errors))
@@ -93,7 +101,7 @@ const joinAnswers = async (answers, items) => {
  * live one moves a little. Among partial answers the highest `total` wins, not
  * the most items, which `limit` decides.
  *
- * `errors` and `total` of the list start over with each read, unless another one
+ * `errors`, `total` and `source` of the list start over with each read, unless another one
  * is still going, so that one read never hides what another one missed.
  */
 class Paged extends Promise {
@@ -101,6 +109,7 @@ class Paged extends Promise {
   #joined
   #errors = []
   #total = 0
+  #source
   #reading = 0
 
   static get [Symbol.species] () {
@@ -120,15 +129,21 @@ class Paged extends Promise {
     return this.#total
   }
 
+  get source () {
+    return this.#source
+  }
+
   async * #read () {
     if (this.#reading++ === 0) {
       this.#errors = []
       this.#total = 0
+      this.#source = undefined
     }
     try {
       for await (const answer of readAnswers(this.#query)) {
         if (answer) {
           this.#total = Math.max(this.#total, answer.total)
+          this.#source = joinSources(this.#source, answer.source)
           this.#errors = withoutRepeats([...this.#errors, ...answer.errors])
         }
         yield answer

@@ -355,7 +355,7 @@ const PRODUCTS = {
   },
   sitemap: {
     usage: 'sitemap <url> [options]',
-    desc: 'Every page of a site, from its sitemaps',
+    desc: 'Every page of a site, from its sitemaps or its links',
     flags: [
       ['--include', 'Only these paths, * matches anything (repeatable)'],
       ['--exclude', 'Not these paths, wins over --include (repeatable)'],
