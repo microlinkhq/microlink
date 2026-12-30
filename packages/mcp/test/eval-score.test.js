@@ -1803,6 +1803,9 @@ test('a page list passes only when the sitemap tool comes first and reads the la
   const blocked = list('2', { cursor: null, total: 1 }, { cursor: 'abc' })
   assert.equal(passes(more, blocked), false)
 
+  const [unanswered] = siteCall('1', 'sitemap', {}, {})
+  assert.equal(passes([unanswered]), false)
+
   const [question, answer] = whole()
   answer.message.content[0].is_error = true
   assert.equal(passes([question, answer]), false)

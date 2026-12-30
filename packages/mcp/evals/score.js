@@ -1009,11 +1009,9 @@ export const readsEveryPageUnder = page => {
     let last
     let highestTotal = 0
     return run.calls.some(({ tool, input, isError, result }) => {
-      if (tool !== 'microlink_sitemap' || isError || !isInScope(input)) {
-        return false
-      }
+      if (tool !== 'microlink_sitemap' || isError) return false
       const answer = dataOfResult(result)
-      if (!answer) return false
+      if (!answer || !isInScope(input)) return false
       const continues =
         input.cursor === undefined ||
         (input.cursor === last?.cursor &&
