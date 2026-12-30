@@ -121,6 +121,7 @@ test('the folders of another pid namespace are kept', () => {
   const tmp = tempDir('temp-dir-')
   const kill = 'process.kill(process.pid, "SIGKILL")'
   const other = runScript(tmp, kill, inNamespace(1)).stdout
+  assert.match(basename(dirname(other)), /^[\w-]+-1$/)
   assert.equal(runScript(tmp, '', inNamespace(2)).status, 0)
   assert.ok(existsSync(other))
   assert.equal(runScript(tmp, '', inNamespace(1)).status, 0)
@@ -173,7 +174,7 @@ test('a root folder that is a link or belongs to another user is refused untouch
     chmodSync(root, 0o755)
     const run = runScript(tmp, '', before)
     assert.equal(run.status, 1)
-    assert.match(run.stderr, /is not a folder of this user/)
+    assert.ok(run.stderr.includes(`${root} is not a folder of this user`))
     assert.ok(existsSync(file))
     assert.equal(statSync(root).mode & 0o777, 0o755)
   }
