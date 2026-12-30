@@ -1,5 +1,5 @@
-import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { rmSync } from 'node:fs'
 import path from 'node:path'
 
@@ -12,16 +12,26 @@ process.stdout.write(output.trim())
 sandbox.run(process.env.EVAL_COMMAND)
 setInterval(() => {}, 1000)`
 
-export const startEval = command => {
+const sandboxReportedBy = async ({ stdout }) => {
+  const [dir = ''] = await Promise.race([
+    once(stdout, 'data'),
+    once(stdout, 'end')
+  ])
+  return String(dir)
+}
+
+export const startEval = async command => {
   const child = spawn(process.execPath, ['--input-type=module', '-e', SCRIPT], {
-    stdio: ['ignore', 'pipe', 'ignore'],
+    stdio: ['ignore', 'pipe', 'inherit'],
     env: { ...process.env, EVAL_COMMAND: command }
   })
-  let sandboxDir = ''
-  child.stdout.on('data', chunk => (sandboxDir += chunk))
+  const sandboxDir = await sandboxReportedBy(child)
+  if (!path.basename(sandboxDir).startsWith('microlink-eval-')) {
+    child.kill('SIGKILL')
+    throw new Error(`the eval reported no sandbox: '${sandboxDir}'`)
+  }
   const cleanup = () => {
     child.kill('SIGKILL')
-    assert.match(path.basename(sandboxDir), /^microlink-eval-/)
     rmSync(sandboxDir, { recursive: true, force: true })
   }
   return { child, cleanup }

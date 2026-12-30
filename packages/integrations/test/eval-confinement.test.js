@@ -333,7 +333,7 @@ test(
       while (!matches() && Date.now() < deadline) await setTimeout(50)
       assert.ok(matches(), `running: ${!expected}`)
     }
-    const { child, cleanup } = startEval(`sleep ${marker}; true`)
+    const { child, cleanup } = await startEval(`sleep ${marker}; true`)
     try {
       await until(true)
       child.kill('SIGKILL')

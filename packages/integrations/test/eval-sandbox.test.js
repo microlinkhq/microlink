@@ -500,7 +500,7 @@ const until = async (condition, timeoutMs = 5000) => {
 
 test('stopping the eval also stops the command it is running', async () => {
   const marker = `sleep 31.${process.pid}`
-  const { child, cleanup } = startEval(`${marker}; echo late`)
+  const { child, cleanup } = await startEval(`${marker}; echo late`)
   const exited = new Promise(resolve =>
     child.on('exit', (code, signal) => resolve(signal))
   )
