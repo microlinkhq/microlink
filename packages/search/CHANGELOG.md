@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.6.5](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fgoogle%401.6.4...%40microlink%2Fgoogle%401.6.5) (2026-12-30)
+
+**Note:** Version bump only for package @microlink/google
+
 ## [1.6.4](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fgoogle%401.6.3...%40microlink%2Fgoogle%401.6.4) (2026-12-29)
 
 **Note:** Version bump only for package @microlink/google

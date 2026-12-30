@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.1.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%404.0.4...%40microlink%2Fmcp%404.1.0) (2026-12-30)
+
+### Features
+
+* `source` of a `sitemap`, which says when the site can have more pages ([#202](https://github.com/microlinkhq/microlink/issues/202)) ([d8f97ea](https://github.com/microlinkhq/microlink/commit/d8f97eac6878dfc60d394e7c17f2a9056c3ef032))
+
 ## [4.0.4](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%404.0.3...%40microlink%2Fmcp%404.0.4) (2026-12-30)
 
 **Note:** Version bump only for package @microlink/mcp

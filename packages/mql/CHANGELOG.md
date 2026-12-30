@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.35.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmql%400.34.0...%40microlink%2Fmql%400.35.0) (2026-12-30)
+
+### Features
+
+* `source` of a `sitemap`, which says when the site can have more pages ([#202](https://github.com/microlinkhq/microlink/issues/202)) ([d8f97ea](https://github.com/microlinkhq/microlink/commit/d8f97eac6878dfc60d394e7c17f2a9056c3ef032))
+
 ## [0.34.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmql%400.33.0...%40microlink%2Fmql%400.34.0) (2026-12-29)
 
 ### Features
