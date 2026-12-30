@@ -1,16 +1,16 @@
 import { getEventListeners } from 'events'
 import { mock } from 'node:test'
-import { mkdtemp, readFile, rm } from 'fs/promises'
+import { readFile } from 'fs/promises'
 import { setTimeout as sleep } from 'timers/promises'
 import { fileURLToPath } from 'url'
 import { spawn } from 'child_process'
 import { createRequire } from 'module'
-import { tmpdir } from 'os'
 import $ from 'tinyspawn'
 import test from 'ava'
 import path from 'path'
 
 import { SITE, createPages, serveCrawl } from './helpers/crawl-api.mjs'
+import { tempDir } from '../../../test/temp-dir.mjs'
 import create, { MicrolinkError } from '../src/main.mjs'
 import Crawl from '../src/crawl.js'
 
@@ -658,8 +658,7 @@ const program = (endpoint, file) => `
 `
 
 test('a program that is killed and started again joins its crawl', async t => {
-  const folder = await mkdtemp(path.join(tmpdir(), 'microlink-crawl-'))
-  t.teardown(() => rm(folder, { recursive: true, force: true }))
+  const folder = tempDir('microlink-crawl-')
   const pages = createPages(4)
   const { requests, started, endpoint } = await serveCrawl(t, { pages, checks: 4, retryAfter: 0.1, answerSize: 2 })
   const file = path.join(folder, 'pages.jsonl')
