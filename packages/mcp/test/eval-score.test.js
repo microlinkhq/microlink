@@ -1888,6 +1888,11 @@ test('a site without a sitemap passes only when the reply says that it can have 
     assert.equal(passes(`73 pages. ${text}`), false, text)
   }
   assert.equal(passes('The site may have more pages.', []), false)
+  const markdown = siteCall('0', 'markdown', { url: 'https://bellard.org' }, '')
+  assert.equal(
+    passes('The site may have more pages.', [...markdown, ...list]),
+    false
+  )
   const empty = siteCall(
     '1',
     'sitemap',
