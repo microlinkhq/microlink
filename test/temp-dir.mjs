@@ -1,8 +1,15 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const ROOT = join(tmpdir(), `microlink-tests-${process.getuid?.() ?? 'user'}`)
+const USER = process.getuid?.()
+const ROOT = join(tmpdir(), `microlink-tests-${USER ?? 'user'}`)
 const OWNED = /^(\d+)\./
 
 const made = new Set()
@@ -17,13 +24,22 @@ const isRunning = pid => {
 
 const remove = dir => {
   try {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
+    rmSync(dir, { recursive: true, force: true })
   } catch (error) {
     process.stderr.write(`temp-dir: ${error.message}\n`)
   }
 }
 
-mkdirSync(ROOT, { recursive: true })
+const assertOwned = dir => {
+  const stats = lstatSync(dir)
+  const isOurs = USER === undefined || stats.uid === USER
+  if (!stats.isDirectory() || !isOurs) {
+    throw new Error(`temp-dir: ${dir} is not a folder of this user, remove it`)
+  }
+}
+
+mkdirSync(ROOT, { recursive: true, mode: 0o700 })
+assertOwned(ROOT)
 for (const entry of readdirSync(ROOT)) {
   const owner = OWNED.exec(entry)?.[1]
   if (owner && !isRunning(Number(owner))) remove(join(ROOT, entry))

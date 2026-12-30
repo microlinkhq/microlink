@@ -340,7 +340,10 @@ test(
         `import { createSandbox } from ${JSON.stringify(SANDBOX_MODULE)}
 createSandbox({ pages: {} }).run('sleep ${marker}; true')`
       ],
-      { stdio: 'ignore' }
+      {
+        stdio: 'ignore',
+        env: { ...process.env, TMPDIR: tempDir('eval-killed-') }
+      }
     )
     await until(true)
     evaluator.kill('SIGKILL')

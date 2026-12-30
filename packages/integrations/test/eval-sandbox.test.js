@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 
 import { execFileSync, spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 
@@ -498,6 +498,8 @@ const until = async (condition, timeoutMs = 5000) => {
   }
 }
 
+const isSandbox = dir => path.basename(dir).startsWith('microlink-eval-')
+
 test('stopping the eval also stops the command it is running', async () => {
   const marker = `sleep 31.${process.pid}`
   const script = `import { createSandbox } from ${JSON.stringify(
@@ -505,11 +507,15 @@ test('stopping the eval also stops the command it is running', async () => {
   )}
 const sandbox = createSandbox({ pages: {} })
 const marker = ['sleep', '31.' + process.ppid].join(' ')
+const { output } = await sandbox.run('dirname "$TMPDIR"')
+process.stdout.write(output.trim())
 sandbox.run(marker + '; echo late')
 setInterval(() => {}, 1000)`
   const child = spawn(process.execPath, ['--input-type=module', '-e', script], {
-    stdio: 'ignore'
+    stdio: ['ignore', 'pipe', 'ignore']
   })
+  let sandboxDir = ''
+  child.stdout.on('data', chunk => (sandboxDir += chunk))
   const exited = new Promise(resolve =>
     child.on('exit', (code, signal) => resolve(signal))
   )
@@ -521,8 +527,10 @@ setInterval(() => {}, 1000)`
     assert.equal(await exited, 'SIGTERM')
     await until(() => !isAlive(sleepPid), 2000)
     assert.deepEqual(pidsMatching(marker), [])
+    assert.ok(isSandbox(sandboxDir), sandboxDir)
   } finally {
     child.kill('SIGKILL')
+    if (isSandbox(sandboxDir)) { rmSync(sandboxDir, { recursive: true, force: true }) }
   }
 })
 

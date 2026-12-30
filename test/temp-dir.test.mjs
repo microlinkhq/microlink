@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  statSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -11,14 +19,15 @@ const HELPER = new URL('temp-dir.mjs', import.meta.url).href
 const ROOT_NAME = `microlink-tests-${process.getuid?.() ?? 'user'}`
 const MAKERS = ['test/temp-dir.mjs', 'test/temp-dir.test.mjs']
 
-const runScript = (TMPDIR, end = '') =>
+const runScript = (TMPDIR, end = '', before = '') =>
   spawnSync(
     process.execPath,
     [
+      `--import=data:text/javascript,${encodeURIComponent(before)}`,
       '--input-type=module',
       '-e',
       `
-      import { symlinkSync, writeFileSync } from 'node:fs'
+      import { rmSync, symlinkSync, writeFileSync } from 'node:fs'
       import { tempDir } from '${HELPER}'
       const made = ['a-', 'b-'].map(tempDir)
       for (const dir of made) writeFileSync(dir + '/file', '')
@@ -30,6 +39,8 @@ const runScript = (TMPDIR, end = '') =>
   )
 
 const left = tmp => readdirSync(join(tmp, ROOT_NAME))
+
+const deadPid = () => spawnSync(process.execPath, ['-e', '']).pid
 
 test('a process removes every temp folder it made, even when it throws', () => {
   const tmp = tempDir('temp-dir-')
@@ -78,9 +89,14 @@ test('the folders of a killed process are removed by the next one', () => {
 test('only the folders of this process and of dead ones are removed', () => {
   const tmp = tempDir('temp-dir-')
   const outside = join(tmp, 'outside')
-  const kept = [`${process.pid}.other-`, '1.other-', 'notes'].map(name =>
-    join(tmp, ROOT_NAME, name)
-  )
+  const dead = deadPid()
+  const kept = [
+    `${process.pid}.other-`,
+    '1.other-',
+    'notes',
+    `${dead}`,
+    `notes-${dead}.old`
+  ].map(name => join(tmp, ROOT_NAME, name))
   for (const dir of [...kept, outside]) mkdirSync(dir, { recursive: true })
   const run = runScript(
     tmp,
@@ -93,6 +109,62 @@ test('only the folders of this process and of dead ones are removed', () => {
   )
 })
 
+test('a folder the test already removed is not reported', () => {
+  const run = runScript(
+    tempDir('temp-dir-'),
+    'rmSync(made[0], { recursive: true })'
+  )
+  assert.equal(run.status, 0)
+  assert.equal(run.stderr, '')
+})
+
+test('a folder that cannot be removed is reported and does not fail the run', t => {
+  const tmp = tempDir('temp-dir-')
+  const stuck = join(tmp, ROOT_NAME, `${deadPid()}.stuck`)
+  const locked = join(stuck, 'locked')
+  mkdirSync(locked, { recursive: true })
+  writeFileSync(join(locked, 'file'), '')
+  chmodSync(locked, 0o500)
+  t.after(() => chmodSync(locked, 0o700))
+  const run = runScript(tmp)
+  assert.equal(run.status, 0)
+  assert.match(run.stderr, /^temp-dir: /)
+  assert.ok(run.stderr.includes(stuck))
+})
+
+test('only this user can open the root folder', () => {
+  const tmp = tempDir('temp-dir-')
+  assert.equal(runScript(tmp).status, 0)
+  assert.equal(statSync(join(tmp, ROOT_NAME)).mode & 0o777, 0o700)
+})
+
+test('a root folder that is a link or belongs to another user is refused untouched', () => {
+  const asOtherUser = 'process.getuid = () => 12345'
+  for (const [name, before, plant] of [
+    [ROOT_NAME, '', (target, root) => symlinkSync(target, root)],
+    ['microlink-tests-12345', asOtherUser, (_, root) => mkdirSync(root)]
+  ]) {
+    const tmp = tempDir('temp-dir-')
+    const target = join(tmp, 'target')
+    const root = join(tmp, name)
+    mkdirSync(target)
+    plant(target, root)
+    const file = join(root, `${deadPid()}.data`)
+    writeFileSync(file, '')
+    const run = runScript(tmp, '', before)
+    assert.equal(run.status, 1)
+    assert.match(run.stderr, /is not a folder of this user/)
+    assert.ok(existsSync(file))
+  }
+})
+
+test('a platform without user ids still gets temp folders', () => {
+  const tmp = tempDir('temp-dir-')
+  const run = runScript(tmp, '', 'process.getuid = undefined')
+  assert.equal(run.status, 0)
+  assert.ok(run.stdout.startsWith(join(tmp, 'microlink-tests-user')))
+})
+
 test('every temp folder a test makes comes from tempDir', () => {
   const files = execFileSync(
     'git',
@@ -101,7 +173,7 @@ test('every temp folder a test makes comes from tempDir', () => {
       '--no-color',
       '--untracked',
       '-lE',
-      'mkdtemp|mktemp',
+      'mkdtemp|mktemp|tmpdir',
       '--',
       'test',
       'packages/*/test/*'

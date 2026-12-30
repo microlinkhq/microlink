@@ -23,4 +23,4 @@ That includes product methods, options, return types (including nullability), CL
 
 ## Temp folders in tests
 
-A test makes temp folders only with `tempDir(prefix)` from `test/temp-dir.mjs`, never `mkdtemp`: the folder is removed when its process or worker thread ends, and one left by a killed or timed out run is removed by the next. `test/temp-dir.test.mjs` fails on a direct call.
+A test makes temp folders only with `tempDir(prefix)` from `test/temp-dir.mjs`, never `mkdtemp` or `tmpdir`: the folder is removed when its process or worker thread ends, and one left by a killed or timed out run is removed by the next. `test/temp-dir.test.mjs` fails when a test names either.
