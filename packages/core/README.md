@@ -521,7 +521,7 @@ const { pages } = await microlink.crawl('https://shop.com', {
 npx microlink.io crawl https://shop.com --limit=500 --include='/shoes/*' > pages.json
 ```
 
-Any other flag goes to each page, and `--data` takes the rules as JSON. Stop the command and run it again to go on, as with the program above.
+Any other flag goes to each page, and `--data` takes the rules as JSON. While it waits, stderr says how many pages are done. With `--detach.webhook` it prints the progress once and ends. Stop the command and run it again to go on, as with the program above.
 
 ### technologies(url, options) / lighthouse(url, options)
 

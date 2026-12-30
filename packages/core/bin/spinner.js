@@ -13,10 +13,11 @@ module.exports = ({ stderr, onInterrupt, onAbort, progress }) => {
   let timer
   let offInterrupt
   const draw = () => {
+    const done = progress()
     stderr.write(
       `${CLEAR_LINE}${FRAMES[i++ % FRAMES.length]} ${prettyMs(
         Date.now() - now
-      )}${progress()}`
+      )}${done && ` ${done}`}`
     )
   }
   const stop = () => {

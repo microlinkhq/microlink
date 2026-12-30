@@ -2,6 +2,7 @@
 
 const { createPrint, writeLine, tracePayload } = require('./print')
 const { parseHeaders, takeHttpHeaders } = require('./headers')
+const progressLines = require('./progress-lines')
 const spinner = require('./spinner')
 const parseArgv = require('./argv')
 const helpText = require('./help')
@@ -192,12 +193,19 @@ const run = async (argvInput, host) => {
   let answer
   const progress = () =>
     command === 'crawl' && answer?.total > 0
-      ? ` ${answer.completed + answer.failed} of ${answer.total} pages`
+      ? `${answer.completed + answer.failed} of ${answer.total} pages`
       : ''
 
-  const spin =
-    !isTrace && shouldSpin()
-      ? spinner({
+  const queuedPayload = () => {
+    if (command !== 'crawl') return { status: 'pending' }
+    const { total, completed, failed } = answer
+    return { status: 'pending', data: { total, completed, failed } }
+  }
+
+  const createWaiting = () => {
+    if (isTrace) return
+    if (shouldSpin()) {
+      return spinner({
         stderr,
         progress,
         onInterrupt: host.onInterrupt,
@@ -206,19 +214,24 @@ const run = async (argvInput, host) => {
           finish(130)
         }
       })
-      : null
+    }
+    if (command === 'crawl') {
+      return progressLines({ write: text => writeLine(stderr, text), progress })
+    }
+  }
 
-  spin?.start()
+  const waiting = createWaiting()
+  waiting?.start()
   const started = Date.now()
   try {
     answer = invoke()
     const result = await answer
     if (aborted) return 130
     const duration = Date.now() - started
-    spin?.stop()
+    waiting?.stop()
     const queued = client.last.response?.statusCode === QUEUED_STATUS
     if (isTrace) printJson(tracePayload({ ...client.last, full: traceFull }))
-    else if (queued) printJson({ status: 'pending' })
+    else if (queued) printJson(queuedPayload())
     else if (typeof result === 'string') writeLine(stdout, result)
     else printJson({ status: 'success', data: result })
     if (!isTrace) {
@@ -227,7 +240,7 @@ const run = async (argvInput, host) => {
     return finish(0)
   } catch (error) {
     if (aborted) return 130
-    spin?.stop()
+    waiting?.stop()
     printFail(error)
     return finish(1)
   }

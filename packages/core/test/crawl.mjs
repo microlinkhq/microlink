@@ -727,6 +727,30 @@ test('the CLI says that a crawl is gone, and what a new call does', async t => {
   t.true(stderr.includes('starts another crawl and pays for every page'), stderr)
 })
 
+test('the CLI writes a line for each change when there is no terminal', async t => {
+  const { endpoint } = await serveCrawl(t, { pages: createPages(4), checks: 3, retryAfter: 0.4 })
+  const { stdout, stderr } = await $('node', [
+    bin, 'crawl', SITE, '--endpoint', endpoint, '--limit=4'
+  ])
+  t.deepEqual(stderr.match(/^\d of 4 pages$/gm).slice(0, 4), [
+    '0 of 4 pages', '1 of 4 pages', '2 of 4 pages', '3 of 4 pages'
+  ])
+  t.false(stdout.includes('of 4 pages'))
+})
+
+test('the CLI prints the counts of a crawl that a webhook waits for', async t => {
+  const { requests, endpoint } = await serveCrawl(t, { pages: createPages(4), checks: 3 })
+  const { stdout } = await $('node', [
+    bin, 'crawl', SITE, '--endpoint', endpoint, '--limit=4', '--api-key=test',
+    '--detach.webhook=https://example.com/microlink'
+  ])
+  t.deepEqual(JSON.parse(stdout.slice(0, stdout.lastIndexOf('}') + 1)), {
+    status: 'pending',
+    data: { total: 4, completed: 0, failed: 0 }
+  })
+  t.is(requests.length, 1)
+})
+
 test('the CLI shows how far the crawl is on a terminal', async t => {
   const { endpoint } = await serveCrawl(t, { pages: createPages(4), checks: 3, retryAfter: 0.1 })
   let shown = ''
