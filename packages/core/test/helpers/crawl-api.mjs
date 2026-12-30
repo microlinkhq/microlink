@@ -10,7 +10,9 @@ const NOT_IN_THE_NAME = [
   'crawl.start',
   'detach',
   'detach.webhook',
-  'timeout'
+  'staleTtl',
+  'timeout',
+  'ttl'
 ]
 
 const KEPT_FOR_MS = 24 * 60 * 60 * 1000
@@ -45,6 +47,8 @@ const NOT_FOUND = {
   }
 }
 
+const NOT_STARTED = { started: false, total: null, completed: 0, failed: 0 }
+
 const isPageCount = value =>
   Number.isInteger(value) && value >= 1 && value <= MAX_PAGES
 
@@ -76,27 +80,35 @@ const nameOf = params => {
  *
  * The call that starts a crawl and the `checks` calls after it answer `202`
  * with the progress, and the ones after them read the pages, at most
- * `answerSize` or `crawl.pageSize` at a time. `total` is `null` until
- * `listedAfter` checks. `retryAfter` is in seconds, or a function of the checks
- * made. `faultAt(call)` answers something else for
- * one call: `{ statusCode, body, headers }`, or `'drop'` to close the
- * connection. A dropped or failed call does not move the crawl. `expiresAt` is
- * the call from which the crawl is not kept anymore: a plain call then starts
- * another one, and a call with `crawl.cursor` or `crawl.start=false` answers
- * `ECRAWLNOTFOUND`. `requests` has the
- * parameters and the time of each call, and `started` the name of each crawl.
+ * `answerSize` or `crawl.pageSize` at a time.
+ *
+ * - `startingFor`: the plain calls that answer `started: false`, because another
+ *   call is still starting the crawl. None is kept until then.
+ * - `listedAfter`: the checks until `total` is a number.
+ * - `retryAfter`: in seconds, or a function of the checks made.
+ * - `faultAt(call)`: something else for one call, `{ statusCode, body, headers }`,
+ *   or `'drop'` to close the connection. It does not move the crawl.
+ * - `expiresAt`: the call from which the crawl is not kept anymore. A plain call
+ *   then starts another one, and a call with `crawl.cursor` or
+ *   `crawl.start=false` answers `ECRAWLNOTFOUND`.
+ *
+ * `requests` has the parameters, the headers and the time of each call, and
+ * `started` the name of each crawl that was started.
  */
 export const serveCrawl = async (
   t,
   {
     pages = [],
     checks = 0,
+    startingFor = 0,
     listedAfter = 0,
     answerSize = Infinity,
     retryAfter = 0.01,
     stopped = null,
     total = pages.length,
     errors = [],
+    truncated = false,
+    disallowed = 0,
     faultAt = () => undefined,
     expiresAt = Infinity
   } = {}
@@ -105,22 +117,28 @@ export const serveCrawl = async (
   const requests = []
   const started = []
   const crawls = new Map()
+  let startingCalls = 0
 
   const progressOf = checked => {
     const completed = Math.floor((pages.length * checked) / (checks + 1))
-    return { total: checked < listedAfter ? null : total, completed, failed: 0 }
+    return {
+      started: true,
+      total: checked < listedAfter ? null : total,
+      completed,
+      failed: 0
+    }
   }
 
   const waitOf = checked =>
     typeof retryAfter === 'function' ? retryAfter(checked) : retryAfter
 
-  const pending = checked => ({
+  const pending = (checked, progress = progressOf(checked)) => ({
     statusCode: 202,
     headers: {
       'retry-after': String(waitOf(checked)),
       'cache-control': 'no-store'
     },
-    body: { status: 'pending', data: { crawl: progressOf(checked) } }
+    body: { status: 'pending', data: { crawl: progress } }
   })
 
   const ended = (from, pageSize) => {
@@ -140,6 +158,8 @@ export const serveCrawl = async (
             pages: pages.slice(from, next),
             cursor: next < pages.length ? encode(next) : null,
             errors,
+            truncated,
+            disallowed,
             expiresAt:
               total === 0
                 ? null
@@ -159,6 +179,10 @@ export const serveCrawl = async (
     const webhook = params.get('detach.webhook')
     if (!crawls.has(name)) {
       if (cursor || params.get('crawl.start') === 'false') return NOT_FOUND
+      if (startingCalls < startingFor) {
+        startingCalls++
+        return pending(0, NOT_STARTED)
+      }
       started.push(name)
       if (total === 0) return ended(0, Infinity)
       crawls.set(name, { checked: 0, webhook })
