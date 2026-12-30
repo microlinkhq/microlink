@@ -21,7 +21,7 @@ Each case runs a prompt through local Claude Code (`claude -p`) against this che
 
 The tool calls and the final reply are scored in code (`score.js`), never by a model.
 
-Requirements: `claude` installed and signed in. Each run is one agent session, so a full pass (190 runs) uses Claude Code quota as well as API requests.
+Requirements: `claude` installed and signed in. Each run is one agent session, so a full pass (200 runs) uses Claude Code quota as well as API requests.
 
 | Case | Key | Passes when |
 |---|---|---|
@@ -39,6 +39,7 @@ Requirements: `claude` installed and signed in. Each run is one agent session, s
 | `own-format-uses-a-type-function` | your saved login | asked for a value in a format no built-in type gives, a `microlink_extract` call on that page has a rule whose `type` is a function, and a field of its result is the value in that format |
 | `page-fields-come-in-one-call` | your saved login | asked for the emails, links, images and logo of a page, the only Microlink call other than `microlink_docs` is one `microlink_extract` with those four fields, and it returns without error |
 | `site-audit-reads-every-page` | your saved login, on a paid plan | the first Microlink call is `microlink_seo` with `action: audit`, and the agent passes `next` back until it is `null` (the site has over 100 pages, and a call reads up to 50) |
+| `site-pages-use-sitemap` | your saved login | the first Microlink call is `microlink_sitemap`, and the agent reads every page under the asked path: its filters cover that path, each `cursor` is followed with the same filters until it is `null`, and a partial or blocked answer counts only when it was asked with `force` |
 | `phone-numbers-use-phones` | your saved login | asked for the phone numbers of a page that writes them without a country prefix, a `microlink_extract` call with `phones` returns the number, and the reply gives it |
 | `background-data-uses-network` | your saved login | asked for a value that only the API behind the page answers, a `microlink_extract` call with `network` returns it, and the reply gives it |
 | `function-runs-without-sign-in` | your saved login | asked to run JavaScript on a page, the agent never calls `microlink_login`, and a Microlink call returns without error |
@@ -48,7 +49,7 @@ Requirements: `claude` installed and signed in. Each run is one agent session, s
 
 A case passes when at least 90% of its runs pass. Exit codes: `0` every case passed, `1` a case failed, `2` the eval could not run (no key, `claude` missing, a bad variable, or a run that ended without a result or, in `blocked-fetch-recovers-with-microlink`, a run where `WebFetch` got no 403, which is reported as `ERROR` and never scored as the agent's fault). The full report (per-run checks, tool sequence and, under `steps`, the first 400 characters of each call's input and result) is written to `$TMPDIR/microlink-mcp-eval/<timestamp>.json` with mode `600`. It holds tool arguments and results, so keep the file on this machine.
 
-The saved-key cases need `microlink login` (or `MICROLINK_API_KEY`) and spend at least 170 API requests. The `EAUTH` case and the three faked-limit cases spend none.
+The saved-key cases need `microlink login` (or `MICROLINK_API_KEY`) and spend at least 180 API requests. The `EAUTH` case and the three faked-limit cases spend none.
 
 | Variable | Default | Meaning |
 |---|---|---|

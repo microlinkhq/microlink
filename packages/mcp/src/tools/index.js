@@ -14,6 +14,7 @@ import { pdf } from './pdf.js'
 import { siteTools } from './recipes.js'
 import { screenshot } from './screenshot.js'
 import { search } from './search.js'
+import { sitemap } from './sitemap.js'
 
 const TOOLS = [
   signIn,
@@ -29,6 +30,7 @@ const TOOLS = [
   lighthouse,
   loadMetrics,
   search,
+  sitemap,
   fn,
   extract,
   ...siteTools

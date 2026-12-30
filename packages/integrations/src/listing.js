@@ -55,7 +55,11 @@ export const CAPABILITIES = [
   },
   {
     name: 'SEO',
-    text: 'The pages of a site, its sitemaps, the crawlers its robots.txt allows, and broken links, checked for issues. Needs a paid plan.'
+    text: 'The pages of a site, the crawlers its robots.txt allows, and broken links, checked for issues. Needs a paid plan.'
+  },
+  {
+    name: 'Sitemap',
+    text: 'The pages of a site, from its sitemaps, with the date each one changed when the site gives it.'
   },
   {
     name: 'Load metrics',

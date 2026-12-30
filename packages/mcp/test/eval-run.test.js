@@ -130,6 +130,7 @@ else if (mode === 'boom') {
     'mcp__microlink__microlink_extract',
     'mcp__microlink__microlink_extract',
     'mcp__microlink__microlink_seo',
+    'mcp__microlink__microlink_sitemap',
     'mcp__microlink__microlink_extract',
     'mcp__microlink__microlink_extract',
     'mcp__microlink__microlink_function',
@@ -496,6 +497,7 @@ test('runs stay with the case that started them, and an invalid key never reads 
       'own-format-uses-a-type-function',
       'page-fields-come-in-one-call',
       'site-audit-reads-every-page',
+      'site-pages-use-sitemap',
       'phone-numbers-use-phones',
       'background-data-uses-network',
       'function-runs-without-sign-in',
@@ -506,7 +508,7 @@ test('runs stay with the case that started them, and an invalid key never reads 
   )
   assert.deepEqual(
     report.report.map(item => item.total),
-    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
   )
   assert.deepEqual(
     report.report.map(item => item.ok),
@@ -514,6 +516,7 @@ test('runs stay with the case that started them, and an invalid key never reads 
       true,
       false,
       true,
+      false,
       false,
       false,
       false,

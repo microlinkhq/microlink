@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { RECIPES } from 'microlink.io/recipes'
 import { z } from 'zod'
 
+import { SITE_RECIPES } from '../src/schemas.js'
 import { tools } from '../src/tools/index.js'
 
 // Opt-in live conformance tests: invoke real tools against the free Microlink
@@ -106,9 +106,17 @@ test('live: extract returns the player of a video', run, async () => {
   assert.match(embed.html, /<iframe/)
 })
 
+test('live: sitemap matches its output schema', run, async () => {
+  const data = await invoke('microlink_sitemap', {
+    url: 'https://en.wikipedia.org',
+    limit: 2
+  })
+  assert.equal(data.pages.length, 2)
+  assert.equal(typeof data.cursor, 'string')
+})
+
 test('live: every site action answers its own example', run, async t => {
-  const { page, ...sites } = RECIPES
-  const recipes = Object.entries(sites).flatMap(([site, actions]) =>
+  const recipes = Object.entries(SITE_RECIPES).flatMap(([site, actions]) =>
     Object.entries(actions).map(([action, { input }]) => ({
       site,
       action,

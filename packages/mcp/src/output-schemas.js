@@ -76,6 +76,45 @@ const searchPageSchema = z
   })
   .catchall(z.unknown())
 
+// `Sitemap` (packages/mql/src/index.d.ts), with the hint of the tool.
+const sitemapSchema = z
+  .object({
+    total: z.number(),
+    hint: z
+      .string()
+      .optional()
+      .describe('What to do to read the pages that are not here.'),
+    cursor: z
+      .string()
+      .nullable()
+      .optional()
+      .describe(
+        'Pass it back to read the next pages. `null` when there are no more, absent when pages of this answer were cut.'
+      ),
+    errors: z
+      .array(
+        z
+          .object({
+            url: z.string(),
+            code: z
+              .string()
+              .optional()
+              .describe('One that ends in TIMEOUT: the call was partial.'),
+            message: z.string()
+          })
+          .catchall(z.unknown())
+      )
+      .describe(
+        'The sitemaps that could not be read, and counts of the ones left out.'
+      ),
+    pages: z.array(
+      z
+        .object({ url: z.string(), lastmod: z.string().nullable() })
+        .catchall(z.unknown())
+    )
+  })
+  .catchall(z.unknown())
+
 // Content rules return null when the selector matches nothing
 // (verified against the live API: data.markdown is null on no match).
 const stringSchema = z.string().nullable()
@@ -171,6 +210,7 @@ export const outputSchemas = {
   pdf: assetSchema,
   lighthouse: lighthouseSchema,
   search: searchPageSchema,
+  sitemap: sitemapSchema,
   function: functionResultSchema,
   extract: recordSchema,
   load_metrics: loadMetricsSchema,

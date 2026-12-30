@@ -75,6 +75,7 @@ const TITLES = {
   pdf: 'PDF',
   lighthouse: 'Lighthouse',
   search: 'Google search',
+  sitemap: 'Sitemap',
   function: 'Function',
   extract: 'Extract',
   load_metrics: 'Load metrics',

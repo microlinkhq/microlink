@@ -933,6 +933,45 @@ export const searchInputSchema = z
   })
   .strict()
 
+const DEFAULT_SITEMAP_PAGES = 100
+const MAX_SITEMAP_PAGES = 50_000
+
+const pathPatternsSchema = jsonTextSchema(stringOrStringArraySchema)
+
+export const sitemapInputSchema = baseSchema
+  .extend({
+    url: baseSchema.shape.url.describe(
+      'URL of the site, with the protocol, for example https://example.com.'
+    ),
+    include: pathPatternsSchema
+      .optional()
+      .describe(
+        'Only the pages with these paths, which start with `/` and where `*` matches anything: "/blog/*" or ["/blog/*", "/docs/*"].'
+      ),
+    exclude: pathPatternsSchema
+      .optional()
+      .describe(
+        'Not the pages with these paths, as in `include`. It wins over `include`.'
+      ),
+    subdomains: booleanSchema
+      .optional()
+      .describe('true to list the pages of the subdomains too.'),
+    limit: integerSchema(1, MAX_SITEMAP_PAGES)
+      .default(DEFAULT_SITEMAP_PAGES)
+      .describe(
+        `Pages in this answer, ${DEFAULT_SITEMAP_PAGES} by default, about 3,000 tokens. A tool result has room for about 1,000.`
+      ),
+    cursor: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        'The `cursor` of the last answer, unchanged, to read the next pages, with the same `url`, `include`, `exclude` and `subdomains`. Each call is one request.'
+      ),
+    force: browserSchema.force
+  })
+  .strict()
+
 const FUNCTION_KEY =
   'Microlink API key. Required for this tool; the free one works. Omit it to use the key saved by `microlink_login` or MICROLINK_API_KEY.'
 
@@ -1015,21 +1054,27 @@ function describeInputs (actions) {
     .join('; ')
 }
 
+const {
+  page: _page,
+  seo: { sitemap: _sitemap, ...seoRecipes },
+  ...otherRecipes
+} = RECIPES
+
+export const SITE_RECIPES = { seo: seoRecipes, ...otherRecipes }
+
 const siteInputSchema = (site, fields) =>
   z
     .object({
-      action: z.enum(Object.keys(RECIPES[site])).describe('What to get.'),
+      action: z.enum(Object.keys(SITE_RECIPES[site])).describe('What to get.'),
       url: z
         .string()
         .min(1)
-        .describe(`${describeInputs(RECIPES[site])}.`),
+        .describe(`${describeInputs(SITE_RECIPES[site])}.`),
       apiKey: baseSchema.shape.apiKey,
       force: browserSchema.force,
       ...fields
     })
     .strict()
-
-const { page: _, ...SITE_RECIPES } = RECIPES
 
 export const recipeInputSchemas = Object.fromEntries(
   Object.keys(SITE_RECIPES).map(site => [
