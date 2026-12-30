@@ -277,6 +277,10 @@ describe('sitemap formats', () => {
       )
     ],
     [
+      'loc without the text after it',
+      xml(`<urlset><url><loc>${a}</loc>/no</url></urlset>`)
+    ],
+    [
       'url entries only',
       xml(
         `<urlset><other><loc>${SITE}/no</loc></other><url><loc>${a}</loc></url></urlset>`
