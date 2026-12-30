@@ -107,7 +107,7 @@ export const serveCrawl = async (
     stopped = null,
     total = pages.length,
     errors = [],
-    truncated = false,
+    truncated = errors.length > 0,
     disallowed = 0,
     faultAt = () => undefined,
     expiresAt = Infinity
@@ -160,6 +160,7 @@ export const serveCrawl = async (
             errors,
             truncated,
             disallowed,
+            endedAt: total === 0 ? null : new Date(endedAt).toISOString(),
             expiresAt:
               total === 0
                 ? null
