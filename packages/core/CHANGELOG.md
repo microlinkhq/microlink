@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.3.0](https://github.com/microlinkhq/microlink/compare/microlink.io%402.2.0...microlink.io%402.3.0) (2026-12-31)
+
+### Features
+
+* **mcp:** `microlink_crawl`, many pages of a site in the background ([#200](https://github.com/microlinkhq/microlink/issues/200)) ([0db3087](https://github.com/microlinkhq/microlink/commit/0db3087468df380fea8c1528c323a363231b6608))
+
 ## [2.2.0](https://github.com/microlinkhq/microlink/compare/microlink.io%402.1.0...microlink.io%402.2.0) (2026-12-31)
 
 ### Features

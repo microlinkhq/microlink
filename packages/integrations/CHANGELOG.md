@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.13.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.12.1...%40microlink%2Fintegrations%400.13.0) (2026-12-31)
+
+### Features
+
+* **mcp:** `microlink_crawl`, many pages of a site in the background ([#200](https://github.com/microlinkhq/microlink/issues/200)) ([0db3087](https://github.com/microlinkhq/microlink/commit/0db3087468df380fea8c1528c323a363231b6608))
+
 ## [0.12.1](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fintegrations%400.12.0...%40microlink%2Fintegrations%400.12.1) (2026-12-30)
 
 **Note:** Version bump only for package @microlink/integrations
