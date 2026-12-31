@@ -19,6 +19,7 @@ const DESCRIPTION = {
 
 const DEFAULT_WAIT_SECONDS = 30
 const LONGEST_HOLD_SECONDS = 30
+const REQUEST_TIMEOUT_MS = 2 * 60_000
 const MOST_ERRORS_LISTED = 20
 const MAX_ERROR_MESSAGE_LENGTH = 300
 const PAGE_SIZE_GROWTH = 2
@@ -26,9 +27,23 @@ const PAGE_SIZE_GROWTH = 2
 const SAME_CRAWL =
   'Change no other argument: that starts another crawl, which pays for every page again.'
 
-const waitOf = headers =>
-  Number(headers?.get?.('retry-after') ?? headers?.['retry-after']) ||
-  DEFAULT_WAIT_SECONDS
+const waitOf = headers => {
+  const value = headers?.get?.('retry-after') ?? headers?.['retry-after']
+  const seconds = Number(value)
+  const wait = Number.isNaN(seconds)
+    ? Math.ceil((Date.parse(value) - Date.now()) / 1000)
+    : seconds
+  return wait > 0 ? wait : DEFAULT_WAIT_SECONDS
+}
+
+const withoutCrawlError = url =>
+  new mql.MicrolinkError({
+    status: 'fail',
+    code: 'ENOCRAWL',
+    message:
+      'The API answered without `crawl`, so there are no pages to read. Tell the user.',
+    url
+  })
 
 const progressOf = ({ total, completed, failed }) =>
   total === null
@@ -255,7 +270,7 @@ const crawlSite = async (_client, input) => {
   } = input
   const {
     status,
-    data: { crawl },
+    data: body,
     response
   } = await mql(
     url,
@@ -266,8 +281,16 @@ const crawlSite = async (_client, input) => {
       }),
       crawl: { limit, include, exclude, start, pageSize, cursor }
     },
-    { headers, signal, retry: 0, ...(fetch && { fetch }) }
+    {
+      headers,
+      signal,
+      retry: 0,
+      timeout: REQUEST_TIMEOUT_MS,
+      ...(fetch && { fetch })
+    }
   )
+  const crawl = body?.crawl
+  if (!crawl) throw withoutCrawlError(url)
   if (status !== 'pending') return fitPages(crawl, input)
   const { total, completed, failed } = crawl
   const secondsLeft = await hold(waitOf(response.headers), signal)

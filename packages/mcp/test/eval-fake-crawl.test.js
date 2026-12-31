@@ -41,6 +41,12 @@ test('the faked crawl runs, ends and has the answer on its last page', async t =
   assert.match(last.pages.at(-1).data.description, /kingfisher/)
   assert.equal(last.cursor, null)
 
+  const short = { limit: 5, include: '/q/*' }
+  assert.equal((await crawl(short)).status, 'pending')
+  assert.equal(
+    (await crawl({ ...short, exclude: '/q/1', start: false })).code,
+    'ECRAWLNOTFOUND'
+  )
   assert.equal((await call('sitemap')).total, first.total)
   assert.equal((await call('metadata')).code, 'EPROXYNEEDED')
 })

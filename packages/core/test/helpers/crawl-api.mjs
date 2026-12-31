@@ -117,6 +117,8 @@ const nameOf = (params, headers) => {
  *   call is still starting the crawl. None is kept until then. A call with a
  *   webhook answers `503` instead.
  * - `listedAfter`: the checks until `total` is a number.
+ * - `lasts`: the milliseconds a crawl runs, whatever the checks.
+ * - A crawl has the first `crawl.limit` of `pages`.
  * - `retryAfter`: in seconds, or a function of the checks made.
  * - `faultAt(call)`: something else for one call, `{ statusCode, body, headers }`,
  *   or `'drop'` to close the connection. It does not move the crawl.
@@ -134,10 +136,11 @@ export const serveCrawl = async (
     checks = 0,
     startingFor = 0,
     listedAfter = 0,
+    lasts = 0,
     answerSize = Infinity,
     retryAfter = 0.01,
     stopped = null,
-    total = pages.length,
+    total,
     errors = [],
     truncated = errors.length > 0,
     disallowed = 0,
@@ -151,20 +154,17 @@ export const serveCrawl = async (
   const crawls = new Map()
   let startingCalls = 0
 
-  const progressOf = checked => {
-    const completed = Math.floor((pages.length * checked) / (checks + 1))
-    return {
-      started: true,
-      total: checked < listedAfter ? null : total,
-      completed,
-      failed: 0
-    }
-  }
+  const progressOf = (checked, kept, done = checked / (checks + 1)) => ({
+    started: true,
+    total: checked < listedAfter ? null : total ?? kept.length,
+    completed: Math.floor(kept.length * done),
+    failed: 0
+  })
 
   const waitOf = checked =>
     typeof retryAfter === 'function' ? retryAfter(checked) : retryAfter
 
-  const pending = (checked, progress = progressOf(checked)) => ({
+  const pending = (checked, progress) => ({
     statusCode: 202,
     headers: {
       'retry-after': String(waitOf(checked)),
@@ -173,9 +173,10 @@ export const serveCrawl = async (
     body: { status: 'pending', data: { crawl: progress } }
   })
 
-  const ended = (from, pageSize) => {
-    const next = Math.min(from + Math.min(answerSize, pageSize), pages.length)
-    const failed = pages.filter(({ error }) => error).length
+  const ended = (kept, from, pageSize) => {
+    const next = Math.min(from + Math.min(answerSize, pageSize), kept.length)
+    const failed = kept.filter(({ error }) => error).length
+    const found = total ?? kept.length
     return {
       statusCode: 200,
       headers: { 'cache-control': 'no-store' },
@@ -183,18 +184,18 @@ export const serveCrawl = async (
         status: 'success',
         data: {
           crawl: {
-            total,
-            completed: pages.length - failed,
+            total: found,
+            completed: kept.length - failed,
             failed,
             stopped,
-            pages: pages.slice(from, next),
-            cursor: next < pages.length ? encode(next) : null,
+            pages: kept.slice(from, next),
+            cursor: next < kept.length ? encode(next) : null,
             errors,
-            truncated,
+            truncated: truncated || kept.length < pages.length,
             disallowed,
-            endedAt: total === 0 ? null : new Date(endedAt).toISOString(),
+            endedAt: found === 0 ? null : new Date(endedAt).toISOString(),
             expiresAt:
-              total === 0
+              found === 0
                 ? null
                 : new Date(endedAt + KEPT_FOR_MS).toISOString()
           }
@@ -210,6 +211,7 @@ export const serveCrawl = async (
     const name = nameOf(params, headers)
     const cursor = params.get('crawl.cursor')
     const webhook = params.get('detach.webhook')
+    const kept = pages.slice(0, Number(params.get('crawl.limit')))
     if (!crawls.has(name)) {
       if (cursor || params.get('crawl.start') === 'false') return NOT_FOUND
       if (startingCalls < startingFor) {
@@ -218,21 +220,24 @@ export const serveCrawl = async (
         return pending(0, NOT_STARTED)
       }
       started.push(name)
-      if (total === 0) return ended(0, Infinity)
-      crawls.set(name, { checked: 0, webhook })
-      return pending(0)
+      if ((total ?? kept.length) === 0) return ended(kept, 0, Infinity)
+      crawls.set(name, { checked: 0, webhook, endsAt: Date.now() + lasts })
+      return pending(0, progressOf(0, kept))
     }
     const crawl = crawls.get(name)
-    if (crawl.checked < checks) {
+    const left = crawl.endsAt - Date.now()
+    if (crawl.checked < checks || left > 0) {
       if (webhook && webhook !== crawl.webhook) {
         return invalid(
           '`detach.webhook` must be the one this crawl started with, which is still running'
         )
       }
       crawl.checked++
-      return pending(crawl.checked)
+      const done = lasts ? 1 - left / lasts : undefined
+      return pending(crawl.checked, progressOf(crawl.checked, kept, done))
     }
     return ended(
+      kept,
       cursor ? decode(cursor) : 0,
       Number(params.get('crawl.pageSize') ?? Infinity)
     )

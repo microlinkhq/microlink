@@ -545,3 +545,83 @@ test('microlink_crawl stops the wait and the request when the call is cancelled'
   assert.ok(signals.length >= 2)
   assert.ok(signals.every(signal => signal.aborted))
 })
+
+const answered = (statusCode, headers, body) => () => ({
+  statusCode,
+  headers,
+  body
+})
+
+test('microlink_crawl fails with a reason when the API answers without `crawl`', async t => {
+  for (const [statusCode, body] of [
+    [200, { status: 'success', data: {} }],
+    [200, { status: 'success' }],
+    [202, { status: 'pending', data: {} }]
+  ]) {
+    await t.test(JSON.stringify(body), async t => {
+      const { crawl, holds } = await connect(t, {
+        faultAt: answered(statusCode, {}, body)
+      })
+      const error = errorOf(await crawl())
+      assert.equal(error.code, 'ENOCRAWL')
+      assert.match(error.message, /without `crawl`.*Tell the user/)
+      assert.deepEqual(holds, [])
+    })
+  }
+})
+
+test('microlink_crawl reads `retry-after` as seconds or as a date', async t => {
+  const body = {
+    status: 'pending',
+    data: { crawl: { started: true, total: 9, completed: 0, failed: 0 } }
+  }
+  t.mock.method(Date, 'now', () => Date.parse('2026-01-01T00:00:00Z'))
+  for (const [retryAfter, held] of [
+    ['Thu, 01 Jan 2026 00:00:07 GMT', 7000],
+    ['Wed, 31 Dec 2025 23:00:00 GMT', 30_000],
+    ['-5', 30_000],
+    ['0', 30_000],
+    ['soon', 30_000]
+  ]) {
+    await t.test(retryAfter, async t => {
+      const { read, holds } = await connect(t, {
+        faultAt: answered(202, { 'retry-after': retryAfter }, body)
+      })
+      await read()
+      assert.deepEqual(holds, [held])
+    })
+  }
+})
+
+test('microlink_crawl gives up on a request that gets no answer in 2 minutes', async t => {
+  let sent
+  const requested = new Promise(resolve => (sent = resolve))
+  const server = createMicrolinkServer({
+    fetch: () => {
+      sent()
+      return new Promise(() => {})
+    }
+  })
+  const client = new Client({ name: 'test-client', version: '1.0.0' })
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
+  await Promise.all([server.connect(serverSide), client.connect(clientSide)])
+  t.after(() => client.close())
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let answer
+  const called = client.callTool(
+    { name: 'microlink_crawl', arguments: { url: SITE, limit: 1 } },
+    undefined,
+    { timeout: 60 * 60_000 }
+  )
+  called.then(result => (answer = result))
+  const settle = () => new Promise(resolve => setImmediate(resolve))
+  await requested
+  t.mock.timers.tick(2 * 60_000 - 1)
+  await settle()
+  assert.equal(answer, undefined)
+  t.mock.timers.tick(1)
+  assert.match(
+    errorOf(await called).hint,
+    /did not answer.*repeat this same call/
+  )
+})

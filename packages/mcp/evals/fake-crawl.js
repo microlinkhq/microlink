@@ -19,33 +19,12 @@ const pages = createPages(PAGES, index => ({
       : { title: `Lamp ${index}`, description: 'A lamp.' }
 }))
 
-let startedAt
-
-const isRunning = () => Date.now() - startedAt < CRAWL_DURATION_MS
-
-const progress = () => {
-  const completed = Math.floor(
-    (PAGES * (Date.now() - startedAt)) / CRAWL_DURATION_MS
-  )
-  return {
-    statusCode: 202,
-    headers: { 'retry-after': String(SECONDS_BETWEEN_CHECKS) },
-    body: {
-      status: 'pending',
-      data: { crawl: { started: true, total: PAGES, completed, failed: 0 } }
-    }
-  }
-}
-
 const { endpoint } = await serveCrawl(
   { teardown: close => process.stdin.once('end', close) },
   {
     pages,
     retryAfter: SECONDS_BETWEEN_CHECKS,
-    faultAt: call => {
-      if (call === 1) startedAt = Date.now()
-      else if (isRunning()) return progress()
-    },
+    lasts: CRAWL_DURATION_MS,
     answerSize: MOST_PAGES_PER_ANSWER
   }
 )
