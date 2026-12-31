@@ -10,6 +10,7 @@ const NOT_IN_THE_NAME = [
   'crawl.start',
   'detach',
   'detach.webhook',
+  'retry',
   'staleTtl',
   'timeout',
   'ttl'

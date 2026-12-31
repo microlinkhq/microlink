@@ -516,6 +516,16 @@ test('`pageSize` is the most pages in each answer, and names no crawl', async t 
   t.is(started.length, 1)
 })
 
+test('options that change no page name no other crawl', async t => {
+  const { started, endpoint } = await serveCrawl(t, { pages: createPages(1) })
+  const client = create({ endpoint })
+  await client.crawl(SITE, { limit: 1 })
+  for (const option of [{ retry: 2 }, { ttl: '1d' }, { staleTtl: 0 }, { timeout: 1000 }]) {
+    await client.crawl(SITE, { limit: 1, ...option })
+  }
+  t.is(started.length, 1)
+})
+
 test('the pause is the one of each answer, so a small crawl is checked sooner', async t => {
   const small = seconds => (seconds < 30 ? '5' : '30')
   const { list, sentAt } = withClock(now =>
