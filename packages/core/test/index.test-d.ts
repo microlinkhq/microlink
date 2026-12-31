@@ -393,6 +393,8 @@ expectError(client.crawl('https://example.com', { limit: 100, exclude: 1 }))
 expectError(create({ limit: 100 }).crawl('https://example.com', { limit: '100' }))
 expectError(client.crawl('https://example.com', { limit: 100, data: 'h1' }))
 expectError(client.crawl('https://example.com', { limit: 100, data: { title: { selector: 'h1', type: 'nubmer' } } }))
+const mistypedRules = { title: { selector: 'h1', selectr: 'h2' } } as const
+expectError(client.crawl('https://example.com', { limit: 100, data: mistypedRules }))
 expectError(client.crawl('https://example.com', { limit: 100, force: true }))
 expectError(client.crawl('https://example.com', { limit: 100, embed: 'url' }))
 expectError(client.crawl('https://example.com', { limit: 100, stream: 'url' }))
