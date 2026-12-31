@@ -15,6 +15,16 @@ import { createMicrolinkServer } from '../src/index.js'
 
 const LONG_PAGE = 60_000
 
+const settle = () => new Promise(resolve => setImmediate(resolve))
+
+async function connectClient (t, server) {
+  const client = new Client({ name: 'test-client', version: '1.0.0' })
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
+  await Promise.all([server.connect(serverSide), client.connect(clientSide)])
+  t.after(() => client.close())
+  return client
+}
+
 async function connect (t, { hints, ...api } = {}) {
   const holds = []
   const signals = []
@@ -36,10 +46,7 @@ async function connect (t, { hints, ...api } = {}) {
       return fetch(`${endpoint}/${search}`)
     }
   })
-  const client = new Client({ name: 'test-client', version: '1.0.0' })
-  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
-  await Promise.all([server.connect(serverSide), client.connect(clientSide)])
-  t.after(() => client.close())
+  const client = await connectClient(t, server)
   const crawl = args =>
     client.callTool({
       name: 'microlink_crawl',
@@ -547,7 +554,7 @@ test('microlink_crawl stops the wait and the request when the call is cancelled'
       { signal: controller.signal }
     )
   )
-  await new Promise(resolve => setImmediate(resolve))
+  await settle()
   assert.ok(signals.length >= 2)
   assert.ok(signals.every(signal => signal.aborted))
 })
@@ -608,10 +615,7 @@ test('microlink_crawl gives up on a request that gets no answer in 2 minutes', a
       return new Promise(() => {})
     }
   })
-  const client = new Client({ name: 'test-client', version: '1.0.0' })
-  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
-  await Promise.all([server.connect(serverSide), client.connect(clientSide)])
-  t.after(() => client.close())
+  const client = await connectClient(t, server)
   t.mock.timers.enable({ apis: ['setTimeout'] })
   let answer
   const called = client.callTool(
@@ -620,7 +624,6 @@ test('microlink_crawl gives up on a request that gets no answer in 2 minutes', a
     { timeout: 60 * 60_000 }
   )
   called.then(result => (answer = result))
-  const settle = () => new Promise(resolve => setImmediate(resolve))
   await requested
   t.mock.timers.tick(2 * 60_000 - 1)
   await settle()

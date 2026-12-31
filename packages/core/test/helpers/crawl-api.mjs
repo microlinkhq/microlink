@@ -117,7 +117,7 @@ const nameOf = (params, headers) => {
  *   call is still starting the crawl. None is kept until then. A call with a
  *   webhook answers `503` instead.
  * - `listedAfter`: the checks until `total` is a number.
- * - `lasts`: the milliseconds a crawl runs, whatever the checks.
+ * - `lasts`: the milliseconds a crawl runs, even with no `checks` left.
  * - A crawl has the first `crawl.limit` of `pages`.
  * - `retryAfter`: in seconds, or a function of the checks made.
  * - `faultAt(call)`: something else for one call, `{ statusCode, body, headers }`,
@@ -233,7 +233,7 @@ export const serveCrawl = async (
         )
       }
       crawl.checked++
-      const done = lasts ? 1 - left / lasts : undefined
+      const done = lasts ? Math.min(1 - left / lasts, 1) : undefined
       return pending(crawl.checked, progressOf(crawl.checked, kept, done))
     }
     return ended(
