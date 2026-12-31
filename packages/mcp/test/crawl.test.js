@@ -184,7 +184,10 @@ test('microlink_crawl never starts a crawl with `start`: false or a cursor', asy
     const error = JSON.parse(result.content[0].text)
     assert.equal(error.code, 'ECRAWLNOTFOUND')
     assert.equal(error.reason, 'crawl_not_found')
-    assert.match(error.message, /^There is no crawl to read/)
+    assert.equal(
+      error.message,
+      'There is no crawl to read with these arguments and this API key.'
+    )
     assert.match(error.hint, /API key changed.*ask the user first/)
   }
   assert.equal(started.length, 0)
@@ -473,6 +476,9 @@ test('microlink_crawl asks for the Markdown on its own, and the rule of the user
   assert.equal(requests[0].params['data.markdown.attr'], 'markdown')
   await read({ markdown: true, data: { markdown: { attr: 'text' } } })
   assert.equal(requests[1].params['data.markdown.attr'], 'text')
+  await read({ data: { price: { selector: '.price' } } })
+  assert.equal(requests[2].params['data.price.selector'], '.price')
+  assert.equal('data.markdown.attr' in requests[2].params, false)
 })
 
 test('microlink_crawl counts the failed pages, and waits when the API does not say', async t => {
@@ -624,4 +630,13 @@ test('microlink_crawl gives up on a request that gets no answer in 2 minutes', a
     errorOf(await called).hint,
     /did not answer.*repeat this same call/
   )
+})
+
+test('microlink_crawl takes `ECREDITS` for a spent quota whatever its status', async t => {
+  const { crawl } = await connect(t, {
+    pages: createPages(1),
+    faultAt: () => failWith(403, 'ECREDITS')
+  })
+  const { hint } = errorOf(await crawl({ start: false }))
+  assert.match(hint, /quota ran out, so this call was not answered.*is kept/)
 })
