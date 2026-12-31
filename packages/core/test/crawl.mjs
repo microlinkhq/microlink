@@ -179,7 +179,13 @@ test('the options of the crawl also work in their `crawl` spellings and from the
 test('a call the API refuses rejects with its error, and is not sent again', async t => {
   const { requests, endpoint } = await serveCrawl(t, { pages: createPages(1) })
   const client = create({ endpoint })
-  const options = [{ limit: 0 }, { limit: 10_001 }, { limit: 1, force: true }]
+  const options = [
+    { limit: 0 },
+    { limit: 10_001 },
+    { limit: 1, force: true },
+    { limit: 1, 'crawl.subdomains': true },
+    { limit: 1, start: 'no' }
+  ]
   for (const option of options) {
     const error = await t.throwsAsync(async () => client.crawl(SITE, option))
     t.is(error.code, 'EINVALQUERY')
@@ -573,6 +579,13 @@ test('with a webhook, it does not end before the crawl starts', async t => {
   })
   t.is(await list, undefined)
   t.deepEqual(sent, [{}, {}])
+})
+
+test('with a webhook, a busy start is tried again until the crawl is queued', async t => {
+  const { requests, started, endpoint } = await serveCrawl(t, { pages: createPages(3), checks: 2, startingFor: 1 })
+  t.is(await create({ endpoint }).crawl(SITE, { limit: 3, detach: WEBHOOK }), undefined)
+  t.is(requests.length, 2)
+  t.is(started.length, 1)
 })
 
 test('`start: true` does not make a check start a crawl', async t => {

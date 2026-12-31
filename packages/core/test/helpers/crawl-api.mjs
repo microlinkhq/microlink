@@ -19,6 +19,19 @@ const KEPT_FOR_MS = 24 * 60 * 60 * 1000
 
 const NEVER_WITH_CRAWL = ['force', 'embed', 'stream', 'sitemap']
 
+const CRAWL_OPTION =
+  /^crawl\.(limit|cursor|pageSize|start|(include|exclude)(\.\d+)?)$/
+
+const UNAVAILABLE = {
+  statusCode: 503,
+  headers: { 'retry-after': '0.01' },
+  body: {
+    status: 'fail',
+    code: 'ECRAWLQUEUE',
+    message: 'The request could not be queued. Send it again.'
+  }
+}
+
 export const createPages = (size, override = () => ({})) =>
   Array.from({ length: size }, (_, index) => ({
     url: `${SITE}/p/${index}`,
@@ -63,8 +76,17 @@ const refusalOf = params => {
   if (params.get('detach') === 'false') {
     return invalid('`detach` cannot be `false` with `crawl`')
   }
-  const names = [...params.keys()].map(name => name.split('.')[0])
-  const other = NEVER_WITH_CRAWL.find(name => names.includes(name))
+  const unknown = [...params.keys()].find(
+    name => name.startsWith('crawl.') && !CRAWL_OPTION.test(name)
+  )
+  if (unknown) return invalid(`\`${unknown}\` is not an option of \`crawl\``)
+  if (!['true', 'false', null].includes(params.get('crawl.start'))) {
+    return invalid('`crawl.start` must be `true` or `false`')
+  }
+  const sent = [...params]
+    .filter(([name, value]) => name === 'sitemap' || value !== 'false')
+    .map(([name]) => name.split('.')[0])
+  const other = NEVER_WITH_CRAWL.find(name => sent.includes(name))
   if (other) return invalid(`\`crawl\` cannot be combined with \`${other}\``)
 }
 
@@ -91,7 +113,8 @@ const nameOf = (params, headers) => {
  * `answerSize` or `crawl.pageSize` at a time.
  *
  * - `startingFor`: the plain calls that answer `started: false`, because another
- *   call is still starting the crawl. None is kept until then.
+ *   call is still starting the crawl. None is kept until then. A call with a
+ *   webhook answers `503` instead.
  * - `listedAfter`: the checks until `total` is a number.
  * - `retryAfter`: in seconds, or a function of the checks made.
  * - `faultAt(call)`: something else for one call, `{ statusCode, body, headers }`,
@@ -190,6 +213,7 @@ export const serveCrawl = async (
       if (cursor || params.get('crawl.start') === 'false') return NOT_FOUND
       if (startingCalls < startingFor) {
         startingCalls++
+        if (webhook) return UNAVAILABLE
         return pending(0, NOT_STARTED)
       }
       started.push(name)
