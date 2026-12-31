@@ -887,10 +887,14 @@ const PRODUCT_CALLS = {
   request: (client, options) => client.request(URL, options)
 }
 
+const PRODUCTS_WITH_THEIR_OWN_WAIT = ['search', 'crawl']
+
 test('every product that calls the API covers detach', t => {
   const { create } = setup()
   const client = create()
-  const products = Object.keys(client).filter(name => name !== 'search')
+  const products = Object.keys(client).filter(
+    name => !PRODUCTS_WITH_THEIR_OWN_WAIT.includes(name)
+  )
   t.deepEqual(
     [...products, 'request'].sort(),
     Object.keys(PRODUCT_CALLS).sort()

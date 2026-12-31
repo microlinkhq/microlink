@@ -374,6 +374,27 @@ const PRODUCTS = {
       ]
     ]
   },
+  crawl: {
+    usage: 'crawl <url> --limit <pages> [options]',
+    desc: 'The same request on every page of a site',
+    flags: [
+      ['--limit', 'Most pages to request, 1 to 10000 (required)'],
+      ['--include', 'Only these paths, * matches anything (repeatable)'],
+      ['--exclude', 'Not these paths, wins over --include (repeatable)'],
+      ['--no-start', 'Only read a crawl that exists, never pay for one'],
+      ['--pageSize', 'Most pages in each answer, 1 to 10000'],
+      ['--data', 'What to extract from each page, as JSON rules'],
+      ['--detach.webhook <url>', 'Post the pages to <url> and do not wait']
+    ],
+    note: 'Any other flag goes to each page. Stopping the command does not stop the crawl: run the same command again to go on waiting or to read the pages.',
+    examples: [
+      ['crawl https://example.com --limit=100', 'metadata of up to 100 pages'],
+      [
+        'crawl https://example.com --limit=100 --include=\'/blog/*\' --meta=false --data=\'{"markdown":{"attr":"markdown"}}\'',
+        'every blog post as Markdown'
+      ]
+    ]
+  },
   technologies: {
     usage: 'technologies <url> [options]',
     desc: 'Detect the tech stack behind the site',

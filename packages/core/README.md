@@ -88,6 +88,7 @@ Every [microlink.io](https://microlink.io) product maps to a client method:
 | Video / Audio | `video(url)` / `audio(url)` |
 | Network | `network(url, patterns)` |
 | Sitemap | `sitemap(url)` |
+| Crawl | `crawl(url, { limit })` |
 | Lighthouse | `lighthouse(url)` |
 | Technologies | `technologies(url)` |
 | Search | `search(query)` |
@@ -395,6 +396,135 @@ npx microlink.io sitemap https://shop.com --include='/shoes/*' --limit=100
 
 Repeat `--include` or `--exclude` for several paths.
 
+### crawl(url, options)
+
+The same request on every page of a site. `limit` is required: it is the most pages to request, from 1 to 10,000, and each page counts as one request. The pages that robots.txt refuses are not requested. When no sitemap could be read, the pages are only the ones that the URL you send links to, and `truncated` is `true`, since the site may have more. `include` and `exclude` choose the pages by path, as in `sitemap`. Set `exclude` in the call: one set in the client is only for Markdown. Every other option goes to each page:
+
+```mjs
+const { pages } = await microlink.crawl('https://shop.com', {
+  limit: 500,
+  include: '/shoes/*',
+  meta: false,
+  data: { price: { selector: '.price', attr: 'text', type: 'price' } }
+})
+console.log(pages[0].url, pages[0].data)
+// → 'https://shop.com/shoes/1' { price: { amount: 51.77, currency: 'GBP', symbol: '£' } }
+```
+
+`data` adds your fields to the metadata of each page, and `meta: false` leaves the metadata out. For the text of every page, pass `meta: false` and `data: { markdown: { attr: 'markdown' } }`.
+
+A page is `{ url, statusCode, data, error }`. When a page fails, its `data` is `null` and its `error` is `{ code, message }`: one bad page does not stop the others. Next to `pages`, the result has:
+
+| Field | What it says |
+|---|---|
+| `total` | the pages that were found, up to `limit`. In `sitemap` it counts every page of the site |
+| `completed`, `failed` | how many of them worked, and how many did not |
+| `stopped` | why the crawl ended early, or `null`. With `'quota'` your quota ran out, and the pages after that are not in `pages`. With `'time'` (24 hours) or `'error'`, the pages without a result are in `pages`, failed with `ECRAWLFAILED` |
+| `truncated` | `true` when the site has, or may have, pages that are not in the crawl: over `limit`, in a part that could not be listed, or because no sitemap could be read and only the links of the URL are in it |
+| `disallowed` | how many pages robots.txt refused. `total` does not count them |
+| `errors` | the parts of the site that could not be listed, as `{ url, code, message }`. With `EROBOTS`, the robots.txt of that host failed, so none of its pages is in the crawl |
+| `endedAt` | when the crawl ended, as an ISO date, or `null` when the site has no page |
+| `expiresAt` | until when the pages can be read again, as an ISO date, or `null` when the site has no page |
+
+#### Show the progress
+
+A crawl can take seconds or hours, up to 24, and its pages come when it ends. Until then, the object that `crawl` returns says how far it is:
+
+```mjs
+import createClient from 'microlink.io'
+
+const microlink = createClient({ apiKey: process.env.MICROLINK_API_KEY })
+const crawl = microlink.crawl('https://shop.com', { limit: 500 })
+
+const timer = setInterval(() => {
+  process.stdout.write(`\r${crawl.completed + crawl.failed} of ${crawl.total ?? '?'} pages`)
+}, 1000)
+
+const { pages, failed } = await crawl.finally(() => clearInterval(timer))
+console.log(`\nDone: ${pages.length} pages, ${failed} failed`)
+```
+
+The numbers change when the method checks the crawl, which can be minutes apart in a long one. `total` is `null` until every page is listed. The other fields are there too: read them after the loop, or after `await`.
+
+#### Save the pages to a file, and stop and start again
+
+`for await` also waits for the end, then gives one page at a time, so a big crawl does not have to fit in memory:
+
+```mjs
+import { open } from 'fs/promises'
+import createClient from 'microlink.io'
+
+const microlink = createClient({ apiKey: process.env.MICROLINK_API_KEY })
+const crawl = microlink.crawl('https://shop.com', { limit: 10_000 })
+
+const file = await open('pages.jsonl', 'w')
+for await (const page of crawl) {
+  await file.write(JSON.stringify(page) + '\n')
+}
+await file.close()
+
+console.log(`Saved ${crawl.completed + crawl.failed} pages`)
+if (crawl.stopped) console.warn(`It ended early: ${crawl.stopped}`)
+if (crawl.truncated) console.warn('Pages can be missing', crawl.errors)
+```
+
+You can stop this program at any moment and run it again. The crawl runs in the API, not in your program, so the second run joins it, or reads its pages if it ended. The pages are not requested or paid for again.
+
+That works while the call is the same: the same URL, options, `x-api-header-*` headers and API key. A change to an option that changes what a page answers starts another crawl. A change in the site does not: the pages are the ones the crawl read, until it expires. `start`, `pageSize`, `detach`, `timeout`, `retry`, `ttl` and `staleTtl` never do.
+
+It also works until `expiresAt`: 24 hours after the pages are first read, or up to 28 days after the end if nobody reads them. When no page worked, it is 24 hours after the end. Until then the same call always gives the same pages, and there is no way to ask for new ones. After that, it starts a new crawl and pays for it.
+
+So a crawl that you repeat every week can give the pages of last week, when nobody read those: look at `endedAt` to know how old they are.
+
+To be sure that a call never starts a crawl, pass `start: false`: it reads the crawl if there is one, and rejects with `ECRAWLNOTFOUND` if not:
+
+```mjs
+const { pages } = await microlink.crawl('https://shop.com', {
+  limit: 10_000,
+  start: false
+})
+```
+
+One object never pays twice by itself. Once the API says that the crawl started, its next calls only read. If your computer sleeps for days in the middle, the call reads the pages when it wakes up, or rejects with `ECRAWLNOTFOUND` when they are not kept anymore. It does not start again.
+
+#### What it costs
+
+The call that starts a crawl is one request, each call that checks it or reads its pages is one request, also when that call fails, and each page is one request, except pages served from the edge cache. An answer holds about 8 MB of pages, or `pageSize` pages if you set it, and `for await` asks for the next one only when the current pages run out. A second loop over the same object asks for the pages again.
+
+The API says when to check again, and the method never checks sooner: after a tenth of the time the crawl has taken, from 30 seconds to 15 minutes. A crawl of one minute takes about 2 checks, one of an hour about 36, and one of 24 hours about 130. A crawl of 10 pages or fewer is checked every 5 seconds for its first 30 seconds, so a short one ends sooner for you.
+
+To pay for no checks, use a webhook: with `detach: { webhook }`, the call resolves `undefined` once the crawl is queued, and the API posts the result when it ends, with a `cursor` when the pages do not fit in one post. To read all of them, make the same call without `detach` and with `start: false`. A post that your webhook accepted and that had every page counts as the first read, so the pages can be read for 24 hours after it. `for await` has no pages to give for a queued crawl, so it throws `EDETACHED`. If the crawl already ended, the call reads its pages as usual and nothing is posted. A crawl that is running keeps the webhook it started with: adding one, or changing it, rejects with `EINVALQUERY`.
+
+#### When something fails
+
+A lost connection, a busy API or a server error is tried again, with a longer pause each time. Before the API has answered once, the call rejects after 5 retries, and after that, after 12 retries in a row. That is about a minute and about half an hour, unless the API says how long to pause. Any other error rejects at once:
+
+| `code` | What happened, and what to do |
+|---|---|
+| `ERATE`, `ECREDITS` | Your quota ran out, and a check needs quota too. A crawl that started is kept until its `expiresAt`: when you have quota, make the same call with `start: false`, which never pays for the pages again |
+| `EDETACHPENDING` | The crawl was still running after 25 hours of waiting. Make the same call later |
+| `ECRAWLNOTFOUND` | There is no crawl to read: it is not kept anymore, or with `start: false` it never started. A call without `start: false` starts one, and pays for every page |
+| `EINVALQUERY` | An option is not valid, or `limit` is missing |
+
+When the crawl is known to be kept, the message of the error says so.
+
+A crawl that used up your quota can expire before the quota resets. Then its pages are lost, and the same call without `start: false` starts the crawl again and pays for it. A webhook avoids that for the pages that fit in its post: the API sends them when the crawl ends, and you need no quota to read them.
+
+To stop waiting sooner, pass a `signal`. The call rejects with its reason at once, and the crawl goes on in the API:
+
+```mjs
+const { pages } = await microlink.crawl('https://shop.com', {
+  limit: 500,
+  signal: AbortSignal.timeout(10 * 60_000)
+})
+```
+
+```bash
+npx microlink.io crawl https://shop.com --limit=500 --include='/shoes/*' > pages.json
+```
+
+Any other flag goes to each page, and `--data` takes the rules as JSON. While it waits, stderr says how many pages are done. With `--detach.webhook` it prints the progress once and ends. Stop the command and run it again to go on, as with the program above.
+
 ### technologies(url, options) / lighthouse(url, options)
 
 The tech stack behind a site, or a full Lighthouse report:
@@ -661,7 +791,7 @@ With `embed` or `stream`, the API answers with the asset itself as binary conten
 
 ## Background requests
 
-Add `detach: true` to any call to run it in the background, with up to 5 minutes for the request instead of the usual limit. The method resolves with the same value as without it: the API answers `202` while the request is queued or running, and the method sends the same request again until the result is ready.
+Add `detach: true` to any call to run it in the background (`crawl` always does, with [its own waits and costs](#what-it-costs)), with up to 5 minutes for the request instead of the usual limit. The method resolves with the same value as without it: the API answers `202` while the request is queued or running, and the method sends the same request again until the result is ready.
 
 ```mjs
 import createClient from 'microlink.io'
@@ -744,6 +874,7 @@ npx microlink.io screenshot https://example.com --fullPage
 npx microlink.io logo https://github.com --square
 npx microlink.io links https://example.com
 npx microlink.io sitemap https://example.com --include='/blog/*' --limit=100
+npx microlink.io crawl https://example.com --include='/blog/*' --limit=100
 npx microlink.io search "best coffee" --limit 10 --location es
 npx microlink.io search "web scraping" --from 2026-11-01 --include github.com --include dev.to
 npx microlink.io extract https://microlink.io --data '{"image":{"selector":"meta[property=og:image]","attr":"content","type":"image"}}'

@@ -2,6 +2,7 @@
 
 const { createPrint, writeLine, tracePayload } = require('./print')
 const { parseHeaders, takeHttpHeaders } = require('./headers')
+const progressLines = require('./progress-lines')
 const spinner = require('./spinner')
 const parseArgv = require('./argv')
 const helpText = require('./help')
@@ -146,7 +147,7 @@ const run = async (argvInput, host) => {
   if (Object.keys(headers).length > 0) options.headers = headers
 
   let rules
-  if (command === 'extract') {
+  if (command === 'extract' || (command === 'crawl' && data !== undefined)) {
     try {
       rules = JSON.parse(data)
     } catch {
@@ -169,6 +170,9 @@ const run = async (argvInput, host) => {
     if (command === 'extract') {
       return client.extract(target, rules, options)
     }
+    if (command === 'crawl') {
+      return client.crawl(target, { ...options, data: rules })
+    }
     if (command === 'function') {
       const code = host.readFile(file)
       return client.function(target, code, options)
@@ -186,28 +190,46 @@ const run = async (argvInput, host) => {
     return client[command](target, options)
   }
 
-  const spin =
-    !isTrace && shouldSpin()
-      ? spinner({
+  let answer
+  const progress = () =>
+    command === 'crawl' && answer?.total
+      ? `${answer.completed + answer.failed} of ${answer.total} pages`
+      : ''
+
+  const queuedPayload = () => {
+    if (command !== 'crawl') return { status: 'pending' }
+    const { total, completed, failed } = answer
+    return { status: 'pending', data: { total, completed, failed } }
+  }
+
+  const createWaiting = () => {
+    if (isTrace) return
+    if (shouldSpin()) {
+      return spinner({
         stderr,
+        progress,
         onInterrupt: host.onInterrupt,
         onAbort () {
           aborted = true
           finish(130)
         }
       })
-      : null
+    }
+    return progressLines({ write: text => writeLine(stderr, text), progress })
+  }
 
-  spin?.start()
+  const waiting = createWaiting()
+  waiting?.start()
   const started = Date.now()
   try {
-    const result = await invoke()
+    answer = invoke()
+    const result = await answer
     if (aborted) return 130
     const duration = Date.now() - started
-    spin?.stop()
+    waiting?.stop()
     const queued = client.last.response?.statusCode === QUEUED_STATUS
     if (isTrace) printJson(tracePayload({ ...client.last, full: traceFull }))
-    else if (queued) printJson({ status: 'pending' })
+    else if (queued) printJson(queuedPayload())
     else if (typeof result === 'string') writeLine(stdout, result)
     else printJson({ status: 'success', data: result })
     if (!isTrace) {
@@ -216,7 +238,7 @@ const run = async (argvInput, host) => {
     return finish(0)
   } catch (error) {
     if (aborted) return 130
-    spin?.stop()
+    waiting?.stop()
     printFail(error)
     return finish(1)
   }

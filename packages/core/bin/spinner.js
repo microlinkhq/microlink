@@ -7,16 +7,17 @@ const HIDE_CURSOR = '\u001b[?25l'
 const CLEAR_LINE = '\r\u001b[K'
 const FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
 
-module.exports = ({ stderr, onInterrupt, onAbort }) => {
+module.exports = ({ stderr, onInterrupt, onAbort, progress }) => {
   const now = Date.now()
   let i = 0
   let timer
   let offInterrupt
   const draw = () => {
+    const done = progress()
     stderr.write(
       `${CLEAR_LINE}${FRAMES[i++ % FRAMES.length]} ${prettyMs(
         Date.now() - now
-      )}`
+      )}${done && ` ${done}`}`
     )
   }
   const stop = () => {

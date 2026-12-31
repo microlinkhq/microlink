@@ -1,0 +1,254 @@
+import http from 'http'
+
+export const SITE = 'https://shop.com'
+
+const MAX_PAGES = 10_000
+
+const NOT_IN_THE_NAME = [
+  'crawl.cursor',
+  'crawl.pageSize',
+  'crawl.start',
+  'detach',
+  'detach.webhook',
+  'retry',
+  'staleTtl',
+  'timeout',
+  'ttl'
+]
+
+const KEPT_FOR_MS = 24 * 60 * 60 * 1000
+
+const NEVER_WITH_CRAWL = ['force', 'embed', 'stream', 'sitemap']
+
+const CRAWL_OPTION =
+  /^crawl\.(limit|cursor|pageSize|start|(include|exclude)(\.\d+)?)$/
+
+const UNAVAILABLE = {
+  statusCode: 503,
+  headers: { 'retry-after': '0.01' },
+  body: {
+    status: 'fail',
+    code: 'ECRAWLQUEUE',
+    message: 'The request could not be queued. Send it again.'
+  }
+}
+
+export const createPages = (size, override = () => ({})) =>
+  Array.from({ length: size }, (_, index) => ({
+    url: `${SITE}/p/${index}`,
+    statusCode: 200,
+    data: { title: `Page ${index}` },
+    error: null,
+    ...override(index)
+  }))
+
+const encode = from => Buffer.from(JSON.stringify({ from })).toString('base64url')
+
+const decode = cursor => JSON.parse(Buffer.from(cursor, 'base64url')).from
+
+const invalid = message => ({
+  statusCode: 400,
+  body: { status: 'fail', code: 'EINVALQUERY', message }
+})
+
+const NOT_FOUND = {
+  statusCode: 404,
+  body: {
+    status: 'fail',
+    code: 'ECRAWLNOTFOUND',
+    message:
+      'There is no crawl to read: it never started or is not kept anymore. Send the request without `crawl.cursor` and `crawl.start` to start it.'
+  }
+}
+
+const NOT_STARTED = { started: false, total: null, completed: 0, failed: 0 }
+
+const isPageCount = value =>
+  Number.isInteger(value) && value >= 1 && value <= MAX_PAGES
+
+const refusalOf = params => {
+  if (!params.has('crawl.limit')) return invalid('`crawl.limit` is required')
+  if (!isPageCount(Number(params.get('crawl.limit')))) {
+    return invalid('`crawl.limit` must be a whole number from 1 to 10000')
+  }
+  if (params.has('crawl.pageSize') && !isPageCount(Number(params.get('crawl.pageSize')))) {
+    return invalid('`crawl.pageSize` must be a whole number from 1 to 10000')
+  }
+  if (params.get('detach') === 'false') {
+    return invalid('`detach` cannot be `false` with `crawl`')
+  }
+  const unknown = [...params.keys()].find(
+    name => name.startsWith('crawl.') && !CRAWL_OPTION.test(name)
+  )
+  if (unknown) return invalid(`\`${unknown}\` is not an option of \`crawl\``)
+  if (!['true', 'false', null].includes(params.get('crawl.start'))) {
+    return invalid('`crawl.start` must be `true` or `false`')
+  }
+  const sent = [...params]
+    .filter(([name, value]) => name === 'sitemap' || value !== 'false')
+    .map(([name]) => name.split('.')[0])
+  const other = NEVER_WITH_CRAWL.find(name => sent.includes(name))
+  if (other) return invalid(`\`crawl\` cannot be combined with \`${other}\``)
+}
+
+const PATTERN = /^crawl\.(in|ex)clude(\.\d+)?$/
+
+const NAMING_HEADER = /^x-api-(key|header-.+)$/
+
+const withoutOrder = ([name, value]) =>
+  PATTERN.test(name) ? [name.replace(/\.\d+$/, ''), value] : [name, value]
+
+const nameOf = (params, headers) => {
+  const named = [
+    ...[...params].filter(([name]) => !NOT_IN_THE_NAME.includes(name)),
+    ...Object.entries(headers).filter(([name]) => NAMING_HEADER.test(name))
+  ].map(entry => JSON.stringify(withoutOrder(entry)))
+  return [...new Set(named)].sort().join()
+}
+
+/**
+ * The `crawl` parameter as its contract describes it, on a local server.
+ *
+ * The call that starts a crawl and the `checks` calls after it answer `202`
+ * with the progress, and the ones after them read the pages, at most
+ * `answerSize` or `crawl.pageSize` at a time.
+ *
+ * - `startingFor`: the plain calls that answer `started: false`, because another
+ *   call is still starting the crawl. None is kept until then. A call with a
+ *   webhook answers `503` instead.
+ * - `listedAfter`: the checks until `total` is a number.
+ * - `retryAfter`: in seconds, or a function of the checks made.
+ * - `faultAt(call)`: something else for one call, `{ statusCode, body, headers }`,
+ *   or `'drop'` to close the connection. It does not move the crawl.
+ * - `expiresAt`: the call from which the crawl is not kept anymore. A plain call
+ *   then starts another one, and a call with `crawl.cursor` or
+ *   `crawl.start=false` answers `ECRAWLNOTFOUND`.
+ *
+ * `requests` has the parameters, the headers and the time of each call, and
+ * `started` the name of each crawl that was started.
+ */
+export const serveCrawl = async (
+  t,
+  {
+    pages = [],
+    checks = 0,
+    startingFor = 0,
+    listedAfter = 0,
+    answerSize = Infinity,
+    retryAfter = 0.01,
+    stopped = null,
+    total = pages.length,
+    errors = [],
+    truncated = errors.length > 0,
+    disallowed = 0,
+    faultAt = () => undefined,
+    expiresAt = Infinity
+  } = {}
+) => {
+  const endedAt = Date.now()
+  const requests = []
+  const started = []
+  const crawls = new Map()
+  let startingCalls = 0
+
+  const progressOf = checked => {
+    const completed = Math.floor((pages.length * checked) / (checks + 1))
+    return {
+      started: true,
+      total: checked < listedAfter ? null : total,
+      completed,
+      failed: 0
+    }
+  }
+
+  const waitOf = checked =>
+    typeof retryAfter === 'function' ? retryAfter(checked) : retryAfter
+
+  const pending = (checked, progress = progressOf(checked)) => ({
+    statusCode: 202,
+    headers: {
+      'retry-after': String(waitOf(checked)),
+      'cache-control': 'no-store'
+    },
+    body: { status: 'pending', data: { crawl: progress } }
+  })
+
+  const ended = (from, pageSize) => {
+    const next = Math.min(from + Math.min(answerSize, pageSize), pages.length)
+    const failed = pages.filter(({ error }) => error).length
+    return {
+      statusCode: 200,
+      headers: { 'cache-control': 'no-store' },
+      body: {
+        status: 'success',
+        data: {
+          crawl: {
+            total,
+            completed: pages.length - failed,
+            failed,
+            stopped,
+            pages: pages.slice(from, next),
+            cursor: next < pages.length ? encode(next) : null,
+            errors,
+            truncated,
+            disallowed,
+            endedAt: total === 0 ? null : new Date(endedAt).toISOString(),
+            expiresAt:
+              total === 0
+                ? null
+                : new Date(endedAt + KEPT_FOR_MS).toISOString()
+          }
+        }
+      }
+    }
+  }
+
+  const answer = ({ params, headers }, call) => {
+    const refusal = refusalOf(params)
+    if (refusal) return refusal
+    if (call === expiresAt) crawls.clear()
+    const name = nameOf(params, headers)
+    const cursor = params.get('crawl.cursor')
+    const webhook = params.get('detach.webhook')
+    if (!crawls.has(name)) {
+      if (cursor || params.get('crawl.start') === 'false') return NOT_FOUND
+      if (startingCalls < startingFor) {
+        startingCalls++
+        if (webhook) return UNAVAILABLE
+        return pending(0, NOT_STARTED)
+      }
+      started.push(name)
+      if (total === 0) return ended(0, Infinity)
+      crawls.set(name, { checked: 0, webhook })
+      return pending(0)
+    }
+    const crawl = crawls.get(name)
+    if (crawl.checked < checks) {
+      if (webhook && webhook !== crawl.webhook) {
+        return invalid(
+          '`detach.webhook` must be the one this crawl started with, which is still running'
+        )
+      }
+      crawl.checked++
+      return pending(crawl.checked)
+    }
+    return ended(
+      cursor ? decode(cursor) : 0,
+      Number(params.get('crawl.pageSize') ?? Infinity)
+    )
+  }
+
+  const server = http.createServer((req, res) => {
+    const params = new URL(req.url, 'http://localhost').searchParams
+    requests.push({ params: Object.fromEntries(params), headers: req.headers, at: Date.now() })
+    const call = requests.length
+    const fault = faultAt(call)
+    if (fault === 'drop') return req.socket.destroy()
+    const { statusCode, headers = {}, body } = fault ?? answer({ params, headers: req.headers }, call)
+    res.writeHead(statusCode, { 'content-type': 'application/json', ...headers })
+    res.end(JSON.stringify(body))
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.teardown(() => server.close())
+  return { requests, started, endpoint: `http://127.0.0.1:${server.address().port}` }
+}
