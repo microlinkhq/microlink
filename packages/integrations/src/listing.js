@@ -62,6 +62,10 @@ export const CAPABILITIES = [
     text: 'The pages of a site, from its sitemaps, with the date each one changed when the site gives it.'
   },
   {
+    name: 'Crawl',
+    text: 'Many pages of a site read in the background: the metadata, Markdown or your own fields of each one.'
+  },
+  {
     name: 'Load metrics',
     text: 'Requests, bytes and load times of a page.'
   }

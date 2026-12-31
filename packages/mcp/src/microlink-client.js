@@ -143,6 +143,15 @@ const ERROR_GUIDANCE = {
       remote: `This capability is not included in the plan of this account: tell the user. Plans are described at ${PRICING_URL}.`
     }
   },
+  ECRAWLNOTFOUND: {
+    reason: 'crawl_not_found',
+    message: 'There is no crawl to read with these arguments and this API key.',
+    hint: 'There is no crawl with these arguments: it never started, one of them or the API key changed, or its pages are not kept anymore. Nothing was started or paid. Compare them with those of the first call. A call without `start` and `cursor` starts a new crawl, which pays for every page: ask the user first when it already ran once.'
+  },
+  ECRAWLQUEUE: {
+    reason: 'crawl_not_queued',
+    hint: 'The crawl could not be started or read right now.'
+  },
   EAUTH: {
     reason: 'invalid_api_key',
     hint: {
@@ -205,6 +214,7 @@ const QUOTA_GUIDANCE = {
 }
 
 function toHint ({ hint }, context) {
+  if (typeof hint === 'string') return hint
   const modeHint = hint[context.hints ?? 'local']
   return typeof modeHint === 'function' ? modeHint(context) : modeHint
 }
@@ -413,6 +423,7 @@ function toErrorPayload (error, context = {}) {
     payload.reason =
       remote && guidance.capability ? 'not_in_plan' : guidance.reason
     payload.hint = toHint(guidance, context)
+    if (guidance.message) payload.message = guidance.message
     if (guidance.capability) {
       payload.capability = guidance.capability
       if (remote) payload.pricing = PRICING_URL
@@ -424,6 +435,9 @@ function toErrorPayload (error, context = {}) {
     payload.reason = QUOTA_GUIDANCE.reason
     payload.hint = toHint(QUOTA_GUIDANCE, { ...context, code: error.code })
   }
+
+  const ownHint = isMql && context.hintOf?.(error, payload.hint, context)
+  if (ownHint) payload.hint = ownHint
 
   return payload
 }

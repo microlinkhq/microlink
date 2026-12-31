@@ -76,6 +76,7 @@ const TITLES = {
   lighthouse: 'Lighthouse',
   search: 'Google search',
   sitemap: 'Sitemap',
+  crawl: 'Crawl',
   function: 'Function',
   extract: 'Extract',
   load_metrics: 'Load metrics',
@@ -164,6 +165,7 @@ export function register (
     inputSchema,
     invoke,
     whole,
+    hintOf,
     docs,
     annotations = READ_ONLY_ANNOTATIONS
   },
@@ -240,6 +242,7 @@ export function register (
       } catch (error) {
         return asErrorResult(error, {
           hints,
+          hintOf: hintOf && ((...found) => hintOf(parsed.data, ...found)),
           hasApiKey: Boolean(apiKey),
           keyFromHeader: !parsed.data.apiKey && Boolean(requestApiKey),
           localKeys: headerApiKey

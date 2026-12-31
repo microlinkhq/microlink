@@ -121,6 +121,78 @@ const sitemapSchema = z
   })
   .catchall(z.unknown())
 
+// `CrawlResult` (packages/core/src/index.d.ts), with the hint of the tool.
+const crawlSchema = z
+  .object({
+    status: z
+      .enum(['pending', 'ended'])
+      .describe('`pages` comes when it is "ended".'),
+    hint: z.string().optional().describe('What to do or to say next.'),
+    total: z
+      .number()
+      .nullable()
+      .describe(
+        'The pages found, up to `limit`. `null` while they are listed.'
+      ),
+    completed: z.number().describe('The pages that worked.'),
+    failed: z.number().describe('The pages that failed.'),
+    stopped: z
+      .string()
+      .nullable()
+      .optional()
+      .describe('Why the crawl ended early: "quota", "time" or "error".'),
+    cursor: z
+      .string()
+      .nullable()
+      .optional()
+      .describe(
+        'Pass it back to read the next pages. `null` when there are no more, absent when pages of this answer were cut.'
+      ),
+    errors: z
+      .array(
+        z
+          .object({ url: z.string(), code: z.string(), message: z.string() })
+          .catchall(z.unknown())
+      )
+      .optional()
+      .describe('The parts of the site that could not be listed.'),
+    truncated: z
+      .boolean()
+      .optional()
+      .describe('Whether the site can have pages that are not in the crawl.'),
+    disallowed: z
+      .number()
+      .optional()
+      .describe('The pages robots.txt refused. `total` does not count them.'),
+    endedAt: z
+      .string()
+      .nullable()
+      .optional()
+      .describe('When the crawl ended, so how old its pages are.'),
+    expiresAt: z
+      .string()
+      .nullable()
+      .optional()
+      .describe('Until when the pages can be read.'),
+    pages: z
+      .array(
+        z
+          .object({
+            url: z.string(),
+            statusCode: z.number().nullable(),
+            data: z.record(z.string(), z.unknown()).nullable(),
+            error: z
+              .object({ code: z.string(), message: z.string() })
+              .catchall(z.unknown())
+              .nullable()
+          })
+          .partial()
+          .catchall(z.unknown())
+      )
+      .optional()
+  })
+  .catchall(z.unknown())
+
 // Content rules return null when the selector matches nothing
 // (verified against the live API: data.markdown is null on no match).
 const stringSchema = z.string().nullable()
@@ -217,6 +289,7 @@ export const outputSchemas = {
   lighthouse: lighthouseSchema,
   search: searchPageSchema,
   sitemap: sitemapSchema,
+  crawl: crawlSchema,
   function: functionResultSchema,
   extract: recordSchema,
   load_metrics: loadMetricsSchema,

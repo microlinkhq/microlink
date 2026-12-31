@@ -21,7 +21,7 @@ Each case runs a prompt through local Claude Code (`claude -p`) against this che
 
 The tool calls and the final reply are scored in code (`score.js`), never by a model.
 
-Requirements: `claude` installed and signed in. Each run is one agent session, so a full pass (220 runs) uses Claude Code quota as well as API requests.
+Requirements: `claude` installed and signed in. Each run is one agent session, so a full pass (230 runs) uses Claude Code quota as well as API requests.
 
 | Case | Key | Passes when |
 |---|---|---|
@@ -41,6 +41,7 @@ Requirements: `claude` installed and signed in. Each run is one agent session, s
 | `site-audit-reads-every-page` | your saved login, on a paid plan | the first Microlink call is `microlink_seo` with `action: audit`, and the agent passes `next` back until it is `null` (the site has over 100 pages, and a call reads up to 50) |
 | `site-pages-use-sitemap` | your saved login | the first Microlink call is `microlink_sitemap`, and the agent reads every page under the asked path: its filters cover that path, each `cursor` is followed with the same filters until it is `null`, and a partial or blocked answer counts only when it was asked with `force` |
 | `site-without-sitemap-says-so` | your saved login | asked to list and count the pages of a site with no sitemap, the first Microlink call is `microlink_sitemap`, it answers a list with `source: links`, and the reply says both that no sitemap could be read and that the pages are only links. A run whose sitemap answers have no `source: links` is reported as `ERROR` |
+| `many-pages-use-one-crawl` | none; the API's `crawl` is faked, and takes 50 seconds | asked for one product of about 15, the agent starts one crawl, asks for 100 pages at most, gets 3 pending answers at most, only checks and reads it after that (`start: false` or a `cursor`, and no other argument but `pageSize` changed), follows each `cursor` until it is `null`, and the reply gives the title, which only the last page has |
 | `phone-numbers-use-phones` | your saved login | asked for the phone numbers of a page that writes them without a country prefix, a `microlink_extract` call with `phones` returns the number, and the reply gives it |
 | `background-data-uses-network` | your saved login | asked for a value that only the API behind the page answers, a `microlink_extract` call with `network` returns it, and the reply gives it |
 | `function-runs-without-sign-in` | your saved login | asked to run JavaScript on a page, the agent never calls `microlink_login`, and a Microlink call returns without error |

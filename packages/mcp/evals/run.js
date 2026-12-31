@@ -21,6 +21,10 @@ import { traceStep } from './trace.js'
 
 const SERVER = fileURLToPath(new URL('../src/index.js', import.meta.url))
 const FAKE_RATE_LIMIT = new URL('./fake-rate-limit.js', import.meta.url).href
+const FAKE_CRAWL = new URL('./fake-crawl.js', import.meta.url).href
+
+const fakeApiOf = ({ rateLimitCode, fakesCrawl }) =>
+  (rateLimitCode && FAKE_RATE_LIMIT) || (fakesCrawl && FAKE_CRAWL)
 const DENY_OTHER_TOOLS = fileURLToPath(
   new URL('./deny-other-tools.js', import.meta.url)
 )
@@ -74,7 +78,9 @@ const cleanUp = () => {
   sandboxes.clear()
 }
 
-function prepareSandbox ({ apiKey, rateLimitCode }, savedApiKey) {
+function prepareSandbox (testCase, savedApiKey) {
+  const { apiKey, rateLimitCode } = testCase
+  const fakeApi = fakeApiOf(testCase)
   const dir = mkdtempSync(path.join(tmpdir(), 'microlink-mcp-eval-'))
   sandboxes.add(dir)
   const configHome = path.join(dir, 'config')
@@ -96,9 +102,7 @@ function prepareSandbox ({ apiKey, rateLimitCode }, savedApiKey) {
       mcpServers: {
         microlink: {
           command: process.execPath,
-          args: rateLimitCode
-            ? ['--import', FAKE_RATE_LIMIT, SERVER]
-            : [SERVER],
+          args: fakeApi ? ['--import', fakeApi, SERVER] : [SERVER],
           env: {
             ...(rateLimitCode && { EVAL_RATE_LIMIT_CODE: rateLimitCode }),
             XDG_CONFIG_HOME: configHome,

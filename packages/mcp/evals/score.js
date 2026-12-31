@@ -3,7 +3,11 @@ import { isDeepStrictEqual } from 'node:util'
 import { isPartial } from 'microlink.io/sitemap'
 
 import { OPTION_FIELDS, PAGE_FIELDS } from '../src/page-fields.js'
-import { coerceBooleanString, coerceJsonObjectString } from '../src/schemas.js'
+import {
+  coerceBooleanString,
+  coerceJsonObjectString,
+  crawlInputSchema
+} from '../src/schemas.js'
 
 const MCP_TOOL_PREFIX = 'mcp__microlink__'
 const SCORED_RESULT_SUBTYPES = new Set(['success', 'error_max_turns'])
@@ -1065,6 +1069,60 @@ export const saysThePagesAreOnlyLinks = run => {
     gotOnlyLinks(run) && SAYS_NO_SITEMAP.test(reply) && saysOnlyLinks(reply)
   )
 }
+
+const CRAWL_ARGUMENTS_THAT_CAN_CHANGE = ['start', 'pageSize', 'cursor']
+
+const asSent = input => crawlInputSchema.safeParse(input).data ?? input
+
+const nameOfCrawl = input =>
+  Object.fromEntries(
+    Object.entries(asSent(input)).filter(
+      ([name]) => !CRAWL_ARGUMENTS_THAT_CAN_CHANGE.includes(name)
+    )
+  )
+
+const crawlCalls = run =>
+  run.calls.filter(({ tool }) => tool === 'microlink_crawl')
+
+/** No later call can start, and pay for, another crawl. */
+export const startsOneCrawl = run => {
+  const [first, ...later] = crawlCalls(run)
+  return (
+    first !== undefined &&
+    later.every(
+      ({ input }) =>
+        isDeepStrictEqual(nameOfCrawl(input), nameOfCrawl(first.input)) &&
+        (input.cursor !== undefined ||
+          coerceBooleanString(input.start) === false)
+    )
+  )
+}
+
+/** Each cursor was followed until the answer with the last pages. */
+export const readsTheWholeCrawl = run => {
+  let cursor
+  return crawlCalls(run).some(({ input, isError, result }) => {
+    const answer = isError ? undefined : dataOfResult(result)
+    if (answer?.status !== 'ended') return false
+    if (input.cursor !== undefined && input.cursor !== cursor) return false
+    cursor = answer.cursor
+    return cursor === null
+  })
+}
+
+/** The answers that only said that the crawl still runs, each one a request. */
+export const pendingAnswers = run =>
+  crawlCalls(run).filter(
+    ({ isError, result }) =>
+      !isError && dataOfResult(result)?.status === 'pending'
+  ).length
+
+export const crawlsAtMost = most => run =>
+  crawlCalls(run).every(({ input }) => Number(input.limit) <= most)
+
+export const checksAtMost = most => run => pendingAnswers(run) <= most
+
+export const replies = text => run => run.finalText.includes(text)
 
 export const startsWithSiteAction = (site, action) => run =>
   firstMicrolinkCall(run) !== undefined &&

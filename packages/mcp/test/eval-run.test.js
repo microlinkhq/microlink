@@ -139,6 +139,7 @@ else if (mode === 'boom') {
     'mcp__microlink__microlink_seo',
     'mcp__microlink__microlink_sitemap',
     'mcp__microlink__microlink_sitemap',
+    'mcp__microlink__microlink_crawl',
     'mcp__microlink__microlink_extract',
     'mcp__microlink__microlink_extract',
     'mcp__microlink__microlink_function',
@@ -420,6 +421,22 @@ test('a rate limit case starts the server behind the faked API, with no key', t 
   assert.equal(config, null)
 })
 
+test('the crawl case starts the server behind the faked crawl, with no key', t => {
+  const { log } = runEval(t, {
+    EVAL_CASE: 'many-pages-use-one-crawl',
+    MICROLINK_API_KEY: SAVED_KEY,
+    CLAUDE_STUB_MODE: 'by-index'
+  })
+  const [{ mcp, config }] = records(log)
+  const { args, env } = mcp.mcpServers.microlink
+
+  assert.equal(args[0], '--import')
+  assert.match(args[1], /fake-crawl\.js$/)
+  assert.equal(env.EVAL_RATE_LIMIT_CODE, undefined)
+  assert.equal(env.MICROLINK_API_KEY, '')
+  assert.equal(config, null)
+})
+
 test('a passing screenshot run exits 0 and the sandbox keeps the saved key off the env', t => {
   const { result, log } = runEval(t, {
     EVAL_CASE: 'screenshot-uses-screenshot',
@@ -512,6 +529,7 @@ test('runs stay with the case that started them, and an invalid key never reads 
       'site-audit-reads-every-page',
       'site-pages-use-sitemap',
       'site-without-sitemap-says-so',
+      'many-pages-use-one-crawl',
       'phone-numbers-use-phones',
       'background-data-uses-network',
       'function-runs-without-sign-in',
@@ -522,7 +540,7 @@ test('runs stay with the case that started them, and an invalid key never reads 
   )
   assert.deepEqual(
     report.report.map(item => item.total),
-    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
   )
   assert.deepEqual(
     report.report.map(item => item.ok),
@@ -530,6 +548,7 @@ test('runs stay with the case that started them, and an invalid key never reads 
       true,
       false,
       true,
+      false,
       false,
       false,
       false,

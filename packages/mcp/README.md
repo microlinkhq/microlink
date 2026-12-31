@@ -144,6 +144,7 @@ Once the server is configured, talk to your assistant in plain language. It pick
 - *"Summarize this YouTube video."* → `microlink_youtube` with `action: transcript`
 - *"Which pages of https://example.com have no meta description?"* → `microlink_seo` with `action: audit`
 - *"List the blog posts of https://example.com."* → `microlink_sitemap` with `include`
+- *"Which posts of https://example.com/blog mention pricing?"* → `microlink_crawl` with `include` and `markdown`
 - *"What parameters does screenshot take?"* → `microlink_docs`
 
 Tools can also be invoked directly. URL-processing tools take a `url`; onboarding tools use the inputs listed below; `microlink_docs` takes a `product`. Every tool returns `structuredContent` (see [Response shape](#response-shape)):
@@ -178,6 +179,7 @@ URL-processing tools are thin wrappers over a [`microlink.io`](https://github.co
 - `microlink_lighthouse`: Google Lighthouse audit.
 - `microlink_search`: Google as structured data (requires an API key).
 - `microlink_sitemap`: the pages of a site, 100 at a time, with a `cursor` for the next ones. To check them, use `microlink_seo`.
+- `microlink_crawl`: the metadata, Markdown or your own fields of up to 10,000 pages of a site, read in the background.
 - `microlink_function`: run a JavaScript function in Microlink's server-side browser sandbox (requires an API key; the free one works).
 - `microlink_load_metrics`: how a page loads in a real browser: requests, bytes, TTFB, FCP and load time (requires an API key; the free one works).
 - `microlink_seo`, `microlink_x`, `microlink_instagram`, `microlink_youtube`, `microlink_tiktok`, `microlink_facebook`, `microlink_amazon`, `microlink_linkedin`, `microlink_substack`, `microlink_spotify`, `microlink_github`: one tool per site, with an `action`. See [Site tools](#site-tools).
@@ -684,6 +686,77 @@ List the pages of a site from its sitemaps, or only the links of the page when n
 - When the `total` of a next answer is under half of the highest one so far, the site blocked or failed that call, and the list did not end there. `hint` gives that number, to repeat the call once with `force`.
 - `total` can change between calls, because the site can answer each one differently.
 - A tool result has room for about 1,000 pages. When more were asked for than fit, `pagesTruncated` is `true`, there is no `cursor`, since it would skip the pages that were cut, and `hint` says which `limit` to repeat the call with.
+
+---
+
+### `microlink_crawl`
+
+Read many pages of a site in the background, with the same request on each one: its metadata, its Markdown, or your own fields. A tool call cannot wait for a crawl, which takes from seconds to 24 hours, so the same call starts it, checks it and reads it:
+
+1. The first call starts the crawl. It answers `status: "pending"` with the progress, and `hint` says when to call again. The tool waits before it answers, as long as the API asks for and 30 seconds at most, so that an agent that cannot wait does not pay for checks that come too soon.
+2. The same call with `start: false` answers the progress again, or `status: "ended"` with the first `pages`.
+3. The same call with the `cursor` of that answer reads the next pages.
+
+**What it costs:** each call of this tool is one request, whether it starts the crawl, checks it or reads its pages, and each page is one request, except pages served from the edge cache. Without an API key they count towards the free daily quota, which is too small for most crawls. Set the key before the first call: with another key, or none, the same arguments are another crawl.
+
+**Key parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `url` | `string` | URL of the site *(required)* |
+| `limit` | `number` | The most pages to read, from `1` to `10000` *(required)* |
+| `include` | `string \| string[]` | Only the pages with these paths, which start with `/` and where `*` matches anything, such as `/blog/*` |
+| `exclude` | `string \| string[]` | Not the pages with these paths. It wins over `include` |
+| `markdown` | `boolean` | Also the content of each page as Markdown |
+| `data` | `object` | Your own fields of each page, with the rules of `microlink_extract` |
+| `meta` | `boolean \| object` | `false` leaves the metadata out |
+| `start` | `boolean` | `false` only checks or reads: it never starts a crawl, so it never pays for one |
+| `pageSize` | `number` | Pages in each answer, `10` by default |
+| `cursor` | `string` | The `cursor` of the last answer, to read the next pages |
+| `apiKey` | `string` | Microlink API key *(optional)* |
+
+```json
+{
+  "status": "pending",
+  "hint": "The crawl goes on in the background: 6 of 12 pages were finished when this call began. Wait 15 seconds more, then repeat this call with `start`: false. …",
+  "total": 12,
+  "completed": 6,
+  "failed": 0
+}
+```
+
+```json
+{
+  "status": "ended",
+  "total": 1,
+  "completed": 1,
+  "failed": 0,
+  "stopped": null,
+  "cursor": null,
+  "errors": [],
+  "truncated": false,
+  "disallowed": 0,
+  "endedAt": "2026-12-30T04:46:31.615Z",
+  "expiresAt": "2026-12-31T05:10:02.114Z",
+  "pages": [
+    {
+      "url": "https://shop.com/shoes/runner-1",
+      "statusCode": 200,
+      "data": { "title": "Runner 1" },
+      "error": null
+    }
+  ]
+}
+```
+
+- A changed argument starts another crawl, which pays for every page again. Only `start`, `pageSize` and `cursor` can change.
+- A page that failed has `data: null` and its reason in `error`.
+- When no sitemap could be read, the crawl only reads the links of the `url` you send, and `truncated` is `true`, since the site may have more pages.
+- `stopped` says why a crawl ended early: `"quota"`, `"time"` (24 hours) or `"error"`. `truncated` says that the site has, or may have, pages that are not in the crawl. `hint` tells the agent to say so.
+- The pages can be read until `expiresAt`: 24 hours after they are first read, or up to 28 days after the end if nobody reads them. Until then the same call gives the same pages, and `endedAt` says how old they are.
+- A crawl that used up the quota can expire before the quota resets. Then its pages are lost, and the same call without `start: false` starts the crawl again and pays for it. `hint` tells the agent to read with `start: false`, and to ask the user before it starts another.
+- When the pages of an answer do not fit in a tool result, `pagesTruncated` is `true`, there is no `cursor`, since it would skip the ones that were cut, and `hint` says which `pageSize` to repeat the call with. A page that does not fit on its own is cut, or comes without its `data` when it cannot be, and `hint` names it.
+- When there is no crawl to read, the call fails with `ECRAWLNOTFOUND`, and nothing is paid.
 
 ---
 

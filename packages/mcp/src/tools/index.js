@@ -1,6 +1,7 @@
 import { checkoutCreate } from './create-checkout-session.js'
 import { checkoutStatus } from './get-checkout-session.js'
 import { brand } from './brand.js'
+import { crawl } from './crawl.js'
 import { docs } from './docs.js'
 import { extract } from './extract.js'
 import { fn } from './function.js'
@@ -31,6 +32,7 @@ const TOOLS = [
   loadMetrics,
   search,
   sitemap,
+  crawl,
   fn,
   extract,
   ...siteTools
