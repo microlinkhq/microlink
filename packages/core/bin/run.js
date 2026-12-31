@@ -171,7 +171,7 @@ const run = async (argvInput, host) => {
       return client.extract(target, rules, options)
     }
     if (command === 'crawl') {
-      return client.crawl(target, { ...options, ...(rules && { data: rules }) })
+      return client.crawl(target, { ...options, data: rules })
     }
     if (command === 'function') {
       const code = host.readFile(file)
@@ -192,7 +192,7 @@ const run = async (argvInput, host) => {
 
   let answer
   const progress = () =>
-    command === 'crawl' && answer?.total > 0
+    command === 'crawl' && answer?.total
       ? `${answer.completed + answer.failed} of ${answer.total} pages`
       : ''
 
@@ -215,9 +215,7 @@ const run = async (argvInput, host) => {
         }
       })
     }
-    if (command === 'crawl') {
-      return progressLines({ write: text => writeLine(stderr, text), progress })
-    }
+    return progressLines({ write: text => writeLine(stderr, text), progress })
   }
 
   const waiting = createWaiting()

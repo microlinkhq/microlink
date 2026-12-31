@@ -7,6 +7,7 @@ import { spawn } from 'child_process'
 import { createRequire } from 'module'
 import $ from 'tinyspawn'
 import test from 'ava'
+import http from 'http'
 import path from 'path'
 
 import { SITE, createPages, serveCrawl } from './helpers/crawl-api.mjs'
@@ -267,7 +268,7 @@ test('failures that pass do not end or restart a crawl', async t => {
     1: refused(503, 'ECRAWLQUEUE', { 'retry-after': '0.01' }),
     2: refused(429, 'ECONCURRENCY', { 'retry-after': '0.01' }),
     4: 'drop',
-    5: { statusCode: 502, body: 'Bad gateway' },
+    5: { statusCode: 500, body: 'Server error' },
     7: refused(408, 'ETIMEOUT', { 'retry-after': '0.01' })
   }
   const pages = createPages(3)
@@ -387,6 +388,54 @@ test('without quota from the first call, nothing says that a crawl is kept', asy
   const error = await t.throwsAsync(async () => create({ endpoint }).crawl(SITE, { limit: 3 }))
   t.is(error.message, 'ERATE, Refused with ERATE')
   t.is(requests.length, 1)
+})
+
+test('a message that ends a sentence gets no second period', async t => {
+  const { list } = withClock((now, call) => {
+    if (call === 1) return pendingAnswer({ total: 9, completed: 1, failed: 0 })
+    throw failure({ statusCode: 429, body: { status: 'fail', code: 'ERATE', message: 'No requests left.' } })
+  })
+  const error = await t.throwsAsync(async () => list)
+  t.regex(error.message, /^ERATE, No requests left\. The crawl is kept/)
+})
+
+test('a site with no page is not kept, so the next read may start a crawl', async t => {
+  const sent = []
+  const list = new Crawl({
+    url: SITE,
+    send: async part => {
+      sent.push(part)
+      return endedAnswer([])
+    }
+  })
+  await list
+  await list[Symbol.asyncIterator]().next()
+  t.deepEqual(sent, [{}, {}])
+})
+
+test('an abort wins over the refusal that arrives with it', async t => {
+  const reason = new Error('Enough')
+  const controller = new AbortController()
+  const list = new Crawl({
+    url: SITE,
+    signal: controller.signal,
+    send: async () => {
+      controller.abort(reason)
+      throw failure(refused(401, 'EAUTH'))
+    }
+  })
+  await t.throwsAsync(async () => list, { is: reason })
+})
+
+test('a queued answer without the progress is waited for', async t => {
+  const queued = { status: 'pending', data: {}, response: { headers: new Headers() } }
+  const answers = [queued, endedAnswer([])]
+  const list = new Crawl({
+    url: SITE,
+    sleep: async () => {},
+    send: async () => answers.shift()
+  })
+  t.is((await list).total, 0)
 })
 
 test('it only reads from the moment the crawl started', async t => {
@@ -790,6 +839,73 @@ test('the CLI shows how far the crawl is on a terminal', async t => {
   )
   t.is(code, 0)
   t.true(shown.includes(' of 4 pages'), shown)
+})
+
+const runInProcess = (argv, { isTerminal }) => {
+  const writes = []
+  let atExit
+  const code = new Promise(resolve =>
+    run(argv, {
+      stdout: { write: () => true },
+      stderr: { write: text => writes.push(text) },
+      hasColors: isTerminal,
+      isTTY: isTerminal,
+      env: {},
+      readApiKey: () => undefined,
+      exit: status => {
+        atExit = writes.length
+        resolve(status)
+      }
+    })
+  )
+  const writtenAfterExit = async () => {
+    await sleep(300)
+    return writes.slice(atExit)
+  }
+  return { code, writes, writtenAfterExit }
+}
+
+test('the CLI writes nothing more once it ended', async t => {
+  for (const isTerminal of [true, false]) {
+    for (const [status, faultAt] of [[0], [1, call => (call === 2 ? refused(401, 'EAUTH') : undefined)]]) {
+      const { endpoint } = await serveCrawl(t, { pages: createPages(3), checks: 1, faultAt })
+      const cli = runInProcess(['crawl', SITE, '--endpoint', endpoint, '--limit=3'], { isTerminal })
+      t.is(await cli.code, status)
+      t.deepEqual(await cli.writtenAfterExit(), [])
+    }
+  }
+})
+
+test('the CLI shows only the time until it knows how many pages there are', async t => {
+  const { endpoint } = await serveCrawl(t, { pages: createPages(1) })
+  const cli = runInProcess(['crawl', SITE, '--endpoint', endpoint, '--limit=1'], { isTerminal: true })
+  await cli.code
+  const [, firstFrame] = cli.writes
+  t.regex(firstFrame, /⠋ \S+$/)
+})
+
+test('the CLI counts pages only for a crawl', async t => {
+  let calls = 0
+  const server = http.createServer(async (req, res) => {
+    const isFirst = ++calls === 1
+    if (!isFirst) await sleep(200)
+    const sitemap = { pages: [], total: 3, cursor: isFirst ? 'next' : null, errors: [] }
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ status: 'success', data: { sitemap } }))
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.teardown(() => server.close())
+  const endpoint = `http://127.0.0.1:${server.address().port}`
+  const cli = runInProcess(['sitemap', SITE, '--endpoint', endpoint], { isTerminal: true })
+  t.is(await cli.code, 0)
+  t.is(calls, 2)
+  t.false(cli.writes.join('').includes('of 3'))
+})
+
+test('the CLI prints a trace without progress', async t => {
+  const { endpoint } = await serveCrawl(t, { pages: createPages(4), checks: 2, retryAfter: 0.3 })
+  const { stderr } = await $('node', [bin, 'crawl', SITE, '--endpoint', endpoint, '--limit=4', '--trace'])
+  t.false(stderr.includes('of 4 pages'), stderr)
 })
 
 test('the CLI only reads with `--no-start`, and says why there is nothing', async t => {
