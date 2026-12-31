@@ -470,7 +470,7 @@ if (crawl.truncated) console.warn('Pages can be missing', crawl.errors)
 
 You can stop this program at any moment and run it again. The crawl runs in the API, not in your program, so the second run joins it, or reads its pages if it ended. The pages are not requested or paid for again.
 
-That works while the call is the same: the same URL, options, `x-api-header-*` headers and API key. A change to what the pages answer starts another crawl. `start`, `pageSize`, `detach`, `timeout`, `retry`, `ttl` and `staleTtl` never do.
+That works while the call is the same: the same URL, options, `x-api-header-*` headers and API key. A change to an option that changes what a page answers starts another crawl. A change in the site does not: the pages are the ones the crawl read, until it expires. `start`, `pageSize`, `detach`, `timeout`, `retry`, `ttl` and `staleTtl` never do.
 
 It also works until `expiresAt`: 24 hours after the pages are first read, or up to 28 days after the end if nobody reads them. When no page worked, it is 24 hours after the end. Until then the same call always gives the same pages, and there is no way to ask for new ones. After that, it starts a new crawl and pays for it.
 

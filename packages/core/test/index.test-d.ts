@@ -376,6 +376,11 @@ expectError(client.sitemap('https://example.com', { subdomains: 'yes' }))
     expectType<number | null>(counted.pages[0].data.title)
     expectType<string | null | undefined>(counted.pages[0].data.author)
   }
+  const anyRules: Record<string, { selector: string }> = {}
+  const widened = await client.crawl('https://example.com', { limit: 100, data: anyRules })
+  if (widened.pages[0].data) {
+    expectType<string | null | undefined>(widened.pages[0].data.title)
+  }
   const queued = await client.crawl('https://example.com', {
     limit: 100,
     detach: { webhook: 'https://example.com/microlink' }
