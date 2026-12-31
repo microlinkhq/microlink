@@ -381,6 +381,14 @@ expectError(client.sitemap('https://example.com', { subdomains: 'yes' }))
   if (widened.pages[0].data) {
     expectType<string | null | undefined>(widened.pages[0].data.title)
   }
+  const indexedRules: { [field: string]: { selector: string; type?: 'price' }; title: { selector: string; type: 'price' } } = {
+    title: { selector: '.count', type: 'price' }
+  }
+  const indexed = await client.crawl('https://example.com', { limit: 100, data: indexedRules })
+  if (indexed.pages[0].data) {
+    expectType<Price | null>(indexed.pages[0].data.title)
+    expectType<string | null | undefined>(indexed.pages[0].data.author)
+  }
   const queued = await client.crawl('https://example.com', {
     limit: 100,
     detach: { webhook: 'https://example.com/microlink' }
