@@ -1931,9 +1931,14 @@ test('a crawl passes only when it is started once and read to its end', () => {
     checksOf(start, first({ start: 'false', pageSize: 5 })).startsOneCrawl,
     true
   )
+  assert.equal(
+    checksOf(start, first({ limit: '30', markdown: undefined })).startsOneCrawl,
+    true
+  )
   for (const change of [
     { start: undefined },
     { limit: 50 },
+    { limit: 0 },
     { markdown: true }
   ]) {
     assert.equal(

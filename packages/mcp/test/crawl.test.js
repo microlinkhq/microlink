@@ -643,3 +643,40 @@ test('microlink_crawl takes `ECREDITS` for a spent quota whatever its status', a
   const { hint } = errorOf(await crawl({ start: false }))
   assert.match(hint, /quota ran out, so this call was not answered.*is kept/)
 })
+
+test('microlink_crawl keeps the cursor or the pages before a page too deep to send', async t => {
+  const depth = 100_000
+  const deep = `${'{"a":'.repeat(depth)}1${'}'.repeat(depth)}`
+  const page = (index, data) =>
+    `{"url":"${SITE}/p/${index}","statusCode":200,"data":${data},"error":null}`
+  const small = '{"title":"small"}'
+  for (const [name, datas, kept] of [
+    ['on its own', [deep], [null]],
+    ['after another', [small, deep], [{ title: 'small' }]]
+  ]) {
+    await t.test(name, async t => {
+      const server = createMicrolinkServer({
+        fetch: async () =>
+          new Response(
+            `{"status":"success","data":{"crawl":{"total":9,"completed":9,"failed":0,"cursor":"abc","pages":[${datas.map(
+              (data, index) => page(index, data)
+            )}]}}}`,
+            { headers: { 'content-type': 'application/json' } }
+          )
+      })
+      const client = await connectClient(t, server)
+      const result = await client.callTool({
+        name: 'microlink_crawl',
+        arguments: { url: SITE, limit: 9 }
+      })
+      assert.ok(!result.isError, result.content[0].text)
+      const answer = result.structuredContent.data
+      assert.equal(answer.pagesTruncated, true)
+      assert.deepEqual(
+        answer.pages.map(({ data }) => data),
+        kept
+      )
+      assert.equal(answer.cursor, datas.length === 1 ? 'abc' : undefined)
+    })
+  }
+})

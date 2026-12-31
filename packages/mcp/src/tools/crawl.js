@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module'
 import timers from 'node:timers/promises'
 
-import { cutToLength, isWithinLimit, shareFields } from '../fit-result.js'
+import { cutToLength, fitResult, shareFields } from '../fit-result.js'
 import { KEYLESS_REQUESTS_PER_DAY } from '../free-tier.js'
 import { crawlInputSchema } from '../schemas.js'
 import { register } from './register.js'
@@ -96,9 +96,11 @@ const nothingFound = ({ total, disallowed }) =>
     ? 'The robots.txt of the site refuses every page that matches.'
     : 'No page matches.')
 
+const fits = value => fitResult(value)?.truncated === false
+
 const roomierPageSize = ({ pages }) => {
   const larger = pages.length * PAGE_SIZE_GROWTH
-  return isWithinLimit([...pages, ...pages, ...pages]) ? larger : undefined
+  return fits([...pages, ...pages, ...pages]) ? larger : undefined
 }
 
 const nextPages = crawl => {
@@ -180,7 +182,7 @@ const mostWholePages = (crawl, input) => {
   let tooMany = crawl.pages.length
   while (tooMany - kept > 1) {
     const middle = Math.floor((kept + tooMany) / 2)
-    if (isWithinLimit(firstPages(crawl, input, middle))) kept = middle
+    if (fits(firstPages(crawl, input, middle))) kept = middle
     else tooMany = middle
   }
   return firstPages(crawl, input, kept)
@@ -197,7 +199,7 @@ const cutLonePage = (crawl, hint) => {
   const answerWith = isCut =>
     withHint(crawl, joinHints(longPageHint(page.url, isCut), hint))
   const answer = shareFields(answerWith(true))
-  if (answer.pages?.length > 0) return answer
+  if (answer.pages?.length > 0 && fits(answer)) return answer
   return {
     ...answerWith(false),
     pages: [{ ...page, data: null }],
@@ -208,7 +210,7 @@ const cutLonePage = (crawl, hint) => {
 const fitPages = (crawl, input) => {
   const hint = endedHint(crawl, input)
   const answer = withHint(crawl, hint)
-  if (isWithinLimit(answer)) return answer
+  if (fits(answer)) return answer
   return crawl.pages.length === 1
     ? cutLonePage(crawl, hint)
     : mostWholePages(crawl, input)

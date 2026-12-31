@@ -3,7 +3,11 @@ import { isDeepStrictEqual } from 'node:util'
 import { isPartial } from 'microlink.io/sitemap'
 
 import { OPTION_FIELDS, PAGE_FIELDS } from '../src/page-fields.js'
-import { coerceBooleanString, coerceJsonObjectString } from '../src/schemas.js'
+import {
+  coerceBooleanString,
+  coerceJsonObjectString,
+  crawlInputSchema
+} from '../src/schemas.js'
 
 const MCP_TOOL_PREFIX = 'mcp__microlink__'
 const SCORED_RESULT_SUBTYPES = new Set(['success', 'error_max_turns'])
@@ -1068,9 +1072,11 @@ export const saysThePagesAreOnlyLinks = run => {
 
 const CRAWL_ARGUMENTS_THAT_CAN_CHANGE = ['start', 'pageSize', 'cursor']
 
+const asSent = input => crawlInputSchema.safeParse(input).data ?? input
+
 const nameOfCrawl = input =>
   Object.fromEntries(
-    Object.entries(input).filter(
+    Object.entries(asSent(input)).filter(
       ([name]) => !CRAWL_ARGUMENTS_THAT_CAN_CHANGE.includes(name)
     )
   )

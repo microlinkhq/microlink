@@ -27,6 +27,7 @@ const CAPABILITIES_OF_TOOL = {
   microlink_load_metrics: ['Load metrics'],
   microlink_seo: ['SEO'],
   microlink_sitemap: ['Sitemap'],
+  microlink_crawl: ['Crawl'],
   microlink_amazon: ['Popular sites'],
   microlink_facebook: ['Popular sites'],
   microlink_github: ['Popular sites'],
