@@ -55,7 +55,10 @@ const pause = (ms, signal) =>
 
 const retryAfterOf = headers => {
   const value = headers?.get?.('retry-after') ?? headers?.['retry-after']
-  const ms = Number(value) * SECOND
+  const seconds = Number(value)
+  const ms = Number.isNaN(seconds)
+    ? Date.parse(value) - Date.now()
+    : seconds * SECOND
   return ms > 0 ? Math.min(ms, LONGEST_RETRY_AFTER) : undefined
 }
 

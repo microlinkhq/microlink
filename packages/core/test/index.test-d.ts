@@ -368,6 +368,14 @@ expectError(client.sitemap('https://example.com', { subdomains: 'yes' }))
     expectType<Price | null>(pages[0].data.price)
     expectType<string | null | undefined>(pages[0].data.title)
   }
+  const counted = await client.crawl('https://example.com', {
+    limit: 100,
+    data: { title: { selector: '.count', type: ['range', { min: 0 }] } }
+  })
+  if (counted.pages[0].data) {
+    expectType<number | null>(counted.pages[0].data.title)
+    expectType<string | null | undefined>(counted.pages[0].data.author)
+  }
   const queued = await client.crawl('https://example.com', {
     limit: 100,
     detach: { webhook: 'https://example.com/microlink' }

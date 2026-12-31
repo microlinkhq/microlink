@@ -249,8 +249,12 @@ type CrawlLimit =
 type CrawlCallOptions<C> = CrawlOptions &
   (C extends CrawlLimit ? unknown : CrawlLimit)
 
+type MetadataWithout<Fields> = {
+  [Field in keyof Metadata as Field extends Fields ? never : Field]: Metadata[Field]
+}
+
 type CrawlData<O> = O extends { data: infer Rules }
-  ? Metadata & ExtractData<Rules>
+  ? MetadataWithout<keyof Rules> & ExtractData<Rules>
   : Metadata
 
 type KnownCrawlRules<O> = O extends { data: infer Rules }

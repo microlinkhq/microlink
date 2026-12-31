@@ -337,8 +337,22 @@ test('the API says when to check again, and nothing is added to it', async t => 
   t.deepEqual(gaps, [600, 30, 31, 900, 45, 24 * 60 * 60])
 })
 
+test('a `retry-after` that is a date is waited for too', async t => {
+  const inAnHour = new Date(Date.now() + HOUR).toUTCString()
+  const { list, sentAt } = withClock((now, call) => {
+    if (call === 1) throw failure(refused(503, 'ECRAWLQUEUE', { 'retry-after': inAnHour }))
+    if (call === 2) return pendingAnswer({ total: 9, completed: 1, failed: 0 }, inAnHour)
+    return endedAnswer([])
+  })
+  await list
+  for (const [index, at] of sentAt.slice(1).entries()) {
+    const gap = at - sentAt[index]
+    t.true(gap > HOUR - MINUTE && gap <= HOUR, String(gap))
+  }
+})
+
 test('without a pause from the API that it can read, it waits 5 minutes', async t => {
-  for (const retryAfter of ['0', 'soon']) {
+  for (const retryAfter of ['0', 'soon', new Date(0).toUTCString()]) {
     const { list, sentAt } = withClock((now, call) =>
       call === 1
         ? pendingAnswer({ total: 9, completed: 1, failed: 0 }, retryAfter)
