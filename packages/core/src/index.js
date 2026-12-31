@@ -348,7 +348,7 @@ const create = (ctx = {}) => {
     crawl: (url, options) => {
       const { top, sub, got } = route(options, CRAWL_KEYS, 'crawl', nestWebhook)
       const send = async part => {
-        if (sub.limit === undefined || sub.limit === null) {
+        if (sub.limit == null) {
           throw new mql.MicrolinkError(CRAWL_WITHOUT_LIMIT)
         }
         return request(
