@@ -229,7 +229,8 @@ interface CrawlOptions extends Options {
    * Follows the links of the pages, up to this many levels from the page at the
    * URL and the listed pages. It stays on the site and under the path of the
    * URL, and follows only what robots.txt, `include` and `exclude` allow.
-   * Without it, only the listed pages are read.
+   * Without it, only the listed pages are read. On a site with no sitemap, the
+   * links of the URL are the first level, so use 2 or more.
    */
   depth?: CrawlDepth
   'crawl.depth'?: CrawlDepth

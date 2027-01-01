@@ -398,7 +398,7 @@ Repeat `--include` or `--exclude` for several paths.
 
 ### crawl(url, options)
 
-The same request on every page of a site. `limit` is required: it is the most pages to request, from 1 to 10,000, and each page counts as one request. The pages that robots.txt refuses are not requested. When no sitemap could be read, the pages are only the ones that the URL you send links to, and `truncated` is `true`, since the site may have more: pass [`depth`](#follow-links) to follow their links too. `include` and `exclude` choose the pages by path, as in `sitemap`. Set `exclude` in the call: one set in the client is only for Markdown. Every other option goes to each page:
+The same request on every page of a site. `limit` is required: it is the most pages to request, from 1 to 10,000, and each page counts as one request. The pages that robots.txt refuses are not requested. When no sitemap could be read, the pages are only the ones that the URL you send links to, and `truncated` is `true`, since the site may have more: pass a [`depth`](#follow-links) of 2 or more to follow their links too. `include` and `exclude` choose the pages by path, as in `sitemap`. Set `exclude` in the call: one set in the client is only for Markdown. Every other option goes to each page:
 
 ```mjs
 const { pages } = await microlink.crawl('https://shop.com', {
@@ -438,6 +438,8 @@ const { pages, truncated } = await microlink.crawl('https://shop.com', {
 ```
 
 It follows links on the same site, under the path of the URL, that robots.txt allows and that `include` and `exclude` want: a crawl of `https://shop.com/blog` stays in `/blog`. `include` and `exclude` do not leave out the page at the URL. A sitemap file as the URL is not read as a page, and sets no path. The crawl ends at `limit`, at `depth`, or when no page adds a link.
+
+When no sitemap could be read, the pages that the URL links to are the first level, so a `depth` of 1 reaches no further than them. Use 2 or more.
 
 - **`total` grows while the crawl runs.** It is final only in the result, once the crawl ended. Until then, `completed + failed` can reach `total` with more pages still to come, so never take that for the end.
 - **`truncated` is `true`** when `limit` or a limit of the API left a link out, or when the links of a page were lost. It is never `true` because of `depth`.
