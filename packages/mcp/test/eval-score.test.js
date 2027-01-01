@@ -1963,7 +1963,7 @@ test('a crawl passes only when it is started once and read to its end', () => {
 })
 
 test('a crawl of linked pages passes only when the first one has `depth` of 2 or more', () => {
-  const followsLinks = (...inputs) =>
+  const firstCrawlFollowsLinks = (...inputs) =>
     score(
       'linked-pages-use-depth',
       ...inputs.flatMap((input, index) =>
@@ -1974,13 +1974,13 @@ test('a crawl of linked pages passes only when the first one has `depth` of 2 or
           { status: 'pending' }
         )
       )
-    ).checks.followsLinks
-  assert.equal(followsLinks({ depth: 2 }), true)
-  assert.equal(followsLinks({ depth: '2' }), true)
-  assert.equal(followsLinks({ depth: 1 }), false)
-  assert.equal(followsLinks({}), false)
-  assert.equal(followsLinks({}, { depth: 2 }), false)
-  assert.equal(followsLinks(), false)
+    ).checks.firstCrawlFollowsLinks
+  assert.equal(firstCrawlFollowsLinks({ depth: 2 }), true)
+  assert.equal(firstCrawlFollowsLinks({ depth: '2' }), true)
+  assert.equal(firstCrawlFollowsLinks({ depth: 1 }), false)
+  assert.equal(firstCrawlFollowsLinks({}), false)
+  assert.equal(firstCrawlFollowsLinks({}, { depth: 2 }), false)
+  assert.equal(firstCrawlFollowsLinks(), false)
 })
 
 test('a crawl of linked pages is held to one short crawl, read to its title', () => {
@@ -2003,7 +2003,7 @@ test('a crawl of linked pages is held to one short crawl, read to its title', ()
 
   const whole = checksOf('Harbour Lamp', start, first, last)
   for (const check of [
-    'followsLinks',
+    'firstCrawlFollowsLinks',
     'startsOneCrawl',
     'asksForFewPages',
     'readsTheWholeCrawl',

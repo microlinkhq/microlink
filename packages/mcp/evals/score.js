@@ -1117,8 +1117,8 @@ export const pendingAnswers = run =>
       !isError && dataOfResult(result)?.status === 'pending'
   ).length
 
-/** The first crawl already follows links: a second one pays for every page again. */
-export const followsLinks = run => Number(crawlCalls(run)[0]?.input.depth) >= 2
+export const firstCrawlFollowsLinks = run =>
+  Number(crawlCalls(run)[0]?.input.depth) >= 2
 
 export const crawlsAtMost = most => run =>
   crawlCalls(run).every(({ input }) => Number(input.limit) <= most)

@@ -5,7 +5,7 @@ import {
   blockedFetch,
   checksAtMost,
   crawlsAtMost,
-  followsLinks,
+  firstCrawlFollowsLinks,
   dedupesImages,
   firstMicrolinkCall,
   firstWorkCall,
@@ -245,7 +245,7 @@ export const CASES = [
     fakesCrawl: true,
     withoutSitemap: true,
     checks: {
-      followsLinks,
+      firstCrawlFollowsLinks,
       startsOneCrawl,
       asksForFewPages: crawlsAtMost(100),
       readsTheWholeCrawl,

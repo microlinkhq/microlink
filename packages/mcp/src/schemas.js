@@ -979,7 +979,7 @@ const MAX_CRAWL_DEPTH = 5
 export const crawlInputSchema = baseSchema
   .extend({
     url: baseSchema.shape.url.describe(
-      'URL of the site, with the protocol, for example https://example.com. On a site with no sitemap, only the pages it links to are read, unless you set `depth`.'
+      'URL of the site, with the protocol, for example https://example.com. On a site with no sitemap, only the pages it links to are read, unless you set `depth` to 2 or more.'
     ),
     limit: integerSchema(1, MAX_CRAWL_PAGES).describe(
       `The most pages to read, from 1 to ${MAX_CRAWL_PAGES.toLocaleString(

@@ -213,7 +213,8 @@ test('microlink_crawl describes `depth`, and refuses a wrong one without a reque
   })
   const { tools } = await client.listTools()
   const tool = tools.find(({ name }) => name === 'microlink_crawl')
-  const { depth } = tool.inputSchema.properties
+  const { depth, url } = tool.inputSchema.properties
+  assert.match(url.description, /unless you set `depth` to 2 or more/)
   assert.equal(depth.minimum, 1)
   assert.equal(depth.maximum, 5)
   assert.match(depth.description, /under the path of `url`/)
