@@ -52,7 +52,8 @@ test('the faked crawl runs, ends and has the answer on its last page', async t =
     (await crawl({ ...short, exclude: '/q/1', start: false })).code,
     'ECRAWLNOTFOUND'
   )
-  assert.equal((await call('sitemap')).total, first.total)
+  const sitemap = await call('sitemap')
+  assert.deepEqual([sitemap.source, sitemap.total], ['sitemap', first.total])
   assert.equal((await call('metadata')).code, 'EPROXYNEEDED')
 })
 
