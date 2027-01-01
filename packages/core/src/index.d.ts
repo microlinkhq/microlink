@@ -227,9 +227,9 @@ interface CrawlOptions extends Options {
   limit?: number
   /**
    * Follows the links of the pages, up to this many levels from the page at the
-   * URL and the listed pages. It stays on the site, and follows only what
-   * robots.txt, `include` and `exclude` allow. Without it, only the listed pages
-   * are read.
+   * URL and the listed pages. It stays on the site and under the path of the
+   * URL, and follows only what robots.txt, `include` and `exclude` allow.
+   * Without it, only the listed pages are read.
    */
   depth?: CrawlDepth
   'crawl.depth'?: CrawlDepth

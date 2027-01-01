@@ -437,7 +437,7 @@ const { pages, truncated } = await microlink.crawl('https://shop.com', {
 })
 ```
 
-It follows links on the same site that robots.txt allows and that `include` and `exclude` want. It ends at `limit`, at `depth`, or when no page adds a link.
+It follows links on the same site, under the path of the URL, that robots.txt allows and that `include` and `exclude` want: a crawl of `https://shop.com/blog` stays in `/blog`. `include` and `exclude` do not leave out the page at the URL. A sitemap file as the URL is not read as a page, and sets no path. The crawl ends at `limit`, at `depth`, or when no page adds a link.
 
 - **`total` grows while the crawl runs.** It is final only in the result, once the crawl ended. Until then, `completed + failed` can reach `total` with more pages still to come, so never take that for the end.
 - **`truncated` is `true`** when `limit` or a limit of the API left a link out, or when the links of a page were lost. It is never `true` because of `depth`.
