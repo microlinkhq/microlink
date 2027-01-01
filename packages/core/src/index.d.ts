@@ -709,9 +709,10 @@ declare namespace create {
     /**
      * Whether the site has, or may have, pages that are not in the crawl: over
      * `limit`, in a part that `errors` names, or because no sitemap could be read
-     * and only the links of the URL are in it. With `depth`, `true` when `limit`
-     * or a limit of the API left a link out, or the links of a page were lost,
-     * and never because of `depth`.
+     * and only the links of the URL are in it. With `depth`, that last case does
+     * not count, and it is also `true` when a limit of the API left a link out,
+     * the links of a page were lost, or the crawl stopped before it followed
+     * them. It is never `true` because of `depth`.
      */
     truncated: boolean
     /** The pages that robots.txt refused. `total` does not count them. */

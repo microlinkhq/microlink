@@ -442,7 +442,7 @@ It follows links on the same site, under the path of the URL, that robots.txt al
 When no sitemap could be read, the pages that the URL links to are the first level, so a `depth` of 1 reaches no further than them. Use 2 or more.
 
 - **`total` grows while the crawl runs.** It is final only in the result, once the crawl ended. Until then, `completed + failed` can reach `total` with more pages still to come, so never take that for the end.
-- **`truncated` is `true`** when `limit` or a limit of the API left a link out, or when the links of a page were lost. It is never `true` because of `depth`.
+- **`truncated` is `true`** when `limit` or a limit of the API left a page or a link out, when `errors` names a part that could not be listed, when the links of a page were lost, or when the crawl stopped before it followed them. It is never `true` because of `depth`, nor only because no sitemap could be read.
 - **Each page costs one request**, and its links cost nothing more. A page already cached by an ordinary request is read again.
 - **`pages` come in order** of the round of links that found them, then depth, then address. The order is the same on a site that did not change, except when the quota runs out in the middle of a round.
 

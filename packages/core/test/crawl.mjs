@@ -10,7 +10,7 @@ import test from 'ava'
 import http from 'http'
 import path from 'path'
 
-import { SITE, createPages, serveCrawl } from './helpers/crawl-api.mjs'
+import { CRAWL_OPTIONS, SITE, createPages, serveCrawl } from './helpers/crawl-api.mjs'
 import { tempDir } from '../../../test/temp-dir.mjs'
 import create, { MicrolinkError } from '../src/main.mjs'
 import Crawl from '../src/crawl.js'
@@ -544,6 +544,18 @@ test('`depth` goes to the crawl in every call and every spelling, and names it',
   await client.crawl(SITE, { limit: 9 })
   t.is(started.length, 3)
   t.false('crawl.depth' in requests.at(-1).params)
+})
+
+test('every option of a crawl in the API is a flat option of `crawl`, except the `cursor` that the method sets', async t => {
+  const { requests, endpoint } = await serveCrawl(t, { pages: createPages(1) })
+  const options = { limit: 9, depth: 2, pageSize: 5, start: true, include: '/pages/*', exclude: '/cart/*' }
+  t.deepEqual(Object.keys(options).sort(), CRAWL_OPTIONS.filter(name => name !== 'cursor').sort())
+  await create({ endpoint }).crawl(SITE, options)
+  const [{ params }] = requests
+  for (const name of Object.keys(options)) {
+    t.true(`crawl.${name}` in params, name)
+    t.false(name in params, name)
+  }
 })
 
 test('the lowest and the highest `depth` start a crawl each', async t => {
