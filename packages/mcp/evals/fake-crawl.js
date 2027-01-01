@@ -37,15 +37,21 @@ const serve = async options => {
 
 const hasSitemap = process.env.EVAL_WITHOUT_SITEMAP !== 'true'
 
-const everyPage = await serve({ pages })
-const listedPages = hasSitemap
-  ? everyPage
-  : await serve({ pages: linkedFromHome, truncated: true })
+const listed = hasSitemap ? pages : linkedFromHome
+
+const home = { ...pages[0], url: SITE, data: { title: 'Shop' } }
+
+const listedPages = await serve({ pages: listed, truncated: !hasSitemap })
+const oneLevel = await serve({ pages: [home, ...listed] })
+const everyLevel = await serve({ pages: [home, ...pages] })
+
+const endpointOf = params => {
+  if (!params.has('crawl.depth')) return listedPages
+  return Number(params.get('crawl.depth')) === 1 ? oneLevel : everyLevel
+}
 
 const isSitemap = params =>
   [...params.keys()].some(name => name.split('.')[0] === 'sitemap')
-
-const listed = hasSitemap ? pages : linkedFromHome
 
 const SITEMAP = {
   source: hasSitemap ? 'sitemap' : 'links',
@@ -67,8 +73,7 @@ globalThis.fetch = async (input, init) => {
   const { hostname, search, searchParams } = new URL(input.url ?? input)
   if (!API_HOSTNAMES.includes(hostname)) return realFetch(input, init)
   if (searchParams.has('crawl.limit')) {
-    const endpoint = searchParams.has('crawl.depth') ? everyPage : listedPages
-    return realFetch(`${endpoint}/${search}`)
+    return realFetch(`${endpointOf(searchParams)}/${search}`)
   }
   return isSitemap(searchParams)
     ? Response.json({ status: 'success', data: { sitemap: SITEMAP } })

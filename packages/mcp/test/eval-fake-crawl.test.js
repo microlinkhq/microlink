@@ -55,7 +55,7 @@ test('the faked crawl runs, ends and has the answer on its last page', async t =
   assert.equal((await call('metadata')).code, 'EPROXYNEEDED')
 })
 
-test('without a sitemap, only a faked crawl with `depth` has the answer', async t => {
+test('without a sitemap, only a faked crawl with `depth` of 2 or more has the answer', async t => {
   const call = await connect(t, { EVAL_WITHOUT_SITEMAP: 'true' })
   const { source, total } = await call('sitemap')
   assert.deepEqual([source, total], ['links', 3])
@@ -71,13 +71,20 @@ test('without a sitemap, only a faked crawl with `depth` has the answer', async 
       : { pages: [] }
     return { ...first, pages: [...first.pages, ...last.pages] }
   }
-  const [listed, followed] = await Promise.all([
+  const [listed, one, followed] = await Promise.all([
     readAll(),
+    readAll({ depth: 1 }),
     readAll({ depth: 2 })
   ])
+  assert.deepEqual(
+    one.pages.map(({ url }) => url),
+    [SITE, ...listed.pages.map(({ url }) => url)]
+  )
+  assert.equal(one.truncated, false)
+  assert.doesNotMatch(JSON.stringify(one), /kingfisher/)
   assert.equal(listed.pages.length, 3)
   assert.equal(listed.truncated, true)
   assert.doesNotMatch(JSON.stringify(listed), /kingfisher/)
-  assert.equal(followed.pages.length, 15)
+  assert.equal(followed.pages.length, 16)
   assert.match(JSON.stringify(followed), /kingfisher/)
 })

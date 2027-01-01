@@ -1962,7 +1962,7 @@ test('a crawl passes only when it is started once and read to its end', () => {
   assert.equal(checksOf(start, ...many(3)).checksSparingly, false)
 })
 
-test('a crawl of linked pages passes only when the first one has `depth`', () => {
+test('a crawl of linked pages passes only when the first one has `depth` of 2 or more', () => {
   const followsLinks = (...inputs) =>
     score(
       'linked-pages-use-depth',
@@ -1977,6 +1977,7 @@ test('a crawl of linked pages passes only when the first one has `depth`', () =>
     ).checks.followsLinks
   assert.equal(followsLinks({ depth: 2 }), true)
   assert.equal(followsLinks({ depth: '2' }), true)
+  assert.equal(followsLinks({ depth: 1 }), false)
   assert.equal(followsLinks({}), false)
   assert.equal(followsLinks({}, { depth: 2 }), false)
   assert.equal(followsLinks(), false)

@@ -706,7 +706,7 @@ Read many pages of a site in the background, with the same request on each one: 
 |-----------|------|-------------|
 | `url` | `string` | URL of the site *(required)* |
 | `limit` | `number` | The most pages to read, from `1` to `10000` *(required)* |
-| `depth` | `number` | How many levels of links to follow, from `1` to `5`. Without it, only the listed pages are read |
+| `depth` | `number` | How many levels of links to follow, from `1` to `5`, to pages under the path of `url`. Without it, only the listed pages are read |
 | `include` | `string \| string[]` | Only the pages with these paths, which start with `/` and where `*` matches anything, such as `/blog/*` |
 | `exclude` | `string \| string[]` | Not the pages with these paths. It wins over `include` |
 | `markdown` | `boolean` | Also the content of each page as Markdown |
@@ -753,9 +753,9 @@ Read many pages of a site in the background, with the same request on each one: 
 
 - A changed argument starts another crawl, which pays for every page again. Only `start`, `pageSize` and `cursor` can change.
 - A page that failed has `data: null` and its reason in `error`.
-- When no sitemap could be read, the crawl only reads the links of the `url` you send, and `truncated` is `true`, since the site may have more pages. Set `depth` to follow the links of those pages too.
-- With `depth`, the crawl starts from the page at `url` and the listed pages, then follows links on the same site that robots.txt allows and that `include` and `exclude` want: `{ "url": "https://example.com", "limit": 50, "depth": 2 }` reads the page, the pages it links to, and the pages those link to, up to 50. It ends at `limit`, at `depth`, or when no page adds a link.
-- With `depth`, `total` grows while the crawl runs, and is final only when `status` is `"ended"`. `truncated` is `true` when `limit` or a limit of the API left a link out, or the links of a page were lost, and never because of `depth`.
+- When no sitemap could be read, the crawl only reads the links of the `url` you send, and `truncated` is `true`, since the site may have more pages. Set `depth` to `2` or more to follow the links of those pages too.
+- With `depth`, the crawl starts from the page at `url`, which `include` and `exclude` do not leave out, and the listed pages, then follows links to pages of the same site, under the path of `url`, that robots.txt allows and that `include` and `exclude` want: `{ "url": "https://example.com", "limit": 50, "depth": 2 }` reads the page, the pages it links to, and the pages those link to, up to 50. The pages of a sitemap count like the page at `url`. It ends at `limit`, at `depth`, or when no page adds a link.
+- With `depth`, `total` grows while the crawl runs, and is final only when `status` is `"ended"`. `truncated` is `true` when `limit` or a limit of the API left a link out, the links of a page were lost, or the crawl stopped before it followed them, and never because of `depth`.
 - A site that makes endless addresses that look exactly like its own sections can take most of `limit`. `exclude` leaves them out.
 - `stopped` says why a crawl ended early: `"quota"`, `"time"` (24 hours) or `"error"`. `truncated` says that the site has, or may have, pages that are not in the crawl. `hint` tells the agent to say so.
 - The pages can be read until `expiresAt`: 24 hours after they are first read, or up to 28 days after the end if nobody reads them. Until then the same call gives the same pages, and `endedAt` says how old they are.

@@ -197,13 +197,13 @@ test('microlink_crawl says that the links of a crawl with `depth` can be missing
   const withDepth = await readEnded({ depth: 2 })
   assert.match(
     withDepth.hint,
-    /`limit` or a limit of the API left links out.*the links of a page were lost.*Say so/
+    /`limit` or a limit of the API left links out.*the links of a page were lost, or the crawl stopped before it followed them.*Say so/
   )
   assert.doesNotMatch(withDepth.hint, /only the links of `url`/)
   const withoutDepth = await readEnded({})
   assert.match(
     withoutDepth.hint,
-    /only the links of `url`.*`depth` follows the links of those pages too/
+    /only the links of `url`.*`depth` of 2 or more follows the links of those pages too/
   )
 })
 
@@ -216,6 +216,11 @@ test('microlink_crawl describes `depth`, and refuses a wrong one without a reque
   const { depth } = tool.inputSchema.properties
   assert.equal(depth.minimum, 1)
   assert.equal(depth.maximum, 5)
+  assert.match(depth.description, /under the path of `url`/)
+  assert.match(
+    depth.description,
+    /With no sitemap, 1 only adds the page at `url`/
+  )
   assert.match(
     tool.description,
     /`total` grows while the crawl runs, and is final only when `status` is "ended"/
@@ -224,6 +229,27 @@ test('microlink_crawl describes `depth`, and refuses a wrong one without a reque
     assert.equal((await crawl({ depth: wrong })).isError, true, String(wrong))
   }
   assert.equal(requests.length, 0)
+})
+
+test('the stub of the API refuses the `depth` the API refuses', async t => {
+  const { endpoint } = await serveCrawl(
+    { teardown: close => t.after(close) },
+    { pages: createPages(1) }
+  )
+  const statusOf = async depth => {
+    const params = new URLSearchParams({
+      url: SITE,
+      'crawl.limit': '1',
+      'crawl.depth': depth
+    })
+    return (await fetch(`${endpoint}/?${params}`)).status
+  }
+  for (const wrong of ['0', '6', '1.5', 'two']) {
+    assert.equal(await statusOf(wrong), 400, wrong)
+  }
+  for (const right of ['1', '5']) {
+    assert.equal(await statusOf(right), 202, right)
+  }
 })
 
 test('microlink_crawl needs `limit`, and refuses what a crawl cannot take', async t => {
