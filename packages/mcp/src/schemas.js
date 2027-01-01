@@ -974,17 +974,23 @@ export const sitemapInputSchema = baseSchema
 
 const DEFAULT_CRAWL_PAGE_SIZE = 10
 const MAX_CRAWL_PAGES = 10_000
+const MAX_CRAWL_DEPTH = 5
 
 export const crawlInputSchema = baseSchema
   .extend({
     url: baseSchema.shape.url.describe(
-      'URL of the site, with the protocol, for example https://example.com. On a site with no sitemap, only the pages it links to are read.'
+      'URL of the site, with the protocol, for example https://example.com. On a site with no sitemap, only the pages it links to are read, unless you set `depth`.'
     ),
     limit: integerSchema(1, MAX_CRAWL_PAGES).describe(
       `The most pages to read, from 1 to ${MAX_CRAWL_PAGES.toLocaleString(
         'en-US'
       )}. Each one is a request of the user, so ask for no more than the task needs.`
     ),
+    depth: integerSchema(1, MAX_CRAWL_DEPTH)
+      .optional()
+      .describe(
+        `How many levels of links to follow on the same site, from 1 to ${MAX_CRAWL_DEPTH}: 2 reads the page at \`url\`, the pages it links to, and the pages those link to, up to \`limit\`. Use it when the site has no sitemap, or when its sitemap misses pages. Leave it out to read only the listed pages.`
+      ),
     include: sitemapInputSchema.shape.include,
     exclude: sitemapInputSchema.shape.exclude,
     markdown: booleanSchema

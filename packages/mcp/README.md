@@ -145,6 +145,7 @@ Once the server is configured, talk to your assistant in plain language. It pick
 - *"Which pages of https://example.com have no meta description?"* → `microlink_seo` with `action: audit`
 - *"List the blog posts of https://example.com."* → `microlink_sitemap` with `include`
 - *"Which posts of https://example.com/blog mention pricing?"* → `microlink_crawl` with `include` and `markdown`
+- *"Read the docs at https://example.com, which has no sitemap"* → `microlink_crawl` with `depth` and `markdown`
 - *"What parameters does screenshot take?"* → `microlink_docs`
 
 Tools can also be invoked directly. URL-processing tools take a `url`; onboarding tools use the inputs listed below; `microlink_docs` takes a `product`. Every tool returns `structuredContent` (see [Response shape](#response-shape)):
@@ -697,7 +698,7 @@ Read many pages of a site in the background, with the same request on each one: 
 2. The same call with `start: false` answers the progress again, or `status: "ended"` with the first `pages`.
 3. The same call with the `cursor` of that answer reads the next pages.
 
-**What it costs:** each call of this tool is one request, whether it starts the crawl, checks it or reads its pages, and each page is one request, except pages served from the edge cache. Without an API key they count towards the free daily quota, which is too small for most crawls. Set the key before the first call: with another key, or none, the same arguments are another crawl.
+**What it costs:** each call of this tool is one request, whether it starts the crawl, checks it or reads its pages, and each page is one request, except pages served from the edge cache. Without an API key they count towards the free daily quota, which is too small for most crawls. Set the key before the first call: with another key, or none, the same arguments are another crawl. With `depth`, the links of a page cost nothing more, and a page already cached by an ordinary request is read again.
 
 **Key parameters:**
 
@@ -705,6 +706,7 @@ Read many pages of a site in the background, with the same request on each one: 
 |-----------|------|-------------|
 | `url` | `string` | URL of the site *(required)* |
 | `limit` | `number` | The most pages to read, from `1` to `10000` *(required)* |
+| `depth` | `number` | How many levels of links to follow, from `1` to `5`. Without it, only the listed pages are read |
 | `include` | `string \| string[]` | Only the pages with these paths, which start with `/` and where `*` matches anything, such as `/blog/*` |
 | `exclude` | `string \| string[]` | Not the pages with these paths. It wins over `include` |
 | `markdown` | `boolean` | Also the content of each page as Markdown |
@@ -751,7 +753,10 @@ Read many pages of a site in the background, with the same request on each one: 
 
 - A changed argument starts another crawl, which pays for every page again. Only `start`, `pageSize` and `cursor` can change.
 - A page that failed has `data: null` and its reason in `error`.
-- When no sitemap could be read, the crawl only reads the links of the `url` you send, and `truncated` is `true`, since the site may have more pages.
+- When no sitemap could be read, the crawl only reads the links of the `url` you send, and `truncated` is `true`, since the site may have more pages. Set `depth` to follow the links of those pages too.
+- With `depth`, the crawl starts from the page at `url` and the listed pages, then follows links on the same site that robots.txt allows and that `include` and `exclude` want: `{ "url": "https://example.com", "limit": 50, "depth": 2 }` reads the page, the pages it links to, and the pages those link to, up to 50. It ends at `limit`, at `depth`, or when no page adds a link.
+- With `depth`, `total` grows while the crawl runs, and is final only when `status` is `"ended"`. `truncated` is `true` when `limit` or a limit of the API left a link out, or the links of a page were lost, and never because of `depth`.
+- A site that makes endless addresses that look exactly like its own sections can take most of `limit`. `exclude` leaves them out.
 - `stopped` says why a crawl ended early: `"quota"`, `"time"` (24 hours) or `"error"`. `truncated` says that the site has, or may have, pages that are not in the crawl. `hint` tells the agent to say so.
 - The pages can be read until `expiresAt`: 24 hours after they are first read, or up to 28 days after the end if nobody reads them. Until then the same call gives the same pages, and `endedAt` says how old they are.
 - A crawl that used up the quota can expire before the quota resets. Then its pages are lost, and the same call without `start: false` starts the crawl again and pays for it. `hint` tells the agent to read with `start: false`, and to ask the user before it starts another.

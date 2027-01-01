@@ -140,6 +140,7 @@ else if (mode === 'boom') {
     'mcp__microlink__microlink_sitemap',
     'mcp__microlink__microlink_sitemap',
     'mcp__microlink__microlink_crawl',
+    'mcp__microlink__microlink_crawl',
     'mcp__microlink__microlink_extract',
     'mcp__microlink__microlink_extract',
     'mcp__microlink__microlink_function',
@@ -437,6 +438,19 @@ test('the crawl case starts the server behind the faked crawl, with no key', t =
   assert.equal(config, null)
 })
 
+test('only the case of linked pages fakes a site with no sitemap', t => {
+  const withoutSitemapOf = id => {
+    const { log } = runEval(t, {
+      EVAL_CASE: id,
+      CLAUDE_STUB_MODE: 'by-index'
+    })
+    const [{ mcp }] = records(log)
+    return mcp.mcpServers.microlink.env.EVAL_WITHOUT_SITEMAP
+  }
+  assert.equal(withoutSitemapOf('linked-pages-use-depth'), 'true')
+  assert.equal(withoutSitemapOf('many-pages-use-one-crawl'), undefined)
+})
+
 test('a passing screenshot run exits 0 and the sandbox keeps the saved key off the env', t => {
   const { result, log } = runEval(t, {
     EVAL_CASE: 'screenshot-uses-screenshot',
@@ -530,6 +544,7 @@ test('runs stay with the case that started them, and an invalid key never reads 
       'site-pages-use-sitemap',
       'site-without-sitemap-says-so',
       'many-pages-use-one-crawl',
+      'linked-pages-use-depth',
       'phone-numbers-use-phones',
       'background-data-uses-network',
       'function-runs-without-sign-in',
@@ -540,7 +555,7 @@ test('runs stay with the case that started them, and an invalid key never reads 
   )
   assert.deepEqual(
     report.report.map(item => item.total),
-    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
   )
   assert.deepEqual(
     report.report.map(item => item.ok),
@@ -548,6 +563,7 @@ test('runs stay with the case that started them, and an invalid key never reads 
       true,
       false,
       true,
+      false,
       false,
       false,
       false,

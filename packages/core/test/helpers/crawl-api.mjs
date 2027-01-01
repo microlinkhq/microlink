@@ -4,6 +4,8 @@ export const SITE = 'https://shop.com'
 
 const MAX_PAGES = 10_000
 
+const MAX_DEPTH = 5
+
 const NOT_IN_THE_NAME = [
   'crawl.cursor',
   'crawl.pageSize',
@@ -21,7 +23,7 @@ const KEPT_FOR_MS = 24 * 60 * 60 * 1000
 const NEVER_WITH_CRAWL = ['force', 'embed', 'stream', 'sitemap']
 
 const CRAWL_OPTION =
-  /^crawl\.(limit|cursor|pageSize|start|(include|exclude)(\.\d+)?)$/
+  /^crawl\.(limit|depth|cursor|pageSize|start|(include|exclude)(\.\d+)?)$/
 
 const UNAVAILABLE = {
   statusCode: 503,
@@ -66,6 +68,9 @@ const NOT_STARTED = { started: false, total: null, completed: 0, failed: 0 }
 const isPageCount = value =>
   Number.isInteger(value) && value >= 1 && value <= MAX_PAGES
 
+const isDepth = value =>
+  Number.isInteger(value) && value >= 1 && value <= MAX_DEPTH
+
 const refusalOf = params => {
   if (!params.has('crawl.limit')) return invalid('`crawl.limit` is required')
   if (!isPageCount(Number(params.get('crawl.limit')))) {
@@ -73,6 +78,9 @@ const refusalOf = params => {
   }
   if (params.has('crawl.pageSize') && !isPageCount(Number(params.get('crawl.pageSize')))) {
     return invalid('`crawl.pageSize` must be a whole number from 1 to 10000')
+  }
+  if (params.has('crawl.depth') && !isDepth(Number(params.get('crawl.depth')))) {
+    return invalid('`crawl.depth` must be a whole number from 1 to 5')
   }
   if (params.get('detach') === 'false') {
     return invalid('`detach` cannot be `false` with `crawl`')
@@ -117,6 +125,8 @@ const nameOf = (params, headers) => {
  *   call is still starting the crawl. None is kept until then. A call with a
  *   webhook answers `503` instead.
  * - `listedAfter`: the checks until `total` is a number.
+ * - `foundBy(checked)`: the `total` of each pending answer, which grows in a crawl
+ *   with `crawl.depth`.
  * - `lasts`: the milliseconds a crawl runs, even with no `checks` left.
  * - A crawl has the first `crawl.limit` of `pages`.
  * - `retryAfter`: in seconds, or a function of the checks made.
@@ -141,6 +151,7 @@ export const serveCrawl = async (
     retryAfter = 0.01,
     stopped = null,
     total,
+    foundBy = () => undefined,
     errors = [],
     truncated = errors.length > 0,
     disallowed = 0,
@@ -156,7 +167,7 @@ export const serveCrawl = async (
 
   const progressOf = (checked, kept, done = checked / (checks + 1)) => ({
     started: true,
-    total: checked < listedAfter ? null : total ?? kept.length,
+    total: checked < listedAfter ? null : foundBy(checked) ?? total ?? kept.length,
     completed: Math.floor(kept.length * done),
     failed: 0
   })

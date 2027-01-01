@@ -9,6 +9,7 @@ const PAGES = 15
 const SECONDS_BETWEEN_CHECKS = 30
 const CRAWL_DURATION_MS = 50_000
 const MOST_PAGES_PER_ANSWER = 10
+const PAGES_LINKED_FROM_HOME = 3
 
 const ANSWER_TITLE = 'Harbour Lamp'
 
@@ -19,22 +20,37 @@ const pages = createPages(PAGES, index => ({
       : { title: `Lamp ${index}`, description: 'A lamp.' }
 }))
 
-const { endpoint } = await serveCrawl(
-  { teardown: close => process.stdin.once('end', close) },
-  {
-    pages,
-    retryAfter: SECONDS_BETWEEN_CHECKS,
-    lasts: CRAWL_DURATION_MS,
-    answerSize: MOST_PAGES_PER_ANSWER
-  }
-)
+const linkedFromHome = pages.slice(0, PAGES_LINKED_FROM_HOME)
+
+const serve = async options => {
+  const { endpoint } = await serveCrawl(
+    { teardown: close => process.stdin.once('end', close) },
+    {
+      retryAfter: SECONDS_BETWEEN_CHECKS,
+      lasts: CRAWL_DURATION_MS,
+      answerSize: MOST_PAGES_PER_ANSWER,
+      ...options
+    }
+  )
+  return endpoint
+}
+
+const hasSitemap = process.env.EVAL_WITHOUT_SITEMAP !== 'true'
+
+const everyPage = await serve({ pages })
+const listedPages = hasSitemap
+  ? everyPage
+  : await serve({ pages: linkedFromHome, truncated: true })
 
 const isSitemap = params =>
   [...params.keys()].some(name => name.split('.')[0] === 'sitemap')
 
+const listed = hasSitemap ? pages : linkedFromHome
+
 const SITEMAP = {
-  total: PAGES,
-  pages: pages.map(({ url }) => ({ url, lastmod: null })),
+  source: hasSitemap ? 'sitemap' : 'links',
+  total: listed.length,
+  pages: listed.map(({ url }) => ({ url, lastmod: null })),
   cursor: null,
   errors: []
 }
@@ -50,7 +66,10 @@ const realFetch = globalThis.fetch
 globalThis.fetch = async (input, init) => {
   const { hostname, search, searchParams } = new URL(input.url ?? input)
   if (!API_HOSTNAMES.includes(hostname)) return realFetch(input, init)
-  if (searchParams.has('crawl.limit')) return realFetch(`${endpoint}/${search}`)
+  if (searchParams.has('crawl.limit')) {
+    const endpoint = searchParams.has('crawl.depth') ? everyPage : listedPages
+    return realFetch(`${endpoint}/${search}`)
+  }
   return isSitemap(searchParams)
     ? Response.json({ status: 'success', data: { sitemap: SITEMAP } })
     : Response.json(ONLY_CRAWLS, { status: 403 })

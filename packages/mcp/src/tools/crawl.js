@@ -10,7 +10,7 @@ import { register } from './register.js'
 const mql = createRequire(import.meta.url)('@microlink/mql')
 
 const ABOUT =
-  'Reads up to `limit` pages of a site in the background, and gives the metadata of each one, its Markdown (`markdown`) or your own fields (`data`). It costs one request per page, except pages served from the edge cache, and one per call of this tool. The first call starts the crawl and answers `status`: "pending". Do what `hint` says: repeat the call with `start`: false until `status` is "ended" and `pages` has the results, which can take from seconds to hours. While the crawl runs, each call takes up to 30 seconds to answer. A page that failed has its reason in `error`.'
+  'Reads up to `limit` pages of a site in the background, and gives the metadata of each one, its Markdown (`markdown`) or your own fields (`data`). It costs one request per page, except pages served from the edge cache, and one per call of this tool. With `depth` it also follows the links of the pages, at one request per page found: `total` grows while the crawl runs, and is final only when `status` is "ended". The first call starts the crawl and answers `status`: "pending". Do what `hint` says: repeat the call with `start`: false until `status` is "ended" and `pages` has the results, which can take from seconds to hours. While the crawl runs, each call takes up to 30 seconds to answer. A page that failed has its reason in `error`.'
 
 const DESCRIPTION = {
   local: `${ABOUT} Without an API key there are only ${KEYLESS_REQUESTS_PER_DAY} requests a day, and a key added later cannot read the crawl: set the key before the first call.`,
@@ -45,22 +45,24 @@ const withoutCrawlError = url =>
     url
   })
 
-const progressOf = ({ total, completed, failed }) =>
-  total === null
-    ? 'its pages were being listed when this call began'
-    : `${
-      completed + failed
-    } of ${total} pages were finished when this call began`
+const progressOf = ({ total, completed, failed }, { depth }) => {
+  if (total === null) return 'its pages were being listed when this call began'
+  const finished = completed + failed
+  return depth
+    ? `${finished} of the ${total} pages found so far were finished when this call began, and more can be found`
+    : `${finished} of ${total} pages were finished when this call began`
+}
 
 const whenToRepeat = seconds =>
   seconds > 0
     ? `Wait ${seconds} seconds more, then repeat`
     : 'This call already waited, so now repeat'
 
-const pendingHint = (crawl, seconds) =>
+const pendingHint = (crawl, input, seconds) =>
   crawl.started
     ? `The crawl goes on in the background: ${progressOf(
-      crawl
+      crawl,
+      input
     )}. ${whenToRepeat(
       seconds
     )} this call with \`start\`: false. ${SAME_CRAWL} Each check is one request, so do not check sooner. If you cannot go on, tell the user that the crawl continues and can be read later.`
@@ -86,9 +88,25 @@ const missingPages = ({ stopped, total, completed, failed }) =>
       'The crawl could not go on. The pages without a result failed with `ECRAWLFAILED`. Say so in your answer.'
   }[stopped])
 
-const unlistedPages = ({ truncated }) =>
-  truncated &&
-  'The site has, or may have, pages that are not in this crawl: `limit` left them out, `errors` says what could not be listed, or no sitemap could be read and these are only the links of `url`. Say so in your answer. A higher `limit` helps only when `limit` left them out, and starts another crawl, which pays for every page again.'
+const WHY_PAGES_ARE_MISSING = {
+  listed:
+    '`limit` left them out, `errors` says what could not be listed, or no sitemap could be read and these are only the links of `url`',
+  followed:
+    '`limit` or a limit of the API left links out, `errors` says what could not be listed, or the links of a page were lost'
+}
+
+const HOW_TO_GET_THEM = {
+  listed:
+    'A higher `limit` helps only when `limit` left them out, and `depth` follows the links of those pages too. Either one starts another crawl, which pays for every page again.',
+  followed:
+    'A higher `limit` helps only when `limit` left them out, and starts another crawl, which pays for every page again.'
+}
+
+const unlistedPages = ({ truncated }, { depth }) => {
+  if (!truncated) return
+  const found = depth ? 'followed' : 'listed'
+  return `The site has, or may have, pages that are not in this crawl: ${WHY_PAGES_ARE_MISSING[found]}. Say so in your answer. ${HOW_TO_GET_THEM[found]}`
+}
 
 const nothingFound = ({ total, disallowed }) =>
   total === 0 &&
@@ -258,6 +276,7 @@ const crawlSite = async (_client, input) => {
   const {
     url,
     limit,
+    depth,
     include,
     exclude,
     start,
@@ -281,7 +300,7 @@ const crawlSite = async (_client, input) => {
       ...((markdown || data) && {
         data: { ...(markdown && { markdown: { attr: 'markdown' } }), ...data }
       }),
-      crawl: { limit, include, exclude, start, pageSize, cursor }
+      crawl: { limit, depth, include, exclude, start, pageSize, cursor }
     },
     {
       headers,
@@ -298,7 +317,7 @@ const crawlSite = async (_client, input) => {
   const secondsLeft = await hold(waitOf(response.headers), signal)
   return {
     status: 'pending',
-    hint: pendingHint(crawl, secondsLeft),
+    hint: pendingHint(crawl, input, secondsLeft),
     total,
     completed,
     failed

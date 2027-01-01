@@ -1962,6 +1962,26 @@ test('a crawl passes only when it is started once and read to its end', () => {
   assert.equal(checksOf(start, ...many(3)).checksSparingly, false)
 })
 
+test('a crawl of linked pages passes only when the first one has `depth`', () => {
+  const followsLinks = (...inputs) =>
+    score(
+      'linked-pages-use-depth',
+      ...inputs.flatMap((input, index) =>
+        siteCall(
+          String(index),
+          'crawl',
+          { url: 'https://shop.com', limit: 30, ...input },
+          { status: 'pending' }
+        )
+      )
+    ).checks.followsLinks
+  assert.equal(followsLinks({ depth: 2 }), true)
+  assert.equal(followsLinks({ depth: '2' }), true)
+  assert.equal(followsLinks({}), false)
+  assert.equal(followsLinks({}, { depth: 2 }), false)
+  assert.equal(followsLinks(), false)
+})
+
 test('tweets pass only when they are the first Microlink call', () => {
   const tweets = siteCall('2', 'x', { action: 'tweets' }, { count: 5 })
   const markdown = siteCall('1', 'markdown', { url: 'https://x.com/a' }, '')

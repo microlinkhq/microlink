@@ -79,7 +79,7 @@ const cleanUp = () => {
 }
 
 function prepareSandbox (testCase, savedApiKey) {
-  const { apiKey, rateLimitCode } = testCase
+  const { apiKey, rateLimitCode, withoutSitemap } = testCase
   const fakeApi = fakeApiOf(testCase)
   const dir = mkdtempSync(path.join(tmpdir(), 'microlink-mcp-eval-'))
   sandboxes.add(dir)
@@ -105,6 +105,7 @@ function prepareSandbox (testCase, savedApiKey) {
           args: fakeApi ? ['--import', fakeApi, SERVER] : [SERVER],
           env: {
             ...(rateLimitCode && { EVAL_RATE_LIMIT_CODE: rateLimitCode }),
+            ...(withoutSitemap && { EVAL_WITHOUT_SITEMAP: 'true' }),
             XDG_CONFIG_HOME: configHome,
             MICROLINK_API_KEY: apiKey === 'invalid' ? INVALID_API_KEY : ''
           }
