@@ -546,6 +546,14 @@ test('`depth` goes to the crawl in every call and every spelling, and names it',
   t.false('crawl.depth' in requests.at(-1).params)
 })
 
+test('the lowest and the highest `depth` start a crawl each', async t => {
+  const { started, endpoint } = await serveCrawl(t, { pages: createPages(1) })
+  const client = create({ endpoint })
+  await client.crawl(SITE, { limit: 9, depth: 1 })
+  await client.crawl(SITE, { limit: 9, depth: 5 })
+  t.is(started.length, 2)
+})
+
 test('a `depth` the API refuses rejects with its error, and starts nothing', async t => {
   const { requests, started, endpoint } = await serveCrawl(t, { pages: createPages(1) })
   const client = create({ endpoint })

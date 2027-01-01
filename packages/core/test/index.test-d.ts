@@ -408,6 +408,8 @@ expectAssignable<Promise<CrawlResult>>(
   client.crawl('https://example.com', { limit: 100, pageSize: 50, start: false })
 )
 expectAssignable<Promise<CrawlResult>>(client.crawl('https://example.com', { limit: 100, depth: 1 }))
+expectAssignable<Promise<CrawlResult>>(client.crawl('https://example.com', { limit: 100, depth: 3 }))
+expectAssignable<Promise<CrawlResult>>(client.crawl('https://example.com', { limit: 100, depth: 4 }))
 expectAssignable<Promise<CrawlResult>>(client.crawl('https://example.com', { limit: 100, depth: 5 }))
 expectAssignable<Promise<CrawlResult>>(create({ limit: 100 }).crawl('https://example.com', { depth: 2 }))
 expectError(client.crawl('https://example.com', { depth: 2 }))
