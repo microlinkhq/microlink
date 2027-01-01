@@ -88,7 +88,7 @@ Every [microlink.io](https://microlink.io) product maps to a client method:
 | Video / Audio | `video(url)` / `audio(url)` |
 | Network | `network(url, patterns)` |
 | Sitemap | `sitemap(url)` |
-| Crawl | `crawl(url, { limit })` |
+| Crawl | `crawl(url, { limit, depth })` |
 | Lighthouse | `lighthouse(url)` |
 | Technologies | `technologies(url)` |
 | Search | `search(query)` |
@@ -398,7 +398,7 @@ Repeat `--include` or `--exclude` for several paths.
 
 ### crawl(url, options)
 
-The same request on every page of a site. `limit` is required: it is the most pages to request, from 1 to 10,000, and each page counts as one request. The pages that robots.txt refuses are not requested. When no sitemap could be read, the pages are only the ones that the URL you send links to, and `truncated` is `true`, since the site may have more. `include` and `exclude` choose the pages by path, as in `sitemap`. Set `exclude` in the call: one set in the client is only for Markdown. Every other option goes to each page:
+The same request on every page of a site. `limit` is required: it is the most pages to request, from 1 to 10,000, and each page counts as one request. The pages that robots.txt refuses are not requested. When no sitemap could be read, the pages are only the ones that the URL you send links to, and `truncated` is `true`, since the site may have more: pass a [`depth`](#follow-links) of 2 or more to follow their links too. `include` and `exclude` choose the pages by path, as in `sitemap`. Set `exclude` in the call: one set in the client is only for Markdown. Every other option goes to each page:
 
 ```mjs
 const { pages } = await microlink.crawl('https://shop.com', {
@@ -420,11 +420,33 @@ A page is `{ url, statusCode, data, error }`. When a page fails, its `data` is `
 | `total` | the pages that were found, up to `limit`. In `sitemap` it counts every page of the site |
 | `completed`, `failed` | how many of them worked, and how many did not |
 | `stopped` | why the crawl ended early, or `null`. With `'quota'` your quota ran out, and the pages after that are not in `pages`. With `'time'` (24 hours) or `'error'`, the pages without a result are in `pages`, failed with `ECRAWLFAILED` |
-| `truncated` | `true` when the site has, or may have, pages that are not in the crawl: over `limit`, in a part that could not be listed, or because no sitemap could be read and only the links of the URL are in it |
+| `truncated` | `true` when the site has, or may have, pages that are not in the crawl: over `limit`, in a part that could not be listed, or because no sitemap could be read and only the links of the URL are in it. With `depth`, see [Follow links](#follow-links) |
 | `disallowed` | how many pages robots.txt refused. `total` does not count them |
-| `errors` | the parts of the site that could not be listed, as `{ url, code, message }`. With `EROBOTS`, the robots.txt of that host failed, so none of its pages is in the crawl |
+| `errors` | the parts of the site that could not be listed, as `{ url, code, message }`. With `EROBOTS`, the robots.txt of that host failed, so none of its pages is in the crawl. When it fails only later, while `depth` follows links, the pages already read stay, and no more of that host are added |
 | `endedAt` | when the crawl ended, as an ISO date, or `null` when the site has no page |
 | `expiresAt` | until when the pages can be read again, as an ISO date, or `null` when the site has no page |
+
+#### Follow links
+
+Without `depth`, a crawl reads only the pages that the site lists. With it, a whole number from 1 to 5, the crawl starts from the page at the URL and the listed pages, then follows their links, and the links of those pages, up to that many levels:
+
+```mjs
+const { pages, truncated } = await microlink.crawl('https://shop.com', {
+  limit: 50,
+  depth: 2
+})
+```
+
+It follows links on the same site, under the path of the URL, that robots.txt allows and that `include` and `exclude` want: a crawl of `https://shop.com/blog` stays in `/blog`. `include` and `exclude` do not leave out the page at the URL. A sitemap file as the URL is not read as a page, and sets no path. The crawl ends at `limit`, at `depth`, or when no page adds a link.
+
+When no sitemap could be read, the pages that the URL links to are the first level, so a `depth` of 1 reaches no further than them. Use 2 or more.
+
+- **`total` grows while the crawl runs.** It is final only in the result, once the crawl ended. Until then, `completed + failed` can reach `total` with more pages still to come, so never take that for the end.
+- **`truncated` is `true`** when `limit` or a limit of the API left a page or a link out, when `errors` names a part that could not be listed, when the links of a page were lost, or when the crawl stopped before it followed them. It is never `true` because of `depth`, nor only because no sitemap could be read.
+- **Each page costs one request**, and its links cost nothing more. A page already cached by an ordinary request is read again.
+- **`pages` come in order** of the round of links that found them, then depth, then address. The order is the same on a site that did not change, except when the quota runs out in the middle of a round.
+
+A site that makes endless addresses that look exactly like its own sections can take most of `limit`: leave them out with `exclude`. A `depth` that is not a whole number from 1 to 5 rejects with `EINVALQUERY`.
 
 #### Show the progress
 
@@ -444,7 +466,7 @@ const { pages, failed } = await crawl.finally(() => clearInterval(timer))
 console.log(`\nDone: ${pages.length} pages, ${failed} failed`)
 ```
 
-The numbers change when the method checks the crawl, which can be minutes apart in a long one. `total` is `null` until every page is listed. The other fields are there too: read them after the loop, or after `await`.
+The numbers change when the method checks the crawl, which can be minutes apart in a long one. `total` is `null` until every page is listed, and with `depth` it grows until the crawl ends. The other fields are there too: read them after the loop, or after `await`.
 
 #### Save the pages to a file, and stop and start again
 
@@ -489,7 +511,7 @@ One object never pays twice by itself. Once the API says that the crawl started,
 
 #### What it costs
 
-The call that starts a crawl is one request, each call that checks it or reads its pages is one request, also when that call fails, and each page is one request, except pages served from the edge cache. An answer holds about 8 MB of pages, or `pageSize` pages if you set it, and `for await` asks for the next one only when the current pages run out. A second loop over the same object asks for the pages again.
+The call that starts a crawl is one request, each call that checks it or reads its pages is one request, also when that call fails, and each page is one request, except pages served from the edge cache. With `depth`, the links of a page cost nothing more, and a page already cached by an ordinary request is read again. An answer holds about 8 MB of pages, or `pageSize` pages if you set it, and `for await` asks for the next one only when the current pages run out. A second loop over the same object asks for the pages again.
 
 The API says when to check again, and the method never checks sooner: after a tenth of the time the crawl has taken, from 30 seconds to 15 minutes. A crawl of one minute takes about 2 checks, one of an hour about 36, and one of 24 hours about 130. A crawl of 10 pages or fewer is checked every 5 seconds for its first 30 seconds, so a short one ends sooner for you.
 
@@ -521,9 +543,10 @@ const { pages } = await microlink.crawl('https://shop.com', {
 
 ```bash
 npx microlink.io crawl https://shop.com --limit=500 --include='/shoes/*' > pages.json
+npx microlink.io crawl https://shop.com --limit=50 --depth=2 > linked-pages.json
 ```
 
-Any other flag goes to each page, and `--data` takes the rules as JSON. While it waits, stderr says how many pages are done. With `--detach.webhook` it prints the progress once and ends. Stop the command and run it again to go on, as with the program above.
+Any other flag goes to each page, and `--data` takes the rules as JSON. While it waits, stderr says how many of the pages found are done. With `--detach.webhook` it prints the progress once and ends. Stop the command and run it again to go on, as with the program above.
 
 ### technologies(url, options) / lighthouse(url, options)
 

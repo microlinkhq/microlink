@@ -193,7 +193,7 @@ const run = async (argvInput, host) => {
   let answer
   const progress = () =>
     command === 'crawl' && answer?.total
-      ? `${answer.completed + answer.failed} of ${answer.total} pages`
+      ? `${answer.completed + answer.failed} of ${answer.total} pages found`
       : ''
 
   const queuedPayload = () => {

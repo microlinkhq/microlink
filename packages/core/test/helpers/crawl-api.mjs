@@ -22,8 +22,13 @@ const KEPT_FOR_MS = 24 * 60 * 60 * 1000
 
 const NEVER_WITH_CRAWL = ['force', 'embed', 'stream', 'sitemap']
 
-const CRAWL_OPTION =
-  /^crawl\.(limit|depth|cursor|pageSize|start|(include|exclude)(\.\d+)?)$/
+const SINGLE_OPTIONS = ['limit', 'depth', 'cursor', 'pageSize', 'start']
+
+export const CRAWL_OPTIONS = [...SINGLE_OPTIONS, 'include', 'exclude']
+
+const CRAWL_OPTION = new RegExp(
+  `^crawl\\.(${SINGLE_OPTIONS.join('|')}|(include|exclude)(\\.\\d+)?)$`
+)
 
 const UNAVAILABLE = {
   statusCode: 503,

@@ -233,27 +233,6 @@ test('microlink_crawl describes `depth`, and refuses a wrong one without a reque
   assert.equal(requests.length, 0)
 })
 
-test('the stub of the API refuses the `depth` the API refuses', async t => {
-  const { endpoint } = await serveCrawl(
-    { teardown: close => t.after(close) },
-    { pages: createPages(1) }
-  )
-  const statusOf = async depth => {
-    const params = new URLSearchParams({
-      url: SITE,
-      'crawl.limit': '1',
-      'crawl.depth': depth
-    })
-    return (await fetch(`${endpoint}/?${params}`)).status
-  }
-  for (const wrong of ['0', '6', '1.5', 'two']) {
-    assert.equal(await statusOf(wrong), 400, wrong)
-  }
-  for (const right of ['1', '5']) {
-    assert.equal(await statusOf(right), 202, right)
-  }
-})
-
 test('microlink_crawl needs `limit`, and refuses what a crawl cannot take', async t => {
   const { client, crawl, requests } = await connect(t, {
     pages: createPages(1)

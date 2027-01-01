@@ -215,6 +215,8 @@ interface SitemapOptions extends Options {
   limit?: number
 }
 
+type CrawlDepth = 1 | 2 | 3 | 4 | 5
+
 /** Every other option goes to the request made on each page, such as `data`, `screenshot` or `meta`. */
 interface CrawlOptions extends Options {
   /** Only the pages whose path matches, where `*` matches anything, such as `/blog/*`. */
@@ -223,6 +225,16 @@ interface CrawlOptions extends Options {
   exclude?: string | string[]
   /** The most pages to request, from 1 to 10,000. Each one is a request. Required. */
   limit?: number
+  /**
+   * Follows the links of the pages, up to this many levels from the page at the
+   * URL and the listed pages. It stays on the site and under the path of the
+   * URL, and follows only what robots.txt, `include` and `exclude` allow.
+   * Without it, only the listed pages are read. On a site with no sitemap, the
+   * links of the URL are the first level, so use 2 or more.
+   */
+  depth?: CrawlDepth
+  'crawl.depth'?: CrawlDepth
+  crawl?: object & { depth?: CrawlDepth }
   /** The most pages in one answer, 1 to 10,000. Each answer costs a request. As many as fit in about 8 MB by default. */
   pageSize?: number
   /** `false` only reads a crawl that exists: it never starts one, nor pays for its pages. */
@@ -484,7 +496,7 @@ type PagedAnswer<Joined, Item, Failure> = Joined &
 /** `await` waits for the crawl and gives every page, `for await` gives one page at a time once it ends. */
 type CrawlAnswer<Joined, Page> = Joined &
   AsyncIterable<Page> & {
-    /** The pages found, `null` until every page is listed. */
+    /** The pages found, `null` until every page is listed. With `depth` it grows, and is final only once the crawl ends. */
     readonly total: number | null
     /** The pages that worked, as the last check said. */
     readonly completed: number
@@ -697,7 +709,10 @@ declare namespace create {
     /**
      * Whether the site has, or may have, pages that are not in the crawl: over
      * `limit`, in a part that `errors` names, or because no sitemap could be read
-     * and only the links of the URL are in it.
+     * and only the links of the URL are in it. With `depth`, that last case does
+     * not count, and it is also `true` when a limit of the API left a link out,
+     * the links of a page were lost, or the crawl stopped before it followed
+     * them. It is never `true` because of `depth`.
      */
     truncated: boolean
     /** The pages that robots.txt refused. `total` does not count them. */
