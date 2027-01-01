@@ -415,6 +415,15 @@ expectError(client.crawl('https://example.com', { limit: 100, depth: 0 }))
 expectError(client.crawl('https://example.com', { limit: 100, depth: 6 }))
 expectError(client.crawl('https://example.com', { limit: 100, depth: 1.5 }))
 expectError(client.crawl('https://example.com', { limit: 100, depth: '2' }))
+expectAssignable<Promise<CrawlResult>>(
+  client.crawl('https://example.com', { crawl: { limit: 100, depth: 2, include: '/blog/*' } })
+)
+expectAssignable<Promise<CrawlResult>>(client.crawl('https://example.com', { 'crawl.limit': 100, 'crawl.depth': 2 }))
+expectError(client.crawl('https://example.com', { crawl: { limit: 100, depth: 6 } }))
+expectError(client.crawl('https://example.com', { 'crawl.limit': 100, 'crawl.depth': 6 }))
+interface CrawlOnly { include: string }
+const crawlOnly: CrawlOnly = { include: '/blog/*' }
+expectAssignable<Promise<CrawlResult>>(create({ limit: 100 }).crawl('https://example.com', { crawl: crawlOnly }))
 expectError(client.crawl('https://example.com', { limit: 100, pageSize: '50' }))
 expectError(client.crawl('https://example.com', { limit: 100, start: 'no' }))
 expectError(client.crawl('https://example.com', { limit: 100, include: 1 }))

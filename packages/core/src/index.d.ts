@@ -215,6 +215,8 @@ interface SitemapOptions extends Options {
   limit?: number
 }
 
+type CrawlDepth = 1 | 2 | 3 | 4 | 5
+
 /** Every other option goes to the request made on each page, such as `data`, `screenshot` or `meta`. */
 interface CrawlOptions extends Options {
   /** Only the pages whose path matches, where `*` matches anything, such as `/blog/*`. */
@@ -229,7 +231,9 @@ interface CrawlOptions extends Options {
    * robots.txt, `include` and `exclude` allow. Without it, only the listed pages
    * are read.
    */
-  depth?: 1 | 2 | 3 | 4 | 5
+  depth?: CrawlDepth
+  'crawl.depth'?: CrawlDepth
+  crawl?: object & { depth?: CrawlDepth }
   /** The most pages in one answer, 1 to 10,000. Each answer costs a request. As many as fit in about 8 MB by default. */
   pageSize?: number
   /** `false` only reads a crawl that exists: it never starts one, nor pays for its pages. */
