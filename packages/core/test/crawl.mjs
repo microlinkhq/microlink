@@ -558,6 +558,12 @@ test('every option of a crawl in the API is a flat option of `crawl`, except the
   }
 })
 
+test('a flat `cursor` is not the `cursor` of the crawl, which the method sets', async t => {
+  const { requests, endpoint } = await serveCrawl(t, { pages: createPages(1) })
+  await create({ endpoint }).crawl(SITE, { limit: 9, cursor: 'mine' })
+  t.false('crawl.cursor' in requests[0].params)
+})
+
 test('the lowest and the highest `depth` start a crawl each', async t => {
   const { started, endpoint } = await serveCrawl(t, { pages: createPages(1) })
   const client = create({ endpoint })
