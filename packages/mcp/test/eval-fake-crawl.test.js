@@ -44,6 +44,7 @@ test('the faked crawl runs, ends and has the answer on its last page', async t =
   const last = await crawl({ start: false, cursor: first.cursor })
   assert.match(last.pages.at(-1).data.description, /kingfisher/)
   assert.equal(last.cursor, null)
+  assert.equal(first.truncated, false)
 
   const short = { limit: 5, include: '/q/*' }
   assert.equal((await crawl(short)).status, 'pending')

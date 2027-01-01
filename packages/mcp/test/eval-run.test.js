@@ -422,20 +422,22 @@ test('a rate limit case starts the server behind the faked API, with no key', t 
   assert.equal(config, null)
 })
 
-test('the crawl case starts the server behind the faked crawl, with no key', t => {
-  const { log } = runEval(t, {
-    EVAL_CASE: 'many-pages-use-one-crawl',
-    MICROLINK_API_KEY: SAVED_KEY,
-    CLAUDE_STUB_MODE: 'by-index'
-  })
-  const [{ mcp, config }] = records(log)
-  const { args, env } = mcp.mcpServers.microlink
+test('the crawl cases start the server behind the faked crawl, with no key', t => {
+  for (const id of ['many-pages-use-one-crawl', 'linked-pages-use-depth']) {
+    const { log } = runEval(t, {
+      EVAL_CASE: id,
+      MICROLINK_API_KEY: SAVED_KEY,
+      CLAUDE_STUB_MODE: 'by-index'
+    })
+    const [{ mcp, config }] = records(log)
+    const { args, env } = mcp.mcpServers.microlink
 
-  assert.equal(args[0], '--import')
-  assert.match(args[1], /fake-crawl\.js$/)
-  assert.equal(env.EVAL_RATE_LIMIT_CODE, undefined)
-  assert.equal(env.MICROLINK_API_KEY, '')
-  assert.equal(config, null)
+    assert.equal(args[0], '--import', id)
+    assert.match(args[1], /fake-crawl\.js$/)
+    assert.equal(env.EVAL_RATE_LIMIT_CODE, undefined)
+    assert.equal(env.MICROLINK_API_KEY, '')
+    assert.equal(config, null)
+  }
 })
 
 test('only the case of linked pages fakes a site with no sitemap', t => {
