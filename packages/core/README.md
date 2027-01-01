@@ -422,7 +422,7 @@ A page is `{ url, statusCode, data, error }`. When a page fails, its `data` is `
 | `stopped` | why the crawl ended early, or `null`. With `'quota'` your quota ran out, and the pages after that are not in `pages`. With `'time'` (24 hours) or `'error'`, the pages without a result are in `pages`, failed with `ECRAWLFAILED` |
 | `truncated` | `true` when the site has, or may have, pages that are not in the crawl: over `limit`, in a part that could not be listed, or because no sitemap could be read and only the links of the URL are in it. With `depth`, see [Follow links](#follow-links) |
 | `disallowed` | how many pages robots.txt refused. `total` does not count them |
-| `errors` | the parts of the site that could not be listed, as `{ url, code, message }`. With `EROBOTS`, the robots.txt of that host failed, so none of its pages is in the crawl |
+| `errors` | the parts of the site that could not be listed, as `{ url, code, message }`. With `EROBOTS`, the robots.txt of that host failed, so none of its pages is in the crawl. When it fails only later, while `depth` follows links, the pages already read stay, and no more of that host are added |
 | `endedAt` | when the crawl ended, as an ISO date, or `null` when the site has no page |
 | `expiresAt` | until when the pages can be read again, as an ISO date, or `null` when the site has no page |
 
