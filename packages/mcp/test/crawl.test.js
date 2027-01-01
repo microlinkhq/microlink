@@ -218,6 +218,7 @@ test('microlink_crawl describes `depth`, and refuses a wrong one without a reque
   assert.equal(depth.minimum, 1)
   assert.equal(depth.maximum, 5)
   assert.match(depth.description, /under the path of `url`/)
+  assert.match(depth.description, /A sitemap file as `url` .* sets no path/)
   assert.match(
     depth.description,
     /With no sitemap, 1 only adds the page at `url`/

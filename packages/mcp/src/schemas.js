@@ -989,7 +989,7 @@ export const crawlInputSchema = baseSchema
     depth: integerSchema(1, MAX_CRAWL_DEPTH)
       .optional()
       .describe(
-        `How many levels of links to follow, from 1 to ${MAX_CRAWL_DEPTH}, to pages of the same site under the path of \`url\`: 2 reads the page at \`url\`, the pages it links to, and the pages those link to, up to \`limit\`. The pages of a sitemap count like the page at \`url\`. Use it when the site has no sitemap, or when its sitemap misses pages. With no sitemap, 1 only adds the page at \`url\`, so set 2 or more. Leave it out to read only the listed pages.`
+        `How many levels of links to follow, from 1 to ${MAX_CRAWL_DEPTH}, to pages of the same site under the path of \`url\`: 2 reads the page at \`url\`, the pages it links to, and the pages those link to, up to \`limit\`. The pages of a sitemap count like the page at \`url\`. A sitemap file as \`url\` is not read as a page and sets no path. Use it when the site has no sitemap, or when its sitemap misses pages. With no sitemap, 1 only adds the page at \`url\`, so set 2 or more. Leave it out to read only the listed pages.`
       ),
     include: sitemapInputSchema.shape.include,
     exclude: sitemapInputSchema.shape.exclude,
