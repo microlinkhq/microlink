@@ -68,7 +68,7 @@ const SITEMAP_KEYS = ['include', 'exclude', 'subdomains', 'limit']
 
 const SITEMAP_PAGES_PER_CALL = 50_000
 
-const CRAWL_KEYS = ['include', 'exclude', 'limit', 'pageSize', 'start']
+const CRAWL_KEYS = ['include', 'exclude', 'limit', 'depth', 'pageSize', 'start']
 
 const CRAWL_CALL_TIMEOUT = 2 * 60_000
 

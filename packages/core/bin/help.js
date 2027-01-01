@@ -379,6 +379,7 @@ const PRODUCTS = {
     desc: 'The same request on every page of a site',
     flags: [
       ['--limit', 'Most pages to request, 1 to 10000 (required)'],
+      ['--depth', 'Follow the links of the pages, 1 to 5 levels'],
       ['--include', 'Only these paths, * matches anything (repeatable)'],
       ['--exclude', 'Not these paths, wins over --include (repeatable)'],
       ['--no-start', 'Only read a crawl that exists, never pay for one'],
@@ -389,6 +390,10 @@ const PRODUCTS = {
     note: 'Any other flag goes to each page. Stopping the command does not stop the crawl: run the same command again to go on waiting or to read the pages.',
     examples: [
       ['crawl https://example.com --limit=100', 'metadata of up to 100 pages'],
+      [
+        'crawl https://example.com --limit=50 --depth=2',
+        'also the pages found by following links'
+      ],
       [
         'crawl https://example.com --limit=100 --include=\'/blog/*\' --meta=false --data=\'{"markdown":{"attr":"markdown"}}\'',
         'every blog post as Markdown'

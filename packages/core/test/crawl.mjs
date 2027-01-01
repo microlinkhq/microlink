@@ -530,6 +530,56 @@ test('`pageSize` is the most pages in each answer, and names no crawl', async t 
   t.is(started.length, 1)
 })
 
+test('`depth` goes to the crawl in every call and every spelling, and names it', async t => {
+  const { requests, started, endpoint } = await serveCrawl(t, { pages: createPages(3), answerSize: 2, checks: 1 })
+  const client = create({ endpoint })
+  await client.crawl(SITE, { limit: 9, depth: 2 })
+  await client.crawl(SITE, { crawl: { limit: 9, depth: 2 } })
+  await client.crawl(SITE, { 'crawl.limit': 9, 'crawl.depth': 2 })
+  await create({ endpoint, limit: 9, depth: 2 }).crawl(SITE)
+  t.true(requests.every(({ params }) => params['crawl.depth'] === '2' && !('depth' in params)))
+  t.is(started.length, 1)
+  await client.crawl(SITE, { limit: 9, depth: 3 })
+  t.is(started.length, 2)
+  await client.crawl(SITE, { limit: 9 })
+  t.is(started.length, 3)
+  t.false('crawl.depth' in requests.at(-1).params)
+})
+
+test('a `depth` the API refuses rejects with its error, and starts nothing', async t => {
+  const { requests, started, endpoint } = await serveCrawl(t, { pages: createPages(1) })
+  const client = create({ endpoint })
+  const wrong = [0, 6, 1.5, 'two']
+  for (const depth of wrong) {
+    const error = await t.throwsAsync(client.crawl(SITE, { limit: 9, depth }))
+    t.is(error.code, 'EINVALQUERY')
+    t.true(error.message.includes('must be a whole number from 1 to 5'))
+  }
+  t.is(requests.length, wrong.length)
+  t.is(started.length, 0)
+})
+
+test('a `total` that grows, and that every page found so far reached, does not end the crawl', async t => {
+  const totals = [1, 4, 9]
+  const seen = []
+  const list = new Crawl({
+    url: SITE,
+    send: async () => {
+      if (seen.length > 0) seen.at(-1).push(list.total)
+      const total = totals[seen.length]
+      if (total === undefined) return endedAnswer(createPages(12))
+      seen.push([total])
+      return pendingAnswer({ total, completed: total, failed: 0 })
+    },
+    sleep: async () => {}
+  })
+  const { total, pages } = await list
+  t.deepEqual(seen, [[1, 1], [4, 4], [9, 9]])
+  t.is(total, 12)
+  t.is(list.total, 12)
+  t.is(pages.length, 12)
+})
+
 test('options that change no page name no other crawl', async t => {
   const { started, endpoint } = await serveCrawl(t, { pages: createPages(1) })
   const client = create({ endpoint })
@@ -828,10 +878,37 @@ test('the CLI writes a line for each change when there is no terminal', async t 
   const { stdout, stderr } = await $('node', [
     bin, 'crawl', SITE, '--endpoint', endpoint, '--limit=4'
   ])
-  t.deepEqual(stderr.match(/^\d of 4 pages$/gm).slice(0, 4), [
-    '0 of 4 pages', '1 of 4 pages', '2 of 4 pages', '3 of 4 pages'
+  t.deepEqual(stderr.match(/^\d of 4 pages found$/gm).slice(0, 4), [
+    '0 of 4 pages found', '1 of 4 pages found', '2 of 4 pages found', '3 of 4 pages found'
   ])
   t.false(stdout.includes('of 4 pages'))
+})
+
+test('the CLI follows links with `--depth`, and its progress grows with the pages found', async t => {
+  const { requests, endpoint } = await serveCrawl(t, {
+    pages: createPages(4),
+    checks: 2,
+    retryAfter: 0.4,
+    foundBy: checked => [1, 2, 4][checked]
+  })
+  const { stdout, stderr } = await $('node', [
+    bin, 'crawl', SITE, '--endpoint', endpoint, '--limit=4', '--depth=2'
+  ])
+  t.deepEqual(stderr.match(/^\d of \d pages found$/gm).slice(0, 3), [
+    '0 of 1 pages found', '1 of 2 pages found', '2 of 4 pages found'
+  ])
+  const { data } = JSON.parse(stdout.slice(0, stdout.lastIndexOf('}') + 1))
+  t.is(data.total, 4)
+  t.true(requests.every(({ params }) => params['crawl.depth'] === '2'))
+})
+
+test('the CLI also takes `--crawl.depth`, with and without the command', async t => {
+  const { requests, started, endpoint } = await serveCrawl(t, { pages: createPages(4) })
+  for (const command of [['crawl'], []]) {
+    await $('node', [bin, ...command, SITE, '--endpoint', endpoint, '--crawl.limit=4', '--crawl.depth=2'])
+  }
+  t.true(requests.every(({ params }) => params['crawl.depth'] === '2'))
+  t.is(started.length, 1)
 })
 
 test('the CLI prints the counts of a crawl that a webhook waits for', async t => {
@@ -943,7 +1020,7 @@ test('the CLI only reads with `--no-start`, and says why there is nothing', asyn
 
 test('crawl help lists its flags and says how to go on', async t => {
   const { stdout } = await $('node', [bin, 'crawl', '--help'])
-  for (const flag of ['--limit', '--include', '--exclude', '--no-start', '--pageSize', '--data', '--detach.webhook <url>']) {
+  for (const flag of ['--limit', '--depth', '--include', '--exclude', '--no-start', '--pageSize', '--data', '--detach.webhook <url>']) {
     t.regex(stdout, new RegExp(`^ *${flag} {2,}\\S`, 'm'))
   }
   t.true(stdout.includes('run the same command again'))
