@@ -207,6 +207,19 @@ test('microlink_crawl says that the links of a crawl with `depth` can be missing
   )
 })
 
+test('microlink_crawl says how long its pages can be read', async t => {
+  const { client } = await connect(t, { pages: createPages(1) })
+  const { tools } = await client.listTools()
+  const { description, outputSchema } = tools.find(
+    ({ name }) => name === 'microlink_crawl'
+  )
+  assert.match(description, /can be read until 24 hours after the crawl ends/)
+  assert.match(
+    JSON.stringify(outputSchema),
+    /24 hours after `endedAt`\. Reading them does not move it/
+  )
+})
+
 test('microlink_crawl describes `depth`, and refuses a wrong one without a request', async t => {
   const { client, crawl, requests } = await connect(t, {
     pages: createPages(1)
@@ -493,7 +506,7 @@ test('microlink_crawl keeps the crawl when the quota runs out', async t => {
   for (const { hints, args, says, not } of [
     {
       args: { start: false },
-      says: /is kept.*can expire before the quota resets.*same API key.*ask the user before you start one.*Do not add or change the key/,
+      says: /is kept until 24 hours after its end.*can expire before the quota resets.*same API key.*ask the user before you start one.*Do not add or change the key/,
       not: /repeat the same call/
     },
     {

@@ -299,7 +299,7 @@ test('once started, it goes on for half an hour, and says that the crawl is kept
   })
   const error = await t.throwsAsync(async () => list)
   t.is(error.code, 'EFATALCLIENT')
-  t.regex(error.message, /^EFATALCLIENT, fetch failed\. The crawl is kept.*24 hours/)
+  t.regex(error.message, /^EFATALCLIENT, fetch failed\. The crawl is kept.*reads its pages for the `ttl` of the call that started it, counted from its end, or 24 hours without one/)
   t.is(sentAt.length, 14)
   t.is((sentAt.at(-1) - sentAt[1]) / MINUTE, 28.5)
 })
@@ -487,7 +487,7 @@ test('a crawl that is not kept anymore rejects, says what a new call does, and n
     const error = await t.throwsAsync(async () => create({ endpoint }).crawl(SITE, { limit: 3 }))
     t.is(error.code, 'ECRAWLNOTFOUND')
     t.is(error.statusCode, 404)
-    t.regex(error.message, /does not keep this crawl anymore.*starts another crawl and pays for every page/)
+    t.regex(error.message, /does not keep this crawl anymore: its pages can be read for the `ttl` of the call that started it, counted from its end, or 24 hours without one.*starts another crawl and pays for every page/)
     t.is(requests.length, expiresAt)
     t.is(started.length, 1)
   }
