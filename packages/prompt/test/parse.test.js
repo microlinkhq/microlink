@@ -92,7 +92,14 @@ describe('the action', () => {
     ).toBe(text)
   })
 
+  test('separate marks before a URL do not move what is hidden', () => {
+    const text = `${'e\u0301'.repeat(6)} pdf.io pdf`
+    const { segments } = parse(text)
+    expect(segments.at(-1)).toEqual({ type: 'action', text: 'pdf' })
+  })
+
   test.each([
+    ['se\u0301a\u0301rch the we\u0301b for cats', 'search', 'cats'],
     ['séarch google máps for ramen', 'maps', 'ramen'],
     ['search google ne\u0301ws for café', 'news', 'café'],
     ['se\u0301arch the web for cafe\u0301', 'search', 'cafe\u0301'],
@@ -564,7 +571,7 @@ describe('a custom action written with an accent', () => {
       {
         id: 'find',
         phrase: 'búsqueda web',
-        rule: /zzz/,
+        rule: /gatos/,
         opens: /^averigu\u00e1 /,
         takes: 'query'
       },
@@ -598,5 +605,18 @@ describe('a custom action written with an accent', () => {
     expect(custom('búsqueda grabación x.com').segments[0].text).toBe(
       'búsqueda grabación'
     )
+  })
+
+  test('a verb typed without its accent is highlighted too', () => {
+    expect(custom('busqueda grabacion x.com').segments[0].text).toBe(
+      'busqueda grabacion'
+    )
+  })
+
+  test('an accented opening highlights what comes first', () => {
+    expect(custom('averiguá gatos búsqueda web').segments[1]).toEqual({
+      type: 'action',
+      text: 'gatos'
+    })
   })
 })

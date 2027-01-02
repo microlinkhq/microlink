@@ -24,7 +24,7 @@ const asPlain = text => {
   for (const char of text) {
     const base = baseOf(char)
     for (let unit = 0; unit < base.length; unit++) {
-      positions.push(base === char ? position + unit : position)
+      positions.push(position + unit)
     }
     words += base
     position += char.length
