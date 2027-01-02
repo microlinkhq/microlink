@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.2.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fprompt%400.1.1...%40microlink%2Fprompt%400.2.0) (2027-01-02)
+
+### Features
+
+* **prompt:** choose the action with a tiny model of our own ([#213](https://github.com/microlinkhq/microlink/issues/213)) ([291cede](https://github.com/microlinkhq/microlink/commit/291cedebc0f1e9442f278c2dec4956c8b52f8ef9))
+
 ## [0.1.1](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fprompt%400.1.0...%40microlink%2Fprompt%400.1.1) (2027-01-02)
 
 ### Bug Fixes
