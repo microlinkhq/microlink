@@ -40,15 +40,18 @@ const passwordsOf = value => {
   }
 }
 
-const headerEntries = headers =>
-  typeof headers?.entries === 'function'
+const headerEntries = headers => {
+  if (Array.isArray(headers)) return headers
+  return typeof headers?.entries === 'function'
     ? [...headers.entries()]
     : Object.entries(headers ?? {})
+}
 
 const headerSecrets = headers =>
   headerEntries(headers)
     .filter(
-      ([name, value]) => value != null && isSecretHeader(name.toLowerCase())
+      ([name, value]) =>
+        value != null && isSecretHeader(String(name).toLowerCase())
     )
     .map(([, value]) => String(value).trim())
 
@@ -72,11 +75,22 @@ const partsOf = secret =>
 
 const spellingsOf = secret => {
   const query = new URLSearchParams({ '': secret })
-  return [secret, encodeURIComponent(query.get('')), query.toString().slice(1)]
+  return [
+    secret,
+    encodeURIComponent(query.get('')),
+    query.toString().slice(1),
+    JSON.stringify(secret).slice(1, -1)
+  ]
 }
 
-const createRedact = (headers, urls) => {
-  const secrets = [...headerSecrets(headers), ...urls.flatMap(urlSecrets)]
+const requestSecrets = ({ url, headers }) => [
+  ...headerSecrets(headers),
+  ...urlSecrets(url)
+]
+
+const createRedact = requests => {
+  const secrets = requests
+    .flatMap(requestSecrets)
     .filter(secret => secret.length >= SECRET_MIN_LENGTH)
     .flatMap(secret => [secret, ...partsOf(secret)])
     .flatMap(spellingsOf)

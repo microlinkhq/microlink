@@ -396,3 +396,63 @@ test('an endpoint with a password keeps it out of the error', async t => {
   t.false(error.message.includes('pass_endp_0001'))
   t.false(error.url.includes('pass_endp_0001'))
 })
+
+const ECHOED = 'Bearer tok_hook_0001'
+
+const echoAuthorization = async t => {
+  const server = http.createServer((req, res) => {
+    res.end(`<html>${req.headers.authorization} ${req.url}</html>`)
+  })
+  t.teardown(() => new Promise(resolve => server.close(resolve)))
+  return (await listen(server)).toString()
+}
+
+for (const [name, gotOpts] of Object.entries({
+  'a beforeRequest hook': {
+    hooks: {
+      beforeRequest: [
+        ({ request }) => {
+          request.headers.set('authorization', ECHOED)
+        }
+      ]
+    }
+  },
+  'a fetch of the caller': {
+    headers: { authorization: ECHOED },
+    fetch: (request, init) => globalThis.fetch(request, init)
+  }
+})) {
+  test(`a credential sent through ${name} is redacted`, async t => {
+    const endpoint = await echoAuthorization(t)
+
+    const error = await t.throwsAsync(
+      mql('https://example.com', { endpoint }, { retry: 0, ...gotOpts })
+    )
+
+    t.is(error.statusCode, 200)
+    t.false(error.message.includes('tok_hook_0001'))
+  })
+}
+
+test('a credential a hook put in the url is redacted', async t => {
+  const endpoint = await echoAuthorization(t)
+
+  const error = await t.throwsAsync(
+    mql(
+      'https://example.com',
+      { endpoint },
+      {
+        retry: 0,
+        hooks: {
+          beforeRequest: [
+            ({ request }) =>
+              new Request(`${request.url}&apikey=ml_hook_0002`, request)
+          ]
+        }
+      }
+    )
+  )
+
+  t.false(error.message.includes('ml_hook_0002'))
+  t.false(error.url.includes('ml_hook_0002'))
+})

@@ -79,8 +79,8 @@ class UnreadableAnswer {
   }
 }
 
-const unparsedBody = (input, error, { ok, url, headers, apiUrl }) => {
-  const redact = createRedact(headers, [apiUrl, url])
+const unparsedBody = (input, error, { ok, url, requests }) => {
+  const redact = createRedact(requests)
   const raw = input || rootCause(error).message
   const message = redact(raw)
   return fatalBody(raw, redact(url), ok ? truncate(message) : message)
@@ -163,9 +163,21 @@ const doFetch = async (apiUrl, { responseType, ...opts }) => {
   return { url: response.url, body, headers, statusCode }
 }
 
+const recordRequests = (requests, fetch) => {
+  const send = fetch ?? globalThis.fetch.bind(globalThis)
+  return (request, init) => {
+    requests.push(request)
+    return send(request, init)
+  }
+}
+
 const fetchFromApi = async (apiUrl, opts = {}) => {
+  const requests = []
   try {
-    const response = await doFetch(apiUrl, opts)
+    const response = await doFetch(apiUrl, {
+      ...opts,
+      fetch: recordRequests(requests, opts.fetch)
+    })
     return opts.responseType === STREAM_RESPONSE_TYPE
       ? response
       : { ...response.body, response }
@@ -206,8 +218,7 @@ const fetchFromApi = async (apiUrl, opts = {}) => {
         : parseBody(isBodyBuffer ? bodyInput.toString() : bodyInput, error, {
           ok: response.ok,
           url: uri,
-          headers: opts.headers,
-          apiUrl
+          requests: [{ url: apiUrl, headers: opts.headers }, ...requests]
         })
 
     throw new MicrolinkError({

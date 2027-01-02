@@ -7,7 +7,7 @@ import createRedact from '../src/redact.js'
 const API_URL = 'https://api.microlink.io/'
 
 const redact = (text, { headers, url = API_URL } = {}) =>
-  createRedact(headers, [url])(text)
+  createRedact([{ headers, url }])(text)
 
 const withParam = (name, value) =>
   `${API_URL}?${new URLSearchParams({ url: 'https://example.com', [name]: value })}`
@@ -161,4 +161,20 @@ test('a proxy password with a malformed escape is redacted', t => {
   const url = withParam('proxy', 'http://user:p%zz_0001@proxy.test:8080')
 
   t.is(redact('<p%zz_0001>', { url }), '<[redacted]>')
+})
+
+test('tuple headers are read as name and value', t => {
+  const headers = [
+    ['accept', 'text/html'],
+    ['Cookie', 'secret_0001']
+  ]
+
+  t.is(redact('text/html secret_0001', { headers }), 'text/html [redacted]')
+})
+
+test('a JSON encoded credential is redacted', t => {
+  const headers = { cookie: 'a="secret_0001"' }
+  const echoed = JSON.stringify(headers)
+
+  t.is(redact(echoed, { headers }), '{"cookie":"[redacted]"}')
 })
