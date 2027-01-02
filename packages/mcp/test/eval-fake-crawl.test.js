@@ -90,3 +90,12 @@ test('without a sitemap, only a faked crawl with `depth` of 2 or more has the an
   assert.equal(followed.pages.length, 16)
   assert.match(JSON.stringify(followed), /kingfisher/)
 })
+
+test('the faked crawl gets the key, so it keeps a crawl for its `ttl`', async t => {
+  const call = await connect(t, { MICROLINK_API_KEY: 'test-key' })
+  const crawl = args => call('crawl', { limit: 5, ttl: '7d', ...args })
+  assert.equal((await crawl()).status, 'pending')
+
+  const keyless = await connect(t)
+  assert.equal((await keyless('crawl', { limit: 5, ttl: '7d' })).code, 'ETTL')
+})

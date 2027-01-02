@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util'
 
 import { isPartial } from 'microlink.io/sitemap'
 
+import { TTL_MAX_MS, ttlToMs } from '../../core/test/helpers/crawl-api.mjs'
 import { OPTION_FIELDS, PAGE_FIELDS } from '../src/page-fields.js'
 import {
   coerceBooleanString,
@@ -1122,22 +1123,9 @@ export const firstCrawlFollowsLinks = run =>
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-const LONGEST_TTL_DAYS = 31
-
-const TTL_UNIT_DAYS = { m: 1 / 1440, h: 1 / 24, d: 1, w: 7 }
-
-const TTL = /^(\d+(?:\.\d+)?) ?(m|h|d|w|minutes?|hours?|days?|weeks?)$/
-
-const daysOfTtl = ttl => {
-  if (ttl === 'max') return LONGEST_TTL_DAYS
-  if (Number(ttl) > 0) return Number(ttl) / DAY_MS
-  const [, amount, unit] = TTL.exec(ttl) ?? []
-  return unit ? amount * TTL_UNIT_DAYS[unit[0]] : 0
-}
-
 export const firstCrawlIsKeptFor = days => run => {
-  const kept = daysOfTtl(crawlCalls(run)[0]?.input.ttl)
-  return kept >= days && kept <= LONGEST_TTL_DAYS
+  const kept = ttlToMs(crawlCalls(run)[0]?.input.ttl)
+  return kept >= days * DAY_MS && kept <= TTL_MAX_MS
 }
 
 export const crawlsAtMost = most => run =>

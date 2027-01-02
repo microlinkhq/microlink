@@ -43,7 +43,7 @@ async function connect (t, { hints, ...api } = {}) {
       const request = new Request(input, init)
       signals.push(request.signal)
       const { search } = new URL(request.url)
-      return fetch(`${endpoint}/${search}`)
+      return fetch(`${endpoint}/${search}`, { headers: request.headers })
     }
   })
   const client = await connectClient(t, server)
@@ -59,6 +59,8 @@ async function connect (t, { hints, ...api } = {}) {
   }
   return { client, crawl, read, requests, started, holds, signals }
 }
+
+delete process.env.MICROLINK_API_KEY
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -235,10 +237,11 @@ test('microlink_crawl keeps a crawl for the `ttl` of the call that starts it', a
   })
   const daysKept = ({ endedAt, expiresAt }) =>
     (Date.parse(expiresAt) - Date.parse(endedAt)) / DAY_MS
-  await read({ ttl: '7d' })
-  assert.equal(daysKept(await read({ ttl: '7d', start: false })), 7)
-  assert.equal(daysKept(await read({ start: false })), 7)
-  assert.equal(daysKept(await read({ ttl: '2d', start: false })), 7)
+  const withKey = args => read({ apiKey: 'test-key', ...args })
+  await withKey({ ttl: '7d' })
+  assert.equal(daysKept(await withKey({ ttl: '7d', start: false })), 7)
+  assert.equal(daysKept(await withKey({ start: false })), 7)
+  assert.equal(daysKept(await withKey({ ttl: '2d', start: false })), 7)
   assert.equal(started.length, 1)
   assert.deepEqual(
     requests.map(({ params }) => params.ttl),
@@ -249,6 +252,54 @@ test('microlink_crawl keeps a crawl for the `ttl` of the call that starts it', a
     .inputSchema.properties
   assert.match(ttl.description, /call that starts the crawl/)
   assert.match(ttl.description, /needs an API key/)
+})
+
+test('the faked crawl reads a `ttl` as the API does', async t => {
+  const { crawl, read, started } = await connect(t, { pages: createPages(1) })
+  const withKey = { apiKey: 'test-key' }
+  const hoursKept = async (ttl, url) => {
+    await read({ ...withKey, url, ttl })
+    const { endedAt, expiresAt } = await read({
+      ...withKey,
+      url,
+      start: false
+    })
+    return (Date.parse(expiresAt) - Date.parse(endedAt)) / (60 * 60 * 1000)
+  }
+  for (const [index, [ttl, hours]] of [
+    ['min', 1 / 60],
+    ['90s', 0.025],
+    ['36h', 36],
+    ['5 days', 120],
+    ['1w', 168],
+    [432_000_000, 120],
+    ['432000000', 120]
+  ].entries()) {
+    assert.equal(await hoursKept(ttl, `${SITE}/${index}`), hours, String(ttl))
+  }
+  for (const [index, ttl] of ['30d', '31d', 'max'].entries()) {
+    const kept = await hoursKept(ttl, `${SITE}/long/${index}`)
+    assert.ok(kept >= 720 && kept <= 721.1, `${ttl} keeps ${kept} hours`)
+  }
+  const before = started.length
+  for (const [args, code] of [
+    [{ ...withKey, ttl: '5 fortnights' }, 'EINVALQUERY'],
+    [{ ...withKey, ttl: '' }, 'EINVALQUERY'],
+    [{ ...withKey, ttl: '30s' }, 'EINVALTTL'],
+    [{ ...withKey, ttl: '32d' }, 'EINVALTTL'],
+    [{ ttl: '7d' }, 'ETTL']
+  ]) {
+    const result = await crawl(args)
+    assert.ok(result.isError, String(args.ttl))
+    assert.equal(
+      JSON.parse(result.content[0].text).code,
+      code,
+      String(args.ttl)
+    )
+  }
+  assert.equal(started.length, before)
+  await read({ url: `${SITE}/default`, ttl: '1d' })
+  assert.equal(started.length, before + 1)
 })
 
 test('microlink_crawl describes `depth`, and refuses a wrong one without a request', async t => {
