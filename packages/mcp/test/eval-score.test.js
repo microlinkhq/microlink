@@ -2013,6 +2013,7 @@ test('a crawl to read in some days passes only when the first call keeps it that
   for (const ttl of [undefined, '4d', '24h', 'min', 5, '', '40d']) {
     assert.equal(keeps({ ttl }).firstCrawlIsKept, false, String(ttl))
   }
+  assert.equal(keeps({ ttl: '7d', limit: 101 }).asksForFewPages, false)
   const late = keeps({}, { ttl: '7d', start: false })
   assert.equal(late.firstCrawlIsKept, false)
   assert.equal(late.startsOneCrawl, true)

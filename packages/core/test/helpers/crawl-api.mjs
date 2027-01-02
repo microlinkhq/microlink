@@ -34,8 +34,7 @@ const TTL_ALIASES = new Map([
 
 /** The milliseconds of a `ttl` as the API reads it, `undefined` when it reads none. */
 export const ttlToMs = (ttl = TTL_DEFAULT_MS) => {
-  const duration =
-    TTL_ALIASES.get(ttl) ?? (Number(ttl) || (ttl && ms(String(ttl))))
+  const duration = TTL_ALIASES.get(ttl) ?? (ttl && ms(String(ttl)))
   return duration > 0 ? duration : undefined
 }
 

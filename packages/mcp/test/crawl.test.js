@@ -267,6 +267,7 @@ test('the faked crawl reads a `ttl` as the API does', async t => {
     return (Date.parse(expiresAt) - Date.parse(endedAt)) / (60 * 60 * 1000)
   }
   for (const [index, [ttl, hours]] of [
+    [undefined, 24],
     ['min', 1 / 60],
     ['90s', 0.025],
     ['36h', 36],
