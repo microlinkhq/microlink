@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.35.1](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmql%400.35.0...%40microlink%2Fmql%400.35.1) (2027-01-02)
+
+### Bug Fixes
+
+* **mql:** keep who answered when a 2xx body is not JSON ([#212](https://github.com/microlinkhq/microlink/issues/212)) ([b1dd80f](https://github.com/microlinkhq/microlink/commit/b1dd80fc10a96bc71f0322c6ed2539611a91b03a))
+
 ## [0.35.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmql%400.34.0...%40microlink%2Fmql%400.35.0) (2026-12-30)
 
 ### Features

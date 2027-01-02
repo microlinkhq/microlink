@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.7.9](https://github.com/microlinkhq/microlink/compare/%40microlink%2Ffunction%400.7.8...%40microlink%2Ffunction%400.7.9) (2027-01-02)
+
+**Note:** Version bump only for package @microlink/function
+
 ## [0.7.8](https://github.com/microlinkhq/microlink/compare/%40microlink%2Ffunction%400.7.7...%40microlink%2Ffunction%400.7.8) (2026-12-30)
 
 **Note:** Version bump only for package @microlink/function
