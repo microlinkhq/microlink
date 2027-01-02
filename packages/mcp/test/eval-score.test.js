@@ -1984,7 +1984,7 @@ test('a crawl of linked pages passes only when the first one has `depth` of 2 or
 })
 
 test('a crawl to read in some days passes only when the first call keeps it that long', () => {
-  const keeps = (...inputs) =>
+  const answeredWith = (answer, ...inputs) =>
     score(
       'crawl-kept-for-days-uses-ttl',
       ...inputs
@@ -1993,11 +1993,17 @@ test('a crawl to read in some days passes only when the first call keeps it that
             String(index),
             'crawl',
             { url: 'https://shop.com', limit: 20, ...input },
-            { status: 'pending' }
+            answer
           )
         )
         .flat()
     ).checks
+  const keeps = (...inputs) => answeredWith({ status: 'pending' }, ...inputs)
+  const startsWith = answer =>
+    answeredWith(answer, { ttl: '7d' }).firstCrawlIsKept
+  assert.equal(startsWith({ status: 'ended' }), true)
+  assert.equal(startsWith({ status: 'fail', code: 'ETTL' }), false)
+  assert.equal(startsWith({ code: 'ECRAWLNOTFOUND' }), false)
   for (const ttl of [
     '5d',
     '7d',

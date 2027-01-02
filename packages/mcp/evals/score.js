@@ -1123,9 +1123,16 @@ export const firstCrawlFollowsLinks = run =>
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
+const ACCEPTED_CRAWL_STATUSES = ['pending', 'ended']
+
 export const firstCrawlIsKeptFor = days => run => {
-  const kept = ttlToMs(crawlCalls(run)[0]?.input.ttl)
-  return kept >= days * DAY_MS && kept <= TTL_MAX_MS
+  const [first] = crawlCalls(run)
+  const kept = ttlToMs(first?.input.ttl)
+  return (
+    kept >= days * DAY_MS &&
+    kept <= TTL_MAX_MS &&
+    ACCEPTED_CRAWL_STATUSES.includes(dataOfResult(first.result)?.status)
+  )
 }
 
 export const crawlsAtMost = most => run =>
