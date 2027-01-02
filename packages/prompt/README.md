@@ -46,7 +46,7 @@ const parse = createParser({
 })
 ```
 
-The first rule that matches wins, so put the most specific ones first. An action with `opens` wins from the start of the sentence: `search for pdf tools` is a search. Rules read the sentence in lowercase and without its URL, once without its accents and once as typed. Write a rule without accents, such as `record`, and it matches `récord` too; a rule written with an accent matches only where the accent is typed. A `phrase` matches either way.
+The first rule that matches wins, so put the most specific ones first. An action with `opens` wins from the start of the sentence: `search for pdf tools` is a search. Rules read the sentence in lowercase and without its URL, once without its accents and once with them, however the keyboard sent them. Write a rule without accents, such as `record`, and it matches `récord` too; a rule written with an accent matches only where the accent is typed, so write it as one character (`ó`). A `phrase` matches either way.
 
 ## Show the input
 

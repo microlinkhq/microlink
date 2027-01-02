@@ -100,25 +100,30 @@ const rangeOf = (type, start, text) => ({
 const hideRange = (text, { start, end }) =>
   text.slice(0, start) + URL_MASK.repeat(end - start) + text.slice(end)
 
-const findRange = (pattern, readings, address) => {
-  for (const { words, indexOf, positionOf } of readings) {
-    const searchable = address
-      ? hideRange(words, {
-        start: indexOf(address.start),
-        end: indexOf(address.end)
-      })
-      : words
-    const match = pattern.exec(searchable)
-    if (match) {
-      return {
-        type: 'action',
-        start: positionOf(match.index),
-        end: positionOf(match.index + match[0].length)
-      }
+const byStart = (a, b) => a.start - b.start
+
+const matchIn = (pattern, { words, indexOf, positionOf }, address) => {
+  const searchable = address
+    ? hideRange(words, {
+      start: indexOf(address.start),
+      end: indexOf(address.end)
+    })
+    : words
+  const match = pattern.exec(searchable)
+  return (
+    match && {
+      type: 'action',
+      start: positionOf(match.index),
+      end: positionOf(match.index + match[0].length)
     }
-  }
-  return null
+  )
 }
+
+const findRange = (pattern, readings, address) =>
+  readings
+    .map(reading => matchIn(pattern, reading, address))
+    .filter(Boolean)
+    .sort(byStart)[0]
 
 const findActionRange = (
   patterns,
@@ -129,7 +134,7 @@ const findActionRange = (
   const ranges = patterns
     .map(pattern => findRange(pattern, readings, address))
     .filter(Boolean)
-  if (opensSentence) ranges.sort((a, b) => a.start - b.start)
+  if (opensSentence) ranges.sort(byStart)
   const [range] = ranges
   if (!range) return null
   const overlapsChip = chip && range.start < chip.end && chip.start < range.end

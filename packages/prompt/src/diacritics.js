@@ -1,14 +1,18 @@
 const ACCENTS = /[\u0300-\u036f]/g
-const NON_ASCII = /[^\p{ASCII}]/gu
+const NON_ASCII = /[^\p{ASCII}]/u
+const CLUSTERS = /\P{M}\p{M}+|[^\p{ASCII}]/gu
 
-const baseOf = char => {
-  if (char < '\u0080') return char
-  const decomposed = char.normalize('NFD')
+const unaccented = cluster => {
+  const decomposed = cluster.normalize('NFD')
   const base = decomposed.replace(ACCENTS, '')
-  return base === decomposed ? char : base
+  return base === decomposed ? cluster : base
 }
 
-export const withoutDiacritics = text => text.replace(NON_ASCII, baseOf)
+const composed = cluster => cluster.normalize('NFC')
+
+const spelled = (text, spell) => text.replace(CLUSTERS, spell)
+
+export const withoutDiacritics = text => spelled(text, unaccented)
 
 const asTyped = text => ({
   words: text,
@@ -17,29 +21,32 @@ const asTyped = text => ({
   slice: (start, end) => text.slice(start, end)
 })
 
-const asPlain = text => {
-  let words = ''
-  const positions = []
-  let position = 0
-  for (const char of text) {
-    const base = baseOf(char)
-    for (let unit = 0; unit < base.length; unit++) {
-      positions.push(position + unit)
+const read = (text, spell) => {
+  const shifts = []
+  let shift = 0
+  const words = text.replace(CLUSTERS, (cluster, position) => {
+    const spelling = spell(cluster)
+    if (spelling.length !== cluster.length) {
+      const from = position - shift + spelling.length
+      shift += cluster.length - spelling.length
+      shifts.push({ from, shift })
     }
-    words += base
-    position += char.length
-  }
-  positions.push(position)
+    return spelling
+  })
+  const positionOf = index =>
+    index + (shifts.findLast(({ from }) => from <= index)?.shift ?? 0)
 
   return {
     words,
-    indexOf: position => withoutDiacritics(text.slice(0, position)).length,
-    positionOf: index => positions[index],
-    slice: (start, end) => text.slice(positions[start], positions[end])
+    indexOf: position => spelled(text.slice(0, position), spell).length,
+    positionOf,
+    slice: (start, end) => text.slice(positionOf(start), positionOf(end))
   }
 }
 
-export const readingsOf = text =>
-  withoutDiacritics(text) === text
-    ? [asTyped(text)]
-    : [asPlain(text), asTyped(text)]
+export const readingsOf = text => {
+  if (!NON_ASCII.test(text)) return [asTyped(text)]
+  const plain = read(text, unaccented)
+  const accented = read(text, composed)
+  return plain.words === accented.words ? [plain] : [plain, accented]
+}

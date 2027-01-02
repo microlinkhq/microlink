@@ -4,7 +4,7 @@ export interface PromptAction {
   phrase: string
   /** Matched against the lowercase sentence without its URL, without its accents and as typed. The first action to match wins. */
   rule: RegExp
-  /** A sentence whose lowercase words before the URL start like this is the action. */
+  /** A sentence whose lowercase words before the URL start like this is the action. Reads them as `rule` does. */
   opens?: RegExp
   /** What the action runs on. Default: `url`. */
   takes?: 'url' | 'query'

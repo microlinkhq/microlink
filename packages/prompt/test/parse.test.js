@@ -574,7 +574,7 @@ describe('a pasted wall of text', () => {
 describe('a custom action written with an accent', () => {
   const custom = createParser({
     actions: [
-      { id: 'grab', phrase: 'grabar vídeo', rule: /grabación/ },
+      { id: 'grab', phrase: 'grabar vídeo', rule: /grabación|filmar/ },
       {
         id: 'find',
         phrase: 'búsqueda web',
@@ -602,6 +602,7 @@ describe('a custom action written with an accent', () => {
     ['averiguá gatos', 'find'],
     ['averiguá perros', 'find'],
     ['la grabacion de x.com', 'other'],
+    ['la grabacio\u0301n de x.com', 'grab'],
     ['la canción de x.com', 'song'],
     ['letra de canción x.com', 'lyrics']
   ])('"%s" is %s', (text, action) => expect(custom(text).action).toBe(action))
@@ -621,6 +622,13 @@ describe('a custom action written with an accent', () => {
       'busqueda gatos'
     )
   })
+
+  test.each(['grabación', 'grabacio\u0301n'])(
+    'the first keyword written is highlighted: "%s"',
+    word => {
+      expect(custom(`${word} filmar x.com`).segments[0].text).toBe(word)
+    }
+  )
 
   test('an accented opening highlights what comes first', () => {
     expect(custom('averiguá gatos búsqueda web').segments[1]).toEqual({
