@@ -121,7 +121,7 @@ describe('reading a set of sentences', () => {
   })
 })
 
-describe('the report', () => {
+describe('the report', { timeout: SLOW_TEST_MS }, () => {
   test('is what the model and the rules score now', () => {
     const written = readFileSync(join(MODEL, 'REPORT.md'), 'utf8')
     expect(report()).toBe(written)

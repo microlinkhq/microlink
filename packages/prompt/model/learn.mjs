@@ -45,7 +45,7 @@ export const shuffled = (items, random) => {
 
 export const learn = (
   rows,
-  { bits = 15, epochs = 20, rate = 2, decay = 0.15, l2 = 0.0005 } = {}
+  { bits, epochs = 20, rate = 2, decay = 0.15, l2 = 0.0005 } = {}
 ) => {
   const size = LABELS.length
   const weights = new Float64Array((1 << bits) * size)

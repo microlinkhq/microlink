@@ -6,7 +6,7 @@ import { learn } from './learn.mjs'
 import { LABELS, readSet, withoutTests } from './sentences.mjs'
 import { templates } from './templates.mjs'
 
-export const BITS = 15
+const BITS = 15
 const LEVELS = 8
 
 export const trainWith = (
