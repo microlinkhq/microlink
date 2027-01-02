@@ -892,6 +892,8 @@ try {
 }
 ```
 
+A `2xx` answer that is not JSON, such as a block page from something in front of the API, rejects with `EFATALCLIENT`. The error keeps the `statusCode`, the `headers`, the whole body in `data.url` and the parse error in `cause`. `description` has the first 1,000 characters of the body. When a body is not JSON, on any status, the credentials the request carried are replaced with `[redacted]` in `message`, `description` and `url`, where they appear as sent or percent, form or JSON encoded; `data.url` keeps the raw body, so treat it as sensitive.
+
 ## CLI
 
 Every product is a `microlink` subcommand — `npx microlink.io` works without a global install. Run `microlink buy` to purchase an API key, then `microlink login` to save it. The CLI uses `--api-key` first, then the saved login, then `MICROLINK_API_KEY`, the same order as the MCP server: signing in always replaces a stale env key, and `--api-key` overrides both for one call. `microlink setup` detects the coding agents on this machine, installs the Microlink skill for them and adds the remote MCP server (`https://mcp.microlink.io`, OAuth, no API key) to Claude Code, Codex, Cursor, Gemini CLI and VS Code. It never replaces a `microlink` server you already configured.

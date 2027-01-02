@@ -283,6 +283,18 @@ test('failures that pass do not end or restart a crawl', async t => {
   t.is(started.length, 1)
 })
 
+test('a 2xx answer that is not JSON is retried like a lost one', async t => {
+  const pages = createPages(1)
+  const { requests, started, endpoint } = await serveCrawl(t, {
+    pages,
+    faultAt: call => call === 2 ? { statusCode: 200, raw: '<html>blocked</html>' } : undefined
+  })
+  const crawl = await create({ endpoint }).crawl(SITE, { limit: 1 })
+  t.deepEqual(crawl.pages, pages)
+  t.is(requests.length, 3)
+  t.is(started.length, 1)
+})
+
 test('before the crawl answered, it gives up in about a minute with the error of the API', async t => {
   const { list, sentAt } = withClock(() => {
     throw lost()

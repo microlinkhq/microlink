@@ -232,7 +232,7 @@ const fitPages = (crawl, input) => {
 }
 
 const isUnanswered = ({ code, statusCode }) =>
-  statusCode === undefined
+  statusCode === undefined || statusCode < 300
     ? code === 'EFATALCLIENT'
     : statusCode >= 500 || statusCode === 408
 

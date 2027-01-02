@@ -67,7 +67,9 @@ const isOutOfQuota = ({ code }) => QUOTA_CODES.includes(code)
 
 const isPassing = error => {
   const { code, statusCode } = error
-  if (statusCode === undefined) return code === 'EFATALCLIENT'
+  if (statusCode === undefined || statusCode < 300) {
+    return code === 'EFATALCLIENT'
+  }
   if (statusCode === 429) return !isOutOfQuota(error)
   return statusCode >= 500 || statusCode === 408
 }
