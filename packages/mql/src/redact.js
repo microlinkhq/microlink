@@ -23,19 +23,27 @@ const isSecretHeader = name =>
 const isSecretParam = name =>
   CREDENTIAL_PARAMS.includes(name) || isForwarded(name)
 
+const decoded = text => {
+  try {
+    return decodeURIComponent(text)
+  } catch (_) {
+    return text
+  }
+}
+
 const passwordsOf = value => {
   try {
     const { password } = new URL(value)
-    return [password, decodeURIComponent(password)]
+    return [password, decoded(password)]
   } catch (_) {
     return []
   }
 }
 
-const headerEntries = (headers = {}) =>
-  typeof headers.entries === 'function'
+const headerEntries = headers =>
+  typeof headers?.entries === 'function'
     ? [...headers.entries()]
-    : Object.entries(headers)
+    : Object.entries(headers ?? {})
 
 const headerSecrets = headers =>
   headerEntries(headers)
@@ -60,11 +68,10 @@ const partsOf = secret =>
     .flatMap(part => [part, part.slice(part.indexOf('=') + 1)])
     .filter(part => part.length >= SECRET_PART_MIN_LENGTH)
 
-const spellingsOf = secret => [
-  secret,
-  encodeURIComponent(secret),
-  new URLSearchParams({ '': secret }).toString().slice(1)
-]
+const spellingsOf = secret => {
+  const query = new URLSearchParams({ '': secret })
+  return [secret, encodeURIComponent(query.get('')), query.toString().slice(1)]
+}
 
 const createRedact = (headers, urls) => {
   const secrets = [...headerSecrets(headers), ...urls.flatMap(urlSecrets)]

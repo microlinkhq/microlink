@@ -40,10 +40,10 @@ const writeLine = (stream, ...args) => {
 
 const isClientError = statusCode => statusCode >= 400 && statusCode < 500
 
-const isUnreadableAnswer = ({ code }) => code === 'EFATALCLIENT'
+const hasUnparsedBody = ({ code }) => code === 'EFATALCLIENT'
 
 const reasons = error => {
-  const data = isUnreadableAnswer(error) ? {} : error.data ?? {}
+  const data = hasUnparsedBody(error) ? {} : error.data ?? {}
   const values = Object.values(data).filter(value => typeof value === 'string')
   return values.length > 0
     ? values

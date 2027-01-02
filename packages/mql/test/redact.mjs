@@ -144,3 +144,21 @@ test('a proxy with no password and other urls are kept', t => {
     'de'
   )
 })
+
+for (const headers of [undefined, null]) {
+  test(`${headers} headers redact nothing`, t => {
+    t.is(redact('a b', { headers }), 'a b')
+  })
+}
+
+test('a credential with a lone surrogate is redacted as sent', t => {
+  const headers = { cookie: 'id_0001\uD800' }
+
+  t.is(redact('<id_0001\uD800>', { headers }), '<[redacted]>')
+})
+
+test('a proxy password with a malformed escape is redacted', t => {
+  const url = withParam('proxy', 'http://user:p%zz_0001@proxy.test:8080')
+
+  t.is(redact('<p%zz_0001>', { url }), '<[redacted]>')
+})
