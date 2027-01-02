@@ -1,10 +1,24 @@
-export const URL_TOKEN = '~'
+import { certainLength } from './url.js'
+
+const URL_TOKEN = '~'
 
 const SHORTEST = 2
 const LONGEST = 5
 const LONGEST_SENTENCE = 400
 const FNV_OFFSET = 2166136261
 const FNV_PRIME = 16777619
+
+/** The words of a reading before and after its URL. */
+export const partsAround = ({ words, indexOf }, raw, start) =>
+  raw
+    ? [
+        words.slice(0, indexOf(start)),
+        words.slice(indexOf(start + certainLength(raw)))
+      ]
+    : [words]
+
+/** The sentence the model reads: every URL is the same to it. */
+export const withUrlToken = parts => parts.join(` ${URL_TOKEN} `)
 
 /** The buckets of every run of letters in a sentence, each one once. */
 export const bucketsOf = (sentence, bits) => {

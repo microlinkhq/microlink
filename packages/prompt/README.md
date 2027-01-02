@@ -23,7 +23,7 @@ parse('hazme una captura de apple.com').action
 // 'screenshot'
 ```
 
-A small model of our own chooses the action. It runs where your code runs, with no request and no other dependency, and reads typos, chat style and other languages. On 820 sentences it never saw, in nine languages, it chose right for 795; the keyword rules it replaces chose right for 301. Claude wrote those sentences, so expect less on what people really type. The scores by action and language are in [`model/REPORT.md`](model/REPORT.md).
+A small model of our own chooses the action. It runs where your code runs, with no request and no other dependency, and reads typos, chat style and other languages. On sentences it never saw, in nine languages, it chooses right more than nine times in ten; the keyword rules it replaces, fewer than four in ten. Claude wrote those sentences, so expect less on what people really type. The scores by action and language are in [`model/REPORT.md`](model/REPORT.md).
 
 | Field | What it holds |
 | --- | --- |
@@ -35,7 +35,7 @@ A small model of our own chooses the action. It runs where your code runs, with 
 | `query`, `type` | What to search for, and which Google search to run |
 | `segments` | The sentence cut into `text`, `action` and `url` parts |
 
-A sentence with no URL that names no action, such as `best ramen madrid`, is a search. `take a screenshot` is still a screenshot, so you can type the action before the URL.
+A sentence with no URL that names no action, such as `best ramen madrid`, is a search. `take a screenshot` is still a screenshot, so you can type the action before the URL. A sentence with no URL that starts with `search`, `google` or `look up` is a search, whatever it looks for: `search for animated gif`.
 
 A request that no action serves, such as `find the emails on acme.com`, gets the fallback with `matched: false`.
 
@@ -55,13 +55,13 @@ const parse = createParser({
 })
 ```
 
-Your own actions go first, wherever you put them in the list, and the model chooses among the built-in ones you pass. When a sentence asks for a built-in action you left out, it gets the fallback.
+Your own actions go first, wherever you put them in the list, and the model chooses among the built-in ones you pass. When a sentence asks for a built-in action you left out, it gets the fallback. A built-in action whose `phrase`, `rule`, `opens`, `unless` or `takes` you change is one of your own.
 
 Among your own, a whole phrase wins over the rules, and then the first rule that matches wins, so put the most specific ones first. An action with `opens` wins from the start of the sentence: `search for pdf tools` is a search. Rules read the sentence in lowercase and without its URL, once without its accents and once with them, however the keyboard sent them. Write a rule without accents, such as `record`, and it matches `récord` too; a rule written with an accent matches only where the accent is typed, so write it as one character (`ó`). A `phrase` matches either way.
 
 ## Load the model later
 
-The model is most of the size of the package: about 100 KB with gzip. Where the first load matters, start without it. Until it arrives, keyword rules in English choose the action.
+The model is most of the size of the package: about 90 KB with gzip. Where the first load matters, start without it. Until it arrives, keyword rules in English choose the action.
 
 ```js
 import { createParser } from '@microlink/prompt/core'

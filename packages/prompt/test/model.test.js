@@ -180,6 +180,41 @@ describe('a sentence with no URL', () => {
   })
 })
 
+describe('a sentence with no URL that opens as a search', () => {
+  test.each([
+    'google stock price',
+    'google fonts',
+    'please google brand colors',
+    'search for animated gif',
+    'look up animated gif',
+    'Search brand colors'
+  ])('is one, whatever it looks for: "%s"', text => {
+    expect(parse(text)).toMatchObject({
+      action: 'search',
+      matched: true,
+      confidence: 1,
+      sure: true
+    })
+  })
+
+  test('with a URL the model reads it', () => {
+    expect(parse('google fonts of apple.com').action).toBe('brand')
+  })
+
+  test('is not one when the app left the search out', () => {
+    const parseWith = createParser({
+      actions: ACTIONS.filter(({ id }) => id !== 'search')
+    })
+    expect(parseWith('search for animated gif').action).toBe('animated')
+  })
+
+  test('is a rule of the app first', () => {
+    const emails = { id: 'emails', phrase: 'find emails', rule: /\bemails\b/ }
+    const parseWith = createParser({ actions: [...ACTIONS, emails] })
+    expect(parseWith('search for emails').action).toBe('emails')
+  })
+})
+
 describe('a request no action serves', () => {
   test.each([
     'hello',

@@ -2,10 +2,12 @@ const LONGEST_SENTENCE = 400
 const LEAST_WEIGHT = 1
 const NEIGHBOR_SHARE = 0.5
 
-const wordsIn = text =>
-  [
-    ...new Intl.Segmenter(undefined, { granularity: 'word' }).segment(text)
-  ].filter(({ isWordLike }) => isWordLike)
+let segmenter
+
+const wordsIn = text => {
+  segmenter ??= new Intl.Segmenter(undefined, { granularity: 'word' })
+  return [...segmenter.segment(text)].filter(({ isWordLike }) => isWordLike)
+}
 
 const strongest = words =>
   words.reduce((best, word) => (word.weight > best.weight ? word : best))

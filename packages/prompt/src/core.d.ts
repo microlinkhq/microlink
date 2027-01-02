@@ -5,7 +5,8 @@ export interface PromptAction {
   /**
    * Matched against the lowercase sentence without its URL, without its accents
    * and as typed. The first action to match wins. The actions in `ACTIONS` are
-   * chosen by the model instead, and use it to highlight.
+   * chosen by the model instead, and use it to highlight. Their `opens` still
+   * chooses a sentence with no URL.
    */
   rule: RegExp
   /** A sentence whose lowercase words before the URL start like this is the action. Reads them as `rule` does. */

@@ -1,15 +1,9 @@
 import { ACTIONS } from './actions.js'
-import { createClassifier, URL_TOKEN } from './classifier.js'
+import { createClassifier, partsAround, withUrlToken } from './classifier.js'
 import { readingsOf, withoutDiacritics } from './diacritics.js'
 import { heaviestWords } from './highlight.js'
 import { searchQuery } from './search-query.js'
-import {
-  certainLength,
-  findUrl,
-  URL_MASK,
-  urlStart,
-  withProtocol
-} from './url.js'
+import { findUrl, URL_MASK, urlStart, withProtocol } from './url.js'
 
 export { ACTIONS }
 
@@ -42,11 +36,12 @@ const firstPhrase = (actions, text) =>
 
 const someMatch = (pattern, texts) => texts.some(text => pattern.test(text))
 
+const findByOpening = (actions, sentences) =>
+  actions.find(({ opens }) => opens && someMatch(opens, sentences))?.id
+
 const findByRules = (actions, texts, sentences) => {
-  const byOpening = actions.find(
-    ({ opens }) => opens && someMatch(opens, sentences)
-  )
-  if (byOpening) return byOpening.id
+  const byOpening = findByOpening(actions, sentences)
+  if (byOpening) return byOpening
   const [plain] = texts
   const byPhrase = firstPhrase(actions, plain)
   if (byPhrase) return byPhrase
@@ -72,17 +67,9 @@ const WORD = /[\p{L}\p{N}]/u
 const SURE = 0.4
 const NOT_FOUND = { id: undefined, confidence: 0 }
 
-const wordsAround = ({ words, indexOf }, raw, start) =>
-  raw
-    ? [
-        words.slice(0, indexOf(start)),
-        words.slice(indexOf(start + certainLength(raw)))
-      ]
-    : [words]
-
 const findByModel = (classify, ids, parts) => {
   if (!parts.some(part => WORD.test(part))) return NOT_FOUND
-  const { label, confidence } = classify(parts.join(` ${URL_TOKEN} `))
+  const { label, confidence } = classify(withUrlToken(parts))
   return ids.has(label) ? { id: label, confidence, learned: true } : NOT_FOUND
 }
 
@@ -241,14 +228,16 @@ export const createParser = ({
       before.toLowerCase().trimStart()
     )
     const requests = outsideUrl.map(parts => parts.join(' ').toLowerCase())
-    const byRule = findByRules(ruled, requests, openings)
+    const byRule =
+      findByRules(ruled, requests, openings) ??
+      (raw ? undefined : findByOpening(actions, openings))
     const found =
       byRule || !classifier
         ? { id: byRule, confidence: byRule ? 1 : 0 }
         : findByModel(
           classifier.classify,
           learned,
-          wordsAround(readings[0], raw, start)
+          partsAround(readings[0], raw, start)
         )
     const confidence = picked ? 1 : found.confidence
     const action = picked ?? found.id ?? fallbackFor({ url: withProtocol(raw) })

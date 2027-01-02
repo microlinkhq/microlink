@@ -1,9 +1,8 @@
-import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+
+import { ask } from './ask.mjs'
 
 const CONCURRENCY = 8
-const TIMEOUT_MS = 300_000
 const ATTEMPTS = 3
 const MODELS = { train: 'sonnet', test: 'opus' }
 
@@ -169,39 +168,6 @@ const testJobs = () =>
         prompt: mixed(searchPrompt(language, 'plain', size.search))
       }
     ]
-  })
-
-const ask = (model, prompt) =>
-  new Promise((resolve, reject) => {
-    const child = spawn(
-      'claude',
-      [
-        '-p',
-        '--model',
-        model,
-        '--tools',
-        '',
-        '--setting-sources',
-        'project',
-        '--strict-mcp-config',
-        '--no-session-persistence',
-        '--system-prompt',
-        'You write data sets. You answer only with the lines asked for.'
-      ],
-      { cwd: tmpdir(), detached: true, stdio: ['pipe', 'pipe', 'inherit'] }
-    )
-    const timer = setTimeout(
-      () => process.kill(-child.pid, 'SIGKILL'),
-      TIMEOUT_MS
-    )
-    let output = ''
-    child.stdout.on('data', chunk => (output += chunk))
-    child.on('error', reject)
-    child.on('close', code => {
-      clearTimeout(timer)
-      code === 0 ? resolve(output) : reject(new Error(`claude exited ${code}`))
-    })
-    child.stdin.end(prompt)
   })
 
 const readRows = (output, ids) =>

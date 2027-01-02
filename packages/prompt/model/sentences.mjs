@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 
-import { URL_TOKEN } from '../src/classifier.js'
+import { partsAround, withUrlToken } from '../src/classifier.js'
 import { readingsOf } from '../src/diacritics.js'
-import { certainLength, findUrl } from '../src/url.js'
+import { findUrl } from '../src/url.js'
 
 const here = path => new URL(path, import.meta.url)
 
@@ -12,12 +12,7 @@ export const LABELS = Object.keys(
 
 export const modelText = text => {
   const { raw, start } = findUrl(text)
-  const sentence = raw
-    ? `${text.slice(0, start)} ${URL_TOKEN} ${text.slice(
-      start + certainLength(raw)
-    )}`
-    : text
-  return readingsOf(sentence)[0].words
+  return withUrlToken(partsAround(readingsOf(text)[0], raw, start))
 }
 
 const asRead = ({ text }) => modelText(text).toLowerCase().trim()
