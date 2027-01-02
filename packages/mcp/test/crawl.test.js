@@ -862,3 +862,42 @@ test('microlink_crawl keeps the cursor or the pages before a page too deep to se
     })
   }
 })
+
+for (const statusCode of [200, 501]) {
+  test(`a ${statusCode} page that echoes the credentials returns none of them to the model`, async t => {
+    const server = createMicrolinkServer({
+      fetch: async (input, init) => {
+        const request = new Request(input, init)
+        const echo = JSON.stringify(Object.fromEntries(request.headers))
+        return new Response(`<html>${echo} ${request.url}</html>`, {
+          status: statusCode
+        })
+      }
+    })
+    const client = await connectClient(t, server)
+    const result = await client.callTool({
+      name: 'microlink_metadata',
+      arguments: {
+        url: SITE,
+        apiKey: 'ml_key_0001',
+        headers: {
+          authorization: 'Bearer tok_auth_0002',
+          cookie: 'session=sess_cook_0004',
+          'x-api-header-x-auth-token': 'tok_fwd_0005'
+        }
+      }
+    })
+    const output = JSON.stringify(result)
+
+    assert.ok(result.isError, output)
+    assert.match(output, /redacted/)
+    for (const secret of [
+      'ml_key_0001',
+      'tok_auth_0002',
+      'sess_cook_0004',
+      'tok_fwd_0005'
+    ]) {
+      assert.ok(!output.includes(secret), `${secret} in ${output}`)
+    }
+  })
+}

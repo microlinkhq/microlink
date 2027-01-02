@@ -1,0 +1,81 @@
+'use strict'
+
+const REDACTED = '[redacted]'
+
+const SECRET_MIN_LENGTH = 4
+const SECRET_PART_MIN_LENGTH = 8
+
+const CREDENTIAL_HEADERS = [
+  'x-api-key',
+  'authorization',
+  'proxy-authorization',
+  'cookie'
+]
+const CREDENTIAL_PARAMS = ['apikey', 'api_key', 'x-api-key']
+const FORWARDED_HEADER_PREFIXES = ['x-api-header-', 'headers.']
+
+const isForwarded = name =>
+  FORWARDED_HEADER_PREFIXES.some(prefix => name.startsWith(prefix))
+
+const isSecretHeader = name =>
+  CREDENTIAL_HEADERS.includes(name) || isForwarded(name)
+
+const isSecretParam = name =>
+  CREDENTIAL_PARAMS.includes(name) || isForwarded(name)
+
+const passwordOf = value => {
+  try {
+    return new URL(value).password
+  } catch (_) {
+    return ''
+  }
+}
+
+const headerEntries = (headers = {}) =>
+  typeof headers.entries === 'function'
+    ? [...headers.entries()]
+    : Object.entries(headers)
+
+const headerSecrets = headers =>
+  headerEntries(headers)
+    .filter(
+      ([name, value]) => value != null && isSecretHeader(name.toLowerCase())
+    )
+    .map(([, value]) => String(value).trim())
+
+const queryOf = url => new URLSearchParams(url.slice(url.indexOf('?') + 1))
+
+const urlSecrets = url =>
+  [...queryOf(url)].flatMap(([name, value]) => {
+    const key = name.toLowerCase()
+    if (isSecretParam(key)) return [value]
+    const password = key.startsWith('proxy') ? passwordOf(value) : ''
+    return password ? [value, password] : []
+  })
+
+const partsOf = secret =>
+  secret
+    .split(/[;\s]+/)
+    .flatMap(part => [part, part.slice(part.indexOf('=') + 1)])
+    .filter(part => part.length >= SECRET_PART_MIN_LENGTH)
+
+const spellingsOf = secret => [
+  secret,
+  encodeURIComponent(secret),
+  new URLSearchParams({ '': secret }).toString().slice(1)
+]
+
+const createRedact = (headers, urls) => {
+  const secrets = [...headerSecrets(headers), ...urls.flatMap(urlSecrets)]
+    .filter(secret => secret.length >= SECRET_MIN_LENGTH)
+    .flatMap(secret => [secret, ...partsOf(secret)])
+    .flatMap(spellingsOf)
+  const longestFirst = [...new Set(secrets)].sort((a, b) => b.length - a.length)
+  return text =>
+    longestFirst.reduce(
+      (redacted, secret) => redacted.replaceAll(secret, REDACTED),
+      text
+    )
+}
+
+module.exports = createRedact

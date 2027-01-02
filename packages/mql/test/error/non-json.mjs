@@ -36,6 +36,48 @@ const serve = async (
   return (await listen(server)).toString()
 }
 
+const CREDENTIAL_HEADERS = {
+  'X-API-KEY': 'ml_key_0001',
+  Authorization: 'Bearer tok_auth_0002',
+  'Proxy-Authorization': 'Basic cHJveHk6MDAwMw==',
+  Cookie: 'theme=dark; session=sess_cook_0004',
+  'x-api-header-x-auth-token': 'tok_fwd_0005',
+  'x-api-header-cookie': 'session=sess_fwd_0006'
+}
+
+const CREDENTIAL_QUERY = {
+  apikey: 'ml_query_0007',
+  headers: { cookie: 'session=sess_query_0008' },
+  proxy: 'http://user:pass_prox_0009@proxy.test:8080'
+}
+
+const SECRETS = [
+  'ml_key_0001',
+  'tok_auth_0002',
+  'cHJveHk6MDAwMw==',
+  'sess_cook_0004',
+  'tok_fwd_0005',
+  'sess_fwd_0006',
+  'ml_query_0007',
+  'sess_query_0008',
+  'pass_prox_0009'
+]
+
+const serveEcho = async (t, statusCode) => {
+  const server = http.createServer((req, res) => {
+    res.writeHead(statusCode, { 'content-type': 'text/html' })
+    res.end(
+      `<html>${SECRETS.filter(secret =>
+        decodeURIComponent(
+          `${req.url} ${JSON.stringify(req.headers)}`
+        ).includes(secret)
+      ).join(' ')} ${req.url}</html>`
+    )
+  })
+  t.teardown(() => new Promise(resolve => server.close(resolve)))
+  return (await listen(server)).toString()
+}
+
 const request = (client, endpoint, gotOpts) =>
   client('https://example.com', { endpoint }, { retry: 0, ...gotOpts })
 
@@ -187,6 +229,116 @@ for (const [build, client] of Object.entries(builds)) {
     t.is(error.statusCode, 200)
     t.is(error.data.url, body)
     t.is(error.cause, cause)
+  })
+
+  for (const [name, cause] of Object.entries({
+    'a frozen error': Object.freeze(new TypeError('frozen')),
+    'a string': 'not the expected shape',
+    null: null,
+    undefined
+  })) {
+    test(`${build} › a parseJson that throws ${name} keeps the status`, async t => {
+      const body = JSON.stringify(VALID)
+      const { error } = await requestError(
+        t,
+        client,
+        { contentType: 'application/json', body },
+        {
+          parseJson: () => {
+            throw cause
+          }
+        }
+      )
+
+      t.is(error.statusCode, 200)
+      t.is(error.data.url, body)
+      t.is(error.cause, cause || undefined)
+    })
+  }
+
+  for (const statusCode of [200, 501]) {
+    test(`${build} › a ${statusCode} page that echoes the credentials gets none of them in the message`, async t => {
+      const endpoint = await serveEcho(t, statusCode)
+
+      const error = await t.throwsAsync(
+        client(
+          'https://example.com',
+          { endpoint, ...CREDENTIAL_QUERY },
+          { retry: 0, headers: CREDENTIAL_HEADERS }
+        )
+      )
+
+      for (const secret of SECRETS) {
+        t.true(error.data.url.includes(secret), `${secret} was not echoed`)
+        t.false(error.message.includes(secret), `${secret} in message`)
+        t.false(error.description.includes(secret), `${secret} in description`)
+        t.false(error.url.includes(secret), `${secret} in url`)
+      }
+      t.true(error.description.includes('[redacted]'))
+    })
+  }
+
+  test(`${build} › a request that never got an answer keeps credentials out of the url`, async t => {
+    const error = await t.throwsAsync(
+      client(
+        'https://example.com',
+        { endpoint: 'http://127.0.0.1:1', ...CREDENTIAL_QUERY },
+        { retry: 0, headers: CREDENTIAL_HEADERS }
+      )
+    )
+
+    t.is(error.code, 'EFATALCLIENT')
+    for (const secret of SECRETS) {
+      t.false(error.url.includes(secret), `${secret} in url`)
+    }
+  })
+
+  test(`${build} › a header the request cannot carry is still a MicrolinkError`, async t => {
+    const error = await t.throwsAsync(
+      client(
+        'https://example.com',
+        { endpoint: 'http://127.0.0.1:1' },
+        { retry: 0, headers: { authorization: 'Bearer line_one\nline_two' } }
+      ),
+      { instanceOf: client.MicrolinkError }
+    )
+
+    t.false(error.message.includes('line_one'))
+  })
+
+  test(`${build} › a short header value does not blank the message`, async t => {
+    const { error } = await requestError(
+      t,
+      client,
+      { body: HTML },
+      { headers: { cookie: 'dy', 'x-api-header-dnt': '1' } }
+    )
+
+    t.is(error.description, HTML)
+  })
+
+  test(`${build} › an echoed api key is not in the message`, async t => {
+    const apiKey = 'ml_secret'
+    const body = `<html>${apiKey} ${'a'.repeat(
+      MESSAGE_MAX_LENGTH - 20
+    )}${apiKey}</html>`
+    const endpoint = await serve(t, { body })
+
+    const error = await t.throwsAsync(
+      client('https://example.com', { endpoint, apiKey }, { retry: 0 })
+    )
+
+    t.false(error.message.includes('ml_'))
+    t.false(error.description.includes('ml_'))
+    t.true(error.description.startsWith('<html>[redacted] a'))
+    t.is(error.data.url, body)
+  })
+
+  test(`${build} › the message is not cut inside a character`, async t => {
+    const body = `${'a'.repeat(MESSAGE_MAX_LENGTH - 1)}😀`
+    const { error } = await requestError(t, client, { body })
+
+    t.is(error.description, `${'a'.repeat(MESSAGE_MAX_LENGTH - 1)}…`)
   })
 
   test(`${build} › a non-JSON body read with onDownloadProgress is kept`, async t => {

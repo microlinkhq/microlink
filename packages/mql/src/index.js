@@ -2,6 +2,8 @@
 
 const { flattie: flatten } = require('flattie')
 
+const createRedact = require('./redact')
+
 const {
   VERSION,
   USER_AGENT,
@@ -55,7 +57,9 @@ const rootCause = error => {
 
 const truncate = text =>
   text.length > ERROR_MESSAGE_MAX_LENGTH
-    ? `${text.slice(0, ERROR_MESSAGE_MAX_LENGTH)}…`
+    ? `${text
+      .slice(0, ERROR_MESSAGE_MAX_LENGTH)
+      .replace(/[\uD800-\uDBFF]$/, '')}…`
     : text
 
 const fatalBody = (raw, url, message = raw) => ({
@@ -67,17 +71,28 @@ const fatalBody = (raw, url, message = raw) => ({
   url
 })
 
-const unreadableBody = (input, error, url) => {
-  const raw = input || rootCause(error).message
-  return fatalBody(raw, url, truncate(raw))
+class UnreadableAnswer {
+  constructor (cause, response, data) {
+    this.cause = cause
+    this.response = response
+    this.data = data
+  }
 }
 
-const parseBody = (input, error, url) => {
-  try {
-    return JSON.parse(input)
-  } catch (_) {
-    return fatalBody(input || rootCause(error).message, url)
+const unparsedBody = (input, error, { ok, url, headers, apiUrl }) => {
+  const redact = createRedact(headers, [apiUrl, url])
+  const raw = input || rootCause(error).message
+  const message = redact(raw)
+  return fatalBody(raw, redact(url), ok ? truncate(message) : message)
+}
+
+const parseBody = (input, error, answer) => {
+  if (!answer.ok) {
+    try {
+      return { ...JSON.parse(input), url: answer.url }
+    } catch (_) {}
   }
+  return unparsedBody(input, error, answer)
 }
 
 const isURL = url => {
@@ -131,8 +146,8 @@ const readJson = async response => {
   try {
     const isDecoratedByKy = Object.hasOwn(response, 'json')
     return await (isDecoratedByKy ? response.json() : JSON.parse(text))
-  } catch (error) {
-    throw Object.assign(error, { response, data: text })
+  } catch (cause) {
+    throw new UnreadableAnswer(cause, response, text)
   }
 }
 
@@ -154,8 +169,9 @@ const fetchFromApi = async (apiUrl, opts = {}) => {
     return opts.responseType === STREAM_RESPONSE_TYPE
       ? response
       : { ...response.body, response }
-  } catch (error) {
-    const { response = {} } = error
+  } catch (thrown) {
+    const error = thrown instanceof UnreadableAnswer ? thrown.cause : thrown
+    const { response = {}, data } = thrown
     const { statusCode: responseStatusCode, status } = response
     const {
       body: rawBody,
@@ -169,7 +185,7 @@ const fetchFromApi = async (apiUrl, opts = {}) => {
         ? Object.fromEntries(responseHeaders.entries())
         : responseHeaders || {}
 
-    let bodyInput = error.data ?? rawBody
+    let bodyInput = data ?? rawBody
     const isBodyReadableStream = typeof bodyInput?.getReader === 'function'
 
     if (
@@ -184,15 +200,18 @@ const fetchFromApi = async (apiUrl, opts = {}) => {
     }
 
     const isBodyBuffer = isBuffer(bodyInput)
-    const toBody = response.ok ? unreadableBody : parseBody
     const body =
       isObject(bodyInput) && !isBodyBuffer
-        ? bodyInput
-        : toBody(isBodyBuffer ? bodyInput.toString() : bodyInput, error, uri)
+        ? { ...bodyInput, url: uri }
+        : parseBody(isBodyBuffer ? bodyInput.toString() : bodyInput, error, {
+          ok: response.ok,
+          url: uri,
+          headers: opts.headers,
+          apiUrl
+        })
 
     throw new MicrolinkError({
       ...body,
-      url: uri,
       statusCode,
       headers,
       cause: error

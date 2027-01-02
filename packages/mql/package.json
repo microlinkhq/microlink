@@ -72,7 +72,8 @@
     "src/constants.js",
     "src/index.d.ts",
     "src/index.js",
-    "src/main.mjs"
+    "src/main.mjs",
+    "src/redact.js"
   ],
   "scripts": {
     "build": "rollup -c rollup.config.js --bundleConfigAsCjs",

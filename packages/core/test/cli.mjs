@@ -1887,3 +1887,38 @@ test('a 2xx page that is not JSON prints its status and an excerpt', async t => 
   t.true(stderr.includes(`${page.slice(0, 1_000)}…`))
   t.false(stderr.includes(page.slice(0, 1_001)))
 })
+
+for (const statusCode of [200, 501]) {
+  test(`a ${statusCode} page that echoes the credentials prints none of them`, async t => {
+    const server = http.createServer((req, res) => {
+      res.statusCode = statusCode
+      res.end(`<html>${JSON.stringify(req.headers)} ${req.url}</html>`)
+    })
+    t.teardown(() => new Promise(resolve => server.close(resolve)))
+    await new Promise(resolve => server.listen(0, resolve))
+    const { stderr, stdout, exitCode } = await $('node', [
+      bin,
+      'https://example.com',
+      '--api-key',
+      'ml_key_0001',
+      '-H',
+      'authorization: Bearer tok_auth_0002',
+      '-H',
+      'cookie: session=sess_cook_0004',
+      '-H',
+      'x-api-header-x-auth-token: tok_fwd_0005',
+      '--endpoint',
+      `http://127.0.0.1:${server.address().port}`
+    ]).catch(error => error)
+    t.not(exitCode, 0)
+    t.true(stderr.includes('[redacted]'))
+    for (const secret of [
+      'ml_key_0001',
+      'tok_auth_0002',
+      'sess_cook_0004',
+      'tok_fwd_0005'
+    ]) {
+      t.false(`${stdout}${stderr}`.includes(secret), secret)
+    }
+  })
+}
