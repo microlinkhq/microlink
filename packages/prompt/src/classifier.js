@@ -20,14 +20,14 @@ export const partsAround = ({ words, indexOf }, raw, start) =>
 /** The sentence the model reads: every URL is the same to it. */
 export const withUrlToken = parts => parts.join(` ${URL_TOKEN} `)
 
+/** A sentence as the model sees it: sentences it cannot tell apart are equal here. */
+export const normalized = sentence =>
+  sentence.slice(0, LONGEST_SENTENCE).toLowerCase().replace(/\s+/g, ' ').trim()
+
 /** The buckets of every run of letters in a sentence, each one once. */
 export const bucketsOf = (sentence, bits) => {
   const mask = (1 << bits) - 1
-  const text = ` ${sentence
-    .slice(0, LONGEST_SENTENCE)
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .trim()} `
+  const text = ` ${normalized(sentence)} `
   const buckets = new Set()
   for (let start = 0; start < text.length; start++) {
     let hash = FNV_OFFSET

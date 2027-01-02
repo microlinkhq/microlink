@@ -3,6 +3,7 @@ import { gzipSync } from 'node:zlib'
 
 import { createParser } from '../src/core.js'
 import { parse } from '../src/index.js'
+import { isMain } from './is-main.mjs'
 import { LABELS, readSet } from './sentences.mjs'
 import { trainingRows } from './train.mjs'
 
@@ -145,7 +146,7 @@ ${table(
 `
 }
 
-if (import.meta.main) {
+if (isMain(import.meta.url)) {
   const tests = readSet('test')
   writeFileSync(new URL('./REPORT.md', import.meta.url), report())
   console.log(

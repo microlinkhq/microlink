@@ -364,7 +364,9 @@ describe('the URL as people write it', () => {
     ['例え.テスト pdf', '例え.テスト'],
     ['コーヒーexample.com', 'example.com'],
     ['https://example.com:8080の記事', 'https://example.com:8080'],
-    ['pdf example.com/見abc.html', 'example.com/見abc.html']
+    ['pdf example.com/見abc.html', 'example.com/見abc.html'],
+    ['www.ntt東日本.co.jp', 'www.ntt東日本.co.jp'],
+    ['https://www.ntt東日本.co.jp/a', 'https://www.ntt東日本.co.jp/a']
   ])('leaves out the words written against its host: "%s"', (text, raw) => {
     expect(parse(text).raw).toBe(raw)
   })

@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import {
   chmodSync,
   copyFileSync,
+  cpSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -83,6 +84,16 @@ describe('writing sentences', { timeout: SLOW_TEST_MS }, () => {
     expect(asked()).toBe(TEST_FILES * 3)
   })
 
+  test('keeps a character split between two chunks of the answer', () => {
+    const { run, written } = writer(
+      `printf 'search\\t\\346\\210'\nsleep 0.2\nprintf '\\252\\n'\nprintf '${answers}\\n'`
+    )
+    run('test')
+    expect(written('en-search.tsv')).toBe(
+      'search\t截\nsearch\tsentence of search\n'
+    )
+  })
+
   test('asks again when Claude fails', () => {
     const once = join('$(dirname "$0")', 'failed')
     const { run, files } = writer(
@@ -117,12 +128,54 @@ describe('the report', () => {
   })
 })
 
+const PACKAGE = fileURLToPath(new URL('../', import.meta.url))
+
+describe('the training scripts', { timeout: SLOW_TEST_MS }, () => {
+  const copied = () => {
+    const dir = tempDir('train-')
+    for (const name of ['model', 'src']) {
+      cpSync(join(PACKAGE, name), join(dir, name), { recursive: true })
+    }
+    writeFileSync(join(dir, 'package.json'), '{ "type": "module" }')
+    return dir
+  }
+
+  const node = (dir, ...args) =>
+    spawnSync(process.execPath, args, { cwd: dir, encoding: 'utf8' })
+
+  test('write the model and the report when run', () => {
+    const dir = copied()
+    const files = ['src/model.js', 'model/REPORT.md']
+    for (const file of files) writeFileSync(join(dir, file), '')
+    writeFileSync(
+      join(dir, 'src/model.js'),
+      readFileSync(join(PACKAGE, 'src/model.js'))
+    )
+    expect(node(dir, 'model/train.mjs').status).toBe(0)
+    expect(node(dir, 'model/report.mjs').stdout).toContain('sentence')
+    for (const file of files) {
+      expect(readFileSync(join(dir, file), 'utf8')).toBe(
+        readFileSync(join(PACKAGE, file), 'utf8')
+      )
+    }
+  })
+
+  test('print the score of each setting when tuned', () => {
+    const { stdout } = node(
+      copied(),
+      'model/tune.mjs',
+      '[{"bits":8,"epochs":1}]'
+    )
+    expect(stdout).toMatch(/^\{"bits":8,"epochs":1\} \d+\.\d\d% right\n$/)
+  })
+})
+
 describe('the score on sentences left out of the training', () => {
   const rows = file =>
     ['pdf of a.com', 'logo of a.com', 'html of a.com'].flatMap(text =>
-      Array.from({ length: 5 }, () => ({
+      Array.from({ length: 5 }, (_, copy) => ({
         label: text.split(' ')[0] === 'logo' ? 'brand' : text.split(' ')[0],
-        text,
+        text: `${text} page ${copy}`,
         file
       }))
     )
@@ -133,5 +186,18 @@ describe('the score on sentences left out of the training', () => {
 
   test('never leaves a template out', () => {
     expect(heldOutScore(rows('templates'), { bits: 10 })).toBeNaN()
+  })
+
+  test('never leaves a sentence in both halves', () => {
+    const repeated = rows('en-1.tsv').map(row => ({
+      ...row,
+      text: row.text.replace(/ page \d/, '')
+    }))
+    expect(heldOutScore(repeated, { bits: 10 })).toBe(0)
+  })
+
+  test('never leaves out a sentence a template also writes', () => {
+    const both = [...rows('en-1.tsv'), ...rows('templates')]
+    expect(heldOutScore(both, { bits: 10 })).toBeNaN()
   })
 })

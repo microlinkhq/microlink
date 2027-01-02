@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 
 import { portableExp } from '../model/learn.mjs'
 import { score } from '../model/report.mjs'
-import { LABELS, modelText, readSet } from '../model/sentences.mjs'
+import { asRead, LABELS, readSet, withoutTests } from '../model/sentences.mjs'
 import { moduleOf, train, trainingRows } from '../model/train.mjs'
 import { ACTIONS, createParser as createCoreParser } from '../src/core.js'
 import { createParser, parse } from '../src/index.js'
@@ -29,10 +29,15 @@ const groupsBy = key =>
 
 describe('the sentences', () => {
   test('of the test are not in the training', () => {
-    const plain = ({ text }) => modelText(text).toLowerCase().trim()
-    const learned = new Set(trainingRows().map(plain))
+    const learned = new Set(trainingRows().map(asRead))
     const unseen = [...readSet('test'), ...readSet('earlier')]
-    expect(unseen.filter(row => learned.has(plain(row)))).toEqual([])
+    expect(unseen.filter(row => learned.has(asRead(row)))).toEqual([])
+  })
+
+  test('of the test stay out of the training however they are spaced', () => {
+    const [{ text }] = readSet('earlier')
+    const respaced = { text: ` ${text.toUpperCase().replaceAll(' ', '  ')} ` }
+    expect(withoutTests([respaced])).toEqual([])
   })
 
   test('have a known label', () => {
@@ -352,6 +357,24 @@ describe('a built-in action the app changed', () => {
     })
     expect(parse('quiero imprimir example.com').action).toBe('pdf')
     expect(parseWith('quiero imprimir example.com').matched).toBe(false)
+  })
+})
+
+describe('a link typed alone', () => {
+  test.each([
+    'https://ja.wikipedia.org/wiki/日本',
+    'https://zh.wikipedia.org/wiki/中国',
+    'https://namu.wiki/w/대한민국',
+    'https://動画.com'
+  ])('asks for nothing: %s', text => {
+    expect(parse(text)).toMatchObject({ matched: false, raw: text })
+  })
+
+  test.each([
+    'https://apple.com/のスクリーンショット',
+    'apple.comのスクリーンショット'
+  ])('is read with the words written against it: %s', text => {
+    expect(parse(text).action).toBe('screenshot')
   })
 })
 

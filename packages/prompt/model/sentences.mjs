@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 
-import { partsAround, withUrlToken } from '../src/classifier.js'
+import { normalized, partsAround, withUrlToken } from '../src/classifier.js'
 import { readingsOf } from '../src/diacritics.js'
 import { findUrl } from '../src/url.js'
 
@@ -15,7 +15,7 @@ export const modelText = text => {
   return withUrlToken(partsAround(readingsOf(text)[0], raw, start))
 }
 
-const asRead = ({ text }) => modelText(text).toLowerCase().trim()
+export const asRead = ({ text }) => normalized(modelText(text))
 
 /** Two models can write the same short sentence: the test keeps it. */
 export const withoutTests = rows => {

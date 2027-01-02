@@ -11,11 +11,15 @@ const WORDS_BEFORE_HOST = new RegExp(
   `^[^\\s/?#]*[${UNSPACED}](?=${ASCII_HOST})`,
   'iu'
 )
+const REST_OF_LABEL = `(?![${UNSPACED}]*\\.[a-z0-9])`
 const HOST_BEFORE_WORDS = new RegExp(
-  `^(?:https?://)?${ASCII_HOST}(?::\\d+)?(?=[${UNSPACED}])`,
+  `^(?:https?://)?${ASCII_HOST}(?::\\d+)?(?=[${UNSPACED}])${REST_OF_LABEL}`,
   'iu'
 )
-const PATH_BEFORE_WORDS = new RegExp(`^[^${UNSPACED}]+`, 'u')
+const WORDS_AFTER_PATH = new RegExp(
+  `(?<=[a-z0-9]|^(?:https?://)?[^/]+/)[${UNSPACED}]${REST_OF_LABEL}`,
+  'iu'
+)
 
 const PUNCTUATION = new Set('.,;:!?…。、，！？；："\'”’»>`）】》」』')
 const OPENER_OF = { ')': '(', ']': '[', '}': '{' }
@@ -60,8 +64,10 @@ export const findUrl = text => {
 }
 
 /** Where the words start again when the end of a path may be one or the other. */
-export const certainLength = raw =>
-  PATH_BEFORE_WORDS.exec(raw)?.[0].length ?? raw.length
+export const certainLength = raw => {
+  const words = raw.search(WORDS_AFTER_PATH)
+  return words === -1 ? raw.length : words
+}
 
 export const urlStart = (text, raw) => {
   const found = findUrl(text)

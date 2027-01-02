@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs'
 
 import { writeWeights } from '../src/classifier.js'
+import { isMain } from './is-main.mjs'
 import { learn } from './learn.mjs'
 import { LABELS, readSet, withoutTests } from './sentences.mjs'
 import { templates } from './templates.mjs'
@@ -43,6 +44,6 @@ ${labels.map(label => `    ${quoted(label)}`).join(',\n')}
 }
 `
 
-if (import.meta.main) {
+if (isMain(import.meta.url)) {
   writeFileSync(new URL('../src/model.js', import.meta.url), moduleOf(train()))
 }

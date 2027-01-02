@@ -37,6 +37,7 @@ export const ask = (model, prompt, timeout = TIMEOUT_MS) =>
     running.add(child)
     const timer = setTimeout(() => killGroup(child), timeout)
     let output = ''
+    child.stdout.setEncoding('utf8')
     child.stdout.on('data', chunk => (output += chunk))
     child.stdin.on('error', () => {})
     child.on('error', reject)
