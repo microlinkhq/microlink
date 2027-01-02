@@ -219,6 +219,17 @@ const prices = PRICED.flatMap(thing => [
   row('search', `how much is ${thing}`)
 ])
 
+const SPOKEN = ['lyrics', 'transcript', 'subtitles', 'captions']
+const PLAYED = ['video', 'audio', 'mp3', 'sound', 'podcast', 'song']
+
+const spoken = SPOKEN.flatMap(words =>
+  PLAYED.flatMap(played => [
+    row('markdown', `get the ${words} of this ${played} ${SITE}`),
+    row('markdown', `get the ${words} of this ${played}`),
+    row('markdown', `${words} of the ${played} ${SITE}`)
+  ])
+)
+
 const moving = MOVING.flatMap(words => [
   row('animated', `${words} ${SITE}`),
   row('animated', words)
@@ -236,6 +247,7 @@ export const templates = [
   ...colonSearches,
   ...howTos,
   ...prices,
+  ...spoken,
   ...moving,
   ...seen,
   ...noise,

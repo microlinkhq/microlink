@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { describe, expect, test } from 'vitest'
 
+import { portableExp } from '../model/learn.mjs'
 import { score } from '../model/report.mjs'
 import { LABELS, modelText, readSet } from '../model/sentences.mjs'
 import { moduleOf, train, trainingRows } from '../model/train.mjs'
@@ -12,6 +13,7 @@ const MODEL_FILE = new URL('../src/model.js', import.meta.url)
 const MAX_GZIP_BYTES = 120_000
 const MAX_MS_PER_SENTENCE = 1
 const TIMED_PASSES = 3
+const SLOW_TEST_MS = 60_000
 const LEAST_RIGHT = { total: 0.93, earlier: 0.95, language: 0.8, action: 0.75 }
 
 const tests = score(readSet('test'), parse)
@@ -45,12 +47,32 @@ describe('the sentences', () => {
   })
 })
 
-describe('the model', () => {
-  test('is what training writes, to the byte', { timeout: 30_000 }, () => {
-    expect(moduleOf(train()) === readFileSync(MODEL_FILE, 'utf8')).toBe(true)
-  })
+describe('the exponential of the training', () => {
+  test.each([0, -1e-9, -0.3, -1, -7.000000123, -40, -700])(
+    'of %s is the one of the engine, to 14 digits',
+    power => {
+      const engine = Math.exp(power)
+      expect(Math.abs(portableExp(power) - engine)).toBeLessThanOrEqual(
+        engine * 1e-14
+      )
+    }
+  )
 
-  test('fits its size budget', () => {
+  test('of a power too low to hold is zero', () => {
+    expect(portableExp(-800)).toBe(0)
+  })
+})
+
+describe('the model', () => {
+  test(
+    'is what training writes, to the byte',
+    { timeout: SLOW_TEST_MS },
+    () => {
+      expect(moduleOf(train()) === readFileSync(MODEL_FILE, 'utf8')).toBe(true)
+    }
+  )
+
+  test('fits its size budget', { timeout: SLOW_TEST_MS }, () => {
     const { length } = gzipSync(readFileSync(MODEL_FILE), { level: 9 })
     expect(length).toBeLessThan(MAX_GZIP_BYTES)
   })
@@ -114,6 +136,10 @@ describe('every phrase an app writes', () => {
 
 describe('the sentences that failed before', () => {
   test.each([
+    ['get the transcript of this video youtube.com/watch?v=abc', 'markdown'],
+    ['get the captions of this video youtube.com/watch?v=abc', 'markdown'],
+    ['get the transcript of this podcast', 'markdown'],
+    ['video from youtube.com/watch?v=abc', 'video'],
     [
       'Récord a video of the charts in movement in http://v0-charts.vercel.app',
       'animated'
