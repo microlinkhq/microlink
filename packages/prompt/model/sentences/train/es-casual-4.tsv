@@ -1,0 +1,84 @@
+extract	sacame el preico de esta zapatilla porfa zapasnorte.com/p/runner-200
+extract	en https://www.amazon.com/dp/B0EXAMPLE cuanto stok queda?
+extract	tiendalupita.mx/ofertas → nombre y precio d cada cosa en una tabla
+extract	q calificacion tiene la cafetera d casaverde.es/cocina/cafetera-moka
+extract	oe necesito las reseñas q dejaron en https://mercadoandino.pe/item/4471 xfa
+extract	con el selector .titulo-nota agarra todo lo q salga en diariofalso.cl
+extract	muebleria-roble.com.ar/sillas/nordica esta en pesos o dolares? sacame la monda y el valor
+extract	quiero un json d los productos d https://kosmetika.co/labiales con sus precios
+extract	fijate si hay talle M en ropaurbana.uy/buzo-oversize
+extract	d la pagina electrohogar.es/tv-55 solo me interesa cuanto sale y cuantas estrelas tiene
+extract	https://libreriaelfaro.com/libro/881 dame los datos del producto nomas
+extract	cuantas opiniones junta ya el aspirador este?? hogarfacil.es/aspirador-x9
+extract	scrapeame los h2.nombre-plato y span.costo d lacocinadetono.mx/menu
+extract	armame un csv, fuente: www.ferreteriapaco.es/taladros, columnas modelo precio y disponiblidad
+extract	sacar precios d una tienda
+extract	nesecito los datos del producto, ahora te paso el link
+extract	me puedes traer las valoraciones y el rating?
+extract	kiero extraer cosas con selectores css
+extract	hay stock?? t mando la pag
+extract	a cuanto esta y en q moneda
+extract	pasar catalogo a tabla con precio d cada articulo
+sitemap	dame todas las urls de panaderiasol.es
+sitemap	oye q paginas tiene https://clinicadelvalle.mx ??
+sitemap	viajesmochila.com.ar necesito el mapa del sito completo
+sitemap	listame cada link interno d https://www.academiapixel.co porfis
+sitemap	d estudiobruma.cl quiero saber todas las seciones q existen
+sitemap	es posible ver el arbol entero de paginas en museodelrio.pe/es ?
+sitemap	gimnasiotitan.uy → sitemap, ya
+sitemap	cuantas pajinas hay en total en recetasdelaabuela.net
+sitemap	recorre https://blog.nubecita.io y anotame las direcciones de todos los post
+sitemap	para la migracion ocupo el listado d rutas d ayuntamientoficticio.es antes del viernes
+sitemap	sacame el sitemp porfa hotelmarazul.com.do
+sitemap	en wikipedia.org/wiki/Portal:Ciencia no, mejor de todo cafetalero.gt enumera las url
+sitemap	haber si me mapeas la web entera, es www.talleresruiz.es
+sitemap	https://fundacionarbol.org.bo tiene alguna pagina escondida? muestrame la lista completa
+sitemap	quiero el mapa del sitio
+sitemap	listar todas las paginas d una web
+sitemap	me das las urls?? ahorita te mando el dominio
+sitemap	nececito saber cuantas secciones tiene mi pagina
+sitemap	sacame un sitmap
+sitemap	puedes rastrear el sitio completo y darme cada enlace
+sitemap	inventario d todas las rutas d un dominio pls
+function	corre este script en tiendaluna.es: document.querySelectorAll('a').length
+function	en https://foroloco.mx/hilo/22 ejecuta mi codigo () => document.title.toUpperCase()
+function	tengo una funsion en js y quiero probarla sobre noticiasdelsur.cl
+function	radiofaro.com.ar/grilla <- aplicale esto: return [...document.images].map(i=>i.src)
+function	metele mi javascrip a la pag https://portalvecino.pe y decime q devuelve
+function	window.scrollY + innerHeight, evalualo dentro d agenciakiwi.co porfa
+function	podrias inyectar el snipet q te pego abajo en www.clubajedrez.uy/socios ??
+function	para cursoslibres.net/inicio usa mi function y regresame el resultado
+function	const n = document.forms.length; return n // correlo en bancoejemplo.es/ayuda
+function	oye ejcuta esto en youtube.com: return document.querySelector('video').duration
+function	necesito q mi codigo se ejecute cuando cargue https://mapasverdes.org/rutas
+function	https://deportesya.do + el script de aki abajo = ? correlo
+function	usando js propio, cuentame los botones d floristeriairis.es asi: document.querySelectorAll('button').length
+function	lanza mi scrip contra veterinariapatitas.gt/citas
+function	quiero ejecutar mi propio javascript en una pagina
+function	te paso una funcion y la corres, va?
+function	puedo meter codigo mio en la web?
+function	ejecutar scritp personalizado
+function	evalua este js porfa, el link va despues
+function	necesito correr document.body.innerHTML.length en un sitio
+function	aplica mi funcón a la pagina q te mande
+none	buscame los correos d contacto q salen en constructoraalba.es
+none	inicia secion en https://campusvirtualfalso.edu.mx con mi usuario
+none	compra las entradas en teatrolaplaza.com.ar/funciones antes q se agoten
+none	resérvame mesa para 2 el sabado en asadorelroble.cl
+none	avisame si cambia algo en https://becasabiertas.pe/convocatoria
+none	como borro mi cuenta d instagram.com ?? hazlo tu
+none	mandale un mensage al vendedor d autosusados.uy/ficha/90
+none	hazme un poema sobre marceleste.co pa mi jefa
+none	necesito el telefno de la dentista, esta en sonrisaclara.es
+none	programame una web en react parecida a estudionorte.io
+none	jajaja mira lo q me encontre memesdeoficina.net
+none	rellena el formulario d https://empleosya.com.do y envialo x mi
+none	suscribime al boletin de huertourbano.org porfa
+none	cancela mi pedido en www.pizzanube.gt q me equiboque
+none	holaaa q tal todo
+none	asdfgh jkl
+none	escribeme un codigo en python para ordenar una lista
+none	kiero reservar un vuelo baratito
+none	grasias crack, eso era
+none	mandale un wasap a mi mama diciendo q llego tarde
+none	estoy aburridisimo, cuentame algo

@@ -1,0 +1,84 @@
+extract	amazon.com/dp/b0c7xk2 这个现在多少钱啊
+extract	帮我扒一下 https://shop.momoya.cn/item/3381 的价各和库存
+extract	蹲了好久的鞋 kicksnest.com/p/aj-low 还有货没
+extract	评分几颗星？？www.guoguomart.com/goods/77 求告知
+extract	用选择器 .sku-title 和 .price 把 https://tb-lite.shop/list 里的东西抠出来
+extract	yuzhouge.store/earbuds-x2 的评论区都咋说的 把评价抓给我 别光给星数
+extract	想要个json，里面放 nuanwo.com/products/heater 的名称、币种、售价
+extract	https://www.amazon.com/s?k=机械键盘 这页每个商品的标价列个表呗
+extract	老铁 看哈 bubumall.cn/sku/5520 打折后到底几块
+extract	这家 teacloud.shop/puer-357g 是不是买完了 查下库村
+extract	抓取：pixelpaw.io/store/cat-bed，字段要price跟rating
+extract	在 lanjing-outdoor.com/tent/3p 上，差评有多少条 好评又多少
+extract	https://mimi.deals/flash 秒杀价和原价都给我薅下来
+extract	我只关心币种…… nordkaffe.example/beans/dark 标的是美金还是欧
+extract	帮我看看这个商品有货吗
+extract	把价钱、评分、评论树整理成结构化数据
+extract	这玩意儿卖多少米
+extract	按我给的css选则器提数据
+extract	想知道这款的买家打几分
+extract	扒商品信息 名字价格库存一个都别拉
+extract	这页的售价是啥币重来着
+sitemap	doubao-notes.com 底下所有页面列出来
+sitemap	帮我把 https://www.qingshan.edu.cn 的全部链接整一份
+sitemap	想摸清 mooncake.dev/docs 下面到底有多少个网页
+sitemap	有木有办法看到 xiaolu.blog 的每一篇的网址 全都要
+sitemap	站点地图！hetaoshu.com 速速
+sitemap	https://fanqie.news/archive 这个站的url清单导给我
+sitemap	给我 www.lvdou.org 的网站地土
+sitemap	youtube.com 的 /about 那块儿都有哪些子页啊 列一哈
+sitemap	我要迁站了，先把 oldbarn-studio.net 现有的页面盘点一遍
+sitemap	boluo.shop里一共藏了几个页靣 一条条报上来
+sitemap	能不能遍历下 https://kiteclub.cc 然后只回我网址列表
+sitemap	目录结构想瞅瞅 → wiki.shanhai.game 所有页
+sitemap	对于 pingguo-lab.io，麻烦枚举全部路经
+sitemap	zaocan.cafe 除了首页还有啥页面 统统列粗来
+sitemap	列出这个网站的所有页面
+sitemap	整站链接给我拉个单子
+sitemap	我想知道这站一共有哪些网只
+sitemap	sitemap搞一份呗
+sitemap	把全站url都爬出来 不用看内容
+sitemap	这网站到底有多少页啊 挨个列
+sitemap	求个页面清单，越全月好
+function	在 baozi.fm/charts 上跑一下我这段js
+function	帮我执行脚本：document.querySelectorAll('a').length，页面是 https://lizi.run
+function	我写了个函数 想丢到 www.hupo-tickets.com/seats 里运行看看返回啥
+function	huoguo.menu 打开后注入我的代码 把弹窗全干掉
+function	用我的javascrpit处理下 https://datou.gg/rank
+function	() => window.scrollY 这句放 shuimu.site/long 上跑跑
+function	能帮忙eval一段代码吗 目标 caomei.app/dashboard
+function	wikipedia.org/wiki/熊猫 页面里执行我自定义的fucntion，数一下表格行数
+function	嘿嘿 有段祖传脚本，拿 juzi.market 试个水，run它
+function	等 https://songshu.tech/spa 加载完之后调用我的func
+function	把下面的js塞进 qiezi.club/vote 的页面环境里知行
+function	针对 yinhe.space/map，我要自己写代码取 window.__state__，帮我跑
+function	xigua.tv/live 控制台那种 帮我敲一行 console.log(navigator.userAgent) 并回结果
+function	测试下我的脚本在 https://mantou.work/form 会不会报错 跑一遍就知道
+function	帮我在页面上运行这段代码
+function	我有个js函数要执行
+function	跑下我的脚步 网址待会给
+function	能在网页里eval我写的东西不
+function	注入一段自定义javascript然后把返回值给我
+function	run一下我的function呗
+function	等页面渲染好再执行我贴的代妈
+none	帮我找出 yunduo-design.com 老板的邮箱
+none	https://ticket.fengche.cn/show/9 开票了帮我抢两张
+none	用我的账号登绿 mail.xingkong.net
+none	盯着 amazon.com/dp/b09qq1 一降价就叫我
+none	给 haitun.social/u/8812 发条私信说晚上开黑
+none	我想注销在 paopao.vip 的帐户 帮我搞掉
+none	照着 www.mogu.art 的感觉给我写首小诗
+none	https://nihe.hotel/rooms 订个周五的大床房吧
+none	instagram.com 今天是不是又抽风了 烦死 唠两句
+none	帮忙写个爬虫代码，以后爬 luobo.info 用的
+none	shanzha.org/contact 里那个电话号马打过去
+none	哈哈哈哈 youtube.com 害我又熬到三点
+none	把 jiaozi.shop/cart 里的东西直接下单付款
+none	kafei.im 有更新的话发短信提性我
+none	在吗在吗
+none	asdfghjkl 手滑了
+none	帮我查个人的手机号
+none	给我写一首关于秋天的师
+none	你吃饭没呀
+none	帮我订张去成都的鸡票
+none	唉 今天好累不想上班

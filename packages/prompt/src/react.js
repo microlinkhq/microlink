@@ -26,8 +26,8 @@ import {
   setCaretAtPoint,
   singleLine
 } from './editor.js'
+import { withoutUrl } from './core.js'
 import { createHistory } from './history.js'
-import { withoutUrl } from './index.js'
 
 const TYPING_SETTLE_MS = 500
 

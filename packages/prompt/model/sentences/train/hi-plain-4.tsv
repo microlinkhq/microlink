@@ -1,0 +1,84 @@
+extract	shopkart.in/product/4521 का दाम बताओ
+extract	bhai https://www.amazon.com/dp/B0C7XK2L9Q ka rating aur review count nikal de
+extract	क्या gadgetbazaar.co पर यह फ़ोन अभी स्टॉक में है: gadgetbazaar.co/mobiles/nova-x5
+extract	kitabghar.in/books se har book ka title aur price table mein chahiye
+extract	.product-name और .mrp सिलेक्टर से https://desimart.shop/offers का डेटा उठाओ
+extract	joote ki keemat, jootaghar.com/sneakers/red-42 wale
+extract	मुझे https://rasoistore.in/cooker-5l के सारे ग्राहक रिव्यू स्टार के साथ चाहिए
+extract	is page pe jitne bhi laptop listed hain unke naam, price aur discount nikaalo → techdukaan.in/laptops
+extract	sareeghar.com/silk/banarasi-12 — करेंसी और कीमत अलग-अलग फ़ील्ड में दो
+extract	furniturewala.in/sofa/3-seater pe EMI chhodo, bas actual selling price batao yaar
+extract	जब आप phulwari.store/plants खोलें तो हर कार्ड से h2 का टेक्स्ट और data-price वैल्यू निकालें
+extract	scrape karo khilonaduniya.com/lego-sets ke product cards
+extract	कितने रुपये का है यह https://www.amazon.com/dp/B09QWERT12
+extract	agar electrohub.in/tv/55-inch out of stock hai to bata dena, price ke saath
+extract	प्रोडक्ट की कीमत निकालो
+extract	stock check karna hai
+extract	इस आइटम की रेटिंग कितनी है?
+extract	mujhe CSS selector se kuch fields uthane hain
+extract	सारे रिव्यू एक लिस्ट में निकालकर दीजिए
+extract	price, MRP aur discount teeno chahiye is product ke
+extract	क्या आप दुकान वाले पेज से सभी सामानों के भाव निकाल सकते हैं?
+sitemap	gyanmandir.org के सारे पेज दिखाओ
+sitemap	https://chaiadda.in ki puri URL list chahiye
+sitemap	क्या तुम बता सकते हो कि yatrasathi.com पर कुल कौन-कौन से लिंक वाले पन्ने मौजूद हैं?
+sitemap	sitemap bana do nayidisha.co.in ka
+sitemap	https://vidyapeeth.edu.in/courses के अंदर जितने भी सब-पेज हैं, सब गिना दो
+sitemap	bhai zaikaghar.com pe kitne pages hain, sabke link de
+sitemap	मुझे अपनी साइट का पूरा नक्शा चाहिए, पता है merabusiness.in
+sitemap	crawl karke dekho sehatplus.health mein kya-kya URLs nikalte hain
+sitemap	rangmanch.art — हर एक पृष्ठ की सूची
+sitemap	in the style of ek seedhi list, khelkhabar.net ke saare article URLs do
+sitemap	पूरी वेबसाइट https://www.dastkari.shop खंगालकर उसके सभी पते एक जगह लिखो
+sitemap	list all pages: safarnama.blog
+sitemap	जानना है कि panchayatportal.org/yojana के नीचे कौन से पेज आते हैं
+sitemap	agar ho sake to https://kalakendra.in ke har page ka address ikattha kar dijiye
+sitemap	साइटमैप चाहिए
+sitemap	saare pages ki list nikalo
+sitemap	इस वेबसाइट में कितने URL हैं?
+sitemap	mujhe poori site ka structure link by link dekhna hai
+sitemap	ज़रा हर पेज का पता इकट्ठा कर दो
+sitemap	kya aap website ke sabhi links dhoondh sakte ho?
+sitemap	एक-एक पन्ना गिनकर बताइए
+function	shabdkosh.in पर मेरा यह JavaScript चलाओ: document.title
+function	https://ankganit.com/table pe ye script run karo → return document.querySelectorAll('tr').length
+function	क्या आप मेरा फ़ंक्शन mausamghar.in/aaj पर एक्ज़ीक्यूट कर देंगे?
+function	mera JS code hai, isko bazaarbhav.co.in ke page par chalana hai
+function	() => window.scrollY को https://lambikahani.net/part-2 पर चलाकर नतीजा बताओ
+function	run my function on testmaidan.dev
+function	नीचे दिया स्क्रिप्ट खोलो और चलाओ, पेज है https://quizadda.fun/round1
+function	formbharo.in/demo ke andar console.log(window.dataLayer) execute karke output dikhao
+function	jab nakshatra.app/dashboard load ho jaye tab mera custom code inject karke chala dena
+function	रंगोली वाली साइट rangoli.design पर अपना कोड टेस्ट करना है, चला दो
+function	yeh snippet chalao: [...document.links].map(a=>a.href) on patrika.news/desh
+function	https://www.wikipedia.org पर document.querySelector('h1').innerText इवैल्यूएट करो
+function	bhai zara apna wala function khelmaidan.in/score pe chala ke return value bhej
+function	मेरे लिखे हुए async फ़ंक्शन को godaam.tech/stock के अंदर रन करवाना है
+function	मेरा स्क्रिप्ट चलाओ
+function	is page par JavaScript execute karni hai
+function	एक कस्टम फ़ंक्शन रन करना है, कोड अभी भेजता हूँ
+function	apna code page ke context mein chalwana chahta hoon
+function	क्या यहाँ मेरा JS चल सकता है?
+function	run karo mera function
+function	पेज खुलने के बाद मेरी दी हुई स्क्रिप्ट लागू कीजिए
+none	नमस्ते, कैसे हो?
+none	vakilsahab.in se unka phone number dhoondh ke do
+none	इस साइट पर मेरा लॉगिन कर दो: https://meravault.com/signin
+none	railyatra.co.in pe kal ka Jaipur ticket book kar do
+none	जब भी sonabhav.in/rate पर दाम बदले तो मुझे खबर करना
+none	https://www.instagram.com se mera account hamesha ke liye delete karwa do
+none	startupgali.io पर काम करने वालों के ईमेल पते निकालो
+none	order kar do ye wala: mithaiwala.shop/kaju-katli-1kg
+none	क्या आप dostbook.social/raju99 को मेरी तरफ़ से "जन्मदिन मुबारक" भेज सकते हैं?
+none	mere liye naukrisetu.com/apply wala form bhar ke submit kar dena
+none	hello ji 🙏 gapshup.chat
+none	https://kavyamanch.in जैसी साइट के लिए मुझे बारिश पर एक कविता लिख दो
+none	asdfgh qwerty.xyz/zzz lkjh
+none	dhobighat.services ki subscription cancel karni hai meri
+none	शुक्रिया, बहुत बढ़िया
+none	aaj mood thoda off hai yaar
+none	मेरे लिए एक पायथन प्रोग्राम लिख दो
+none	kisi ko WhatsApp message bhejna hai
+none	हम्म... ठीक है फिर
+none	ek flight ticket book karwani thi
+none	तुम इंसान हो या रोबोट?

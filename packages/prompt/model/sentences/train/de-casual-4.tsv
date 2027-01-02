@@ -1,0 +1,84 @@
+extract	was kostet der toaster grad auf kuechenkiste24.de/toaster/retro-2 ?
+extract	https://www.amazon.com/dp/B0EXAMPLE7 preis + sterne bitte
+extract	zieh mir von schuhhafen.de/sneaker alle preise als liste raus
+extract	is das sofa bei moebelmoritz.com/sofa-lotta noch auf lagr??
+extract	brauch die bewertungen von https://gartenglueck.shop/produkte/maehroboter
+extract	yo check ma fahrradfuchs.de/ebike-x3, welche währung u wieviel
+extract	alle h2.product-title von https://teeladen-nord.de/sortiment greifen
+extract	von pixelkram.io/gpu brauch ich name, preis, verfügbarkeit als json
+extract	wie viele rezensionen hat eig das ding hier: spielzeugtruhe.de/p/8812
+extract	https://bueromarkt-blitz.de die angebote mit altem u neuem preiss abgreifen pls
+extract	selektor .price-tag auf weinkeller-vogt.de/rot anwenden
+extract	sag ma ob zeltprofi.com/zelt/4-personen ausverkauft is
+extract	produktdatn von https://www.lampenwelt-sued.de/led/stehlampe einmal komplett
+extract	aus kaffeerampe.de/bohnen ne tabelle mit sorte und kilopreis machn
+extract	hol mir die preise von der shopseite
+extract	wieviel sternchen hat das produkt
+extract	is der artikel noch lieferbar oda nich
+extract	ich brauch nen css selektor abgriff, alle .sku werte
+extract	preis währung bestand, einmal alles vom produkt bitte
+extract	rezesionen auslesen wär nice
+extract	kannste die daten von dem angebot strukturirt rausholen
+sitemap	alle unterseiten von baeckerei-sonnenkorn.de auflisten
+sitemap	https://nordlicht-yoga.com <- welche urls gibts da alles
+sitemap	gib ma ne sitemap für vereinsheim-ost.de/verein bidde
+sitemap	wieviele seiten hat eig zahnarzt-am-markt.de insgesamt, zeig alle
+sitemap	ich will jeden link der domain https://www.wikipedia.org sehn
+sitemap	crawl tischlerei-holzwurm.de komplet und spuck die adressen aus
+sitemap	bei https://blog.reisekatze.net/archiv sämtliche beiträge-urls sammeln
+sitemap	sitmap von hundeschule-pfote.de pls
+sitemap	was hängt alles unter stadtwerke-talheim.de/service dran an seiten?
+sitemap	mach mir n verzeichnis aller pfade auf https://docs.wolkenbank.io
+sitemap	kannste mal die komplette seitenstrucktur von eisdiele-venezia.shop zeigen
+sitemap	fotostudio-blende.de hat welche unterseitn??
+sitemap	brauch für den relaunch jede einzelne url von https://kanzlei-birkenhof.de/
+sitemap	liste: alle pages, quelle campingplatz-seeblick.de
+sitemap	zeig mir alle seiten der website
+sitemap	sitemap erstellen bitte
+sitemap	welche urls hat die domain überhaupt
+sitemap	einmal durchcrawln und jede adresse notiern
+sitemap	ich such ne übersicht sämtlicher unterseitn
+sitemap	was gibts da alles für pfade
+sitemap	kompletteliste aller links vom ganzen webauftrit wär top
+function	führ auf spieleecke.de/highscore mein js aus: document.title
+function	https://kochbuch-kollektiv.de bitte das skript () => document.images.length laufen lassn
+function	hab ne funktion geschriebn, jag die ma über turnverein-west.de/termine
+function	console.log(window.innerWidth) auf https://www.youtube.com ausführen
+function	kannste mein snippet in die seite wetterfrosch-online.de injecten u starten
+function	auf lernhafen.io/quiz soll mein javascipt alle buttons klicken, code kommt gleich
+function	exekutier das hier bei https://galerie-morgenrot.com/werke: return [...document.links].length
+function	mein scrpt gegen flohmarktfinder.de testen pls
+function	wenn du radiowelle-sieben.de lädst, ruf danach meine eigene funktion auf
+function	https://forum.bastelbude.net/thread/42 + mein userscript = ausführn
+function	starte bitte document.querySelectorAll('a').length, seite wäre obsthof-lindner.de
+function	brauch das ergebnis von meinem code auf https://parkplan-mitte.de/karte
+function	eval mal localStorage.length drüben bei notizblock-app.io
+function	schmeiss mein js auf kinoprogramm-alt.de/heute an
+function	führ mein skript auf der seite aus
+function	ich hab eigenen javascript code der da laufen soll
+function	kannste ne funktion von mir im browser der page starten
+function	mein snippet ausfürn bitte
+function	lass window.scrollY dort ma ausgeben per js
+function	code injektion meinerseits, einfach mein script drüberjagen
+function	würd gern selbstgeschriebenes javascrip auf ner webseite testen
+none	finde die emailadresse vom chef auf malermeister-bunt.de
+none	https://www.instagram.com logg mich da ma ein
+none	buch mir n tisch bei trattoria-olivo.de/reservieren für 4 leute
+none	sag bescheid sobald sich auf https://ticketturm.de/tour was ändert
+none	kauf die konzertkartn von buehne-nord.de sofort wenns geht
+none	welche telefonnumer steht für anrufe bereit? such sie raus: klempner-kaiser.de
+none	mein konto bei https://datingdschungel.com/profil löschen!!
+none	schick über das kontaktformular von autohaus-felgner.de ne nachricht dass ich später komm
+none	schreib n gedicht über amazon.com lol
+none	haha guck ma katzenkaiser.de is so ne witzige domain
+none	programmier mir nen scraper in python für https://marktplatz-muschel.de
+none	abonnir den newsletter auf teekanne-post.de/news für mich
+none	füll das bewerbungsformular unter https://jobs.hafenkran-ag.de/azubi aus u sende es ab
+none	bestell mir ne pizza über pizzaflitzer24.de
+none	heyy na was geht
+none	asdfghjk
+none	kannste mir n liebesgedicht dichtn
+none	bitte meine bestellung stornieren
+none	alle handynummern von den leuten da sammeln
+none	danke dir, bis spähter
+none	überwach den preis und meld dich wenn er fällt

@@ -1,0 +1,84 @@
+extract	kaimono-nest.jp/item/4821 のこの椅子、いまいくら払えば手に入るの？
+extract	まだ在庫が残ってるか知りたいんだけど、https://shop.hoshizora-gear.com/tent-x2 を見てきてもらえる？
+extract	買った人たちが星をいくつ付けているのか気になる → amazon.com/dp/B0QX71LMN
+extract	https://www.mugi-store.jp/products/kettle の値段と通貨を表に書き込みたくて困ってます
+extract	比較表を作っている最中で、denki-yasan.net/tv/55 の価格と評価の数字だけが欲しい
+extract	lumenshop.co/lamp、これって売り切れ？
+extract	ページ内の「.item-name」に当たる要素の中身を一覧でもらえると助かる、対象は https://catalog.tsubaki-works.jp/list です
+extract	セール中らしいけど実際の金額はどうなってるんだろう、www.kutsu-hiroba.com/sneaker/77
+extract	友達に勧める前に、https://yorimichi-coffee.shop/beans の口コミがどんな点数なのか教えて
+extract	sora-camera.jp/lens-35 について、商品名・税込価格・在庫状況をまとめて拾ってきて
+extract	おいくら万円なのかな、hinoki-furniture.com/table さん
+extract	CSSセレクタ div.spec > dd で引っかかる値を全部ください（https://parts.kogane-pc.net/gpu/9）
+extract	ドル表示か円表示かを含めて、global-mart.example.com/watch の販売額を確認したいのです
+extract	この下に貼る通販ページ https://omocha-box.jp/robot の「残り何点」の表示を読み取ってほしいな
+extract	この商品の値札に書いてある数字を知りたい
+extract	在庫あるかどうかだけ教えてくれる？
+extract	レビューの平均点と件数が欲しいんだけど
+extract	お店のページから品名と金額をきれいに並べてもらえますか
+extract	指定するセレクタに一致する部分の値を集めてほしい
+extract	今の売値、いくらになってる？
+extract	これから貼る品物が何円で売られているのか調べる役をお願い
+sitemap	aozora-library.jp にはどんなページが存在しているのか全部知りたい
+sitemap	https://www.komorebi-clinic.com の中にあるURLを片っ端から並べてくれる？
+sitemap	移転作業の前に、old.tanuki-koubou.net が抱えているページの洗い出しが必要なんです
+sitemap	全部で何ページあるサイトなんだろう、midori-school.ed.jp って
+sitemap	リンク切れ調査の下準備として https://docs.fuyu-api.dev/ 配下のアドレス一覧がいる
+sitemap	kazaguruma.co.jp の全体の構成を、ページのアドレスで見渡したい
+sitemap	このサイト、トップから辿れる先を残らず書き出すとどうなる？ hanabi-fes.jp
+sitemap	https://blog.yamabiko.me/archive より下にぶら下がっている記事のURLを漏れなくください
+sitemap	隠れたページがないか気になるので、shiokaze-hotel.com に何があるか総ざらいして
+sitemap	棚卸し対象：www.nanairo-shop.jp の全リンク先（サイト内のみ）
+sitemap	競合の tsukikage-design.studio がどれだけのページを公開しているのか把握したいな
+sitemap	wikipedia.org ほど巨大じゃないと思うけど、mame-wiki.org の項目のURLを全件ほしい
+sitemap	お問い合わせや採用も含めて、https://asahi-kikai.example.jp に用意されている画面の住所録を作って
+sitemap	目次みたいに、koharu-museum.jp の各ページへの道筋を一覧にできますか
+sitemap	サイトにあるページを全部教えて
+sitemap	URLをまるごと一覧にしたいんだけど
+sitemap	どんなページがぶら下がっているのか、端から端まで知りたい
+sitemap	このホームページ全体で何枚くらいページがあるか数えられる形でちょうだい
+sitemap	下の階層まで含めたアドレスの総まとめが必要
+sitemap	見落としているページがないか、全リンクを並べて確認させて
+sitemap	丸ごと一式、どこに何のページがあるのか洗い出してほしい
+function	usagi-lab.jp/demo 上で、私が書いた document.querySelectorAll('a').length を走らせたら何が返る？
+function	この () => window.scrollY というコードを https://kumo-note.app に対して動かしてほしい
+function	手元のスクリプトを kirin-board.com/dashboard の中で試したいんです
+function	https://test.suzume-dev.io/form で自作のJSを流し込んだ結果が見たい
+function	return document.title.length; ←これを momiji-news.jp で評価してもらえる？
+function	ブラウザのコンソールに打つ代わりに、あなたに hoshi-game.net で私のコードを回してほしい
+function	自分で組んだ処理があるので、適用先は www.ichigo-farm.jp/calendar でお願いします
+function	youtube.com のトップで const n = document.images.length; return n; したらいくつになるかな
+function	ページの中の変数 window.appConfig を返す一行を書いてきたから、https://stg.nagisa-cloud.dev で走らせて
+function	kaede-tool.com/table を開いた状態で、渡すプログラムに表の行を数えさせたい
+function	お手製の async function を https://api-view.sakura-test.jp に注入してくれませんか
+function	jsで書いた判定ロジック、本番の fukurou-books.jp だとどう動くのか確かめたい
+function	まず shirokuma.design を読み込んで、それから私の snippet を叩いて戻り値を教えて
+function	[...document.fonts].length の答えを知りたい、場所は tombo-press.co.jp/about
+function	自分のJavaScriptをページの上で走らせたい
+function	これから貼るコードをそのサイトで動かして、返ってきた値を見せて
+function	書いたスクリプトの戻り値が知りたいんだけど、開いたページ内で試せる？
+function	私の関数をブラウザ側で評価してほしい
+function	コンソールで打つようなやつを代わりにやってくれない？
+function	手製の処理をウェブページに流し込みたい
+function	このコード片、実際の画面上だと何を返すんだろう
+none	sumire-office.jp に載っている担当者のメールアドレスを探し出して
+none	https://yoyaku.hotaru-ryokan.com で来週の土曜に二名分の部屋を押さえておいてほしい
+none	kuri-market.jp/item/30 が値下がりしたら知らせてもらえると嬉しい
+none	私の代わりに members.asagao-gym.net へ入っておいて
+none	もう使わないので instagram.com のアカウントを跡形もなく消したいんです
+none	tsubame-air.example.com の一番安い便、そのまま支払いまで済ませちゃって
+none	問い合わせ先の電話番号、どこかに書いてない？ www.ouchi-repair.jp
+none	https://forum.kaminari.dev/thread/88 に「解決しました」と返信を投稿してくれる？
+none	hidamari-cafe.jp みたいな雰囲気のページをゼロからコーディングしてもらうことは可能？
+none	amazon.com のカートに入れっぱなしの物を注文確定まで持っていって
+none	こんにちは！example-no-mori.jp を作った者ですが、調子はどう？
+none	wakaba-lib.jp の更新があるかどうか、毎朝見張っていてほしい
+none	春をテーマにした短い詩がほしいな、haru-poem.net に送る用の
+none	kogarashi-event.com のチケット抽選、私の名義で申し込んでおいて
+none	おはよう、今日も寒いね
+none	あいうえおかきくけこｗｗｗ
+none	上司に遅刻の連絡を入れておいてもらえる？
+none	Pythonで九九の表を作るプログラムを書いてほしい
+none	近所の歯医者の予約、取っておいてくれない？
+none	あなたって猫派？犬派？
+none	パスワードを忘れて入れなくなったから、なんとかして中に入れて

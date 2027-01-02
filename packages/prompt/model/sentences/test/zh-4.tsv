@@ -1,0 +1,16 @@
+extract	抓取 https://www.lanjingshuma.com/item/48213 的商品价格、库存和评分
+extract	amazon.com/dp/B0C7XK29QF 这个现在卖多少米啊,还有货没
+extract	想知道 muyujiaju.cn/sofa/1092 上面那款沙发买家都打了几颗星、评论有多少条
+extract	用 .price 和 .title 这两个选择器把页面里的数据取出来
+sitemap	列出 qinghebook.com 的所有页面
+sitemap	帮我扒一下https://docs.yunfanapi.io下面都有哪些链接呗,全都要,谢啦
+sitemap	我们准备改版,得先弄清楚老站 www.hengtaijixie.com.cn 到底一共有多少个网址
+sitemap	把这个网站的全部 URL 整理成一份清单
+function	在 https://shop.xiaolutea.com/list 上运行 document.querySelectorAll('.item').length
+function	我写了段js,能不能丢到 tiantianzhuiju.tv/rank 里跑一哈,看看返回啥: () => document.title
+function	打开 wikipedia.org 之后,要是能执行我自己的函数 async ({ page }) => page.url() 就好了
+function	执行一下我的自定义脚本,然后把返回值给我
+none	帮我登陆 https://mail.beichenyun.com 看看有木有新邮件
+none	huayangtravel.com/hotel/331 下周五的房间,替我订一间双人的
+none	如果 chenxijob.cn 的招聘页有更新,希望能第一时间通知到我
+none	哈喽在吗,今天好冷鸭

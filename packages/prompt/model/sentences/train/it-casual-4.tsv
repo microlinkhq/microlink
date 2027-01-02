@@ -1,0 +1,84 @@
+extract	quanto viene sta felpa? https://www.modaverde.it/prodotti/felpa-oversize
+extract	amazon.com/dp/B09XK2LM4 dimmi se è ancora disponibile o è finito
+extract	mi tiri fuori prezo e valuta da scarpeveloci.com/uomo/runner-x
+extract	su https://tecnobazar.it/tv/oled55 quante stelle ha nn lo capisco
+extract	vorrei le recensoni di www.casabella-shop.it/divano-nuvola in una tabellina
+extract	bro prendi col selettore .price-tag tutti i valori su fumettopoli.net/offerte
+extract	libreriagufo.it/libro/il-faro <- prezzo, voto e num di recensioni grz
+extract	c'è ancora la taglia m in stock?? guarda https://vintageroom.eu/giacca-jeans
+extract	da https://www.pcfacile.it/gpu?ord=prezzo estrai nome e csoto di ogni scheda in json
+extract	ho bisogno dei dati prodotto (sku, prezzo, disponibilità) della pagina ferramentarossi.com/trapano-18v
+extract	se vai su bicimania.it/ebike/urban trovi il prezzo scontato, me lo scrivi?
+extract	cssselector h2.nome e span.rating, applicali a https://gelatostore.it/catalogo
+extract	sto confrontando le cuffie: valutazione media di audiozone.it/cuffie/bt700 pls
+extract	prezzzo attuale? petshopfelix.com/cuccia-xl
+extract	quanto costa sto prodotto
+extract	mi estrai prezzi e disponibiltà da questa pag del negozio
+extract	vorrei sapere il voto che gli hanno dato i clienti a st'articolo
+extract	raccogli con un selettore css tutti i titoli dei prodotti
+extract	è sold out o si trova ancora? controlla
+extract	fammi un json cn nome, prezo e valuta dell'articolo
+extract	dammi le recensioni d qst prodotto
+sitemap	elencami tutte le pagine di agriturismolaquercia.it
+sitemap	https://comunedivalfiorita.it mi serve la lista completa degli url
+sitemap	quante pagine ha studiodentisticosole.com? le voglio tutte in fila
+sitemap	fammi la mapa del sito www.birrificiolupo.it
+sitemap	di palestraenergy.net vorrei ogni singolo link interno
+sitemap	ue ma che pagine ci stanno su https://blogdelviandante.org/ ??
+sitemap	sto rifacendo hotelmiramare-blu.it e prima devo avere l'elnco di tt gli indirizzi
+sitemap	scansiona https://docs.nuvolapp.io/guide e riportami ogni url sotto quel percorso
+sitemap	sitemap di ceramichelune.it al volo
+sitemap	tutti i link ke esistono su fotoclubalba.it, nessuno escluso
+sitemap	per favore, cataloga le pagnie presenti in www.scuolavela.org
+sitemap	c'è modo di vedere l'intera struttura di url di mobilificiopino.com?
+sitemap	parrocchiasanluca.it → indice di tutto quello che c'è dentro, pagina x pagina
+sitemap	wikipedia.org no scherzo, troppo grande: lista gli url di minienciclopedia.it
+sitemap	mi fai la sitemap di sto sito
+sitemap	voglio l'elenco di ttte le pagine
+sitemap	quali url esistono qua dentro?
+sitemap	trovami ogni paggina del sito e mettile in lista
+sitemap	prima di migrare mi occorre l'inventario completo dei link interni
+sitemap	scopri quante sezioni e sottopagine ci sono, elencandole
+sitemap	buttami giù tt gli indirizzi del sito
+function	esegui document.querySelectorAll('a').length su https://orticelloblog.it
+function	su meteoborgo.it/oggi lancia il mio script: return document.title.toUpperCase()
+function	ho una funzone js da far girare su www.pizzeriavesuvio.it/menu, te la incollo
+function	() => window.scrollY <- runnala su newsdelporto.com
+function	prendi sto codice javascript mio e eseguilo dentro https://forumgiardino.net/thread/88
+function	mi serve ke il mio snippet venga eseguito nella pagina cinemaodeon.it/programma
+function	fai partire su youtube.com la funzione che ho scritto io
+function	https://quizmania.app/play inietta il mio js e dimmi cosa ritrona
+function	vorrei testare uno scriptino mio, target: librobello.it/classifica
+function	apri trenino-club.org e in console mandagli [...document.images].map(i=>i.src)
+function	x favore runna `localStorage.length` sulla home di appuntiveloci.io
+function	si può eseguire del codcie custom tipo un mio for sui li di ricettedinonna.it/dolci?
+function	quando carichi www.skatepark-zero.com applica la mia funzioncina che conta i bottoni
+function	il risultato del mio js su https://astrofili.eu/eventi, lo voglio vedere
+function	esegui il mio codice js sulla pagina
+function	ho uno script, me lo fai girare su sto sito?
+function	lancia qsta funzione javascript e ridammi l'output
+function	posso incollarti del js da eseguire li sopra?
+function	runna il mio snipet dopo il caricamento
+function	applica la mia funzione al dom e vediamo ke esce
+function	fammi girare un pezzetto di codice mio nella pagina web
+none	ciaooo come va oggi
+none	asdkjh qwe lol
+none	mi trovi la mail del titolare di falegnameriabosco.it?
+none	prenota un tavolo per 2 su https://trattoriadaneve.it stasera
+none	entra nel mio account su instagram.com con la pasword che ti do
+none	avvisami qnd cambia qualcosa su bandiregionali.it/nuovi
+none	vorrei cancelare il profilo che ho su chatamici.net, fallo tu
+none	scrivimi una poesia ispirata al nome fiordiluna.it
+none	compra 3 biglietti da www.concertiestate.it/arena
+none	numero di telefono di idraulicoflash.com, cercamelo nella pagina contatti
+none	https://palestrazen.it/contatti manda un messaggio col form dicendo ke arrivo tardi
+none	mi programmi da zero un sito uguale a gattosofia.blog? voglio il codice
+none	boh guarda stavo su amazon.com tutta la sera che noia
+none	iscrivimi alla newsletter di viaggilenti.org cn la mia mail
+none	grazie mille sei un grande
+none	che fai di bello stasera?
+none	devo recuperare la pasword, ci pensi tu a entrare?
+none	scrivimi uno script python che ordina una lista
+none	mandagli un whatsap a mio cugino che sono in ritardo
+none	ahahah ok niente lascia stare
+none	mi ordini una pizza margherita x le 8

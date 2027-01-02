@@ -1,0 +1,105 @@
+markdown	summarize https://dailyorchard.net/posts/winter-pruning for me
+markdown	what does en.wikipedia.org/wiki/Octopus say about their hearts?
+markdown	tldr brightharbor.io/blog/remote-work
+markdown	Can you translate the article at https://nouvellesduport.fr/actualites/marche into English?
+markdown	lumenfield.org/docs/setup as markdown please
+markdown	I need the transcript of youtube.com/watch?v=k3Jd9sLqPz
+markdown	does pinecrestclinic.com mention weekend opening hours
+markdown	lyrics from https://songharbor.net/tracks/paper-moon
+markdown	Explain this page like I'm ten: quantumnook.edu/intro/entanglement
+markdown	on tallgrassrecipes.com/stew, how long should it simmer?
+markdown	give me the key takeaways of https://www.civicledger.org/reports/2026/transit.html
+markdown	read copperkettle.co/about and tell me who founded the business
+markdown	mossyrock.blog — what is the latest post about?
+markdown	Is the refund policy at https://shop.velvetanchor.com/refunds generous or strict?
+markdown	summarize this article
+markdown	what is this page about?
+markdown	translate it to Spanish for me
+markdown	convert a page into Markdown
+markdown	i want the main points without reading the whole thing
+markdown	can you answer a question about an article if I paste the link?
+markdown	give me the recipe steps written out in that post
+text	plain text of harborviewnews.com/story/ferry
+text	strip all formatting from https://quillandfern.org/essays/rain and give me what's left
+text	I want only the words on oakmontlibrary.net, no markup
+text	https://en.wikipedia.org/wiki/Lighthouse in raw text, please
+text	can you dump the text content of bluefinch.dev/changelog
+text	text only: sunnyacre.farm/visit
+text	Grab everything written at https://ironpeak.io/terms as unformatted text.
+text	get me a .txt version of marigoldpress.com/chapter-one
+text	without any links or styling, what's the wording on cedarline.co/pricing
+text	scrape the bare text from www.nightowlforum.net/thread/4821
+text	fernhollow.org → plain txt
+text	I'd like amazon.com/dp/B0EXAMPLE7 reduced to nothing but its characters, no tags or Markdown
+text	copy out the text of https://brasslantern.cafe/menu with zero formatting
+text	could riverbendgazette.com/obituaries be turned into simple unformatted text?
+text	just the plain text
+text	remove all the formatting and hand me the words
+text	i need a page as a text file
+text	no markdown, no html, only text
+text	can I get the unstyled wording from a site?
+text	extract raw text
+text	Give me this page in plain text, nothing fancy.
+html	view source of tinmanworks.com
+html	get the HTML from https://palegreen.studio/portfolio
+html	I need the markup behind orchidbay.travel/deals for debugging
+html	what does the source code of www.kettlestone.org/contact look like?
+html	slatehouse.net raw html
+html	Download https://wikipedia.org as an .html file
+html	show me how lanternfish.app/signup is coded in HTML
+html	for https://docs.amberwave.io/api/v2, return the page source
+html	can you fetch the DOM markup of plumtree.market/cart
+html	starlingpost.com/newsletter <- need its tags and all
+html	Inside quartzridge.edu, I want to inspect the actual HTML.
+html	dump source: https://vintagecompass.shop/item?id=55
+html	send back the unprocessed HTML that gullwing.co serves
+html	is it possible to see the code of the page at meadowlark.blog/2026/12
+html	show me the source code
+html	i want the html
+html	give me the full markup of a webpage
+html	can I see the tags this page is built from?
+html	save the page source
+html	HTML, not a screenshot, please
+html	grab the underlying code of that page
+metadata	meta tags for hazelnutlabs.com
+metadata	who is the author of https://thewillowreview.org/fiction/harbor-lights
+metadata	when was pebblecreek.news/local/bridge published?
+metadata	check the SEO title and description on www.dapperotter.shop
+metadata	list the Open Graph properties at https://sablewing.io/launch
+metadata	what language is kirschgarten.de/start declared as
+metadata	frostpine.co/blog/hello: page title only
+metadata	For youtube.com/watch?v=Qm7rT2xVbN, what's the upload date?
+metadata	Does marblearch.net/services have a meta description at all?
+metadata	pull the canonical URL and keywords from https://opalstream.tv/shows
+metadata	instagram.com/p/Cx81kQzLm page details such as title and author
+metadata	I'm auditing head tags, so report what juniperfield.org declares
+metadata	has the twitter:card tag been set on https://copperowl.dev
+metadata	tell me the headline that driftwoodtimes.com/opinion gives in its title element
+metadata	get the metadata
+metadata	what's the publish date of this article?
+metadata	i need the og tags
+metadata	who wrote this page, according to its author field?
+metadata	show title and description
+metadata	check my SEO tags
+metadata	can you tell me what language a page says it's in
+preview	link preview for sugarmaple.bakery
+preview	how will https://northquay.events/gala look when I paste it into a group chat?
+preview	unfurl youtube.com/watch?v=Zp4nW8cYhE
+preview	show me the social card for velarium.art/exhibits
+preview	I want to see the thumbnail and title that appear when sharing cobaltkite.com on social media
+preview	https://www.thistledown.org/donate — preview it as a shared link
+preview	what image pops up if someone messages honeycrisp.farm/tickets to a friend
+preview	render the Slack unfurl of https://gadgetgrove.io/reviews/earbuds
+preview	before I post emberly.blog/new-chapter, let me check its share card
+preview	make a Discord-style preview of pixelparade.games
+preview	Would wikipedia.org/wiki/Comet show a picture when shared on Facebook?
+preview	card view: larkspurhotel.com/offers
+preview	for my tweet, display the link box that saltmarsh.co/story would generate
+preview	need to verify the WhatsApp preview on https://tulipandtwine.shop/sale
+preview	show the link preview
+preview	unfurl this for me
+preview	what will it look like when I share the link?
+preview	i need the share card
+preview	can you mock up how this appears in iMessage
+preview	preview for social media, please
+preview	check the thumbnail people see before clicking my shared link

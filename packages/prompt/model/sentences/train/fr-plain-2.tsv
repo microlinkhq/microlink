@@ -1,0 +1,105 @@
+markdown	Résume-moi https://www.lejournal-des-marees.fr/actu/port-ferme en cinq lignes
+markdown	fr.wikipedia.org/wiki/Photosynthèse, explique-le comme à un enfant de dix ans
+markdown	De quoi parle la vidéo youtube.com/watch?v=k3Lm9qPz ? Sors-moi la transcription
+markdown	traduction de recettes-nonna.it/risotto-funghi
+markdown	Est-ce que mutuelle-horizon.fr/garanties rembourse les lunettes ?
+markdown	Il me faut les paroles affichées sur https://paroles-en-vrac.com/chanson/nuit-blanche
+markdown	Sur velo-cargo.be, qu'est-ce qu'ils disent à propos de la garantie ?
+markdown	https://blog.atelier-cuivre.ch/patine en Markdown, stp
+markdown	J'ai la flemme de tout lire : les points clés de conditions.streamibox.com/cgu
+markdown	Peux-tu me dire à quelle heure ferme la piscine d'après piscine-les-galets.fr/horaires ?
+markdown	lis https://gazette-du-verger.org/2026/taille-pommiers
+markdown	Après avoir parcouru amazon.com/dp/B0EXEMPLE7, dis-moi si la notice mentionne le lave-vaisselle
+markdown	synthèse en anglais pour la page www.mairie-de-valbrume.fr/travaux
+markdown	Quels arguments l'auteur avance-t-il dans https://tribune-libre.info/opinion/semaine-4-jours ?
+markdown	résume cet article
+markdown	Tu peux me traduire la page en espagnol ?
+markdown	C'est quoi l'idée principale de ce texte ?
+markdown	transcription de l'interview
+markdown	Je voudrais l'article au format Markdown.
+markdown	Explique-moi ce que raconte cette page.
+markdown	Combien de jours ai-je pour retourner un colis, selon leur politique ?
+text	texte brut de https://www.cabinet-lorme.fr/mentions-legales
+text	Copie-moi uniquement le texte de orchidees-passion.com, sans aucune mise en forme
+text	sur fr.wikipedia.org/wiki/Volcan, je veux le contenu en .txt
+text	Enlève toutes les balises de http://vieux-forum.net/sujet/482 et rends-moi ce qui reste
+text	asso-les-lucioles.org/statuts → texte seul
+text	Pourrais-tu extraire le texte nu de la page https://festival-brise.fr/programme ?
+text	J'ai besoin de coller manuel-drone.io/demarrage dans le Bloc-notes, donc rien que des caractères, pas de style
+text	Depuis journal-campus.edu/edito, récupère les mots et seulement les mots
+text	plain text only : www.hotel-des-dunes.com/chambres
+text	Sans liens ni images ni titres formatés, donne-moi https://coop-grainetiere.fr/catalogue
+text	Fais de poesie-ouverte.be/recueil un fichier texte tout simple
+text	la page amazon.com/gp/help en texte pur
+text	Mon logiciel de synthèse vocale n'accepte que du texte non formaté, prépare-lui https://santé-douce.fr/sommeil
+text	Surtout pas de Markdown, juste le texte de cuisine-minute.app/crepes
+text	texte brut
+text	Je veux seulement le texte, sans mise en page.
+text	Peux-tu retirer tout le formatage de cette page ?
+text	version .txt du contenu, s'il te plaît
+text	Donne-moi les phrases de la page sans le moindre balisage.
+text	rien que le texte
+text	Il me faudrait un copier-coller propre, en caractères simples uniquement.
+html	code source de https://www.boulangerie-mirette.fr
+html	Montre-moi le HTML de studio-pixelune.com/contact
+html	youtube.com : à quoi ressemble son balisage ?
+html	J'aimerais inspecter les balises de https://annuaire-artisans.be/plombiers
+html	Récupère le DOM complet une fois chargé, adresse : app.tableau-zen.io/demo
+html	Le markup de newsletter-du-phare.org/archives/12, s'il te plaît
+html	http://ma-vieille-page.net en .html
+html	Pour déboguer mon formulaire, sors le code HTML brut servi par inscriptions.club-aviron.ch
+html	Comment est codé le menu de www.theatre-lanterne.fr au niveau des balises ?
+html	view-source pour fr.wikipedia.org/wiki/Accueil
+html	Enregistre la structure HTML derrière boutique-savons.com/panier
+html	Je dois vérifier les div imbriquées sur https://portfolio-lea-exemple.design/projets
+html	source html gites-du-causse.fr/tarifs
+html	Envoie-moi tel quel le document HTML que renvoie api-docs.meteo-claire.dev/index
+html	le code source
+html	Je voudrais voir le HTML de cette page.
+html	affiche les balises
+html	Peux-tu me fournir le markup complet ?
+html	Télécharge la page en fichier .html
+html	c'est quoi le code derrière ce site, ligne par ligne en HTML ?
+html	HTML brut, merci
+metadata	métadonnées de https://www.revue-atlas-bleu.fr/dossier/oceans
+metadata	Qui a écrit chroniques-urbaines.com/2026/12/metro, et à quelle date ?
+metadata	balises Open Graph : salon-du-miel.be
+metadata	Quel est le titre SEO déclaré par https://assurance-colibri.fr/auto ?
+metadata	Pour amazon.com/dp/B0TESTLIVRE, j'ai besoin de la meta description
+metadata	Vérifie dans quelle langue se déclare la page www.randonnee-sans-frontieres.eu
+metadata	youtube.com/watch?v=Qw8RtY2 a été mise en ligne quand ?
+metadata	Donne les infos d'en-tête (titre, description, auteur) du billet carnet-de-voyage.blog/lisbonne
+metadata	Est-ce que mon URL canonique est bien renseignée sur fleurs-et-tiges.shop/roses ?
+metadata	og:title et og:image de https://cine-quartier.org/affiche
+metadata	Liste les meta tags présents à l'adresse startup-nuage.io
+metadata	date de dernière modification pour droit-facile.info/bail
+metadata	Sur https://magazine-fougere.ch/portrait, relève la signature et le jour de parution
+metadata	Audite-moi rapidement les mots-clés déclarés dans les balises de garage-du-pont.fr
+metadata	les métadonnées
+metadata	Quelle est la date de publication de cet article ?
+metadata	Je cherche le nom de l'auteur de la page.
+metadata	récupère titre et description
+metadata	Peux-tu contrôler mes balises SEO ?
+metadata	En quelle langue la page est-elle déclarée ?
+metadata	infos Open Graph svp
+preview	aperçu du lien https://www.concert-sous-les-etoiles.fr/billets
+preview	Quelle carte s'affiche quand on partage quiz-gourmand.com sur WhatsApp ?
+preview	instagram.com/p/Cx7exemple : montre la vignette et le titre tels qu'ils apparaîtraient dans une discussion
+preview	Avant de poster, je veux voir le rendu de mon lien atelier-poterie-ocre.fr/stages sur Facebook
+preview	Déroule https://podcast-minuit.fm/episode/31 comme le ferait Slack
+preview	link preview pour refuge-des-pattes.org/adopter
+preview	Génère la petite fiche avec image pour http://vide-grenier-annuel.net
+preview	Sur LinkedIn, ça donnerait quoi, le partage de emplois-verts.eu/offre/88 ?
+preview	youtube.com/watch?v=Zz4pLm1 en carte de partage
+preview	J'envoie www.mariage-camille-et-sam.example à la famille, à quoi ressemblera l'encadré ?
+preview	Simule l'unfurl de https://docs.lanterne-api.dev/guide dans Discord
+preview	prévisualisation sociale : librairie-marque-page.be/selection
+preview	Fais apparaître la miniature accompagnée du titre, comme dans iMessage, pour yoga-au-parc.ch
+preview	Est-ce que l'image de couverture sort bien lorsqu'on colle gazette-locale.info/fete dans un tweet ?
+preview	aperçu de partage
+preview	Je veux voir la carte du lien.
+preview	Comment ce lien s'affichera-t-il dans Messenger ?
+preview	montre l'unfurl
+preview	Peux-tu me générer un aperçu façon réseau social ?
+preview	la vignette qui apparaît quand on colle l'adresse dans un chat
+preview	Teste le rendu du partage sur Telegram.

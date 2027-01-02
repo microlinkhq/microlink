@@ -1,0 +1,84 @@
+extract	¿Cuánto cuesta la cafetera de tiendalumbre.es/cocina/cafetera-moka?
+extract	Sácame precio y stock de https://www.zapatosvereda.mx/botas/andina-cuero
+extract	amazon.com/dp/B07XKQ9T2M valoración y número de reseñas
+extract	De https://mercadotrueno.com.ar/p/8841 necesito saber si todavía quedan unidades.
+extract	Con el selector .product-title y .price-now, extrae los datos de ferreteriaolmo.es/taladros
+extract	Quiero en una tabla las opiniones de los compradores que salen en www.colchonesnube.cl/queen
+extract	precio en euros, porfa: librosdelfaro.es/novela/la-marea-quieta
+extract	¿En qué moneda y a qué precio vende electropampa.com su heladera de dos puertas en /heladeras/hd-320?
+extract	Mira https://bicisrayo.co/montana/trail-29 y dime cuántas estrellas tiene.
+extract	Dame los datos del producto (nombre, precio, disponibilidad) en formato JSON de https://jugueteriacometa.pe/robot-armable
+extract	Para comparar después, apunta lo que vale hoy la silla de oficinaroble.es/sillas/ergo-plus
+extract	stock de tallas en modaalisio.com/vestidos/lino-verde
+extract	Necesito que de la ficha https://www.vinosladera.es/tinto-reserva recojas puntuación, precio y añada.
+extract	¿Sigue agotada la consola en pixelbodega.mx/consolas/retro-mini?
+extract	extrae el precio de este producto
+extract	¿Qué nota le ponen los clientes a este artículo?
+extract	Quiero saber si hay existencias.
+extract	Con selectores CSS, recoge el nombre y el importe de cada tarjeta.
+extract	lista de reseñas con sus estrellas
+extract	Pásame cuánto vale esto y en qué divisa.
+extract	Necesito los datos de la ficha de producto en JSON.
+sitemap	Lista todas las páginas de panaderiaelhorno.es
+sitemap	https://clinicasauce.com.co mapa del sitio completo
+sitemap	¿Qué URLs tiene academiaventana.mx por dentro?
+sitemap	Necesito cada enlace interno que exista bajo https://docs.nubecita.dev/guias
+sitemap	De museodelcobre.cl quiero el inventario entero de direcciones.
+sitemap	sacar sitemap de www.hotelbrisamar.es por favor
+sitemap	¿Cuántas páginas distintas hay en revistaorilla.com.ar y cuáles son?
+sitemap	Recorre cooperativamilpa.org y apunta todas sus rutas.
+sitemap	Antes de migrar la web, dame el listado completo de URLs de https://www.talleresgranito.es/
+sitemap	todas las urls: gimnasiocumbre.pe
+sitemap	Enséñame el árbol de secciones y subpáginas que cuelgan de bibliotecarural.org/catalogo
+sitemap	Quisiera descubrir qué artículos publicados, enlace por enlace, existen en blogdelhuerto.com
+sitemap	Para la auditoría SEO me hace falta un CSV con las direcciones de floristeriajazmin.uy
+sitemap	wikipedia.org/wiki/Portal:Ciencia ¿a qué otras páginas del sitio se puede llegar desde ahí? Lístalas todas.
+sitemap	mapa del sitio
+sitemap	Dame todas las páginas de esta web.
+sitemap	¿Me puedes listar cada URL que tenga?
+sitemap	quiero el sitemap en XML
+sitemap	Rastrea el dominio entero y devuélveme los enlaces.
+sitemap	Necesito saber qué secciones y subpáginas existen aquí.
+sitemap	inventario de URLs, porfa
+function	Ejecuta document.querySelectorAll('h2').length en revistaorilla.com.ar/portada
+function	En https://tiendalumbre.es corre mi script que cierra el aviso de cookies y devuelve el título.
+function	Tengo una función en JavaScript para contar imágenes sin alt; lánzala sobre museodelcobre.cl
+function	hotelbrisamar.es/habitaciones: run de este código => return window.innerWidth
+function	¿Puedes evaluar () => [...document.links].map(a => a.href) dentro de https://academiaventana.mx/cursos?
+function	Quiero que mi propio JS se ejecute en la página bicisrayo.co/ofertas y me des el resultado.
+function	youtube.com/@canalinventado aplica ahí mi snippet de scroll y devuélveme lo que retorne
+function	Abre clinicasauce.com.co y, una vez cargada, haz que corra esto: localStorage.length
+function	Sobre www.vinosladera.es/catalogo, usa el código que te pego a continuación para sumar las filas de la tabla.
+function	script personalizado en https://pixelbodega.mx/rankings
+function	Necesito probar en gimnasiocumbre.pe/horarios una función async que espera dos segundos y lee el DOM.
+function	Con JavaScript mío, pulsa el botón «ver más» de librosdelfaro.es/autores y regresa el total de nombres.
+function	¿Qué devuelve navigator.userAgent si lo ejecutas en floristeriajazmin.uy?
+function	Para depurar, inyecta mi función en https://docs.nubecita.dev/api y muéstrame su salida.
+function	ejecuta mi código en la página
+function	Quiero correr un script propio.
+function	¿Puedes lanzar esta función de JavaScript ahí?
+function	run a mi JS, porfa
+function	Evalúa document.title y dime qué sale.
+function	Cuando termine de cargar, aplica mi snippet y devuelve el valor.
+function	Tengo un código que recorre el DOM y necesito que lo pruebes.
+none	Hola, ¿qué tal va tu día por zapatosvereda.mx?
+none	Búscame el correo de contacto que aparece en talleresgranito.es
+none	Inicia sesión en https://mercadotrueno.com.ar con mi cuenta.
+none	cómprame dos entradas en teatrolinterna.es/funciones
+none	Avísame cuando baje de precio lo de electropampa.com/ofertas
+none	¿Podrías reservar mesa para el viernes en https://www.asadorlaencina.es/reservas?
+none	Quiero borrar mi perfil de instagram.com para siempre
+none	teléfono del dueño de cooperativamilpa.org
+none	Envía un mensaje a soporte desde www.colchonesnube.cl diciendo que no llegó mi pedido.
+none	asdf qwerty jugueteriacometa.pe jjjj
+none	Escríbeme un poema inspirado en el nombre hotelbrisamar.es
+none	Programa desde cero una página web parecida a https://panaderiaelhorno.es
+none	Vigila cada día modaalisio.com/novedades y notifícame si cambia algo.
+none	Mi prima me recomendó amazon.com, aunque yo prefiero las tiendas de barrio.
+none	buenas noches
+none	¿Me ayudas a pedir cita con el dentista?
+none	jajaja no sé ni qué poner
+none	Necesito recuperar mi contraseña.
+none	Escribe un script en Python que ordene mis fotos.
+none	consígueme números de teléfono de posibles clientes
+none	Gracias, eso era todo.

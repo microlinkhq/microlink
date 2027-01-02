@@ -1,0 +1,84 @@
+extract	Quanto costa la lampada su lucebella.it/prodotti/lampada-arco?
+extract	https://www.amazon.com/dp/B0C7XK29QF dammi prezzo e valutazione
+extract	Mi serve sapere se su scarpeveloci.com/uomo/trail-42 il numero 42 è ancora disponibile.
+extract	Da https://bottegadelte.it/shop/matcha estrai nome, valuta e costo in una tabella.
+extract	recensioni di ferramentarossi.net/trapano-x200
+extract	Con il selettore .price-tag prendi i valori presenti su mobilificioaurora.eu/divani
+extract	Puoi tirarmi fuori tutti gli h2.titolo-offerta da https://www.offertone.shop/oggi?
+extract	Su gadgetmania.io, alla pagina /cuffie-pro, quante stelle ha il prodotto?
+extract	prezzo enoteca-collina.it/vini/rosso-riserva
+extract	Vorrei in JSON i dati dell'articolo in vendita qui: https://pedalando.bike/catalogo/casco-urban
+extract	Controlla a quanto vendono adesso la macchina del caffè (casaaroma.com/espresso-mini) e in che valuta.
+extract	libreriapontevecchio.it/libro/8842 — copie rimaste?
+extract	Per ogni elemento .scheda-prodotto di https://giocattolandia.it raccogli nome e importo.
+extract	Dalla scheda https://www.amazon.com/dp/B09LMN4T7R vorrei solo il numero di recensioni.
+extract	estrai il prezzo
+extract	Dimmi se questo articolo è esaurito.
+extract	Mi prendi tutte le valutazioni dei clienti di questo prodotto?
+extract	dati prodotto, per favore
+extract	Vorrei raccogliere il testo di ogni elemento con classe .sku in questa pagina.
+extract	Che sconto e che prezzo finale riporta questa scheda del negozio?
+extract	Mettimi in un CSV nome, costo e disponibilità degli articoli.
+sitemap	elenca tutte le pagine di fornodoro.it
+sitemap	https://www.studiolegaleverdi.eu mappa completa del sito, grazie
+sitemap	Quali URL esistono sotto museodelmare.org/collezioni?
+sitemap	Vorrei l'indice di ogni singolo indirizzo presente su https://agriturismolequerce.com.
+sitemap	sitemap palestrazenit.club
+sitemap	Per il dominio viaggilenti.travel mi occorre l'elenco dei link interni, dal primo all'ultimo.
+sitemap	Fammi vedere com'è organizzato clinicasanluca.it, pagina per pagina.
+sitemap	Di https://blog.cucinadinonna.net voglio la lista degli articoli con i rispettivi indirizzi, tutti quanti.
+sitemap	Quante pagine ha comunediborgoalto.it e quali sono?
+sitemap	Scansiona https://officinameccanica.biz/ e restituiscimi ogni percorso trovato.
+sitemap	tutti i link di wikipedia.org
+sitemap	Partendo da https://teatrolanterna.it/stagione, scopri quali altre pagine ci sono nel sito.
+sitemap	Mi serve, prima di rifare il portale, un inventario degli URL di scuolaarcobaleno.edu.
+sitemap	fioreriagiglio.shop: che pagine contiene?
+sitemap	mappa del sito
+sitemap	Elencami ogni URL di questo dominio.
+sitemap	Quali pagine ci sono qui dentro?
+sitemap	Vorrei la lista completa degli indirizzi del sito.
+sitemap	tutte le sottopagine, per favore
+sitemap	Puoi scoprire quante pagine ha questo portale e dirmi dove si trovano?
+sitemap	Genera l'albero di navigazione con ogni link interno.
+function	Esegui document.title su giornaledelborgo.it
+function	https://www.youtube.com lancia questo: return document.querySelectorAll('a').length
+function	Sulla pagina meteolocale.info/domani fai girare il mio script () => window.innerWidth
+function	Vorrei che il seguente codice venisse eseguito in https://app.contalibri.io/demo: return localStorage.length;
+function	run js su pixelgarden.dev: [...document.images].map(i => i.src)
+function	Ho una funzione JavaScript da applicare a https://archiviofoto.net/galleria, te la incollo sotto.
+function	(() => document.body.scrollHeight)() da valutare su ricettefacili.org
+function	Puoi lanciare nel contesto di fieradelfumetto.it il mio snippet che conta i pulsanti?
+function	Con https://www.instagram.com aperto, esegui return navigator.userAgent e mostrami il risultato.
+function	Prova il mio codice su bancodiprova.test/form e dimmi cosa restituisce.
+function	eseguire script personalizzato: negoziodemo.it/carrello
+function	Dopo aver caricato https://orologeriabianchi.ch, chiama la mia funzione contaImmagini().
+function	Inietta in portfolio-luna.design questo JS: document.body.style.background='black'; return 'ok'
+function	Che valore ritorna window.dataLayer se lo interroghi con il mio script su scarponi.store?
+function	esegui il mio script
+function	Lancia questa funzione JavaScript sulla pagina.
+function	Vorrei far girare del codice mio qui sopra.
+function	return document.forms.length, eseguilo
+function	Puoi valutare il mio snippet JS nel browser e ridarmi l'output?
+function	run del mio javascript, grazie
+function	Applica alla pagina la funzione che ti incollo adesso.
+none	Trovami l'email di contatto su falegnamerianeri.it
+none	https://www.amazon.com/dp/B0D4RT8W2K compralo per me
+none	Prenota un tavolo per due su trattoriadelponte.it/prenotazioni stasera.
+none	Accedi a https://area.clientiverdi.com con le mie credenziali.
+none	Avvisami quando cambia qualcosa su concorsipubblici.info/bandi.
+none	Voglio cancellare il mio account di forumciclisti.net
+none	numeri di telefono da idraulicorapido.it
+none	Manda un messaggio al venditore di https://mercatinousato.shop/annuncio/551 chiedendo se tratta.
+none	Scrivimi una poesia ispirata al nome del dominio ventodimare.blue.
+none	Mi programmi in Python un bot simile a quello di chatfacile.app?
+none	instagram.com è proprio una perdita di tempo, non trovi?
+none	Iscrivimi alla newsletter di https://www.caffeletterario.org/news
+none	Ciao! Ieri ho comprato il dominio gattipigri.cat, sono felicissimo.
+none	Compila e invia il modulo di candidatura che sta su lavoraconnoi.azienda-aurora.it.
+none	buongiorno a tutti
+none	asdfgh qwerty
+none	Come stai oggi?
+none	Scrivimi una funzione che ordina una lista di numeri.
+none	Prenotami un volo per domani mattina.
+none	grazie mille, sei stato gentilissimo
+none	Puoi inviare un messaggio a mia sorella?

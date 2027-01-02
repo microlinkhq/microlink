@@ -4,6 +4,23 @@ const BARE_URL =
 const EMAIL = /(?<![^\s<(])[^\s@/]+@[^\s@/]+/g
 const PROTOCOL = /^https?:\/\//i
 
+const UNSPACED =
+  '\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}ー'
+const ASCII_HOST = '[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.[a-z]{2,}'
+const WORDS_BEFORE_HOST = new RegExp(
+  `^[^\\s/?#]*[${UNSPACED}](?=${ASCII_HOST})`,
+  'iu'
+)
+const REST_OF_LABEL = `(?![${UNSPACED}]*\\.[a-z0-9])`
+const HOST_BEFORE_WORDS = new RegExp(
+  `^(?:https?://)?${ASCII_HOST}(?::\\d+)?(?=[${UNSPACED}])${REST_OF_LABEL}`,
+  'iu'
+)
+const WORDS_AFTER_PATH = new RegExp(
+  `(?<=[a-z0-9]|^(?:https?://)?[^/]+/)[${UNSPACED}]${REST_OF_LABEL}`,
+  'iu'
+)
+
 const PUNCTUATION = new Set('.,;:!?…。、，！？；："\'”’»>`）】》」』')
 const OPENER_OF = { ')': '(', ']': '[', '}': '{' }
 
@@ -29,11 +46,27 @@ const trimPunctuation = url => {
 const maskEmails = text =>
   text.replace(EMAIL, email => ' '.repeat(email.length))
 
+/** Japanese, Chinese and Korean put no space between a host and the words around it. */
+const withoutGluedWords = ({ 0: typed, index }) => {
+  const before = WORDS_BEFORE_HOST.exec(typed)?.[0].length ?? 0
+  const url = typed.slice(before)
+  return {
+    raw: HOST_BEFORE_WORDS.exec(url)?.[0] ?? url,
+    start: index + before
+  }
+}
+
 export const findUrl = text => {
   const match = HTTP_URL.exec(text) ?? BARE_URL.exec(maskEmails(text))
-  return match
-    ? { raw: trimPunctuation(match[0]), start: match.index }
-    : { raw: '', start: -1 }
+  if (!match) return { raw: '', start: -1 }
+  const { raw, start } = withoutGluedWords(match)
+  return { raw: trimPunctuation(raw), start }
+}
+
+/** Where the words start again when the end of a path may be one or the other. */
+export const certainLength = raw => {
+  const words = raw.search(WORDS_AFTER_PATH)
+  return words === -1 ? raw.length : words
 }
 
 export const urlStart = (text, raw) => {

@@ -1,0 +1,84 @@
+extract	What are they charging for the blue kettle on https://www.brimwell-home.com/kettles/azure-17 right now?
+extract	larkspurcycles.co/shop/gravel-one — is the medium frame still available or am I too late?
+extract	I'm comparing blenders and need to know how many stars buyers gave the one at amazon.com/dp/B0QX77LM2
+extract	On shop.tindervale.net/lamps/orbit, how much would one set me back, and in which currency?
+extract	Before my sister's birthday, tell me whether https://fernandoak.store/products/weekend-tote has sold out
+extract	Whatever sits inside .spec-table td on voltcrate.io/drills/x200, hand it to me as rows
+extract	Could you put the name, cost and review count from www.pebbleroast.com/beans/house-blend into a little table?
+extract	My spreadsheet is missing the figures for https://nordquill.de/en/desk-pad: price and units left
+extract	Do people who bought the tent at campmarrow.com/tents/duo-lite seem happy with it, going by the score and number of ratings?
+extract	For each card matching div.listing h3 at https://homesprig.example/rentals, I want the heading it holds
+extract	gadgetmoor.com/p/9931 <- need the number with the dollar sign, plus any crossed-out earlier one
+extract	Has the discount on the headphones over at https://www.echonest-audio.shop/h/studio-5 ended, judging by today's tag?
+extract	I keep a wishlist, and for the entry wrenandwool.com/scarves/moss I'd like its cost and availability filled in
+extract	Any chance of getting every .sku-code value off parts.holloway-supply.com/catalog/valves?
+extract	how much is this thing and do they have it in stock
+extract	I want the star average and what reviewers gave it, from the item I'm about to paste
+extract	Need those bits matching a CSS class pulled into a list for me
+extract	Can you tell what currency this shop listing is priced in?
+extract	Before I order, check whether there are any left
+extract	fill my comparison chart with this product's cost and rating
+extract	Grab whatever the .price-now elements say
+sitemap	What pages does quillharbor.org even have?
+sitemap	I need an inventory of every address living under https://docs.mapleforge.dev/guides
+sitemap	For our migration, write out each URL that sunpetal.bakery currently serves
+sitemap	cobaltferry.com - everything you can click through to, in one long list please
+sitemap	How many separate articles and subpages are hiding on https://www.tallowpress.net, and what are their links?
+sitemap	Show me the whole tree of addresses behind ridgelineclinic.health
+sitemap	Somewhere on orchardlane.school there must be a forgotten old page, so lay all of them out for me
+sitemap	Starting from https://gristmill.coop/, follow the internal links and tell me every place they lead
+sitemap	My redirect plan needs all the paths on velvetanchor.studio before Friday
+sitemap	Is there a complete rundown you could give of what's published at blog.kestrelworks.io?
+sitemap	Enumerate, for the domain pinecrestmuseum.org, each distinct link it hosts
+sitemap	before I audit content by hand, dump me the URLs of www.marblefin.co.uk
+sitemap	Which addresses make up the help center at support.lumenloop.app/en?
+sitemap	Leave nothing out: https://saltandcedar.house, page by page, just the links
+sitemap	what are all the pages on this website
+sitemap	I'd like a full list of links for a domain I'm about to type
+sitemap	Give me every URL they've got
+sitemap	Need to know everywhere you can go on this site
+sitemap	can you map out all its subpages for me
+sitemap	how many pages are there and where is each one
+sitemap	List out the addresses under this domain
+function	On https://quartzbay.io/pricing, execute this: document.querySelectorAll('li').length
+function	I wrote () => window.scrollY and want to see what it returns on mossgate.net
+function	thistledown.blog/archive needs my snippet applied to it: return [...document.links].map(a => a.host)
+function	What do you get if you evaluate document.title.toUpperCase() inside www.harborlight.cafe?
+function	Here's some JS, const n = document.images.length; return n; try it against https://pixelorchard.gallery/new
+function	Please inject my little script into ironwillow.fit/classes and report its output: return navigator.language
+function	Using the browser context of https://sparrowledger.com/demo, call async () => await fetch('/status').then(r => r.status)
+function	Could my loop for(const b of document.querySelectorAll('button')) b.click(); be tried out at clovermill.games?
+function	wikipedia.org is where I want this to execute: return document.querySelectorAll('a.external').length
+function	Feed duskfield.org/events to my code, module.exports = async ({page}) => page.url(), and show the result
+function	I'm debugging and need to know what localStorage.length evaluates to once https://app.fennelgrid.dev has loaded
+function	Take the JavaScript below over to birchandbolt.shop and let it do its thing: document.body.style.zoom = '2'; return true
+function	Does return !!window.jQuery come back true when executed on oldtownferry.info/timetable?
+function	With juniperpost.news open, have the page perform my removeAds() routine that I'll include: document.querySelectorAll('.ad').forEach(e=>e.remove())
+function	execute my JS on the page
+function	I have a snippet I'd like evaluated in that site's context
+function	Can you try my code against a webpage and tell me what it returns?
+function	here's a script, fire it once the page loads
+function	Need this piece of javascript applied to a URL I'll give you
+function	what would my arrow expression output over there
+function	Let my own code loose on the site
+none	Who should I contact at https://www.gildedfern.com, and what's their email?
+none	Sign me into members.rookwood.club with the password I saved
+none	Reserve a table for two on lanternbistro.com for Saturday night
+none	Ping me whenever https://tickets.cinderhall.live changes
+none	good morning! my friend told me about plumwise.app and I'm just saying hi
+none	I'd love a haiku inspired by the name driftwoodlabs.io
+none	Put two of the candles from emberandivy.shop/soy into my cart and check out
+none	Get rid of my profile on chatterpond.social/settings for good
+none	Could you write me a Python program that renames files, like the one people mention on codehollow.dev?
+none	Dig up a phone number for the plumbers behind brasspipe.services
+none	asdf qwerty youtube.com lolol zzz
+none	Drop a note to the owners via https://meadowkennel.pet/contact saying we'll be late
+none	Is it just me, or are Mondays longer than other days, unlike what calendarnook.com suggests?
+none	Sign my address up for the newsletter at hollowoak.press
+none	hey, how's it going today?
+none	jkjkjk hmmm nvm
+none	Can you order me a pizza for tonight
+none	write a birthday poem for my grandpa
+none	I forgot my password, get me back into my account
+none	let me know if that item ever drops in price
+none	thanks a bunch, that's all for now

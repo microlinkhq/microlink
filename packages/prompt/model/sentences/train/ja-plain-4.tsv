@@ -1,0 +1,84 @@
+extract	https://shop.komorebi-zakka.jp/items/4821 の価格と在庫を抜き出して
+extract	amazon.com/dp/B0EXAMPLE7 のレビュー件数と星の平均が知りたいので取得してください
+extract	値段だけ教えて → hoshizora-camera.com/lens/50mm
+extract	kinoko-market.jp の商品ページ https://kinoko-market.jp/p/shiitake から通貨付きの価格データをお願い
+extract	CSSセレクタ「.item-title」に当たる要素を yamabiko-books.net/new から全部拾って
+extract	https://www.aozora-bike.co.jp/products/road-x、まだ買える状態かどうかチェック
+extract	商品情報抽出：tsubame-denki.jp/goods?id=77
+extract	この靴 https://mizutama-shoes.com/s/201 っていくらで売られてる？
+extract	sakura-cosme.jp/lipstick の口コミを評価と一緒に一覧データ化してほしい
+extract	表の2列目をセレクタ指定で取りたい、対象は https://data.hinode-stats.org/table
+extract	nekonote-kagu.jp/chair/oak の定価、セール価格、割引率をJSONで
+extract	在庫切れかな？ https://umineko-games.shop/limited-box
+extract	kazaguruma-tea.com/matcha から h2.price の中身を取り出す
+extract	https://hotaru-audio.jp/headphones/z3 のスペックと値段を構造化データにしてくれると助かります
+extract	価格を抽出
+extract	この商品の在庫状況を調べてほしい
+extract	レビューの星の数と件数を取ってきて
+extract	指定するCSSセレクタでデータを抜きたいです
+extract	商品ページから値段と通貨を拾ってもらえますか
+extract	いくらなのか、あと残りがあるかも
+extract	通販ページの商品データをまとめて取得
+sitemap	komorebi-zakka.jp の全ページを一覧にして
+sitemap	https://www.yamabiko-books.net にあるURLを残らず洗い出してください
+sitemap	サイトマップ作成：hoshizora-camera.com
+sitemap	aozora-bike.co.jp って全部で何ページあるのか、URLを並べて見せて
+sitemap	このドメインの配下にどんなページがあるか知りたい https://hinode-stats.org/
+sitemap	wikipedia.org は大きすぎるかもだけど、リンク先ページのURLを全部列挙して
+sitemap	https://tsubame-denki.jp/support/ より下の階層をすべてリストアップ
+sitemap	ページ一覧が欲しいのは sakura-cosme.jp です
+sitemap	nekonote-kagu.jp のURL、全件
+sitemap	漏れなくページを把握したいので mizutama-shoes.com を巡ってアドレスを集めてくれる？
+sitemap	https://blog.kazaguruma-tea.com の記事URLを含む全リンク構成を出力
+sitemap	移転作業の前に umineko-games.shop の存在ページを棚卸ししたい
+sitemap	hotaru-audio.jp：全URL抽出
+sitemap	どこかに隠れたページがないか、kinoko-market.jp の中身を一通り列挙してみて
+sitemap	全ページのリスト
+sitemap	このサイトのURLを全部教えて
+sitemap	サイトマップを出してほしい
+sitemap	サイト内にページがいくつあるか一覧で確認したいです
+sitemap	配下のリンクを丸ごと洗い出して
+sitemap	どんなページで構成されているのか全部並べて
+sitemap	URL一覧をお願いします
+function	https://hinode-stats.org/live で document.title を返すJSを実行して
+function	yamabiko-books.net に私のスクリプト `document.querySelectorAll('a').length` を流してください
+function	このコードをページ上で走らせて：() => window.scrollY　対象は komorebi-zakka.jp/top
+function	自作の関数を hoshizora-camera.com/gallery で動かしたい
+function	JavaScript実行 https://aozora-bike.co.jp/cart
+function	tsubame-denki.jp を開いたら、貼り付けるJSを評価して戻り値を見せて
+function	return navigator.userAgent; ← これを sakura-cosme.jp で
+function	手元のスニペット、https://nekonote-kagu.jp/sale の上で試せる？
+function	mizutama-shoes.com のDOMに対して自前の処理をかけて結果をもらいたい
+function	ボタンを全部赤くする私のJSを https://kazaguruma-tea.com/menu に適用してみて
+function	実行してほしいのは localStorage のキーを列挙する自作コードで、場所は umineko-games.shop
+function	hotaru-audio.jp/faq にて下記functionを走らせること
+function	youtube.com のトップで console.log(document.links.length) を実行
+function	うちのスクレイピング用関数を kinoko-market.jp/list に注入して走らせてくれませんか
+function	このJSを実行して
+function	自分で書いた関数をページで動かしたい
+function	スクリプトを流し込んで結果を返してください
+function	今から貼るコード、ブラウザ側で評価できる？
+function	ページ上で私のJavaScriptを走らせる
+function	function を実行した戻り値が欲しい
+function	お手製のスニペットの動作確認をお願い
+none	komorebi-zakka.jp に載っていないか、担当者のメールアドレスを探して
+none	https://yamabiko-books.net/login に私の代わりにログインしておいて
+none	hoshizora-camera.com/lens/50mm を1個注文してください
+none	予約を取りたい、aozora-bike.co.jp の試乗会の
+none	https://sakura-cosme.jp/contact のフォームから問い合わせを送信して
+none	tsubame-denki.jp の値下げがあったら通知してほしい
+none	instagram.com の自分のアカウントを削除して
+none	電話番号を調べてくれる？ nekonote-kagu.jp の店舗の
+none	mizutama-shoes.com みたいなサイトを作るコードを書いて
+none	hotaru-audio.jp を題材に俳句を一句
+none	毎朝 https://hinode-stats.org を監視して変化を教えて
+none	kazaguruma-tea.com の会員登録、やっといてもらえる？
+none	友達に umineko-games.shop のことをメッセージで伝えて
+none	kinoko-market.jp/mypage の定期購入を解約する手続き代行
+none	こんばんは
+none	あいうえお
+none	今日は疲れたなあ
+none	メルマガの配信停止をしておいて
+none	飛行機のチケットを買って
+none	Pythonで電卓プログラムを書いてください
+none	上司への謝罪メールを送っておいて

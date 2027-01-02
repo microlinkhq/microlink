@@ -1,0 +1,16 @@
+extract	https://www.chaikibazaar.in/product/masala-chai-500g से कीमत, स्टॉक और रेटिंग निकाल दो
+extract	bhai jootawala.com/sneakers/runner-x2 ka price aur reviews nikal de na jaldi
+extract	mujhe janna tha ki amazon.com/dp/B0C7XK31QM wala item abhi stock me hai ya nahi aur kitne ka hai
+extract	इस पेज पर .product-card h3 और .price वाले सेलेक्टर का डेटा JSON में चाहिए
+sitemap	gyaankosh.org के सभी पेजों की सूची बनाओ
+sitemap	yaar https://dukaanwale.in pe total kitne page h, sbke url de do
+sitemap	हम साइट शिफ्ट कर रहे हैं, तो pahadiyatra.com/blog के अंदर जितने भी लिंक हैं सब एक जगह मिल जाते तो अच्छा रहता
+sitemap	is website ke saare URLs ki list chahiye
+function	https://mausamghar.in/delhi पर यह कोड चलाओ: () => document.querySelectorAll('table tr').length
+function	apna js snippet h mere paas, khabarpatti.com pe run krke output bta do
+function	kya document.title.toUpperCase() ko rasoighar.net/recipes par execute karke result mil sakta hai?
+function	मेरी लिखी हुई जावास्क्रिप्ट फंक्शन को इस पेज पर रन करना है
+none	sharmatravels.co.in से मालिक का फोन नंबर और ईमेल ढूंढो
+none	अरे यार instagram.com पे मेरा अकाउंट डिलीट करवा दे प्लीज़
+none	socha tha ki https://railsafar.in/booking se kal ki do ticket book ho jati to badhiya hota
+none	नमस्ते भाई, क्या हाल चाल है आज

@@ -1,0 +1,84 @@
+extract	抓一下 shop.lanmaotea.cn/item/3827 的价格
+extract	https://www.amazon.com/dp/B0C7XK2M9Q 现在还有货吗
+extract	把 yunduo-mart.com/goods/kettle 这个商品的评分和评论数给我
+extract	amazon.com/dp/B09QW4T7LN，多少钱？
+extract	我想知道 https://qinghe.store/p/1190 用的是什么货币标价
+extract	用选择器 .sku-title 和 .sku-price 从 muyu-shop.com/list 里取数据
+extract	帮我从这个页面提取商品信息：https://haitun-outdoor.cn/tent/x2
+extract	songshu.shop/products/lamp 评价
+extract	请问 www.beiji-digital.com/earbuds 这款耳机的售价、库存和星级分别是多少？
+extract	拿到 https://taoyuanbooks.cn/book?id=552 的定价就行
+extract	对 fengche-toys.com/robot 做个商品数据采集，要 JSON 格式
+extract	价格+库存：xiaoxiong-home.cn/sofa/grey
+extract	能不能把 https://nuanyang.store/coat 页面上 #reviews 里的内容按条抽出来
+extract	jinyu-pet.com/food/salmon 卖多少
+extract	抓取商品价格
+extract	这个东西还有没有现货？
+extract	帮我把评分和评论条数扒下来
+extract	按 CSS 选择器提取数据
+extract	想要这件商品的结构化信息，名称、价钱、币种都要
+extract	查下标价
+extract	这款的买家评价给我整理成字段
+sitemap	列出 qingshan-museum.org 的所有页面
+sitemap	https://docs.yunqi.dev/ 下面一共有哪些链接？
+sitemap	给我 lvzhou-travel.cn 的网站地图
+sitemap	wikipedia.org sitemap
+sitemap	我需要 https://blog.mifeng.net/archive 这个栏目底下全部的网址清单
+sitemap	把 hetao-school.edu.cn 整站的 URL 导出来
+sitemap	帮忙遍历一下 www.shanhai-studio.com，看看它到底有多少个页面
+sitemap	全站链接，baihe-clinic.cn
+sitemap	想知道 kafei-lab.io 都有些什么子页面
+sitemap	对 https://chunfeng.org 做一次页面盘点
+sitemap	从 xingkong-games.com/news 开始，把能点到的地址都收集起来
+sitemap	yuanlin-design.cn 的目录结构，每个页面一行
+sitemap	可以把 https://www.luobo-farm.com 里所有能访问的路径发我吗？
+sitemap	爬出 dengta.info 全部URL
+sitemap	列出所有页面
+sitemap	网站地图
+sitemap	这个站点有哪些网址，全给我
+sitemap	我要整个网站的链接清单
+sitemap	帮我数一数本站总共多少页
+sitemap	把全部子页面地址导出成列表
+sitemap	遍历整站收集URL
+function	在 example-lab.cn 上执行 document.querySelectorAll('a').length
+function	https://shuimo-art.com/gallery 跑一下我的脚本：return window.innerWidth
+function	帮我在 qiqiu-events.cn/list 页面里运行这段 JS：[...document.images].map(i=>i.src)
+function	youtube.com 打开后执行我的函数 () => navigator.userAgent
+function	用我写的代码处理 https://data.gushu.org/table ：return document.title.length
+function	document.body.scrollHeight ← 在 mogu-forum.net 里算这个
+function	我有个 JavaScript 函数想放到 www.tiantang-cafe.com/menu 上跑
+function	对 banma-run.cn 注入并运行 localStorage 读取脚本 return Object.keys(localStorage)
+function	运行JS，网址 https://yeyu.dev/demo，代码是 return performance.now()
+function	huoche-info.com/timetable：执行 $$('tr').map(r=>r.innerText)
+function	能否替我在 https://songlin.io 的控制台里敲一句 console.log(document.cookie) 并把结果返回？
+function	js: return [...document.querySelectorAll('h2')].length @ zhuzi-news.cn
+function	等 putao-wine.com/age 加载完后，跑我下面贴的这段代码
+function	拿我的 scraper 函数去 https://www.fanchuan-sail.org/routes 试一试
+function	运行我的脚本
+function	在页面上执行一段JS代码
+function	我自己写了个函数，帮我在这个网页里跑一下
+function	执行 return document.forms.length
+function	自定义JavaScript
+function	把下面的代码注入页面并返回结果
+function	想用自己的脚本操作一下这个页面
+none	你好呀
+none	找出 heyi-consulting.cn 上的联系邮箱
+none	帮我登录 https://member.qiyue.com/signin
+none	每天盯着 jiaozi-deals.com/flash ，降价了通知我
+none	把 wutong-hotel.cn 的大床房订两晚
+none	instagram.com 账号怎么注销，直接帮我删掉吧
+none	给 https://www.xiangyang-hr.com/contact 的客服发条消息说我要退货
+none	yinghua-flower.cn 这个名字真好听哈哈
+none	以 luming-poetry.com 为灵感写首诗
+none	下单 https://maitian.shop/rice/5kg 两袋
+none	asdfgh qiezi.net 啦啦啦
+none	能查到 bolang-tech.io 老板的手机号吗
+none	替我写一个爬 https://kuaile.fun 的 Python 程序
+none	shiliu-club.org/vote 帮我投一票
+none	今天好累啊
+none	嗯嗯，收到
+none	帮我订张去成都的机票
+none	找一下这家公司的电话号码
+none	写个排序算法
+none	把我的账号注销掉
+none	谢啦，拜拜

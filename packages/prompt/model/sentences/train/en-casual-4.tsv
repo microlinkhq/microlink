@@ -1,0 +1,84 @@
+extract	how much is the blue kettle on brewnest.co rn
+extract	https://www.amazon.com/dp/B0EXAMPLE7 is it still in stock??
+extract	yo grab the prise n rating from shoplume.com/item/desk-lamp
+extract	need every reveiw on trailgoods.net/boots/ridge-9 w the star count
+extract	for kicksvault.io/drop/44 what currency r they chargin
+extract	pull all h2.product-name stuff off https://pantrybox.shop/snacks pls
+extract	gimme a table of names n prices, page is mugmarket.store/all
+extract	does gearhollow.com/tent-2p say sold out or nah
+extract	https://voltcart.de/en/charger-65w → price pls
+extract	scrpe the .sku and .price selectors on partsbarn.us/filters
+extract	whats the avg stars ppl gave that blender at www.amazon.com/dp/B0SAMPLE22
+extract	on plantpal.shop, how many monstera r left
+extract	can u yoink the discount % frm https://deals.fernly.com/today?cat=audio
+extract	candlecove.co/products/fig got how many ratings lol
+extract	how much does this cost
+extract	chek if its in stock
+extract	i wanna pull the prodcut info from a shop page
+extract	grab stuff by css selector for me
+extract	reviews + stars off a listing pls
+extract	need the pricetag n currency of an item
+extract	scrape the specs table n price off a product
+sitemap	list evry page on orchardlane.org
+sitemap	https://docs.quillstack.dev/ whats all the urls under here
+sitemap	i need a sitemap for bakerymoon.com asap
+sitemap	how many pages does tinyharbor.net even have, show em all
+sitemap	can u map out wikipedia.org/wiki/Portal:Science links to every subpage
+sitemap	yo crawl northpeak.studio n give me all the linkz
+sitemap	every blog post adress from www.soggysocks.blog pls
+sitemap	glasswing.app → full url list
+sitemap	what pagse exist at https://museumofspoons.org/collection
+sitemap	dump all routes for pixelferry.io into a list
+sitemap	im curious if lumenclinic.com has hidden pages, enumerate the whole site
+sitemap	for rustyanchor.pub, sitmap plz
+sitemap	show me the site structure of https://campfern.ca/en/ all of it
+sitemap	gotta audit urls, start w/ velvetoak.co.uk and list each one
+sitemap	list all the pages
+sitemap	i want a sitemp
+sitemap	find me every url on a website
+sitemap	can u crawl the whole site n tell me what pages r there
+sitemap	full index of links for a domain pls
+sitemap	whats all on this site, like every single page
+sitemap	need all them subpages listed out
+function	run my js on quizbarn.com/level/3
+function	https://shoplume.com/cart execute this: () => document.title
+function	got a scrpit that counts imgs, fire it on photonest.io
+function	can u eval document.links.length over at mossyrock.org
+function	on www.youtube.com/@bytebakery run the snippet i paste next
+function	inject my code into https://formfox.app/demo n return whatever it spits out
+function	craftyden.net needs my funtion ran on it
+function	pls exectue const n = document.querySelectorAll('li').length; return n on todotide.com/list
+function	i wrote some javascript, try it against driftwood.blog/post/12
+function	kindly run `window.scrollY` @ longscroll.page
+function	take my async func n call it inside https://ticktockhub.dev
+function	whats my script return when ran on nimbusnotes.co/app?
+function	use page https://en.wikipedia.org/wiki/Otter as the sandbox for my js
+function	yeet this code onto glitterforge.xyz real quick
+function	run my script
+function	i got a js fucntion to execute on a page
+function	can u eval some code for me in the browser
+function	execute custom javascript pls
+function	lemme paste a snippet n u run it there
+function	need my own code ran against a webpage
+function	test this funcion in the page context
+none	heyyy whats up
+none	asdfjkl;;; qwerty lol
+none	find me the emial of whoever runs hollowpine.com
+none	log into https://members.gymgrove.com w my acct
+none	buy the sneakers on kicksvault.io/drop/51 for me
+none	can u book a table at trattorialuna.it for 8pm
+none	ping me when sunnyrentals.net/listings changes
+none	delet my account on chatterloop.app pls
+none	write a poem bout foxmeadow.org
+none	send a mesage thru the contact form at https://ironkettle.co/contact saying hi
+none	whats the phone numbr listed on www.paws-and-co.vet
+none	code me a python scraper for bargainburrow.com
+none	instagram.com is so addicting ngl
+none	subscribe me to the newsletter over on https://weeklyloaf.com/join thx
+none	thx ur the best
+none	im so bored rn
+none	gud mornin
+none	can u reset my pasword
+none	order me a pizza
+none	write me a haiku abt mondays
+none	nvm forget it 😅

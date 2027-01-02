@@ -1,0 +1,84 @@
+extract	Récupère le prix et la note sur boutique-lumen.fr/lampes/arc-noir
+extract	https://www.amazon.com/dp/B0C7XK2 : combien d'avis a ce produit ?
+extract	Est-ce en stock ? maison-verdier.com/chaise-rotin
+extract	Sur https://velo-cime.fr, extrais tous les éléments .product-title avec leur tarif.
+extract	prix atelier-sorbier.fr/savon-miel
+extract	Je veux connaître la devise affichée sur la fiche kobe-outdoor.com/tente-2p quand on la consulte.
+extract	Fais-moi un tableau des noms et montants depuis https://epicerie-moka.fr/cafes?tri=prix
+extract	Avec le sélecteur h2.offre, ramasse les intitulés de emplois-garonne.fr/annonces
+extract	La page https://www.amazon.com/gp/product/B09QRT5 affiche quelle moyenne d'étoiles ?
+extract	disponibilité et tarif : pixel-jouets.com/robot-bleu
+extract	Peux-tu me sortir les commentaires clients publiés sous l'article chez nordik-meubles.fr/etagere-pin ?
+extract	Depuis librairie-ondine.fr, rubrique /romans/la-maree, donne le coût du livre.
+extract	Il me faut les références produit (attribut data-sku) présentes à l'adresse https://outils-brenn.com/perceuses
+extract	Quel est le montant soldé des baskets sur https://sportif-alto.fr/p/8812 aujourd'hui ?
+extract	extraire le prix
+extract	Donne-moi la note et le nombre d'avis de ce produit.
+extract	est-ce que l'article est disponible ?
+extract	J'aimerais récupérer les données avec un sélecteur CSS.
+extract	Liste les tarifs affichés dans la boutique.
+extract	stock restant svp
+extract	Pourrais-tu relever la devise utilisée pour cet achat affiché ?
+sitemap	plan du site jardin-fougere.fr
+sitemap	Liste toutes les pages de https://www.cabinet-orme.com
+sitemap	Quelles URL existent sur studio-vanille.fr/blog ?
+sitemap	https://mairie-saint-aubrac.fr : je voudrais l'arborescence complète.
+sitemap	Donne-moi chaque lien interne du domaine ferme-les-tilleuls.com en une liste.
+sitemap	Combien de pages compte agence-boreal.io, et lesquelles ?
+sitemap	Pour wikipedia.org, énumère les adresses disponibles.
+sitemap	sitemap https://docs.nuage-clair.dev/v2/
+sitemap	J'ai besoin d'un inventaire des URL avant de refondre garage-pelletier-auto.fr.
+sitemap	Explore entièrement ecole-les-pins.org et rapporte-moi tous ses chemins.
+sitemap	Tu peux cartographier le site https://atelier-ceramique-ocre.fr/ ?
+sitemap	toutes les URLs : fromagerie-alpine.ch
+sitemap	Sous musee-des-vents.fr/collections, qu'y a-t-il comme pages ?
+sitemap	Parcours le portail https://asso-rivage.org et dresse la liste de ses rubriques avec leurs adresses.
+sitemap	plan du site
+sitemap	Liste-moi toutes les pages.
+sitemap	je veux toutes les URL
+sitemap	Peux-tu générer l'arborescence de ce site web ?
+sitemap	Quels liens composent l'ensemble du domaine ?
+sitemap	inventaire complet des adresses svp
+sitemap	Il me faudrait la carte de toutes les rubriques existantes.
+function	Exécute document.querySelectorAll('a').length sur boulangerie-prune.fr
+function	Sur https://www.youtube.com/feed/trending, lance mon script : () => document.title.toUpperCase()
+function	window.scrollY après window.scrollTo(0,500), à tester sur lac-azur.com/galerie
+function	Peux-tu faire tourner ce code JS, return [...document.images].map(i => i.alt), sur https://photo-grive.fr ?
+function	https://forum-cactus.net/sujet/42 → exécuter : document.body.innerText.split(' ').length
+function	J'ai une fonction qui compte les boutons, applique-la à banque-demo-sable.fr/accueil.
+function	run JS sur meteo-corail.fr : return navigator.language
+function	Avec mon JavaScript ci-après, transforme le DOM de hotel-bruyere.com puis renvoie le résultat : document.querySelector('h1').remove()
+function	Injecte la fonction getTotals() que j'ai écrite dans la page https://compta-ruche.fr/demo.
+function	Sur la page instagram.com/explore, évalue localStorage.length
+function	Mon snippet doit s'exécuter chez cinema-lanterne.fr/seances : return Date.now()
+function	Teste en conditions réelles, sur https://kiosque-ambre.fr, le code suivant : () => performance.now()
+function	velours-deco.com/panier, évalue ceci en console : Object.keys(window)
+function	Quel résultat donne mon expression document.forms.length une fois lancée contre inscription-club-hetre.org ?
+function	exécute mon script
+function	Lance ce code JavaScript sur la page.
+function	je voudrais faire tourner ma propre fonction
+function	Peux-tu évaluer mon expression JS dans le navigateur ?
+function	run script js
+function	Applique le snippet que je vais coller et renvoie sa valeur.
+function	J'ai du JavaScript à injecter dans une page.
+none	Trouve les adresses e-mail sur cabinet-lierre.fr/contact
+none	Connecte-moi à mon compte https://www.instagram.com avec mes identifiants.
+none	Réserve une table pour deux chez bistrot-cannelle.fr ce soir.
+none	Préviens-moi quand le prix change sur https://amazon.com/dp/B07LMN4
+none	Achète le billet proposé à theatre-mistral.com/spectacle
+none	numéro de téléphone de plomberie-galet.fr ?
+none	Envoie un message via le formulaire de https://mairie-valombre.fr/nous-ecrire
+none	Supprime mon profil sur rencontres-myrtille.com
+none	Écris un poème inspiré par le nom de domaine brume-et-sel.fr.
+none	Code-moi une page semblable à portfolio-lynx.dev en React.
+none	youtube.com est trop addictif, tu en penses quoi ?
+none	Surveille https://billetterie-faucon.fr et alerte-moi dès l'ouverture des ventes.
+none	Abonne-moi à la newsletter de gazette-pivoine.fr
+none	salut, mon site c'est chez-noisette.fr, sympa non ?
+none	bonjour
+none	merci beaucoup !
+none	azerty qsdfgh
+none	Commande-moi une pizza.
+none	Peux-tu me raconter une blague ?
+none	Rédige une fonction Python qui trie une liste.
+none	Réinitialise mon mot de passe, je l'ai oublié.

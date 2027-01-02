@@ -1,0 +1,84 @@
+extract	me pega o preço desse tenis lojadopedro.com.br/tenis/corre-max
+extract	https://www.amazon.com.br/dp/B0C7XK2 qnts estrelas isso tem?
+extract	ve se ainda tem estoqe da air fryer em casamiga.com/airfryer-4l pfv
+extract	quero nome e preco de tudo q aparece em mercadinhozap.com.br/ofertas numa tabela
+extract	em www.bikeloka.com pega o texto de todos os .product-title
+extract	as avaliaçoes da galera sobre esse fone, manda ai: somzera.shop/p/fone-bt-900
+extract	qto ta custanto o ps5 aqui https://gamervila.com/consoles/ps5 ??
+extract	tira de https://livrariasapo.com.br/best-sellers os titulos usando o seletor h2.book
+extract	mano o valor em https://importadosdaju.com/relogio ta em real ou dolar
+extract	pfvr extrai os dados do produto (preço, nota, disponibilidade) de petfofo.com.br/racao-10kg
+extract	pra minha planilha: sku e preço de cada item da pagina atacadaobit.com/ssd
+extract	modaflor.com.br/vestido-midi tem no tamanho M ou ja esgotô?
+extract	youtube.com/@canaldoze/store lista os preco dos produtos da lojinha
+extract	o que a galera deu de nota pra cafeteira de https://www.cafezim.com/loja/italiana
+extract	quero saber o preço disso
+extract	puxa as reviews desse produto p mim
+extract	extrair dados com seletor css
+extract	tem em estoqui?
+extract	faz uma lista dos preços e da moeda de cada item
+extract	blz agora so a nota media e o numero de avaliaçoes
+extract	preciso raspar os dadus dos produtos dessa loja
+sitemap	me lista todas as paginas de padariadoze.com.br
+sitemap	https://escolapipa.edu.br quais urls existem nesse site?
+sitemap	faz o mapa do sit clinicavivabem.com pra mim
+sitemap	quero todos os links de receitas q tem dentro de panelaquente.com/receitas
+sitemap	em www.prefeituradeluar.gov.br tem quantas pags no total? manda todas
+sitemap	sitemap de https://www.wikipedia.org pfv
+sitemap	preciso saber tudo q é endereço do blog.marujodigital.io antes da migração
+sitemap	varre o dominio ongpatinhas.org e cospe as urls
+sitemap	sera q da pra vc enumerar cada pagna de https://estudiomangue.art ?
+sitemap	oficinadorui.com.br → lista completa das páginas, vlw
+sitemap	to fazendo auditoria de seo e preciso do inventario de urls da lojatrespontos.com
+sitemap	quais secoes e subpaginas o portalcaju.net tem, uma por linha
+sitemap	de fazendasol.agr.br quero o indice inteiro de enderecos
+sitemap	mapeia ai https://docs.foguetim.dev/pt/ tdo
+sitemap	gera o sitemap
+sitemap	lista todas as urls desse site pra mim
+sitemap	quantas paginas esse dominio tem afinal
+sitemap	me ve o mapa do siti
+sitemap	quero descobrir cada link interno que existe
+sitemap	bora listar as pags tudo
+sitemap	consegue varrer o site inteiro e me entregar os endereços?
+function	roda esse js em lojinhaneon.com: document.querySelectorAll('a').length
+function	https://painelgrilo.app/dash executa meu scrip ai: () => window.scrollY
+function	quero injetar uma função minha na pagina www.forumdacapivara.com.br e ver o retorno
+function	em quizmaroto.net roda: return document.title.toUpperCase()
+function	pega meu codigo javascrpt e aplica no site agendapolvo.com
+function	(()=>localStorage.length)() <- executa isso em https://notasrapidas.io
+function	da pra rodar um snippet meu no youtube.com/feed/trending?
+function	abre cardapiodobeto.com.br/menu e dispara a funçao q vou colar
+function	tenho um script q remove os popup, testa ele em noticiasdovale.com pfv
+function	executar js customizado -> https://sorteiofacil.site/resultado
+function	no endereço jogodavelha.fun/sala chama window.startGame() pra mim
+function	usa o console de https://www.instagram.com pra rodar meu codgo
+function	preciso avaliar uma expressão javascript minha dentro de calculaja.com.br
+function	mano testa minha funçao de contar imagens la no fotosdatia.com/album
+function	roda meu código na página
+function	quero executar uma funcao js
+function	posso colar um script pra vc rodar?
+function	executa isso aqui no console: alert(1)
+function	aplica minha funçaõ e me devolve o resultado
+function	tem como injetar javascript antes de tudo
+function	dispara meu scritp ai
+none	oii tudo bem?
+none	acha o email de contato da empresa em vidracariasol.com.br
+none	compra o ingresso pra mim em https://showdebola.tickets/evento/88
+none	me avisa quando o preço mudar em lojatucano.com/notebook
+none	faz login no instagram.com com minha conta
+none	quero apagar minha conta do clubedoqueijo.com.br, faz isso pra mim
+none	https://barbeariadonico.com marca um horario pra sabado as 10h
+none	escreve um poema sobre o site marzinho.blog
+none	preciso do telefon q aparece em dentistasorriso.com.br/contato
+none	manda msg pro suporte de www.internetveloz.net reclamando da queda
+none	cria um script em python q acesse apiclima.dev e salve num csv
+none	kkkkk esse meusitefeio.com é uma comedia ne
+none	assina a newsleter de https://horta.news com meu email
+none	reserva 2 noites na pousadacoqueiro.com.br pro carnaval
+none	asdkjhasd
+none	vlw demais, era so isso msm
+none	me conta uma piada
+none	escreve um codgo em js que ordena uma lista
+none	qual seu nome hein
+none	cancela minha asinatura
+none	bom diaaa

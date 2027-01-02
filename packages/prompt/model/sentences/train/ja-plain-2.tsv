@@ -1,0 +1,105 @@
+markdown	https://morinokoe.jp/column/early-rising の記事を3行で要約して
+markdown	kumo-recipe.com/nikujaga に載ってる分量って何人前？
+markdown	この英語の記事、日本語に訳してほしい https://dailyharbor.net/news/tides
+markdown	youtube.com/watch?v=Qm7xK2pLd9 の文字起こしお願い
+markdown	wikipedia.org/wiki/オーロラ を読んで、発生の仕組みを小学生にもわかるように教えて
+markdown	aozora-lyrics.jp/song/482 の歌詞が知りたい
+markdown	https://www.tsukiyo-lab.jp をMarkdown化
+markdown	結局 shironeko-mobile.jp/plan/change の手続きは店頭じゃないとダメなのか確認して
+markdown	hoshizora-hall.jp/faq によると、再入場はできる？
+markdown	長すぎて読む気がしないので nagabun-blog.com/entry/93 の要点だけ
+markdown	amazon.com/dp/B0CXY12345 の商品説明に食洗機OKって書いてあるか見て
+markdown	規約 https://pocketfarm.app/terms の中で解約に関する部分をかみ砕いて解説して
+markdown	yamaoku-onsen.jp ってどんな宿？ページの内容から教えて
+markdown	筆者が一番言いたいことは何か、sakamichi-note.com/posts/slow-life から読み取って
+markdown	このページを要約して
+markdown	記事の結論だけ先に教えてほしい
+markdown	ここに書いてある応募条件は？
+markdown	中国語のサイトなので和訳を頼む
+markdown	動画で話している内容を文章で読みたい
+markdown	Markdown形式に変換
+markdown	この論文、何がすごいのか噛み砕いて説明してくれる？
+text	kazeno-tayori.jp/essay/12 の本文をプレーンテキストで
+text	https://minato-city-guide.net/access から文字だけ抜き出して
+text	装飾もリンクもいらないから midori-press.com/release/2026 の文章をそのままちょうだい
+text	テキストのみ：komorebi.cafe/menu
+text	wikipedia.org/wiki/俳句 を書式なしの素の文章にしてくれると助かる
+text	.txtファイルに貼りたいので sazanami-novel.jp/ch/3 の中身を生テキストで
+text	https://hinata-school.ed.jp/letter のタグを全部取り除いた状態が欲しい
+text	yozora-forum.net/thread/5521 の書き込みを文字情報だけにして出力
+text	読み上げソフトに流し込む用に、tabibito-log.com/kyoto をただの文字列にして
+text	画像は捨てて https://ichiban-news.jp の字面だけ残して
+text	プレーンテキスト化をお願いしたいのは koyomi-club.jp/january です
+text	usagi-press.co.jp/company/history、コピペ用の地の文がほしい
+text	Markdownじゃなくて普通の文章で shizuku-garden.com/care を取り出せる？
+text	instagram.com/p/Cx9aB3dEf の投稿文を文字として抽出、記号の装飾はなしで
+text	このページの文字だけください
+text	プレーンテキストで保存したい
+text	書式を全部はがした本文が必要
+text	余計なHTMLタグ抜きの文章のみ出力して
+text	ここの文面、生テキストにできる？
+text	テキスト抽出
+text	見出しの記号も太字も一切ない状態で中身を書き出してほしいんだけど
+html	https://akebono-design.jp のHTMLソースを見せて
+html	tanpopo.shop/cart のマークアップを確認したい
+html	ソースコード取得 → hayabusa-tech.io/docs/start
+html	amazon.com のトップページって裏側のHTMLはどうなってるの
+html	kirin-works.com/contact のフォーム部分がどんなタグで書かれてるか知りたい
+html	デバッグしたいので http://staging.nanairo-app.dev/login の生のHTMLを出して
+html	勉強用に youtube.com/about のページソースを丸ごと
+html	view-source的なやつを matsuri-info.jp にも頼む
+html	fuji-camp.net/reserve の<head>から</body>まで全部コピーさせて
+html	レンダリング後のDOMをHTMLのまま書き出してほしい、対象は https://sora-dash.app/board
+html	momiji-kobo.jp/gallery.html の中身をタグ付きでそのまま
+html	classの付け方を参考にしたいから shirokuma-ui.com/buttons のコードを覗かせて
+html	.htmlとして手元に残したい https://omoide-diary.net/2019/summer
+html	divの入れ子がおかしい気がする、kaeru-blog.jp/archive の構造をコードで見せて
+html	HTMLを取得して
+html	このサイトのソースが見たい
+html	マークアップごと欲しい
+html	タグが付いたままの状態で出力してください
+html	ページの裏側のコード、表示できますか
+html	sourceを表示
+html	どういうHTMLで組まれているのか中を確かめたいです
+metadata	https://asagiri-media.jp/feature/ocean の公開日はいつ？
+metadata	kogane-books.com/item/77 のtitleタグとdescriptionを教えて
+metadata	OGPの設定値を一覧で：hanabi-fes.jp
+metadata	この記事を書いたのは誰か tsubame-journal.net/2026/11/rail のページ情報で調べて
+metadata	youtube.com/watch?v=Ab3dE9fGh1 の投稿日を確認
+metadata	SEO用のタグがちゃんと入ってるか、うちの komugi-bakery.jp を見てほしい
+metadata	https://global.yukimi-hotel.com/en の言語設定は何になってる？
+metadata	meta keywordsって suzume-soft.co.jp に指定されてる？
+metadata	wikipedia.org/wiki/富士山 の最終更新日時が知りたい
+metadata	ginga-store.jp/campaign の canonical URL を確認したいんだけど
+metadata	og:image に指定されているファイルのパスを potato-lab.dev/blog/hello から拾って
+metadata	競合の mikan-travel.jp/okinawa はどんなページタイトルと説明文を付けてるんだろう
+metadata	noindexが入ったままになってないか心配なので https://new.hidamari-clinic.jp をチェック
+metadata	kuroshio-report.org/paper/8、著者名と発行日だけ抜いて
+metadata	このページのメタ情報を教えて
+metadata	いつ公開された記事なの？
+metadata	descriptionに何て書いてあるか確認して
+metadata	OGタグを全部リストアップ
+metadata	執筆者の名前を知りたい
+metadata	ページタイトルの正式な表記と文字数は？
+metadata	SEOのタグ周りを見せて
+preview	https://sakura-event.jp/2027 をLINEで送ったらどう表示されるか見たい
+preview	nekojarashi.cafe のリンクプレビューを出して
+preview	Slackに貼る前に todokeru-news.com/a/551 のカードの見え方を確認させて
+preview	インスタのDMで instagram.com/p/Dk4mN8pQr を共有した場合の展開イメージ
+preview	unfurlしたらこうなる、というのを https://beta.tomoshibi.app で試したい
+preview	amazon.com/dp/B0DAB67890 をXに投稿するときに出るサムネ付きカードってどんな感じ？
+preview	Discordで koala-games.gg/patch が正しく展開されるかテストしたい
+preview	シェア用カードを生成：aoba-library.jp/exhibit
+preview	友達にURLを送ると画像と見出しが出るあれ、mochimochi-shop.jp/new だとどうなる
+preview	wikipedia.org/wiki/茶道 のリンクカード表示
+preview	ブログに載せる前提ではなくSNSで拡散されたときの見た目として、hoshigaki-farm.com/story の共有カードを確認
+preview	うちの告知 ryusei-band.jp/live、Facebookでシェアした時に画像ちゃんと出る？
+preview	Teamsのチャットに https://kaigi-note.co.jp/minutes を流したら現れる小窓を再現して
+preview	タイトルと画像が切れてないか、tsukushi-crafts.com/sale の投稿時の表示でチェックお願い
+preview	リンクプレビューを見せて
+preview	このURL、チャットで共有したらどう見える？
+preview	SNSに貼ったときのカードを確認したい
+preview	OGPカードの表示イメージを作って
+preview	LINEのトークでの展開のされ方が知りたい
+preview	unfurlのテスト
+preview	投稿する前にシェア画面の見栄えをチェックしておきたい
