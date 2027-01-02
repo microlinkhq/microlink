@@ -6,12 +6,14 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   writeFileSync
 } from 'node:fs'
 import { delimiter, join, relative } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { describe, expect, test } from 'vitest'
 
+import { isMain } from '../model/is-main.mjs'
 import { report } from '../model/report.mjs'
 import { LABELS, readSet } from '../model/sentences.mjs'
 import { heldOutScore } from '../model/tune.mjs'
@@ -118,6 +120,16 @@ describe('reading a set of sentences', () => {
     expect(readSet(relative(sentences, dir))).toEqual([
       { label: 'pdf', text: 'un pdf', language: 'es', file: 'es-1.tsv' }
     ])
+  })
+})
+
+describe('a script', () => {
+  test('is the one node runs', () => {
+    expect(isMain(pathToFileURL(realpathSync(process.argv[1])).href)).toBe(true)
+  })
+
+  test('is not one that another imports', () => {
+    expect(isMain(import.meta.url)).toBe(false)
   })
 })
 
