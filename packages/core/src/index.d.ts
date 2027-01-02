@@ -512,7 +512,12 @@ type CrawlAnswer<Joined, Page> = Joined &
     readonly disallowed: number
     /** When the crawl ended, as an ISO date. `null` before that, or when the site has no page. */
     readonly endedAt: string | null
-    /** Until when the pages can be read, as an ISO date. `null` before the crawl ends, or when the site has no page. */
+    /**
+     * Until when the pages can be read, as an ISO date: the `ttl` of the call that
+     * started the crawl, counted from `endedAt`, or 24 hours without one, and never
+     * later than 30 days and 1 hour after the crawl started. Reading them does not
+     * move it. `null` before the crawl ends, or when the site has no page.
+     */
     readonly expiresAt: string | null
   }
 
@@ -719,7 +724,12 @@ declare namespace create {
     disallowed: number
     /** When the crawl ended, as an ISO date. `null` when the site has no page. */
     endedAt: string | null
-    /** Until when the pages can be read, as an ISO date. `null` when the site has no page. */
+    /**
+     * Until when the pages can be read, as an ISO date: the `ttl` of the call that
+     * started the crawl, counted from `endedAt`, or 24 hours without one, and never
+     * later than 30 days and 1 hour after the crawl started. Reading them does not
+     * move it. `null` when the site has no page.
+     */
     expiresAt: string | null
   }
 

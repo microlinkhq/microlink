@@ -19,11 +19,12 @@ const RETRIES_ONCE_STARTED = 12
 
 const QUOTA_CODES = ['ERATE', 'ECREDITS']
 
-const IS_KEPT =
-  'The crawl is kept in the API: the same call joins it while it runs, and reads its pages for at least 24 hours after its end, without paying for them again. Once it is not kept, the same call starts another crawl and pays for every page, unless you pass `start: false`.'
+const KEPT_FOR =
+  'for the `ttl` of the call that started it, counted from its end, or 24 hours without one, and never past 30 days and 1 hour after its start'
 
-const IS_GONE =
-  'The API does not keep this crawl anymore: its pages can be read until 24 hours after someone first read them, or for some weeks if nobody did. No page was requested or paid for again. A new call to `crawl`, without `start: false`, starts another crawl and pays for every page.'
+const IS_KEPT = `The crawl is kept in the API: the same call joins it while it runs, and reads its pages ${KEPT_FOR}, without paying for them again. Once it is not kept, the same call starts another crawl and pays for every page, unless you pass \`start: false\`.`
+
+const IS_GONE = `The API does not keep this crawl anymore: its pages can be read ${KEPT_FOR}. No page was requested or paid for again. A new call to \`crawl\`, without \`start: false\`, starts another crawl and pays for every page.`
 
 const NOT_FOUND =
   'There is no crawl to read: it never started, or it is not kept anymore. This call started none. A new call without `start: false` starts one, and pays for every page.'

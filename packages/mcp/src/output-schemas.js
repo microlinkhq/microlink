@@ -173,7 +173,9 @@ const crawlSchema = z
       .string()
       .nullable()
       .optional()
-      .describe('Until when the pages can be read.'),
+      .describe(
+        'Until when the pages can be read: 24 hours after `endedAt` for a crawl that this tool started. Reading them does not move it.'
+      ),
     pages: z
       .array(
         z
