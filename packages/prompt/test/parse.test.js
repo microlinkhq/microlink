@@ -52,6 +52,29 @@ describe('the action', () => {
     expect(actionOf(text)).toBe('search')
   )
 
+  test.each([
+    ['Récord a video of the charts in vercel.app', 'animated'],
+    ['RÉCORD vercel.com', 'animated'],
+    ['captura de pantalla animáted de vercel.com', 'animated'],
+    ['get márkdown of example.com', 'markdown']
+  ])('an accent on a keyword changes nothing: "%s" is %s', (text, action) =>
+    expect(actionOf(text)).toBe(action)
+  )
+
+  test('an accented keyword is highlighted as it was typed', () => {
+    expect(segment('Récord vercel.com', 'action')).toBe('Récord')
+  })
+
+  test('an accent in the URL is kept', () => {
+    expect(parse('Récord café.com').url).toBe('https://café.com')
+  })
+
+  test('an accent in a search query is kept', () => {
+    expect(parse('séarch the web for café in málaga').query).toBe(
+      'café in málaga'
+    )
+  })
+
   test('words inside the URL ask for nothing', () => {
     expect(parse('https://screenshot.com/pdf')).toMatchObject({
       action: 'screenshot',

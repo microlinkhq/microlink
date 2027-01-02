@@ -1,4 +1,5 @@
 import { ACTIONS } from './actions.js'
+import { withoutDiacritics } from './diacritics.js'
 import { searchQuery } from './search-query.js'
 import { findUrl, URL_MASK, urlStart, withProtocol } from './url.js'
 
@@ -124,10 +125,11 @@ export const createParser = ({
 
   return (text = '', { action: picked } = {}) => {
     const { raw, start } = findUrl(text)
-    const beforeUrl = raw ? text.slice(0, start) : text
+    const words = withoutDiacritics(text)
+    const beforeUrl = raw ? words.slice(0, start) : words
     const request = raw
-      ? `${beforeUrl} ${text.slice(start + raw.length)}`
-      : text
+      ? `${beforeUrl} ${words.slice(start + raw.length)}`
+      : words
     const opening = beforeUrl.toLowerCase().trimStart()
     const found = findAction(actions, request.toLowerCase(), opening)
     const action = picked ?? found ?? fallbackFor({ url: withProtocol(raw) })
@@ -137,7 +139,7 @@ export const createParser = ({
     const url = takesQuery ? null : address
     const asked = findActionRange(
       patterns.get(action) ?? [],
-      text,
+      words,
       { address, chip: url },
       opens?.test(opening)
     )
