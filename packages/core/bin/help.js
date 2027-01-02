@@ -387,7 +387,7 @@ const PRODUCTS = {
       ['--data', 'What to extract from each page, as JSON rules'],
       ['--detach.webhook <url>', 'Post the pages to <url> and do not wait']
     ],
-    note: 'Any other flag goes to each page. Stopping the command does not stop the crawl: run the same command again to go on waiting or to read the pages.',
+    note: 'Any other flag goes to each page. Stopping the command does not stop the crawl: run the same command again to go on waiting or to read the pages. They are kept for `--ttl` after it ends, 24 hours without one.',
     examples: [
       ['crawl https://example.com --limit=100', 'metadata of up to 100 pages'],
       [

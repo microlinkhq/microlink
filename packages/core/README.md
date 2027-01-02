@@ -494,7 +494,7 @@ You can stop this program at any moment and run it again. The crawl runs in the 
 
 That works while the call is the same: the same URL, options, `x-api-header-*` headers and API key. A change to an option that changes what a page answers starts another crawl. A change in the site does not: the pages are the ones the crawl read, until it expires. `start`, `pageSize`, `detach`, `timeout`, `retry`, `ttl` and `staleTtl` never do.
 
-It also works until `expiresAt`. A crawl is kept for its `ttl`, like any other response, counted from its end, or 24 hours without one. To keep it for longer, pass `ttl` in the call that starts it:
+It also works until `expiresAt`. A crawl is kept for its `ttl`, like any other response, counted from its end, or 24 hours without one. To keep it for longer, pass `ttl` in the call that starts it, which needs a Pro plan:
 
 ```mjs
 const { pages, expiresAt } = await microlink.crawl('https://shop.com', {

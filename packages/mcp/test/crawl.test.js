@@ -77,6 +77,10 @@ test('microlink_crawl starts, checks and reads a crawl with one request per call
     /0 of 12 pages were finished when this call began\. Wait 15 seconds more, then repeat this call with `start`: false/
   )
   assert.match(first.hint, /pays for every page again/)
+  assert.match(
+    first.hint,
+    /its pages can be read until 24 hours after it ends when this tool started it/
+  )
 
   const check = await read({ start: false })
   assert.equal(check.status, 'pending')
@@ -213,10 +217,13 @@ test('microlink_crawl says how long its pages can be read', async t => {
   const { description, outputSchema } = tools.find(
     ({ name }) => name === 'microlink_crawl'
   )
-  assert.match(description, /can be read until 24 hours after the crawl ends/)
+  assert.match(
+    description,
+    /pages of a crawl that this tool starts can be read until 24 hours after it ends/
+  )
   assert.match(
     JSON.stringify(outputSchema),
-    /24 hours after `endedAt`\. Reading them does not move it/
+    /24 hours after `endedAt` for a crawl that this tool started\. Reading them does not move it/
   )
 })
 
@@ -506,7 +513,7 @@ test('microlink_crawl keeps the crawl when the quota runs out', async t => {
   for (const { hints, args, says, not } of [
     {
       args: { start: false },
-      says: /is kept until 24 hours after its end.*can expire before the quota resets.*same API key.*ask the user before you start one.*Do not add or change the key/,
+      says: /that this tool started is kept until 24 hours after its end.*can expire before the quota resets.*same API key.*ask the user before you start one.*Do not add or change the key/,
       not: /repeat the same call/
     },
     {
