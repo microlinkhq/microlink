@@ -8,7 +8,7 @@ const FOLDS_TO_RUN = 2
 const isWritten = ({ file }) => file !== 'templates'
 
 /** Share right on training sentences left out of the training, for each setting given. */
-const heldOutScore = (rows, settings) => {
+export const heldOutScore = (rows, settings) => {
   let right = 0
   let total = 0
   for (let fold = 0; fold < FOLDS_TO_RUN; fold++) {
@@ -26,9 +26,11 @@ const heldOutScore = (rows, settings) => {
   return right / total
 }
 
-const settingsList = JSON.parse(process.argv[2] ?? '[{}]')
-const rows = trainingRows()
-for (const settings of settingsList) {
-  const share = (heldOutScore(rows, settings) * 100).toFixed(2)
-  console.log(`${JSON.stringify(settings)} ${share}% right`)
+if (import.meta.main) {
+  const settingsList = JSON.parse(process.argv[2] ?? '[{}]')
+  const rows = trainingRows()
+  for (const settings of settingsList) {
+    const share = (heldOutScore(rows, settings) * 100).toFixed(2)
+    console.log(`${JSON.stringify(settings)} ${share}% right`)
+  }
 }

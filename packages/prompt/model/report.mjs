@@ -68,7 +68,7 @@ const gzipSize = file => {
   return `${(gzipSync(bytes, { level: 9 }).length / 1000).toFixed(1)} KB`
 }
 
-const report = () => {
+export const report = () => {
   const tests = readSet('test')
   const earlier = readSet('earlier')
   const byRules = createParser()

@@ -17,14 +17,14 @@ const stubClaude = script => {
   return dir
 }
 
-const askWith = dir =>
+const askWith = (dir, ...rest) =>
   spawn(
     process.execPath,
     [
       '--input-type=module',
       '-e',
       `const { ask } = await import(${JSON.stringify(ASK)})
-       ask('sonnet', 'a prompt').then(
+       ask('sonnet', 'a prompt', ...${JSON.stringify(rest)}).then(
          answer => process.stdout.write(answer),
          error => process.stdout.write(error.message)
        )`
@@ -66,20 +66,34 @@ describe('asking local Claude', () => {
     )
   })
 
+  const startSlow = async (...rest) => {
+    const dir = stubClaude('sleep 60 &\necho $! > "$(dirname "$0")/pid"\nwait')
+    const pidFile = join(dir, 'pid')
+    const child = askWith(dir, ...rest)
+    const output = outputOf(child)
+    await until(() => existsSync(pidFile) && readFileSync(pidFile).length > 1)
+    return { child, output, pid: Number(readFileSync(pidFile, 'utf8')) }
+  }
+
+  test.each(['SIGINT', 'SIGTERM'])(
+    'stopping the script with %s stops every process Claude started',
+    { timeout: WAIT_MS * 2 },
+    async signal => {
+      const { child, output, pid } = await startSlow()
+      child.kill(signal)
+      await output
+      await until(() => !isAlive(pid))
+      expect(child.exitCode).toBe(1)
+    }
+  )
+
   test(
-    'stopping the script stops every process Claude started',
+    'an answer that takes too long stops every process Claude started',
     { timeout: WAIT_MS * 2 },
     async () => {
-      const dir = stubClaude(
-        'sleep 60 &\necho $! > "$(dirname "$0")/pid"\nwait'
-      )
-      const pidFile = join(dir, 'pid')
-      const child = askWith(dir)
-      await until(() => existsSync(pidFile) && readFileSync(pidFile).length > 1)
-      const pid = Number(readFileSync(pidFile, 'utf8'))
-      child.kill('SIGINT')
+      const { output, pid } = await startSlow(2000)
+      expect(await output).toBe('claude exited null')
       await until(() => !isAlive(pid))
-      expect(isAlive(pid)).toBe(false)
     }
   )
 })

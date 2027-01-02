@@ -19,7 +19,7 @@ const stopAll = () => {
 
 STOP_SIGNALS.forEach(signal => process.once(signal, stopAll))
 
-export const ask = (model, prompt) =>
+export const ask = (model, prompt, timeout = TIMEOUT_MS) =>
   new Promise((resolve, reject) => {
     const child = spawn(
       'claude',
@@ -39,7 +39,7 @@ export const ask = (model, prompt) =>
       { cwd: tmpdir(), detached: true, stdio: ['pipe', 'pipe', 'inherit'] }
     )
     running.add(child)
-    const timer = setTimeout(() => killGroup(child), TIMEOUT_MS)
+    const timer = setTimeout(() => killGroup(child), timeout)
     let output = ''
     child.stdout.on('data', chunk => (output += chunk))
     child.stdin.on('error', () => {})

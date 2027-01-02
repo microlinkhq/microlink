@@ -10,7 +10,7 @@ const LEVELS = 8
 
 export const trainWith = (
   rows,
-  { bits = BITS, levels = LEVELS, drop = 0, ...options } = {}
+  { bits = BITS, levels = LEVELS, ...options } = {}
 ) => {
   const learned = learn(rows, { bits, ...options })
   const scale =
@@ -20,12 +20,7 @@ export const trainWith = (
     labels: LABELS,
     bits,
     scale,
-    weights: writeWeights(
-      learned.map(weight => {
-        const level = Math.round(weight / scale)
-        return Math.abs(level) <= drop ? 0 : level
-      })
-    )
+    weights: writeWeights(learned.map(weight => Math.round(weight / scale)))
   }
 }
 
