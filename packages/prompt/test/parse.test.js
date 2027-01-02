@@ -642,3 +642,15 @@ describe('a custom action written with an accent', () => {
     })
   })
 })
+
+test('a letter that only looks accented is not folded', () => {
+  const custom = createParser({
+    actions: [
+      { id: 'mine', phrase: 'мой', rule: /zzz/ },
+      { id: 'other', phrase: 'other', rule: /zzz/ }
+    ],
+    fallback: 'other'
+  })
+  expect(custom('мой x.com').action).toBe('mine')
+  expect(custom('мои x.com').matched).toBe(false)
+})

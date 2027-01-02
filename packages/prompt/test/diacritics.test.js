@@ -7,7 +7,11 @@ test.each([
   ['re\u0301cord', 'record'],
   ['grabación señor ÜBER', 'grabacion senor UBER'],
   ['plain ascii', 'plain ascii'],
-  ['日本語 がぞう 한국어 हिंदी 🙂', '日本語 がぞう 한국어 हिंदी 🙂']
+  ['ḉ ά', 'c α'],
+  [
+    'мой ёж 日本語 がぞう 한국어 हिंदी 🙂',
+    'мой ёж 日本語 がぞう 한국어 हिंदी 🙂'
+  ]
 ])('"%s" reads as "%s"', (text, plain) => {
   expect(withoutDiacritics(text)).toBe(plain)
   expect(readingsOf(text)[0].words).toBe(plain)
