@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.4.1](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%404.4.0...%40microlink%2Fmcp%404.4.1) (2027-01-02)
+
+### Bug Fixes
+
+* say that a crawl is kept for its `ttl` ([#208](https://github.com/microlinkhq/microlink/issues/208)) ([4c2736f](https://github.com/microlinkhq/microlink/commit/4c2736f7de58d88e6303d28afad9b4b28afff43c))
+
 ## [4.4.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%404.3.1...%40microlink%2Fmcp%404.4.0) (2027-01-02)
 
 ### Features
