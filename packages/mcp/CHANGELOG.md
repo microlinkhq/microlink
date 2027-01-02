@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.4.0](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%404.3.1...%40microlink%2Fmcp%404.4.0) (2027-01-02)
+
+### Features
+
+* **mcp:** `depth` in `microlink_crawl`, to follow the links of the pages ([#206](https://github.com/microlinkhq/microlink/issues/206)) ([68377ad](https://github.com/microlinkhq/microlink/commit/68377ad5d87c642dcc7c129ad95d865c742a2ec0))
+
 ## [4.3.1](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fmcp%404.3.0...%40microlink%2Fmcp%404.3.1) (2027-01-01)
 
 **Note:** Version bump only for package @microlink/mcp
