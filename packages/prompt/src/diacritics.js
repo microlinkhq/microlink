@@ -1,4 +1,4 @@
-const ACCENTS = /(?<=[\p{Script=Latin}\p{Script=Greek}])[\u0300-\u036f]+/gu
+const ACCENTS = /(?<=[\p{Script=Latin}\p{Script=Greek}])\p{M}+/gu
 const NON_ASCII = /[^\p{ASCII}]/u
 const CLUSTERS = /\P{M}\p{M}+|[^\p{ASCII}]/gu
 
