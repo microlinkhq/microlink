@@ -699,6 +699,19 @@ test('microlink_crawl says to repeat the call when the connection is lost', asyn
   assert.equal(requests.length, 2)
 })
 
+test('microlink_crawl says to repeat the call when the answer is not JSON', async t => {
+  const { crawl } = await connect(t, {
+    faultAt: () => ({ statusCode: 200, raw: '<html>blocked</html>' })
+  })
+  const error = errorOf(await crawl())
+  assert.equal(error.statusCode, 200)
+  assert.equal(error.details, undefined)
+  assert.match(
+    error.hint,
+    /^The API did not answer this call\..*repeat this same call/
+  )
+})
+
 test('microlink_crawl does not take too many calls at once for a spent quota', async t => {
   const { crawl } = await connect(t, {
     pages: createPages(1),

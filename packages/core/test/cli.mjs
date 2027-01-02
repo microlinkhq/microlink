@@ -1874,3 +1874,16 @@ test('--detach is a flag: it never takes the url, and --detach=false is off', as
     'false'
   )
 })
+
+test('a 2xx page that is not JSON prints its status and an excerpt', async t => {
+  const page = `<html>${'a'.repeat(5_000)}</html>`
+  const server = http.createServer((req, res) => res.end(page))
+  t.teardown(() => new Promise(resolve => server.close(resolve)))
+  await new Promise(resolve => server.listen(0, resolve))
+  const endpoint = `http://127.0.0.1:${server.address().port}`
+  const { stderr, exitCode } = await $('node', [bin, 'https://example.com', '--endpoint', endpoint]).catch(error => error)
+  t.not(exitCode, 0)
+  t.true(stderr.includes('EFATALCLIENT (200)'))
+  t.true(stderr.includes(`${page.slice(0, 1_000)}…`))
+  t.false(stderr.includes(page.slice(0, 1_001)))
+})

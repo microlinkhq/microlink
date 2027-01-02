@@ -617,6 +617,24 @@ const fatalClientError = (statusCode, html) =>
     url: 'https://pro.microlink.io/?url=https%3A%2F%2Fexample.com'
   })
 
+test('a 2xx page that is not JSON keeps its status and stays out of the details', () => {
+  const page = `<html>${'a'.repeat(5 * 1024 * 1024)}</html>`
+  const error = new MicrolinkError({
+    status: 'error',
+    code: 'EFATALCLIENT',
+    message: `${page.slice(0, 1_000)}…`,
+    data: { url: page },
+    statusCode: 200,
+    url: 'https://pro.microlink.io/?url=https%3A%2F%2Fexample.com'
+  })
+  const payload = JSON.parse(asErrorResult(error).content[0].text)
+
+  assert.equal(payload.code, 'EFATALCLIENT')
+  assert.equal(payload.statusCode, 200)
+  assert.equal(payload.message, `${page.slice(0, 1_000)}…`)
+  assert.equal(payload.details, undefined)
+})
+
 test('either Cloudflare firewall phrase alone is enough to name the block', () => {
   for (const page of [
     '<html><title>Attention Required! | Cloudflare</title></html>',

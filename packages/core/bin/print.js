@@ -40,10 +40,12 @@ const writeLine = (stream, ...args) => {
 
 const isClientError = statusCode => statusCode >= 400 && statusCode < 500
 
+const isUnreadableAnswer = ({ code, statusCode }) =>
+  code === 'EFATALCLIENT' && statusCode < 300
+
 const reasons = error => {
-  const values = Object.values(error.data ?? {}).filter(
-    value => typeof value === 'string'
-  )
+  const data = isUnreadableAnswer(error) ? {} : error.data ?? {}
+  const values = Object.values(data).filter(value => typeof value === 'string')
   return values.length > 0
     ? values
     : [String(error.message).replace(`${error.code}, `, '')]

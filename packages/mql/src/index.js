@@ -16,6 +16,8 @@ const ENDPOINT = {
 
 const STREAM_RESPONSE_TYPE = 'arrayBuffer'
 
+const ERROR_MESSAGE_MAX_LENGTH = 1_000
+
 const DETACH_PENDING_STATUS = 202
 const DETACH_DEFAULT_RETRY_AFTER_SECONDS = 5
 const DETACH_BACKOFF = 1.5
@@ -51,20 +53,30 @@ const rootCause = error => {
   return cause
 }
 
+const truncate = text =>
+  text.length > ERROR_MESSAGE_MAX_LENGTH
+    ? `${text.slice(0, ERROR_MESSAGE_MAX_LENGTH)}…`
+    : text
+
+const fatalBody = (raw, url, message = raw) => ({
+  status: 'error',
+  data: { url: raw },
+  more: 'https://microlink.io/efatalclient',
+  code: 'EFATALCLIENT',
+  message,
+  url
+})
+
+const unreadableBody = (input, error, url) => {
+  const raw = input || rootCause(error).message
+  return fatalBody(raw, url, truncate(raw))
+}
+
 const parseBody = (input, error, url) => {
   try {
     return JSON.parse(input)
   } catch (_) {
-    const message = input || rootCause(error).message
-
-    return {
-      status: 'error',
-      data: { url: message },
-      more: 'https://microlink.io/efatalclient',
-      code: 'EFATALCLIENT',
-      message,
-      url
-    }
+    return fatalBody(input || rootCause(error).message, url)
   }
 }
 
@@ -113,11 +125,25 @@ const mapRules = rules => {
   )
 }
 
+const readJson = async response => {
+  const text = await response.text()
+  response.text = async () => text
+  try {
+    const isDecoratedByKy = Object.hasOwn(response, 'json')
+    return await (isDecoratedByKy ? response.json() : JSON.parse(text))
+  } catch (error) {
+    throw Object.assign(error, { response, data: text })
+  }
+}
+
 const doFetch = async (apiUrl, { responseType, ...opts }) => {
   if (opts.timeout === undefined) opts.timeout = false
   const ky = await getKy()
   const response = await ky(apiUrl, opts)
-  const body = await response[responseType]()
+  const body =
+    responseType === 'json'
+      ? await readJson(response)
+      : await response[responseType]()
   const { headers, status: statusCode } = response
   return { url: response.url, body, headers, statusCode }
 }
@@ -158,10 +184,11 @@ const fetchFromApi = async (apiUrl, opts = {}) => {
     }
 
     const isBodyBuffer = isBuffer(bodyInput)
+    const toBody = response.ok ? unreadableBody : parseBody
     const body =
       isObject(bodyInput) && !isBodyBuffer
         ? bodyInput
-        : parseBody(isBodyBuffer ? bodyInput.toString() : bodyInput, error, uri)
+        : toBody(isBodyBuffer ? bodyInput.toString() : bodyInput, error, uri)
 
     throw new MicrolinkError({
       ...body,

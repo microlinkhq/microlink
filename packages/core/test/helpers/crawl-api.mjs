@@ -312,9 +312,9 @@ export const serveCrawl = async (
     const call = requests.length
     const fault = faultAt(call)
     if (fault === 'drop') return req.socket.destroy()
-    const { statusCode, headers = {}, body } = fault ?? answer({ params, headers: req.headers }, call)
+    const { statusCode, headers = {}, body, raw } = fault ?? answer({ params, headers: req.headers }, call)
     res.writeHead(statusCode, { 'content-type': 'application/json', ...headers })
-    res.end(JSON.stringify(body))
+    res.end(raw ?? JSON.stringify(body))
   })
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   t.teardown(() => server.close())

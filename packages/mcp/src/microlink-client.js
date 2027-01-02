@@ -362,6 +362,9 @@ const FIREWALL_BLOCK = {
   hint: 'The known trigger is a catch with a binding such as `catch (err) {` in an `evaluate` rule or a `type` function, which travel as plain text in the query string. Write `catch {` with no binding, or move an `evaluate` rule into `microlink_function` as `({ page }) => page.evaluate(...)`, which sends code encoded. If the request has no such code, the trigger is unknown: do not retry the same parameters; tell the user the API firewall rejected the request.'
 }
 
+const isUnreadableAnswer = ({ code, statusCode }) =>
+  code === 'EFATALCLIENT' && statusCode < 300
+
 const isFirewallBlock = error =>
   error.code === 'EFATALCLIENT' &&
   error.statusCode === 403 &&
@@ -373,7 +376,10 @@ function toErrorPayload (error, context = {}) {
   const statusCode = isMql ? error.statusCode : undefined
   const description = isMql ? error.description : undefined
 
-  const apiDetails = isMql && isPlainObject(error.data) ? error.data : undefined
+  const apiDetails =
+    isMql && !isUnreadableAnswer(error) && isPlainObject(error.data)
+      ? error.data
+      : undefined
   const details =
     apiDetails && remote ? detailsWithoutUpgradePrompt(apiDetails) : apiDetails
   const detailMessage =
