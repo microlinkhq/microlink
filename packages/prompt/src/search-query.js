@@ -40,29 +40,35 @@ const typeOf = word => TYPE_BY_WORD[word?.toLowerCase()]
 
 const lengthOf = (pattern, text) => pattern.exec(text)?.[0].length ?? 0
 
-const hideWord = word => {
-  if (SURFACE_ADDRESS.test(word)) return word
+const hideWord = (word, typed) => {
+  if (SURFACE_ADDRESS.test(typed)) return word
   const command = COMMAND_PREFIX.exec(word)?.[0] ?? ''
   return command + URL_MASK.repeat(word.length - command.length)
 }
 
-export const searchQuery = (text, action) => {
-  const words = text.replace(ADDRESS_WORD, hideWord)
-  const asked = action ? words.slice(action.start, action.end) : ''
+export const searchQuery = ({ words: plain, indexOf, slice }, action) => {
+  const words = plain.replace(ADDRESS_WORD, (word, at) =>
+    hideWord(word, slice(at, at + word.length))
+  )
+  const range = action && {
+    start: indexOf(action.start),
+    end: indexOf(action.end)
+  }
+  const asked = range ? words.slice(range.start, range.end) : ''
   const askedType = typeOf(TYPE_IN_ACTION.exec(asked)?.[1])
 
-  const before = action ? words.slice(0, action.start) : ''
+  const before = range ? words.slice(0, range.start) : ''
   const opening = lengthOf(POLITE_OPENING, before)
   const preceding = before.slice(opening)
 
-  let start = action ? action.end : 0
+  let start = range ? range.end : 0
   const after = words.slice(start)
   const closesQueryBefore = preceding.trim() && CLOSING_MARK.test(after)
 
   if (!after.trim() || closesQueryBefore) {
     const end = before.length - lengthOf(JOINER_AFTER_QUERY, preceding)
     return {
-      query: text.slice(opening, end).trim(),
+      query: slice(opening, end).trim(),
       type: askedType ?? 'search'
     }
   }
@@ -73,7 +79,7 @@ export const searchQuery = (text, action) => {
     ? undefined
     : askedType ?? typeOf(typed?.[1]) ?? typeOf(surface?.[1])
 
-  const end = surface ? start + surface.index : text.length
+  const end = surface ? start + surface.index : words.length
   start += lengthOf(
     typed ? TYPE_BEFORE_QUERY : JOINER_BEFORE_QUERY,
     words.slice(start, end)
@@ -81,7 +87,7 @@ export const searchQuery = (text, action) => {
   if (askedType) start += lengthOf(OF, words.slice(start, end))
 
   return {
-    query: text.slice(start, end).trim(),
+    query: slice(start, end).trim(),
     type: type ?? 'search'
   }
 }

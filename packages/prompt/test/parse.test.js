@@ -52,6 +52,81 @@ describe('the action', () => {
     expect(actionOf(text)).toBe('search')
   )
 
+  test.each([
+    ['Récord a video of the charts in vercel.app', 'animated'],
+    ['RÉCORD vercel.com', 'animated'],
+    ['captura de pantalla animáted de vercel.com', 'animated'],
+    ['get márkdown of example.com', 'markdown']
+  ])('an accent on a keyword changes nothing: "%s" is %s', (text, action) =>
+    expect(actionOf(text)).toBe(action)
+  )
+
+  test('an accented keyword is highlighted as it was typed', () => {
+    expect(segment('Récord vercel.com', 'action')).toBe('Récord')
+  })
+
+  test('an accent in the URL is kept', () => {
+    expect(parse('Récord café.com').url).toBe('https://café.com')
+  })
+
+  test('an accent in a search query is kept', () => {
+    expect(parse('séarch the web for café in málaga').query).toBe(
+      'café in málaga'
+    )
+  })
+
+  test.each([
+    ['Re\u0301cord vercel.com', 'Re\u0301cord'],
+    ['get ma\u0301rkdown of example.com', 'get ma\u0301rkdown']
+  ])('a separate accent mark changes nothing: "%s"', (text, asked) => {
+    expect(parse(text).matched).toBe(true)
+    expect(segment(text, 'action')).toBe(asked)
+  })
+
+  test('the parts of an accented sentence join back to it', () => {
+    const text = 'e\u0301 🙂 re\u0301cord café.com ahora\u0301'
+    expect(
+      parse(text)
+        .segments.map(part => part.text)
+        .join('')
+    ).toBe(text)
+  })
+
+  describe('separate marks before a URL', () => {
+    const marks = 'e\u0301'.repeat(6)
+
+    test('do not move what is hidden', () => {
+      const { segments } = parse(`${marks} vercel.com re\u0301cord`)
+      expect(segments.at(-1)).toEqual({ type: 'action', text: 're\u0301cord' })
+    })
+
+    test('hide the URL from its first letter', () => {
+      const { segments } = parse(`${marks} pdf.io pdf`)
+      expect(segments.at(-1)).toEqual({ type: 'action', text: 'pdf' })
+    })
+
+    test('do not let the URL ask for anything', () => {
+      expect(parse(`${marks} pdf.io`).matched).toBe(false)
+    })
+  })
+
+  test('only the host typed as google.com is a search surface', () => {
+    expect(parse('search góogle.com for cats').query).toBe(
+      'góogle.com for cats'
+    )
+    expect(parse('séarch google.com for cats').query).toBe('cats')
+  })
+
+  test.each([
+    ['se\u0301a\u0301rch the we\u0301b for cats', 'search', 'cats'],
+    ['séarch google máps for ramen', 'maps', 'ramen'],
+    ['search google ne\u0301ws for café', 'news', 'café'],
+    ['se\u0301arch the web for cafe\u0301', 'search', 'cafe\u0301'],
+    ['cafe\u0301 se\u0301arch', 'search', 'cafe\u0301']
+  ])('an accented search: "%s"', (text, type, query) =>
+    expect(parse(text)).toMatchObject({ action: 'search', type, query })
+  )
+
   test('words inside the URL ask for nothing', () => {
     expect(parse('https://screenshot.com/pdf')).toMatchObject({
       action: 'screenshot',
@@ -506,4 +581,102 @@ describe('a pasted wall of text', () => {
     parse(text)
     expect(performance.now() - start).toBeLessThan(BUDGET_MS)
   })
+})
+
+describe('a custom action written with an accent', () => {
+  const custom = createParser({
+    actions: [
+      { id: 'grab', phrase: 'grabar vídeo', rule: /grabación|filmar/ },
+      {
+        id: 'find',
+        phrase: 'búsqueda web',
+        rule: /gatos/,
+        opens: /^averigu\u00e1 /,
+        takes: 'query'
+      },
+      {
+        id: 'song',
+        phrase: 'get song',
+        rule: /canci[oó]n/,
+        unless: { rule: /letra de canción/, id: 'lyrics' }
+      },
+      { id: 'lyrics', phrase: 'get lyrics', rule: /zzz/ },
+      { id: 'other', phrase: 'other', rule: /zzz/ }
+    ],
+    fallback: 'other'
+  })
+
+  test.each([
+    ['grabar vídeo x.com', 'grab'],
+    ['grabar video x.com', 'grab'],
+    ['la grabación de x.com', 'grab'],
+    ['busqueda web gatos', 'find'],
+    ['averiguá gatos', 'find'],
+    ['averiguá perros', 'find'],
+    ['la grabacion de x.com', 'other'],
+    ['la grabacio\u0301n de x.com', 'grab'],
+    ['la canción de x.com', 'song'],
+    ['letra de canción x.com', 'lyrics']
+  ])('"%s" is %s', (text, action) => expect(custom(text).action).toBe(action))
+
+  test('a verb and a rule with accents are highlighted together', () => {
+    expect(custom('grabar grabación x.com').segments[0]).toEqual({
+      type: 'action',
+      text: 'grabar grabación'
+    })
+    expect(custom('búsqueda grabación x.com').segments[0].text).toBe(
+      'búsqueda grabación'
+    )
+  })
+
+  test('a verb typed without its accent is highlighted too', () => {
+    expect(custom('busqueda gatos x.com').segments[0].text).toBe(
+      'busqueda gatos'
+    )
+  })
+
+  test.each(['grabación', 'grabacio\u0301n'])(
+    'the first keyword written is highlighted: "%s"',
+    word => {
+      expect(custom(`${word} filmar x.com`).segments[0].text).toBe(word)
+    }
+  )
+
+  test('an accented opening highlights what comes first', () => {
+    expect(custom('averiguá gatos búsqueda web').segments[1]).toEqual({
+      type: 'action',
+      text: 'gatos'
+    })
+  })
+})
+
+test('a letter that only looks accented is not folded', () => {
+  const custom = createParser({
+    actions: [
+      { id: 'mine', phrase: 'мой', rule: /zzz/ },
+      { id: 'other', phrase: 'other', rule: /zzz/ }
+    ],
+    fallback: 'other'
+  })
+  expect(custom('мой x.com').action).toBe('mine')
+  expect(custom('мои x.com').matched).toBe(false)
+})
+
+test('a verb that starts with an accent is highlighted with its rule', () => {
+  const custom = createParser({
+    actions: [{ id: 'send', phrase: 'énvia correo', rule: /postál/ }]
+  })
+  expect(custom('énvia postál x.com').segments[0].text).toBe('énvia postál')
+})
+
+test('the parts join back around a character that composes longer', () => {
+  const custom = createParser({
+    actions: [{ id: 'dot', phrase: 'do custom', rule: /\u05c1/ }]
+  })
+  const text = '\ufb2c cats'
+  expect(
+    custom(text, { action: 'dot' })
+      .segments.map(part => part.text)
+      .join('')
+  ).toBe(text)
 })

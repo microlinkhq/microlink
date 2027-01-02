@@ -1,4 +1,5 @@
 import { ACTIONS } from './actions.js'
+import { readingsOf, withoutDiacritics } from './diacritics.js'
 import { searchQuery } from './search-query.js'
 import { findUrl, URL_MASK, urlStart, withProtocol } from './url.js'
 
@@ -24,20 +25,27 @@ const phraseIndex = (text, phrase) => {
 
 const firstPhrase = (actions, text) =>
   actions.reduce(
-    (first, { id, phrase }) => {
-      const at = phraseIndex(text, phrase)
+    (first, { id, plainPhrase }) => {
+      const at = phraseIndex(text, plainPhrase)
       return at < first.at ? { id, at } : first
     },
     { id: undefined, at: Infinity }
   ).id
 
-const findAction = (actions, text, sentence) => {
-  const byOpening = actions.find(({ opens }) => opens?.test(sentence))
+const someMatch = (pattern, texts) => texts.some(text => pattern.test(text))
+
+const findAction = (actions, texts, sentences) => {
+  const byOpening = actions.find(
+    ({ opens }) => opens && someMatch(opens, sentences)
+  )
   if (byOpening) return byOpening.id
-  const byPhrase = firstPhrase(actions, text)
+  const [plain] = texts
+  const byPhrase = firstPhrase(actions, plain)
   if (byPhrase) return byPhrase
-  const byRule = actions.find(({ rule }) => rule.test(text))
-  return byRule?.unless?.rule.test(text) ? byRule.unless.id : byRule?.id
+  const byRule = actions.find(({ rule }) => someMatch(rule, texts))
+  return byRule?.unless && someMatch(byRule.unless.rule, texts)
+    ? byRule.unless.id
+    : byRule?.id
 }
 
 const escapePattern = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -48,8 +56,9 @@ const withFlags = (source, flags) =>
 const stateless = rule =>
   rule && new RegExp(rule.source, rule.flags.replace(STATEFUL_FLAGS, ''))
 
-const toStateless = ({ rule, opens, unless, ...action }) => ({
+const toAction = ({ rule, opens, unless, ...action }) => ({
   ...action,
+  plainPhrase: withoutDiacritics(action.phrase),
   rule: stateless(rule),
   opens: stateless(opens),
   unless: unless && { ...unless, rule: stateless(unless.rule) }
@@ -58,7 +67,9 @@ const toStateless = ({ rule, opens, unless, ...action }) => ({
 const actionPatterns = actions => {
   const verbs = [
     ...new Set([
-      ...actions.map(({ phrase }) => phrase.split(' ')[0]),
+      ...actions.flatMap(({ phrase, plainPhrase }) =>
+        [phrase, plainPhrase].map(words => words.split(' ')[0])
+      ),
       ...EXTRA_VERBS
     ])
   ]
@@ -66,12 +77,13 @@ const actionPatterns = actions => {
     .map(escapePattern)
     .join('|')
   return new Map(
-    actions.map(({ id, phrase, rule }) => [
+    actions.map(({ id, plainPhrase, rule }) => [
       id,
       [
-        phrase && new RegExp(`(?<!\\w)${escapePattern(phrase)}(?!\\w)`, 'i'),
+        plainPhrase &&
+          new RegExp(`(?<!\\w)${escapePattern(plainPhrase)}(?!\\w)`, 'i'),
         withFlags(
-          `(?:\\b(?:${verbs})\\s+(?:(?:an?|the)\\s+)?)?(?:${rule.source})\\w*`,
+          `(?:(?<!\\w)(?:${verbs})\\s+(?:(?:an?|the)\\s+)?)?(?:${rule.source})\\w*`,
           rule.flags
         )
       ].filter(Boolean)
@@ -88,15 +100,43 @@ const rangeOf = (type, start, text) => ({
 const hideRange = (text, { start, end }) =>
   text.slice(0, start) + URL_MASK.repeat(end - start) + text.slice(end)
 
-const findActionRange = (patterns, text, { address, chip }, opensSentence) => {
-  const searchable = address ? hideRange(text, address) : text
-  const matches = patterns
-    .map(pattern => pattern.exec(searchable))
+const byStart = (a, b) => a.start - b.start
+
+const matchIn = (pattern, { words, indexOf, positionOf }, address) => {
+  const searchable = address
+    ? hideRange(words, {
+      start: indexOf(address.start),
+      end: indexOf(address.end)
+    })
+    : words
+  const match = pattern.exec(searchable)
+  return (
+    match && {
+      type: 'action',
+      start: positionOf(match.index),
+      end: positionOf(match.index + match[0].length)
+    }
+  )
+}
+
+const findRange = (pattern, readings, address) =>
+  readings
+    .map(reading => matchIn(pattern, reading, address))
     .filter(Boolean)
-  if (opensSentence) matches.sort((a, b) => a.index - b.index)
-  const [match] = matches
-  if (!match) return null
-  const range = rangeOf('action', match.index, match[0])
+    .sort(byStart)[0]
+
+const findActionRange = (
+  patterns,
+  readings,
+  { address, chip },
+  opensSentence
+) => {
+  const ranges = patterns
+    .map(pattern => findRange(pattern, readings, address))
+    .filter(Boolean)
+  if (opensSentence) ranges.sort(byStart)
+  const [range] = ranges
+  if (!range) return null
   const overlapsChip = chip && range.start < chip.end && chip.start < range.end
   return overlapsChip ? null : range
 }
@@ -117,19 +157,27 @@ export const createParser = ({
   actions: given = ACTIONS,
   fallback = 'screenshot'
 } = {}) => {
-  const actions = given.map(toStateless)
+  const actions = given.map(toAction)
   const patterns = actionPatterns(actions)
   const byId = new Map(actions.map(action => [action.id, action]))
   const fallbackFor = typeof fallback === 'function' ? fallback : () => fallback
 
   return (text = '', { action: picked } = {}) => {
     const { raw, start } = findUrl(text)
-    const beforeUrl = raw ? text.slice(0, start) : text
-    const request = raw
-      ? `${beforeUrl} ${text.slice(start + raw.length)}`
-      : text
-    const opening = beforeUrl.toLowerCase().trimStart()
-    const found = findAction(actions, request.toLowerCase(), opening)
+    const readings = readingsOf(text)
+    const outsideUrl = readings.map(({ words, indexOf }) =>
+      raw
+        ? [
+            words.slice(0, indexOf(start)),
+            words.slice(indexOf(start + raw.length))
+          ]
+        : [words]
+    )
+    const openings = outsideUrl.map(([before]) =>
+      before.toLowerCase().trimStart()
+    )
+    const requests = outsideUrl.map(parts => parts.join(' ').toLowerCase())
+    const found = findAction(actions, requests, openings)
     const action = picked ?? found ?? fallbackFor({ url: withProtocol(raw) })
     const { takes, opens } = byId.get(action) ?? {}
     const takesQuery = takes === 'query'
@@ -137,9 +185,9 @@ export const createParser = ({
     const url = takesQuery ? null : address
     const asked = findActionRange(
       patterns.get(action) ?? [],
-      text,
+      readings,
       { address, chip: url },
-      opens?.test(opening)
+      opens && someMatch(opens, openings)
     )
 
     return {
@@ -147,7 +195,9 @@ export const createParser = ({
       matched: found !== undefined,
       raw: url ? raw : '',
       url: url ? withProtocol(raw) : '',
-      ...(takesQuery ? searchQuery(text, asked) : { query: '', type: '' }),
+      ...(takesQuery
+        ? searchQuery(readings[0], asked)
+        : { query: '', type: '' }),
       segments: toSegments(text, [url, asked].filter(Boolean))
     }
   }
