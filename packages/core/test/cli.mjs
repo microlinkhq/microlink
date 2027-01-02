@@ -1922,3 +1922,60 @@ for (const statusCode of [200, 501]) {
     }
   })
 }
+
+const REFUSED_REQUEST_SECRETS = [
+  'ml_key_0001',
+  'ml_query_0002',
+  'pass_prox_0003',
+  'sess_query_0004',
+  'tok_query_0005',
+  'pass_site_0006'
+]
+
+for (const [name, toDetail] of Object.entries({
+  refuses: () => 'The `proxy` is not valid.',
+  'refuses and echoes': req =>
+    `${decodeURIComponent(req.url)} ${req.headers['x-api-key']}`
+})) {
+  test(`a JSON error that ${name} a request prints none of its credentials`, async t => {
+    const server = http.createServer((req, res) => {
+      const detail = toDetail(req)
+      res.writeHead(400, {
+        'content-type': 'application/json',
+        'x-request-id': encodeURIComponent(detail)
+      })
+      res.end(
+        JSON.stringify({
+          status: 'fail',
+          code: 'EINVALQUERY',
+          message: detail,
+          data: { proxy: detail }
+        })
+      )
+    })
+    t.teardown(() => new Promise(resolve => server.close(resolve)))
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+    const { stderr, stdout, exitCode } = await $('node', [
+      bin,
+      'https://someone:pass_site_0006@example.com',
+      '--api-key',
+      'ml_key_0001',
+      '--apikey',
+      'ml_query_0002',
+      '--proxy',
+      'http://customer:pass_prox_0003@proxy.test:8080',
+      '--headers.cookie',
+      'session=sess_query_0004',
+      '--headers.authorization',
+      'Bearer tok_query_0005',
+      '--endpoint',
+      `http://127.0.0.1:${server.address().port}`
+    ]).catch(error => error)
+    t.not(exitCode, 0)
+    t.true(stderr.includes('EINVALQUERY (400)'))
+    t.true(stderr.includes('headers.cookie='))
+    for (const secret of REFUSED_REQUEST_SECRETS) {
+      t.false(`${stdout}${stderr}`.includes(secret), secret)
+    }
+  })
+}

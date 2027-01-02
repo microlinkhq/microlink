@@ -2,7 +2,13 @@
 
 const { flattie: flatten } = require('flattie')
 
-const createRedact = require('./redact')
+const {
+  createRedact,
+  isURL,
+  redactStrings,
+  redactUrl,
+  redactUserinfo
+} = require('./redact')
 
 const {
   VERSION,
@@ -79,29 +85,24 @@ class UnreadableAnswer {
   }
 }
 
-const unparsedBody = (input, error, { ok, url, requests }) => {
-  const redact = createRedact(requests)
+const unparsedBody = (input, error, { ok, url, redact }) => {
   const raw = input || rootCause(error).message
   const message = redact(raw)
-  return fatalBody(raw, redact(url), ok ? truncate(message) : message)
+  return fatalBody(raw, url, ok ? truncate(message) : message)
 }
+
+const jsonBody = (body, { url, redact }) => ({
+  ...redactStrings(body, redact),
+  url
+})
 
 const parseBody = (input, error, answer) => {
   if (!answer.ok) {
     try {
-      return { ...JSON.parse(input), url: answer.url }
+      return jsonBody(JSON.parse(input), answer)
     } catch (_) {}
   }
   return unparsedBody(input, error, answer)
-}
-
-const isURL = url => {
-  try {
-    const { protocol } = new URL(url)
-    return protocol === 'http:' || protocol === 'https:'
-  } catch (_) {
-    return false
-  }
 }
 
 class MicrolinkError extends Error {
@@ -109,6 +110,7 @@ class MicrolinkError extends Error {
     super(undefined, cause ? { cause } : undefined)
     this.name = 'MicrolinkError'
     Object.assign(this, props)
+    if (typeof this.url === 'string') this.url = redactUserinfo(this.url)
     this.description = this.message
     this.message = this.code
       ? `${this.code}, ${this.description}`
@@ -118,7 +120,9 @@ class MicrolinkError extends Error {
 
 const assertUrl = (url = '') => {
   if (!isURL(url)) {
-    const message = `The \`url\` as \`${url}\` is not valid. Ensure it has protocol (http or https) and hostname.`
+    const message = `The \`url\` as \`${redactUserinfo(
+      String(url)
+    )}\` is not valid. Ensure it has protocol (http or https) and hostname.`
     throw new MicrolinkError({
       status: 'fail',
       data: { url: message },
@@ -211,20 +215,29 @@ const fetchFromApi = async (apiUrl, opts = {}) => {
       }
     }
 
+    const redact = createRedact([
+      { url: String(apiUrl), headers: opts.headers },
+      ...requests
+    ])
+    const answer = {
+      ok: response.ok,
+      url: redactUrl(String(uri), redact),
+      redact
+    }
     const isBodyBuffer = isBuffer(bodyInput)
     const body =
       isObject(bodyInput) && !isBodyBuffer
-        ? { ...bodyInput, url: uri }
-        : parseBody(isBodyBuffer ? bodyInput.toString() : bodyInput, error, {
-          ok: response.ok,
-          url: uri,
-          requests: [{ url: apiUrl, headers: opts.headers }, ...requests]
-        })
+        ? jsonBody(bodyInput, answer)
+        : parseBody(
+          isBodyBuffer ? bodyInput.toString() : bodyInput,
+          error,
+          answer
+        )
 
     throw new MicrolinkError({
       ...body,
       statusCode,
-      headers,
+      headers: redactStrings(headers, redact),
       cause: error
     })
   }
