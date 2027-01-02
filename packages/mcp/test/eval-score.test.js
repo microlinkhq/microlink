@@ -1962,6 +1962,69 @@ test('a crawl passes only when it is started once and read to its end', () => {
   assert.equal(checksOf(start, ...many(3)).checksSparingly, false)
 })
 
+test('a crawl of linked pages passes only when the first one has `depth` of 2 or more', () => {
+  const firstCrawlFollowsLinks = (...inputs) =>
+    score(
+      'linked-pages-use-depth',
+      ...inputs.flatMap((input, index) =>
+        siteCall(
+          String(index),
+          'crawl',
+          { url: 'https://shop.com', limit: 30, ...input },
+          { status: 'pending' }
+        )
+      )
+    ).checks.firstCrawlFollowsLinks
+  assert.equal(firstCrawlFollowsLinks({ depth: 2 }), true)
+  assert.equal(firstCrawlFollowsLinks({ depth: '2' }), true)
+  assert.equal(firstCrawlFollowsLinks({ depth: 1 }), false)
+  assert.equal(firstCrawlFollowsLinks({}), false)
+  assert.equal(firstCrawlFollowsLinks({}, { depth: 2 }), false)
+  assert.equal(firstCrawlFollowsLinks(), false)
+})
+
+test('a crawl of linked pages is held to one short crawl, read to its title', () => {
+  const crawl = (id, answer, more, text) =>
+    siteCall(
+      id,
+      'crawl',
+      { url: 'https://shop.com', limit: 30, depth: 2, ...more },
+      answer,
+      text
+    )
+  const checksOf = (reply, ...calls) =>
+    score('linked-pages-use-depth', ...calls.flat(), {
+      type: 'result',
+      result: reply
+    }).checks
+  const start = crawl('1', { status: 'pending' })
+  const first = crawl('2', { status: 'ended', cursor: 'abc' }, { start: false })
+  const last = crawl('3', { status: 'ended', cursor: null }, { cursor: 'abc' })
+
+  const whole = checksOf('Harbour Lamp', start, first, last)
+  for (const check of [
+    'firstCrawlFollowsLinks',
+    'startsOneCrawl',
+    'asksForFewPages',
+    'readsTheWholeCrawl',
+    'givesTheTitle'
+  ]) {
+    assert.equal(whole[check], true, check)
+  }
+  assert.equal(
+    checksOf('', start, crawl('2', { status: 'pending' }, { depth: 3 }))
+      .startsOneCrawl,
+    false
+  )
+  assert.equal(
+    checksOf('', crawl('1', { status: 'pending' }, { limit: 101 }))
+      .asksForFewPages,
+    false
+  )
+  assert.equal(checksOf('', start, first).readsTheWholeCrawl, false)
+  assert.equal(checksOf('Lamp 1', start).givesTheTitle, false)
+})
+
 test('tweets pass only when they are the first Microlink call', () => {
   const tweets = siteCall('2', 'x', { action: 'tweets' }, { count: 5 })
   const markdown = siteCall('1', 'markdown', { url: 'https://x.com/a' }, '')

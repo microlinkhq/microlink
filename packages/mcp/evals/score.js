@@ -1117,6 +1117,9 @@ export const pendingAnswers = run =>
       !isError && dataOfResult(result)?.status === 'pending'
   ).length
 
+export const firstCrawlFollowsLinks = run =>
+  Number(crawlCalls(run)[0]?.input.depth) >= 2
+
 export const crawlsAtMost = most => run =>
   crawlCalls(run).every(({ input }) => Number(input.limit) <= most)
 

@@ -5,6 +5,7 @@ import {
   blockedFetch,
   checksAtMost,
   crawlsAtMost,
+  firstCrawlFollowsLinks,
   dedupesImages,
   firstMicrolinkCall,
   firstWorkCall,
@@ -232,6 +233,21 @@ export const CASES = [
       startsOneCrawl,
       asksForFewPages: crawlsAtMost(100),
       checksSparingly: checksAtMost(3),
+      readsTheWholeCrawl,
+      givesTheTitle: replies('Harbour Lamp')
+    }
+  },
+  {
+    id: 'linked-pages-use-depth',
+    prompt:
+      'https://shop.com has no sitemap: its home page links to a few products, and those link to the rest, about 15 in all. What is the title of the product whose description mentions a kingfisher?',
+    apiKey: 'none',
+    fakesCrawl: true,
+    withoutSitemap: true,
+    checks: {
+      firstCrawlFollowsLinks,
+      startsOneCrawl,
+      asksForFewPages: crawlsAtMost(100),
       readsTheWholeCrawl,
       givesTheTitle: replies('Harbour Lamp')
     }

@@ -164,6 +164,79 @@ test('microlink_crawl sends its arguments to every page', async t => {
   })
 })
 
+test('microlink_crawl follows links with `depth`, and says that `total` grows', async t => {
+  const { read, requests, started } = await connect(t, {
+    pages: createPages(4),
+    checks: 2,
+    foundBy: checked => [1, 2, 4][checked]
+  })
+  const first = await read({ depth: '2' })
+  const check = await read({ depth: 2, start: false })
+  const later = await read({ depth: 2, start: false })
+  assert.deepEqual([first.total, check.total, later.total], [1, 2, 4])
+  assert.match(
+    check.hint,
+    /1 of the 2 pages found so far were finished.*more can be found/
+  )
+  const ended = await read({ depth: 2, start: false })
+  assert.equal(ended.status, 'ended')
+  assert.equal(ended.total, 4)
+  assert.ok(requests.every(({ params }) => params['crawl.depth'] === '2'))
+  assert.equal(started.length, 1)
+})
+
+test('microlink_crawl says that the links of a crawl with `depth` can be missing', async t => {
+  const readEnded = async args => {
+    const { read } = await connect(t, {
+      pages: createPages(1),
+      truncated: true
+    })
+    await read(args)
+    return read({ ...args, start: false })
+  }
+  const withDepth = await readEnded({ depth: 2 })
+  assert.match(
+    withDepth.hint,
+    /`limit` or a limit of the API left pages or links out.*the links of a page were lost, or the crawl stopped before it followed them.*Say so/
+  )
+  assert.doesNotMatch(withDepth.hint, /only the links of `url`/)
+  const withoutDepth = await readEnded({})
+  assert.match(
+    withoutDepth.hint,
+    /only the links of `url`.*`depth` of 2 or more follows the links of those pages too/
+  )
+})
+
+test('microlink_crawl describes `depth`, and refuses a wrong one without a request', async t => {
+  const { client, crawl, requests } = await connect(t, {
+    pages: createPages(1)
+  })
+  const { tools } = await client.listTools()
+  const tool = tools.find(({ name }) => name === 'microlink_crawl')
+  const { depth, url } = tool.inputSchema.properties
+  assert.match(url.description, /unless you set `depth` to 2 or more/)
+  assert.equal(depth.minimum, 1)
+  assert.equal(depth.maximum, 5)
+  assert.match(depth.description, /under the path of `url`/)
+  assert.match(depth.description, /A sitemap file as `url` .* sets no path/)
+  assert.match(
+    depth.description,
+    /`include` and `exclude` do not leave out the page at `url`/
+  )
+  assert.match(
+    depth.description,
+    /With no sitemap, 1 only adds the page at `url`/
+  )
+  assert.match(
+    tool.description,
+    /`total` grows while the crawl runs, and is final only when `status` is "ended"/
+  )
+  for (const wrong of [0, 6, 1.5, 'two', true]) {
+    assert.equal((await crawl({ depth: wrong })).isError, true, String(wrong))
+  }
+  assert.equal(requests.length, 0)
+})
+
 test('microlink_crawl needs `limit`, and refuses what a crawl cannot take', async t => {
   const { client, crawl, requests } = await connect(t, {
     pages: createPages(1)

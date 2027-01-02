@@ -132,7 +132,7 @@ const crawlSchema = z
       .number()
       .nullable()
       .describe(
-        'The pages found, up to `limit`. `null` while they are listed.'
+        'The pages found, up to `limit`. `null` while they are listed. With `depth` it grows until `status` is "ended".'
       ),
     completed: z.number().describe('The pages that worked.'),
     failed: z.number().describe('The pages that failed.'),
