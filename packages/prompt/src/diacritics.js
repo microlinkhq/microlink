@@ -10,9 +10,7 @@ const unaccented = cluster => {
 
 const composed = cluster => cluster.normalize('NFC')
 
-const spelled = (text, spell) => text.replace(CLUSTERS, spell)
-
-export const withoutDiacritics = text => spelled(text, unaccented)
+export const withoutDiacritics = text => text.replace(CLUSTERS, unaccented)
 
 const asTyped = text => ({
   words: text,
@@ -38,7 +36,8 @@ const read = (text, spell) => {
 
   return {
     words,
-    indexOf: position => spelled(text.slice(0, position), spell).length,
+    indexOf: position =>
+      text.slice(0, position).replace(CLUSTERS, spell).length,
     positionOf,
     slice: (start, end) => text.slice(positionOf(start), positionOf(end))
   }

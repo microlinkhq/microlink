@@ -165,22 +165,19 @@ export const createParser = ({
   return (text = '', { action: picked } = {}) => {
     const { raw, start } = findUrl(text)
     const readings = readingsOf(text)
-    const sentences = readings.map(({ words, indexOf }) => {
-      const beforeUrl = raw ? words.slice(0, indexOf(start)) : words
-      const request = raw
-        ? `${beforeUrl} ${words.slice(indexOf(start + raw.length))}`
-        : words
-      return {
-        request: request.toLowerCase(),
-        opening: beforeUrl.toLowerCase().trimStart()
-      }
-    })
-    const openings = sentences.map(({ opening }) => opening)
-    const found = findAction(
-      actions,
-      sentences.map(({ request }) => request),
-      openings
+    const outsideUrl = readings.map(({ words, indexOf }) =>
+      raw
+        ? [
+            words.slice(0, indexOf(start)),
+            words.slice(indexOf(start + raw.length))
+          ]
+        : [words]
     )
+    const openings = outsideUrl.map(([before]) =>
+      before.toLowerCase().trimStart()
+    )
+    const requests = outsideUrl.map(parts => parts.join(' ').toLowerCase())
+    const found = findAction(actions, requests, openings)
     const action = picked ?? found ?? fallbackFor({ url: withProtocol(raw) })
     const { takes, opens } = byId.get(action) ?? {}
     const takesQuery = takes === 'query'
