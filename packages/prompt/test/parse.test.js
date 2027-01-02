@@ -361,7 +361,10 @@ describe('the URL as people write it', () => {
     ['LINEにexample.net/event貼ったら', 'example.net/event貼ったら'],
     ['naver.com의 스크린샷', 'naver.com'],
     ['pdf ja.wikipedia.org/wiki/富士山', 'ja.wikipedia.org/wiki/富士山'],
-    ['例え.テスト pdf', '例え.テスト']
+    ['例え.テスト pdf', '例え.テスト'],
+    ['コーヒーexample.com', 'example.com'],
+    ['example.com:8080の記事', 'example.com:8080'],
+    ['pdf example.com/見abc.html', 'example.com/見abc.html']
   ])('leaves out the words written against its host: "%s"', (text, raw) => {
     expect(parse(text).raw).toBe(raw)
   })

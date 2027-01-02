@@ -321,6 +321,50 @@ describe('the actions of an app', () => {
   })
 })
 
+describe('the words marked for an action', () => {
+  const actionOf = prompt =>
+    prompt.segments.find(({ type }) => type === 'action')
+
+  test('are none when a rule of the app chose and matches none', () => {
+    const parseWith = createParser({
+      actions: ACTIONS.map(action =>
+        action.id === 'pdf' ? { ...action, rule: /print\s+out/ } : action
+      )
+    })
+    const prompt = parseWith('print example.com out')
+    expect(prompt.action).toBe('pdf')
+    expect(actionOf(prompt)).toBeUndefined()
+  })
+
+  test('are none when the action picked is not the one the model chose', () => {
+    const text = 'quiero bajar el sonido de apple.com'
+    expect(parse(text).action).toBe('audio')
+    expect(actionOf(parse(text, { action: 'video' }))).toBeUndefined()
+  })
+})
+
+describe('a built-in action the app changed', () => {
+  test('is not chosen by the model', () => {
+    const parseWith = createParser({
+      actions: ACTIONS.map(action =>
+        action.id === 'pdf' ? { ...action, rule: /\bpaper\b/ } : action
+      )
+    })
+    expect(parse('quiero imprimir example.com').action).toBe('pdf')
+    expect(parseWith('quiero imprimir example.com').matched).toBe(false)
+  })
+})
+
+describe('a long sentence', () => {
+  test('is read up to its 400th character', () => {
+    const long = `${'quiero ver '.repeat(40)}`.slice(0, 400)
+    expect(parse(`${long} y bajar el mp3`)).toMatchObject({
+      action: parse(long).action,
+      confidence: parse(long).confidence
+    })
+  })
+})
+
 describe('the parser without a model', () => {
   const byRules = createCoreParser()
 

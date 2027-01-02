@@ -8,7 +8,7 @@ const UNSPACED =
   '\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}ー'
 const ASCII_HOST = '[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.[a-z]{2,}'
 const WORDS_BEFORE_HOST = new RegExp(
-  `^[^\\s/?#]*[${UNSPACED}](?=${ASCII_HOST}(?![a-z]))`,
+  `^[^\\s/?#]*[${UNSPACED}](?=${ASCII_HOST})`,
   'iu'
 )
 const HOST_BEFORE_WORDS = new RegExp(

@@ -167,11 +167,10 @@ const findActionRange = (
 }
 
 const heaviestRange = ({ words, indexOf, positionOf }, address, weigh) => {
-  const [from, to] = address
-    ? [indexOf(address.start), indexOf(address.end)]
-    : [words.length, words.length]
+  const { start = 0, end = 0 } = address ?? {}
+  const to = indexOf(end)
   const [range] = [
-    { offset: 0, part: words.slice(0, from) },
+    { offset: 0, part: words.slice(0, indexOf(start)) },
     { offset: to, part: words.slice(to) }
   ]
     .map(({ offset, part }) => ({ offset, ...heaviestWords(part, weigh) }))
