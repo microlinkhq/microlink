@@ -79,7 +79,7 @@ test('microlink_crawl starts, checks and reads a crawl with one request per call
   assert.match(first.hint, /pays for every page again/)
   assert.match(
     first.hint,
-    /its pages can be read until 24 hours after it ends when this tool started it/
+    /The pages of a crawl that this tool started can be read until 24 hours after it ends/
   )
 
   const check = await read({ start: false })

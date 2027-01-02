@@ -65,7 +65,7 @@ const pendingHint = (crawl, input, seconds) =>
       input
     )}. ${whenToRepeat(
       seconds
-    )} this call with \`start\`: false. ${SAME_CRAWL} Each check is one request, so do not check sooner. If you cannot go on, tell the user that the crawl continues, and that its pages can be read until 24 hours after it ends when this tool started it.`
+    )} this call with \`start\`: false. ${SAME_CRAWL} Each check is one request, so do not check sooner. If you cannot go on, tell the user that the crawl continues. The pages of a crawl that this tool started can be read until 24 hours after it ends.`
     : `The crawl is not started yet. ${whenToRepeat(seconds)} this same call.`
 
 /**
