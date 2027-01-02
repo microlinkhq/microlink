@@ -1,4 +1,5 @@
 import http from 'http'
+import ms from 'ms'
 
 export const SITE = 'https://shop.com'
 
@@ -18,7 +19,24 @@ const NOT_IN_THE_NAME = [
   'ttl'
 ]
 
-const KEPT_FOR_MS = 24 * 60 * 60 * 1000
+const TTL_DEFAULT_MS = ms('24h')
+
+const TTL_MIN_MS = ms('1m')
+
+export const TTL_MAX_MS = ms('31d')
+
+const KEPT_MOST_MS = ms('30d') + ms('1h')
+
+const TTL_ALIASES = new Map([
+  ['min', TTL_MIN_MS],
+  ['max', TTL_MAX_MS]
+])
+
+/** The milliseconds of a `ttl` as the API reads it, `undefined` when it reads none. */
+export const ttlToMs = (ttl = TTL_DEFAULT_MS) => {
+  const duration = TTL_ALIASES.get(ttl) ?? (ttl && ms(String(ttl)))
+  return duration > 0 ? duration : undefined
+}
 
 const NEVER_WITH_CRAWL = ['force', 'embed', 'stream', 'sitemap']
 
@@ -53,10 +71,12 @@ const encode = from => Buffer.from(JSON.stringify({ from })).toString('base64url
 
 const decode = cursor => JSON.parse(Buffer.from(cursor, 'base64url')).from
 
-const invalid = message => ({
+const refused = (code, message) => ({
   statusCode: 400,
-  body: { status: 'fail', code: 'EINVALQUERY', message }
+  body: { status: 'fail', code, message }
 })
+
+const invalid = message => refused('EINVALQUERY', message)
 
 const NOT_FOUND = {
   statusCode: 404,
@@ -69,6 +89,20 @@ const NOT_FOUND = {
 }
 
 const NOT_STARTED = { started: false, total: null, completed: 0, failed: 0 }
+
+const ttlRefusalOf = (params, headers) => {
+  if (!params.has('ttl')) return
+  const ttl = ttlToMs(params.get('ttl'))
+  if (ttl === undefined) {
+    return invalid('`ttl` must be a duration like `1h` or a number of milliseconds')
+  }
+  if (ttl < TTL_MIN_MS || ttl > TTL_MAX_MS) {
+    return refused('EINVALTTL', 'The `ttl` should be a value between 1m to 31d range.')
+  }
+  if (ttl !== TTL_DEFAULT_MS && !headers['x-api-key']) {
+    return refused('ETTL', 'You need a pro plan for using `ttl` query parameter.')
+  }
+}
 
 const isPageCount = value =>
   Number.isInteger(value) && value >= 1 && value <= MAX_PAGES
@@ -132,6 +166,9 @@ const nameOf = (params, headers) => {
  * - `listedAfter`: the checks until `total` is a number.
  * - `foundBy(checked)`: the `total` of each pending answer, which grows in a crawl
  *   with `crawl.depth`.
+ * - The `ttl` of the call that starts a crawl sets its `expiresAt`, never later
+ *   than 30 days and 1 hour after that call. A `ttl` the API cannot read, out of
+ *   its range, or longer than the default without `x-api-key` answers `400`.
  * - `lasts`: the milliseconds a crawl runs, even with no `checks` left.
  * - A crawl has the first `crawl.limit` of `pages`.
  * - `retryAfter`: in seconds, or a function of the checks made.
@@ -189,7 +226,7 @@ export const serveCrawl = async (
     body: { status: 'pending', data: { crawl: progress } }
   })
 
-  const ended = (kept, from, pageSize) => {
+  const ended = (kept, from, pageSize, { keptFor, startedAt } = {}) => {
     const next = Math.min(from + Math.min(answerSize, pageSize), kept.length)
     const failed = kept.filter(({ error }) => error).length
     const found = total ?? kept.length
@@ -213,7 +250,9 @@ export const serveCrawl = async (
             expiresAt:
               found === 0
                 ? null
-                : new Date(endedAt + KEPT_FOR_MS).toISOString()
+                : new Date(
+                  Math.min(endedAt + keptFor, startedAt + KEPT_MOST_MS)
+                ).toISOString()
           }
         }
       }
@@ -221,7 +260,7 @@ export const serveCrawl = async (
   }
 
   const answer = ({ params, headers }, call) => {
-    const refusal = refusalOf(params)
+    const refusal = refusalOf(params) ?? ttlRefusalOf(params, headers)
     if (refusal) return refusal
     if (call === expiresAt) crawls.clear()
     const name = nameOf(params, headers)
@@ -237,7 +276,14 @@ export const serveCrawl = async (
       }
       started.push(name)
       if ((total ?? kept.length) === 0) return ended(kept, 0, Infinity)
-      crawls.set(name, { checked: 0, webhook, endsAt: Date.now() + lasts })
+      const startedAt = Date.now()
+      crawls.set(name, {
+        checked: 0,
+        webhook,
+        startedAt,
+        keptFor: ttlToMs(params.get('ttl') ?? undefined),
+        endsAt: startedAt + lasts
+      })
       return pending(0, progressOf(0, kept))
     }
     const crawl = crawls.get(name)
@@ -255,7 +301,8 @@ export const serveCrawl = async (
     return ended(
       kept,
       cursor ? decode(cursor) : 0,
-      Number(params.get('crawl.pageSize') ?? Infinity)
+      Number(params.get('crawl.pageSize') ?? Infinity),
+      crawl
     )
   }
 

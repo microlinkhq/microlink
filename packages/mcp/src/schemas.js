@@ -991,6 +991,11 @@ export const crawlInputSchema = baseSchema
       .describe(
         `How many levels of links to follow, from 1 to ${MAX_CRAWL_DEPTH}, to pages of the same site under the path of \`url\`: 2 reads the page at \`url\`, the pages it links to, and the pages those link to, up to \`limit\`. \`include\` and \`exclude\` do not leave out the page at \`url\`. The pages of a sitemap count like it. A sitemap file as \`url\` is not read as a page and sets no path. Use it when the site has no sitemap, or when its sitemap misses pages. With no sitemap, 1 only adds the page at \`url\`, so set 2 or more. Leave it out to read only the listed pages.`
       ),
+    ttl: stringOrNumberSchema
+      .optional()
+      .describe(
+        'How long the pages can be read after the crawl ends, such as "7d": 24 hours without it, and about 30 days at most, or less on some plans. Only the one in the call that starts the crawl counts, so set it there when the user will come back to the pages later. It needs an API key.'
+      ),
     include: sitemapInputSchema.shape.include,
     exclude: sitemapInputSchema.shape.exclude,
     markdown: booleanSchema

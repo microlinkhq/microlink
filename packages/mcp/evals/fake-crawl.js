@@ -73,7 +73,9 @@ globalThis.fetch = async (input, init) => {
   const { hostname, search, searchParams } = new URL(input.url ?? input)
   if (!API_HOSTNAMES.includes(hostname)) return realFetch(input, init)
   if (searchParams.has('crawl.limit')) {
-    return realFetch(`${endpointOf(searchParams)}/${search}`)
+    return realFetch(`${endpointOf(searchParams)}/${search}`, {
+      headers: new Request(input, init).headers
+    })
   }
   return isSitemap(searchParams)
     ? Response.json({ status: 'success', data: { sitemap: SITEMAP } })

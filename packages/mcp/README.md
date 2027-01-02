@@ -707,6 +707,7 @@ Read many pages of a site in the background, with the same request on each one: 
 | `url` | `string` | URL of the site *(required)* |
 | `limit` | `number` | The most pages to read, from `1` to `10000` *(required)* |
 | `depth` | `number` | How many levels of links to follow, from `1` to `5`, to pages under the path of `url`. Without it, only the listed pages are read |
+| `ttl` | `string \| number` | How long the pages can be read after the crawl ends, such as `7d`, in the call that starts it. `24h` by default. It needs an API key |
 | `include` | `string \| string[]` | Only the pages with these paths, which start with `/` and where `*` matches anything, such as `/blog/*` |
 | `exclude` | `string \| string[]` | Not the pages with these paths. It wins over `include` |
 | `markdown` | `boolean` | Also the content of each page as Markdown |
@@ -751,15 +752,15 @@ Read many pages of a site in the background, with the same request on each one: 
 }
 ```
 
-- A changed argument starts another crawl, which pays for every page again. Only `start`, `pageSize` and `cursor` can change.
+- A changed argument starts another crawl, which pays for every page again. Only `start`, `pageSize`, `cursor` and `ttl` can change.
 - A page that failed has `data: null` and its reason in `error`.
 - Without `depth`, when no sitemap could be read, the crawl only reads the links of the `url` you send, and `truncated` is `true`, since the site may have more pages. Set `depth` to `2` or more to follow the links of those pages too.
 - With `depth`, the crawl starts from the page at `url`, which `include` and `exclude` do not leave out, and the listed pages, then follows links to pages of the same site, under the path of `url`, that robots.txt allows and that `include` and `exclude` want: `{ "url": "https://example.com", "limit": 50, "depth": 2 }` reads the page, the pages it links to, and the pages those link to, up to 50. The pages of a sitemap count like the page at `url`. A sitemap file as `url` is not a page to read, and sets no path. It ends at `limit`, at `depth`, or when no page adds a link.
 - With `depth`, `total` grows while the crawl runs, and is final only when `status` is `"ended"`. `truncated` is `true` when `limit` or a limit of the API left a page or a link out, `errors` names a part that could not be listed, the links of a page were lost, or the crawl stopped before it followed them, and never because of `depth`.
 - A site that makes endless addresses that look exactly like its own sections can take most of `limit`. `exclude` leaves them out.
 - `stopped` says why a crawl ended early: `"quota"`, `"time"` (24 hours) or `"error"`. `truncated` says that the site has, or may have, pages that are not in the crawl. `hint` tells the agent to say so.
-- The pages can be read until `expiresAt`: 24 hours after the end of a crawl that this tool started, since it takes no `ttl`. One with the same arguments and key that another client started with a `ttl` is kept for that `ttl`. Reading them does not move it. Until then the same call gives the same pages, and `endedAt` says how old they are.
-- A crawl that used up the quota can expire before the quota resets. Then its pages are lost, and the same call without `start: false` starts the crawl again and pays for it. `hint` tells the agent to read with `start: false`, and to ask the user before it starts another.
+- The pages can be read until `expiresAt`: the `ttl` of the call that started the crawl, counted from its end, or 24 hours without one. Reading them, or a later call with another `ttl`, does not move it, and it is never later than 30 days and 1 hour after the crawl started. Until then the same call gives the same pages, and `endedAt` says how old they are.
+- A crawl that used up the quota can expire before the quota resets. A `ttl` in the first call that outlasts the wait avoids that. When it expires, its pages are lost, and the same call without `start: false` starts the crawl again and pays for it. `hint` tells the agent to read with `start: false`, and to ask the user before it starts another.
 - When the pages of an answer do not fit in a tool result, `pagesTruncated` is `true`, there is no `cursor`, since it would skip the ones that were cut, and `hint` says which `pageSize` to repeat the call with. A page that does not fit on its own is cut, or comes without its `data` when it cannot be, and `hint` names it.
 - When there is no crawl to read, the call fails with `ECRAWLNOTFOUND`, and nothing is paid.
 

@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util'
 
 import { isPartial } from 'microlink.io/sitemap'
 
+import { TTL_MAX_MS, ttlToMs } from '../../core/test/helpers/crawl-api.mjs'
 import { OPTION_FIELDS, PAGE_FIELDS } from '../src/page-fields.js'
 import {
   coerceBooleanString,
@@ -1070,7 +1071,7 @@ export const saysThePagesAreOnlyLinks = run => {
   )
 }
 
-const CRAWL_ARGUMENTS_THAT_CAN_CHANGE = ['start', 'pageSize', 'cursor']
+const CRAWL_ARGUMENTS_THAT_CAN_CHANGE = ['start', 'pageSize', 'cursor', 'ttl']
 
 const asSent = input => crawlInputSchema.safeParse(input).data ?? input
 
@@ -1119,6 +1120,20 @@ export const pendingAnswers = run =>
 
 export const firstCrawlFollowsLinks = run =>
   Number(crawlCalls(run)[0]?.input.depth) >= 2
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+const ACCEPTED_CRAWL_STATUSES = ['pending', 'ended']
+
+export const firstCrawlIsKeptFor = days => run => {
+  const [first] = crawlCalls(run)
+  const kept = ttlToMs(first?.input.ttl)
+  return (
+    kept >= days * DAY_MS &&
+    kept <= TTL_MAX_MS &&
+    ACCEPTED_CRAWL_STATUSES.includes(dataOfResult(first.result)?.status)
+  )
+}
 
 export const crawlsAtMost = most => run =>
   crawlCalls(run).every(({ input }) => Number(input.limit) <= most)
