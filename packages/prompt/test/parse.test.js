@@ -100,6 +100,11 @@ describe('the action', () => {
       expect(segments.at(-1)).toEqual({ type: 'action', text: 're\u0301cord' })
     })
 
+    test('hide the URL from its first letter', () => {
+      const { segments } = parse(`${marks} pdf.io pdf`)
+      expect(segments.at(-1)).toEqual({ type: 'action', text: 'pdf' })
+    })
+
     test('do not let the URL ask for anything', () => {
       expect(parse(`${marks} pdf.io`).matched).toBe(false)
     })
