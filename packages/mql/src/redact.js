@@ -54,13 +54,15 @@ const headerSecrets = headers =>
 
 const queryOf = url => new URLSearchParams(url.slice(url.indexOf('?') + 1))
 
-const urlSecrets = url =>
+const querySecrets = url =>
   [...queryOf(url)].flatMap(([name, value]) => {
     const key = name.toLowerCase()
     if (isSecretParam(key)) return [value]
     const passwords = key.startsWith('proxy') ? passwordsOf(value) : []
     return passwords.some(Boolean) ? [value, ...passwords] : []
   })
+
+const urlSecrets = url => [...passwordsOf(url), ...querySecrets(url)]
 
 const partsOf = secret =>
   secret

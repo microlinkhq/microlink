@@ -383,3 +383,16 @@ test('a response with no url still redacts what the query carried', async t => {
 
   t.is(error.description, '<html>[redacted]</html>')
 })
+
+test('an endpoint with a password keeps it out of the error', async t => {
+  const error = await t.throwsAsync(
+    mql(
+      'https://example.com',
+      { endpoint: 'http://user:pass_endp_0001@127.0.0.1:1' },
+      { retry: 0 }
+    )
+  )
+
+  t.false(error.message.includes('pass_endp_0001'))
+  t.false(error.url.includes('pass_endp_0001'))
+})
