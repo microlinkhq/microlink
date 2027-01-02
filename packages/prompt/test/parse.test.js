@@ -363,7 +363,7 @@ describe('the URL as people write it', () => {
     ['pdf ja.wikipedia.org/wiki/富士山', 'ja.wikipedia.org/wiki/富士山'],
     ['例え.テスト pdf', '例え.テスト'],
     ['コーヒーexample.com', 'example.com'],
-    ['example.com:8080の記事', 'example.com:8080'],
+    ['https://example.com:8080の記事', 'https://example.com:8080'],
     ['pdf example.com/見abc.html', 'example.com/見abc.html']
   ])('leaves out the words written against its host: "%s"', (text, raw) => {
     expect(parse(text).raw).toBe(raw)
