@@ -14,6 +14,9 @@ const CREDENTIAL_HEADERS = [
 const CREDENTIAL_PARAMS = ['apikey', 'api_key', 'x-api-key']
 const FORWARDED_HEADER_PREFIXES = ['x-api-header-', 'headers.']
 
+const USERINFO = /^(\s*(?:[a-z][a-z\d+.-]*:[/\\]*)?)([^/\\?#]*)@/i
+const ORIGIN = /^[^/\\]*[/\\]*[^/\\]*/
+
 const isForwarded = name =>
   FORWARDED_HEADER_PREFIXES.some(prefix => name.startsWith(prefix))
 
@@ -23,6 +26,18 @@ const isSecretHeader = name =>
 const isSecretParam = name =>
   CREDENTIAL_PARAMS.includes(name) || isForwarded(name)
 
+const isProxyWithUserinfo = (name, value) =>
+  name.startsWith('proxy') && value.includes('@')
+
+const isURL = value => {
+  try {
+    const { protocol } = new URL(value)
+    return protocol === 'http:' || protocol === 'https:'
+  } catch (_) {
+    return false
+  }
+}
+
 const decoded = text => {
   try {
     return decodeURIComponent(text)
@@ -31,14 +46,18 @@ const decoded = text => {
   }
 }
 
-const passwordsOf = value => {
-  try {
-    const { password } = new URL(value)
-    return [password, decoded(password)]
-  } catch (_) {
-    return []
-  }
+const userinfoSecrets = value => {
+  const userinfo = USERINFO.exec(value)?.[2] ?? ''
+  const [username, ...rest] = userinfo.split(':')
+  const password = rest.join(':')
+  const isCredential =
+    password === '' || username.length >= SECRET_PART_MIN_LENGTH
+  const secrets = isCredential ? [username, password] : [password]
+  return secrets.flatMap(secret => [secret, decoded(secret)])
 }
+
+const redactUserinfo = value =>
+  value.replace(USERINFO, `$1${encodeURIComponent(REDACTED)}@`)
 
 const headerEntries = headers => {
   if (Array.isArray(headers)) return headers
@@ -61,11 +80,15 @@ const querySecrets = url =>
   [...queryOf(url)].flatMap(([name, value]) => {
     const key = name.toLowerCase()
     if (isSecretParam(key)) return [value]
-    const passwords = key.startsWith('proxy') ? passwordsOf(value) : []
-    return passwords.some(Boolean) ? [value, ...passwords] : []
+    if (isProxyWithUserinfo(key, value)) {
+      return [value, ...userinfoSecrets(value)]
+    }
+    return isURL(value) ? userinfoSecrets(value) : []
   })
 
-const urlSecrets = url => [...passwordsOf(url), ...querySecrets(url)]
+const urlSecrets = url => [...userinfoSecrets(url), ...querySecrets(url)]
+
+const targetOf = ({ url }) => queryOf(url).get('url') ?? ''
 
 const partsOf = secret =>
   secret
@@ -89,9 +112,14 @@ const requestSecrets = ({ url, headers }) => [
 ]
 
 const createRedact = requests => {
+  const targets = requests.map(targetOf)
+  const isTargetStart = secret =>
+    targets.some(target => target.startsWith(secret))
   const secrets = requests
     .flatMap(requestSecrets)
-    .filter(secret => secret.length >= SECRET_MIN_LENGTH)
+    .filter(
+      secret => secret.length >= SECRET_MIN_LENGTH && !isTargetStart(secret)
+    )
     .flatMap(secret => [secret, ...partsOf(secret)])
     .flatMap(spellingsOf)
   const longestFirst = [...new Set(secrets)].sort((a, b) => b.length - a.length)
@@ -102,4 +130,56 @@ const createRedact = requests => {
     )
 }
 
-module.exports = createRedact
+const redactParam = (param, redact) => {
+  const [[name, value] = ['', '']] = new URLSearchParams(param)
+  const key = name.toLowerCase()
+  const isSecret = isSecretParam(key) || isProxyWithUserinfo(key, value)
+  const redacted =
+    isSecret && value
+      ? REDACTED
+      : redact(isURL(value) ? redactUserinfo(value) : value)
+  return redacted === value
+    ? param
+    : `${param.split('=', 1)[0]}=${encodeURIComponent(redacted)}`
+}
+
+const redactUrl = (url, redact) => {
+  const [base, ...query] = url.split('?')
+  const [origin] = ORIGIN.exec(base)
+  const path = base.slice(origin.length)
+  const params = query
+    .join('?')
+    .split('&')
+    .map(param => redactParam(param, redact))
+    .join('&')
+  return `${redactUserinfo(origin)}${redact(path)}${
+    query.length > 0 ? `?${params}` : ''
+  }`
+}
+
+const hasEntries = value =>
+  value !== null && typeof value === 'object' && Object.keys(value).length > 0
+
+const redactStrings = (value, redact) => {
+  const root = { value }
+  const pending = [root]
+  while (pending.length > 0) {
+    const copy = pending.pop()
+    for (const [key, item] of Object.entries(copy)) {
+      if (typeof item === 'string') copy[key] = redact(item)
+      if (hasEntries(item)) {
+        copy[key] = Array.isArray(item) ? [...item] : { ...item }
+        pending.push(copy[key])
+      }
+    }
+  }
+  return root.value
+}
+
+module.exports = {
+  createRedact,
+  isURL,
+  redactStrings,
+  redactUrl,
+  redactUserinfo
+}

@@ -892,7 +892,9 @@ try {
 }
 ```
 
-A `2xx` answer that is not JSON, such as a block page from something in front of the API, rejects with `EFATALCLIENT`. The error keeps the `statusCode`, the `headers`, the whole body in `data.url` and the parse error in `cause`. `description` has the first 1,000 characters of the body. When a body is not JSON, on any status, the credentials the request carried are replaced with `[redacted]` in `message`, `description` and `url`, where they appear as sent or percent, form or JSON encoded; `data.url` keeps the raw body, so treat it as sensitive.
+A `2xx` answer that is not JSON, such as a block page from something in front of the API, rejects with `EFATALCLIENT`. The error keeps the `statusCode`, the `headers`, the whole body in `data.url` and the parse error in `cause`. `description` has the first 1,000 characters of the body. `data.url` keeps the raw body, so treat it as sensitive.
+
+An error never repeats the credentials its request carried: the API key, the `authorization` and `cookie` headers, the headers forwarded to the target, and the user and password of a proxy, the target or the endpoint. They are replaced with `[redacted]` in `message`, `description`, `data` and `headers`, where they appear as sent or percent, form or JSON encoded. In `url` the value is masked and the rest stays, so you can still read what was asked, but sending that `url` again is not the same request: `microlink.last.requestUrl` has it as sent. Two fields keep what was sent: `cause`, the error of the HTTP client, and the raw body in `data.url` of an `EFATALCLIENT`. Do not log them.
 
 ## CLI
 

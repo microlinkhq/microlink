@@ -2,12 +2,17 @@
 
 import test from 'ava'
 
-import createRedact from '../src/redact.js'
+import redaction from '../src/redact.js'
+
+const { createRedact, redactStrings, redactUrl } = redaction
 
 const API_URL = 'https://api.microlink.io/'
 
 const redact = (text, { headers, url = API_URL } = {}) =>
   createRedact([{ headers, url }])(text)
+
+const masked = (url, headers) =>
+  redactUrl(url, createRedact([{ url, headers }]))
 
 const withParam = (name, value) =>
   `${API_URL}?${new URLSearchParams({ url: 'https://example.com', [name]: value })}`
@@ -130,15 +135,13 @@ for (const [spelling, echoed] of Object.entries({
   })
 }
 
-test('a proxy with no password and other urls are kept', t => {
+test('a proxy with no password is kept', t => {
   const proxied = withParam('proxy', 'http://proxy.test:8080')
-  const asked = withParam('url', 'http://user:secret_0001@site.test')
 
   t.is(
     redact('http://proxy.test:8080', { url: proxied }),
     'http://proxy.test:8080'
   )
-  t.is(redact('secret_0001', { url: asked }), 'secret_0001')
   t.is(
     redact('de', { url: withParam('proxy.location', 'de') }),
     'de'
@@ -177,4 +180,137 @@ test('a JSON encoded credential is redacted', t => {
   const echoed = JSON.stringify(headers)
 
   t.is(redact(echoed, { headers }), '{"cookie":"[redacted]"}')
+})
+
+test('the password of the target is redacted, the rest of it is kept', t => {
+  const target = 'https://user:secret_0001@site.test/a'
+  const url = withParam('url', target)
+
+  t.is(redact(target, { url }), 'https://user:[redacted]@site.test/a')
+})
+
+test('a token sent as the only userinfo is redacted', t => {
+  const url = withParam('proxy', 'http://token_0001@proxy.test:8080')
+
+  t.is(redact('<token_0001>', { url }), '<[redacted]>')
+})
+
+test('a long proxy username is redacted on its own, a short one is kept', t => {
+  const long = withParam('proxy', 'http://token_0001:render@proxy.test')
+  const short = withParam('proxy', 'http://user:secret_0001@proxy.test')
+
+  t.is(redact('<token_0001>', { url: long }), '<[redacted]>')
+  t.is(redact('<user>', { url: short }), '<user>')
+})
+
+for (const referer of ['https://site.test', 'https://site.test/a?b=value_0001']) {
+  test(`the target is kept when the request forwards ${referer} as referer`, t => {
+    const target = 'https://site.test/a?b=value_0001&c=d'
+    const url = `${API_URL}?${new URLSearchParams({
+      url: target,
+      'headers.referer': referer
+    })}`
+
+    t.is(redact(`The URL ${target}`, { url }), `The URL ${target}`)
+    t.is(new URL(masked(url)).searchParams.get('url'), target)
+    t.is(
+      new URL(masked(url)).searchParams.get('headers.referer'),
+      '[redacted]'
+    )
+  })
+}
+
+const paramOf = (url, name) => new URL(masked(url)).searchParams.get(name)
+
+for (const proxy of [
+  'http://user:secret_0001@proxy.test:8080',
+  'http://user:abc@proxy.test:8080',
+  'http://token_0001@proxy.test:8080',
+  'http://user:secret/0001@proxy.test:8080',
+  'http://user:secret_0001@proxy.test:port',
+  'user:secret_0001@proxy.test:8080'
+]) {
+  for (const name of ['proxy', 'proxy.url']) {
+    test(`the url masks ${name}=${proxy}`, t => {
+      t.is(paramOf(withParam(name, proxy), name), '[redacted]')
+    })
+  }
+}
+
+test('the url masks a credential param of any length and keeps an empty one', t => {
+  t.is(paramOf(withParam('headers.cookie', 'a=1'), 'headers.cookie'), '[redacted]')
+  t.is(paramOf(withParam('headers.cookie', ''), 'headers.cookie'), '')
+})
+
+test('the url masks a credential header that another param repeats', t => {
+  const url = withParam('filter', 'a secret_0001+b')
+
+  t.is(
+    masked(url, { 'x-api-key': 'secret_0001' }),
+    url.replace('a+secret_0001%2Bb', 'a%20%5Bredacted%5D%2Bb')
+  )
+})
+
+test('the url masks the userinfo of the endpoint and a credential in its path', t => {
+  t.is(
+    masked('https://user:abc@api.test/v1/secret_0001/', {
+      'x-api-key': 'secret_0001'
+    }),
+    'https://%5Bredacted%5D@api.test/v1/[redacted]/'
+  )
+})
+
+test('the url masks the userinfo of a webhook', t => {
+  const url = withParam('detach.webhook', 'https://user:abc@hook.test/in')
+
+  t.is(paramOf(url, 'detach.webhook'), 'https://%5Bredacted%5D@hook.test/in')
+})
+
+for (const url of [
+  'https://api.microlink.io',
+  'https://api.microlink.io/',
+  'https://api.microlink.io?',
+  'https://api.microlink.io/?url=https%3A%2F%2Fx.com%2F%40user%3Fa%3Db&adblock&a=1&a=2&=3&',
+  'https://api.microlink.io?url=https://x.com/?a=b@c',
+  withParam('proxy.location', 'de'),
+  withParam('function', "({ page }) => page.$('a[href=\"x:y@z\"]')"),
+  ''
+]) {
+  test(`the url ${url} is kept as sent`, t => {
+    t.is(masked(url), url)
+  })
+}
+
+const shout = text => text.toUpperCase()
+
+test('every string of a value is redacted in a copy', t => {
+  const date = new Date(0)
+  const value = { a: 'x', b: [1, null, true, 'y', { c: 'z' }], date, e: [] }
+  const before = structuredClone(value)
+
+  t.deepEqual(redactStrings(value, shout), {
+    a: 'X',
+    b: [1, null, true, 'Y', { c: 'Z' }],
+    date,
+    e: []
+  })
+  t.deepEqual(value, before)
+  t.is(redactStrings('x', shout), 'X')
+  t.is(redactStrings(null, shout), null)
+})
+
+test('a value nested deeper than the call stack is redacted', t => {
+  const depth = 200_000
+  const nested = JSON.parse(`${'['.repeat(depth)}"x"${']'.repeat(depth)}`)
+
+  let leaf = redactStrings(nested, shout)
+  while (Array.isArray(leaf)) leaf = leaf[0]
+
+  t.is(leaf, 'X')
+})
+
+test('a __proto__ key is redacted as a key of its own', t => {
+  const value = JSON.parse('{"__proto__":{"a":"x"}}')
+
+  t.is(JSON.stringify(redactStrings(value, shout)), '{"__proto__":{"a":"X"}}')
 })
