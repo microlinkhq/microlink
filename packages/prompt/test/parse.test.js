@@ -664,9 +664,9 @@ test('a letter that only looks accented is not folded', () => {
 
 test('a verb that starts with an accent is highlighted with its rule', () => {
   const custom = createParser({
-    actions: [{ id: 'send', phrase: 'énvia correo', rule: /postal/ }]
+    actions: [{ id: 'send', phrase: 'énvia correo', rule: /postál/ }]
   })
-  expect(custom('énvia postal x.com').segments[0].text).toBe('énvia postal')
+  expect(custom('énvia postál x.com').segments[0].text).toBe('énvia postál')
 })
 
 test('the parts join back around a character that composes longer', () => {
