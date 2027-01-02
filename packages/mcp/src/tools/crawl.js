@@ -88,24 +88,21 @@ const missingPages = ({ stopped, total, completed, failed }) =>
       'The crawl could not go on. The pages without a result failed with `ECRAWLFAILED`. Say so in your answer.'
   }[stopped])
 
-const WHY_PAGES_ARE_MISSING = {
-  listed:
-    '`limit` left them out, `errors` says what could not be listed, or no sitemap could be read and these are only the links of `url`',
-  followed:
-    '`limit` or a limit of the API left pages or links out, `errors` says what could not be listed, the links of a page were lost, or the crawl stopped before it followed them'
-}
-
-const HOW_TO_GET_THEM = {
-  listed:
-    'A higher `limit` helps only when `limit` left them out, and `depth` of 2 or more follows the links of those pages too. Either one starts another crawl, which pays for every page again.',
-  followed:
-    'A higher `limit` helps only when `limit` left them out, and starts another crawl, which pays for every page again.'
+const TRUNCATION = {
+  listed: {
+    why: '`limit` left them out, `errors` says what could not be listed, or no sitemap could be read and these are only the links of `url`',
+    how: 'A higher `limit` helps only when `limit` left them out, and `depth` of 2 or more follows the links of those pages too. Either one starts another crawl, which pays for every page again.'
+  },
+  followed: {
+    why: '`limit` or a limit of the API left pages or links out, `errors` says what could not be listed, the links of a page were lost, or the crawl stopped before it followed them',
+    how: 'A higher `limit` helps only when `limit` left them out, and starts another crawl, which pays for every page again.'
+  }
 }
 
 const unlistedPages = ({ truncated }, { depth }) => {
   if (!truncated) return
-  const found = depth ? 'followed' : 'listed'
-  return `The site has, or may have, pages that are not in this crawl: ${WHY_PAGES_ARE_MISSING[found]}. Say so in your answer. ${HOW_TO_GET_THEM[found]}`
+  const { why, how } = TRUNCATION[depth ? 'followed' : 'listed']
+  return `The site has, or may have, pages that are not in this crawl: ${why}. Say so in your answer. ${how}`
 }
 
 const nothingFound = ({ total, disallowed }) =>
