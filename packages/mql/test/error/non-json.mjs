@@ -353,3 +353,15 @@ for (const [build, client] of Object.entries(builds)) {
     t.is(error.data.url, HTML)
   })
 }
+
+test('a response with no url still redacts what the query carried', async t => {
+  const error = await t.throwsAsync(
+    mql(
+      'https://example.com',
+      { apikey: 'ml_query_0001' },
+      { retry: 0, fetch: async () => new Response('<html>ml_query_0001</html>') }
+    )
+  )
+
+  t.is(error.description, '<html>[redacted]</html>')
+})

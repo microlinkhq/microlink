@@ -23,11 +23,12 @@ const isSecretHeader = name =>
 const isSecretParam = name =>
   CREDENTIAL_PARAMS.includes(name) || isForwarded(name)
 
-const passwordOf = value => {
+const passwordsOf = value => {
   try {
-    return new URL(value).password
+    const { password } = new URL(value)
+    return [password, decodeURIComponent(password)]
   } catch (_) {
-    return ''
+    return []
   }
 }
 
@@ -49,8 +50,8 @@ const urlSecrets = url =>
   [...queryOf(url)].flatMap(([name, value]) => {
     const key = name.toLowerCase()
     if (isSecretParam(key)) return [value]
-    const password = key.startsWith('proxy') ? passwordOf(value) : ''
-    return password ? [value, password] : []
+    const passwords = key.startsWith('proxy') ? passwordsOf(value) : []
+    return passwords.some(Boolean) ? [value, ...passwords] : []
   })
 
 const partsOf = secret =>
