@@ -75,6 +75,32 @@ describe('the action', () => {
     )
   })
 
+  test.each([
+    ['Re\u0301cord vercel.com', 'Re\u0301cord'],
+    ['get ma\u0301rkdown of example.com', 'get ma\u0301rkdown']
+  ])('a separate accent mark changes nothing: "%s"', (text, asked) => {
+    expect(parse(text).matched).toBe(true)
+    expect(segment(text, 'action')).toBe(asked)
+  })
+
+  test('the parts of an accented sentence join back to it', () => {
+    const text = 'e\u0301 🙂 re\u0301cord café.com ahora\u0301'
+    expect(
+      parse(text)
+        .segments.map(part => part.text)
+        .join('')
+    ).toBe(text)
+  })
+
+  test.each([
+    ['séarch google máps for ramen', 'maps', 'ramen'],
+    ['search google ne\u0301ws for café', 'news', 'café'],
+    ['se\u0301arch the web for cafe\u0301', 'search', 'cafe\u0301'],
+    ['cafe\u0301 se\u0301arch', 'search', 'cafe\u0301']
+  ])('an accented search: "%s"', (text, type, query) =>
+    expect(parse(text)).toMatchObject({ action: 'search', type, query })
+  )
+
   test('words inside the URL ask for nothing', () => {
     expect(parse('https://screenshot.com/pdf')).toMatchObject({
       action: 'screenshot',
@@ -528,5 +554,49 @@ describe('a pasted wall of text', () => {
     const start = performance.now()
     parse(text)
     expect(performance.now() - start).toBeLessThan(BUDGET_MS)
+  })
+})
+
+describe('a custom action written with an accent', () => {
+  const custom = createParser({
+    actions: [
+      { id: 'grab', phrase: 'grabar vídeo', rule: /grabación/ },
+      {
+        id: 'find',
+        phrase: 'búsqueda web',
+        rule: /zzz/,
+        opens: /^averigu\u00e1 /,
+        takes: 'query'
+      },
+      {
+        id: 'song',
+        phrase: 'get song',
+        rule: /canci[oó]n/,
+        unless: { rule: /letra de canción/, id: 'lyrics' }
+      },
+      { id: 'lyrics', phrase: 'get lyrics', rule: /zzz/ },
+      { id: 'other', phrase: 'other', rule: /zzz/ }
+    ],
+    fallback: 'other'
+  })
+
+  test.each([
+    ['grabar vídeo x.com', 'grab'],
+    ['grabar video x.com', 'grab'],
+    ['la grabación de x.com', 'grab'],
+    ['busqueda web gatos', 'find'],
+    ['averiguá gatos', 'find'],
+    ['la canción de x.com', 'song'],
+    ['letra de canción x.com', 'lyrics']
+  ])('"%s" is %s', (text, action) => expect(custom(text).action).toBe(action))
+
+  test('a verb and a rule with accents are highlighted together', () => {
+    expect(custom('grabar grabación x.com').segments[0]).toEqual({
+      type: 'action',
+      text: 'grabar grabación'
+    })
+    expect(custom('búsqueda grabación x.com').segments[0].text).toBe(
+      'búsqueda grabación'
+    )
   })
 })
