@@ -1,0 +1,105 @@
+markdown	What's the main argument being made at https://thequietledger.com/essays/four-day-week?
+markdown	I don't have time to read all of harborgazette.net/local/ferry-cuts, so give me the short version.
+markdown	brindlekitchen.co/recipes/miso-soup is in front of me and I can't tell whether the broth needs kombu.
+markdown	Could someone who only speaks English find out what https://nordlys-avisen.example/nyheter/strom is saying?
+markdown	For my book club tonight, the key takeaways from pagemoth.org/reviews/the-salt-orchard would save me.
+markdown	Does the refund policy over at https://www.tindervale-gym.com/terms let me cancel mid-year?
+markdown	My kid asked about volcanoes, and en.wikipedia.org/wiki/Volcano is way too dense, so put it in simple words.
+markdown	Everything that gets said in youtube.com/watch?v=q7Lm2xPa9 would be handy to have written out.
+markdown	Before I sign up, walk me through what cobaltnest.io/pricing-faq actually promises.
+markdown	The words to the song on lyricharbor.com/tracks/paper-lanterns, please, so I can sing along.
+markdown	Apparently https://civicpost.org/2026/zoning-vote explains who voted no, and that's the bit I'm after.
+markdown	Any chance of a bullet-point rundown for https://docs.plumewire.dev/getting-started/install?
+markdown	Using only what's written on velvetfern.shop/pages/care-guide, tell me if I can machine wash wool.
+markdown	quartzreview.com/articles/sleep-debt has a lot of jargon that I need untangled.
+markdown	I need the gist of a long article without reading it.
+markdown	What is this page even talking about?
+markdown	Can you put a foreign blog post into English for me?
+markdown	There's a question I have that the article should answer.
+markdown	Help me understand these terms of service like I'm twelve.
+markdown	too long, give me the highlights
+markdown	I'd love the spoken part of a video written down so I can quote it.
+text	Just the words from https://marlowpress.com/stories/the-lighthouse, nothing else.
+text	I want to paste fennelandfig.com/menu into Notepad without any bold, links or symbols tagging along.
+text	Strip everything off brackenlaw.org/notices/14 until only bare writing is left.
+text	Could the content of https://www.opalcurrent.net/blog/tides come to me as a clean .txt file?
+text	My word-counting tool chokes on formatting, so feed it something raw from inkwellarchive.com/ch/3.
+text	For a screen reader script, https://gullhaven.gov.example/alerts needs to be nothing but sentences.
+text	Give me amazon.com/gp/help/customer/display.html as unstyled characters only.
+text	No headings, no hyperlinks, no pictures: just what's typed on sprucefield.edu/syllabus.
+text	Is there a way to get tumbleweedtimes.com stripped bare of all styling and markup?
+text	The corpus I'm building needs the naked wording found at https://oldmillnews.co/archive/1998/flood.
+text	Copying from cindervale.blog/posts/moving drags fonts and colors along, and I only want the letters.
+text	en.wikipedia.org/wiki/Lichen, minus every bit of decoration, ready for my plain editor.
+text	Send back pure unformatted writing for the page at larkspurclinic.com/visiting-hours.
+text	What does https://juniperdocs.io/changelog look like as simple characters with zero markup?
+text	I need only the words, no styling at all.
+text	can you strip a page down to bare writing
+text	Give me something I can drop into Notepad with nothing fancy in it.
+text	How do I get a page as a .txt with no links or symbols?
+text	No formatting whatsoever, just what it says.
+text	My old e-reader only handles raw characters, so prepare a page that way.
+text	Everything written on the page, undecorated, please.
+html	What's under the hood of https://pebbleandpine.studio, tag for tag?
+html	I'd like to see the raw code the browser receives from mosslane.com/contact.
+html	Show me how the divs are nested on www.copperkettle.cafe/menu.
+html	For debugging, dump the full markup of https://staging.fluxorchard.dev/login right here.
+html	rowanbooks.co.uk has a button whose class name I need to find in the page's code.
+html	Could I get what "View Source" would reveal on amazon.com/dp/B0EXAMPLE12?
+html	The angle-bracket version of tidepoolmuseum.org/exhibits is what my developer asked for.
+html	Whatever makes up the skeleton of nimbusforms.app/signup, hand it over unrendered.
+html	My scraper keeps failing, so let me inspect the actual tags behind https://saltmarsh.market/deals.
+html	Is there a table element or just styled boxes in the code of hollyridge.school/timetable?
+html	Grab the DOM from https://www.youtube.com/about after it loads.
+html	kestrelhost.net/404, exactly as coded, every tag included.
+html	Before rebuilding our old site, I want a copy of the markup living at grandpasgarage.biz/index.htm.
+html	Open up lumenquill.com and let me read its innards in angle brackets.
+html	I want to peek at the code behind a page.
+html	show me all the tags
+html	What does the browser actually receive before it draws anything?
+html	My developer needs the raw markup of our homepage.
+html	Is it possible to get the DOM as it stands?
+html	Let me check which class names a page uses in its code.
+html	Hand me the unrendered version with all the angle brackets.
+metadata	Who is credited as the writer of https://drifthollow.news/features/bees, and when did it go live?
+metadata	What does ambervale.com tell Google its name and blurb are?
+metadata	Check whether maplecrest.org/donate has its og:image and og:title filled in.
+metadata	For my citation, I need the byline and publication date on quillharbor.edu/papers/tides.
+metadata	Which language does https://www.soleilmarche.fr/accueil declare itself to be?
+metadata	The tab title of thistledown.io/about looks odd, so tell me what's set behind it.
+metadata	Our SEO person wants every head tag value from https://brightforge.co/services listed out.
+metadata	Did anyone bother writing a search-result description for pinecove-rentals.com?
+metadata	youtube.com/watch?v=Zr4kT81mN was uploaded on what day, and under which title?
+metadata	Pull the canonical address and keywords that wrenfield.blog/post/42 reports about itself.
+metadata	Behind the scenes at cloverstack.dev/docs, what are the Twitter card fields set to?
+metadata	I'm curious how old the story at https://valleyecho.net/id/5531 is, based on its date stamp.
+metadata	instagram.com/p/C9xExample2 carries what description in its hidden page info?
+metadata	Audit time: list the title and meta description for foxgloveflorist.shop/weddings.
+metadata	When was this article first published?
+metadata	I need the author's name and date for a bibliography.
+metadata	what title and blurb does a page give to search engines
+metadata	Are the Open Graph fields filled in properly?
+metadata	Tell me which language a site says it's written in.
+metadata	Our SEO checklist asks for the head tags of a page.
+metadata	Find out the details a page states about itself.
+preview	How will https://sunderlandbakes.com/holiday-box look when I drop it into the family group chat?
+preview	Show me the little card that pops up for meadowlark.events/gala on social media.
+preview	I'm about to post driftwoodpodcast.fm/ep/12 on LinkedIn and want to see the image and headline it'll carry.
+preview	Would anything nice appear if someone pasted ironleaf.studio into Slack?
+preview	Mock up the WhatsApp bubble for https://www.kettlebrook.org/volunteer, thumbnail and all.
+preview	My boss says the picture is missing whenever northpeak.co/careers gets shared, so let me see it.
+preview	Before tweeting, let me check what unfurls from https://pixelorchard.games/demo.
+preview	Render amazon.com/dp/B0EXAMPLE77 the way a Discord channel would display the shared link.
+preview	What will my friends see in iMessage if I send them lanternfest.city/2027?
+preview	For the newsletter team: a look at the share box generated by honeycombhr.com/blog/onboarding.
+preview	cedarandsalt.menu gets texted to customers a lot; is its pop-up card cropped weirdly?
+preview	Paste-test https://glasswing.art/shop for me and display the teaser that results.
+preview	Facebook is going to turn willowmere.farm/open-day into a box with a photo, so show that box.
+preview	en.wikipedia.org/wiki/Otter, as it would appear when shared in a Teams chat, please.
+preview	What will this link look like in a group chat?
+preview	I want to see the card people get when I share my page.
+preview	does a thumbnail show up when this is pasted into Slack
+preview	Check how my post will unfurl before I publish it.
+preview	Show the image and headline that social networks will pick.
+preview	Can I get a mock-up of the shared bubble in WhatsApp?
+preview	My friends only see a bare address when I send it, so let me view what should appear.

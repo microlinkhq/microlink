@@ -1,0 +1,21 @@
+{
+  "screenshot": "a still image of how a page looks",
+  "animated": "film the page itself: a screen recording, GIF or video of the page moving or scrolling",
+  "pdf": "the page as a PDF, or a version to print",
+  "markdown": "read, summarize, translate, explain or answer a question about the content of a page; its article, lyrics or transcript; the page as Markdown",
+  "text": "only the plain text of a page, with no formatting, tags or Markdown",
+  "html": "the HTML source code or markup of a page",
+  "metadata": "the page's own details: title, description, author, publish date, language, Open Graph or SEO tags",
+  "preview": "a link preview: the card with image and title shown when a link is shared in a chat or social network, unfurling a link",
+  "embed": "code to put the link inside another site: an iframe, a player or an embeddable widget",
+  "brand": "logo, favicon, colors, fonts or design system of a site",
+  "video": "download or get the video file that a page or post contains",
+  "audio": "download or get the sound, music, podcast or MP3 that a page or post contains",
+  "extract": "product data from a shop page: price, currency, stock, rating, reviews; or structured data picked with CSS selectors",
+  "technologies": "which frameworks, CMS, hosting or tools a site is built with",
+  "lighthouse": "a speed, performance, accessibility or best practices audit of a page",
+  "sitemap": "list all the pages or URLs of a site",
+  "function": "run the person's own JavaScript code, script or function on a page",
+  "search": "a web search, also of maps, news, images or shopping",
+  "none": "nothing above: greetings, noise, chat, or a task none of the above does, such as finding emails or phone numbers, logging in, buying, booking, sending a message, monitoring changes, deleting an account, writing code or a poem"
+}

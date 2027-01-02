@@ -3,12 +3,19 @@
   "description": "The Microlink prompt input: turns a sentence into an action, a URL, or a search query",
   "homepage": "https://github.com/microlinkhq/microlink",
   "version": "0.1.1",
-  "type": "module",
   "types": "./src/index.d.ts",
   "exports": {
     ".": {
       "types": "./src/index.d.ts",
       "default": "./src/index.js"
+    },
+    "./core": {
+      "types": "./src/core.d.ts",
+      "default": "./src/core.js"
+    },
+    "./model": {
+      "types": "./src/model.d.ts",
+      "default": "./src/model.js"
     },
     "./react": {
       "types": "./src/react.d.ts",
@@ -48,6 +55,17 @@
     "tsd": "latest",
     "vitest": "latest"
   },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "report": "node model/report.mjs",
+    "test": "vitest run && tsd",
+    "train": "node model/train.mjs && node model/report.mjs",
+    "tune": "node model/tune.mjs",
+    "write-sentences": "node model/generate.mjs"
+  },
+  "license": "MIT",
   "peerDependencies": {
     "react": ">= 18"
   },
@@ -56,17 +74,11 @@
       "optional": true
     }
   },
-  "files": [
-    "src"
-  ],
-  "scripts": {
-    "test": "vitest run && tsd"
-  },
-  "license": "MIT",
   "publishConfig": {
     "access": "public"
   },
   "tsd": {
     "directory": "test"
-  }
+  },
+  "type": "module"
 }

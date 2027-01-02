@@ -1,0 +1,16 @@
+extract	Hol mir Preis und Lagerbestand von https://www.trekkingkiste.de/zelte/nordwind-3
+extract	yo was kostet der sneaker grad auf sohlenwerk.shop/p/retro-90 und gibts den noch in 43??
+extract	Mich würde interessieren, wie viele Sterne und Bewertungen die Kaffeemühle unter amazon.de/dp/B0C7XK41LM hat
+extract	alle texte mit der css klasse .produkt-titel rausziehn bitte
+sitemap	Liste alle Unterseiten von gartenbau-lindenhof.de auf
+sitemap	https://www.keramikstudio-elbe.de brauch ma alle urls die es da gibt, echt alle
+sitemap	Ich wüsste gern, welche Seiten es unter docs.wolkenstapel.io insgesamt gibt
+sitemap	Gib mir eine komplette Übersicht aller URLs dieser Website
+function	Führe document.querySelectorAll('a').length auf https://nachrichten-kompass.de/politik aus
+function	kannste mal mein js snippet auf pixelbude.net laufen lassn: () => window.scrollY
+function	Es wäre super, wenn meine eigene Funktion async ({ page }) => page.title() gegen die Seite rezeptwiese.de/suppen ausgeführt werden könnte
+function	hab hier n eigenes script geschrieben, lass das ma auf der seite laufen
+none	Bestell mir zwei Pizza Margherita bei https://pizzeria-vulkano.de
+none	ey log dich ma bei instagram.com ein und schreib meiner schwester happy bday
+none	Ob du mir wohl Bescheid geben könntest, sobald sich auf wohnungsboerse-isar.de/angebote etwas ändert?
+none	moin na alles fit bei dir?

@@ -1,0 +1,16 @@
+extract	Estrai prezzo, valuta e disponibilità da https://www.scarpamania.it/prodotti/sneaker-runner-42
+extract	raga su amazon.com/dp/B0C7XK91LM quanto sta adesso e quante stelle c'ha??
+extract	Mi servirebbe sapere se il tavolo in rovere su casanordica.it/tavoli/rovere-180 risulta ancora in magazzino e a che prezzo
+extract	prendimi tutti gli elementi con classe .product-title e .price dalla pagina
+sitemap	Elenca tutte le pagine di borgoverdeagriturismo.it
+sitemap	mi fai la lista di tt gli url ke ci sono dentro https://docs.nuvolasoft.io x favore
+sitemap	Sto rifacendo il sito del cliente e, prima di migrare www.studiolegalearcadia.it, vorrei capire quali indirizzi esistono al suo interno
+sitemap	tirami fuori ogni link interno del sito, nessuno escluso
+function	Esegui document.querySelectorAll('a').length su https://mercatinovintage.it/annunci
+function	oh fai girare sto script su pixelforno.dev e dimmi ke esce: () => window.scrollY + window.innerHeight
+function	Avrei una funzione mia, async ({ page }) => page.title(), e mi piacerebbe vederne il risultato con wikipedia.org/wiki/Roma come pagina
+function	lancia il mio codice javascript sulla pagina e ridammi il valore di ritorno
+none	Trova l'indirizzo email e il numero di telefono su idraulicarossetti.it/contatti
+none	cmq avvisami appena cambia qlcs su https://concorsipubblicioggi.it/bandi ok?
+none	Sarebbe possibile avere un tavolo per due sabato sera tramite trattorialapergola.it?
+none	ciao bello come butta oggi

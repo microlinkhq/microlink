@@ -35,21 +35,21 @@ describe('the action', () => {
     ['screenshot via search the web', 'search'],
     ['generate PDF of the screenshot', 'pdf'],
     ['generate PDF, then get HTML', 'pdf'],
-    ['get HTML, then generate PDF', 'html'],
-    ['research the web for open graph tags', 'metadata'],
-    ['research the webextra for screenshots', 'screenshot']
+    ['get HTML, then generate PDF', 'html']
   ])('a whole phrase wins over keywords: "%s" is %s', (text, action) =>
     expect(actionOf(text)).toBe(action)
   )
 
   test.each([
+    'research the web for open graph tags',
     'search for pdf generators',
     'Search for screenshot tools',
     'google how to take a screenshot',
     'search results for best screenshot api',
     'look up extract text tools'
-  ])('a sentence that starts as a search is one: "%s"', text =>
-    expect(actionOf(text)).toBe('search')
+  ])(
+    'a sentence that asks to search is a search, whatever it looks for: "%s"',
+    text => expect(actionOf(text)).toBe('search')
   )
 
   test.each([
@@ -143,9 +143,18 @@ describe('the action', () => {
       matched: false,
       url: 'https://example.com'
     })
-    expect(parseWith('best ramen madrid')).toMatchObject({
+    expect(parseWith('hello')).toMatchObject({
       action: 'search',
       matched: false,
+      query: 'hello',
+      type: 'search'
+    })
+  })
+
+  test('words with no URL that name no action are a search', () => {
+    expect(parse('best ramen madrid')).toMatchObject({
+      action: 'search',
+      matched: true,
       query: 'best ramen madrid',
       type: 'search'
     })
@@ -284,7 +293,7 @@ describe('the segments', () => {
     ['search google maps for restaurants madrid', 'search google maps'],
     ['search google news for bun', 'search google news'],
     ['take pdf.com pdf', 'pdf'],
-    ['how apple.com looks', undefined],
+    ['how apple.com looks', 'looks'],
     ['hello', undefined],
     ['https://screenshot.com/pdf', undefined]
   ])('in "%s" the action is "%s"', (text, action) => {
@@ -342,6 +351,18 @@ describe('the URL as people write it', () => {
     ['pdf https://... apple.com', 'apple.com'],
     ['pdf https://', '']
   ])('"%s" holds %s', (text, raw) => {
+    expect(parse(text).raw).toBe(raw)
+  })
+
+  test.each([
+    ['kumonoie.comのトップ画面をスクショ', 'kumonoie.com'],
+    ['https://docs.example.io下面都有哪些链接', 'https://docs.example.io'],
+    ['在example.com首页', 'example.com'],
+    ['LINEにexample.net/event貼ったら', 'example.net/event貼ったら'],
+    ['naver.com의 스크린샷', 'naver.com'],
+    ['pdf ja.wikipedia.org/wiki/富士山', 'ja.wikipedia.org/wiki/富士山'],
+    ['例え.テスト pdf', '例え.テスト']
+  ])('leaves out the words written against its host: "%s"', (text, raw) => {
     expect(parse(text).raw).toBe(raw)
   })
 
@@ -436,9 +457,9 @@ test.each([
 })
 
 test.each(['google-fonts', 'google- pairing'])(
-  '"%s" does not open a search',
+  '"%s" is looked for whole: its first word is not the verb',
   text => {
-    expect(parse(text).action).not.toBe('search')
+    expect(parse(text).query).toBe(text)
   }
 )
 

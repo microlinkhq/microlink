@@ -3,7 +3,7 @@ import type {
   HTMLAttributes,
   RefAttributes
 } from 'react'
-import type { Prompt } from './index.js'
+import type { Prompt } from './core.js'
 
 export interface PromptInputProps
   extends Omit<

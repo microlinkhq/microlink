@@ -1,0 +1,84 @@
+extract	¿A cuánto está ahora mismo la cafetera de tiendabrisa.es/cocina/cafetera-moka?
+extract	Necesito saber si todavía quedan tallas 42 en https://zapateriaolmo.com/botas-cuero antes de ilusionarme.
+extract	En amazon.com/dp/B0EXAMPLE1, ¿qué nota le ponen los compradores y cuántos son?
+extract	ferreteria-nogal.mx/taladro-800w me interesa, pero dime en qué moneda cobran y cuánto sale.
+extract	Quiero armar una tablita con lo que cuesta cada mochila que aparece en https://mochilasandinas.pe/catalogo
+extract	Para comparar: opiniones y estrellitas de la freidora en www.hogarfacil.cl/freidora-aire, porfa.
+extract	¿Sigue agotado el teclado? Es este: teclasur.com.ar/p/mecanico-75
+extract	De https://libreriafaro.es/novedades sácame lo que lleve la clase .titulo-libro y nada más.
+extract	Me urge el importe exacto, con rebaja incluida, del sofá que sale en muebleslaencina.com/sofa-oslo.
+extract	Oye, los de vinosdelvalle.co/tinto-reserva ¿lo tienen disponible o ya voló?
+extract	Pásame en columnas nombre y tarifa de cada plan anunciado en nubeclara.io/precios
+extract	Estoy entre dos colchones y de https://descansobien.es/colchon-latex me falta saber qué tan bien lo califican.
+extract	juguetesmilpa.mx/robot-programable: cuánto piden por él y si hay existencias.
+extract	Con el selector span.precio-final, ¿qué aparece en https://opticaluz.es/gafas/aviador?
+extract	¿Cuánto me van a cobrar por estos audífonos?
+extract	Dime si queda alguna unidad del producto que te voy a pasar.
+extract	Quisiera las valoraciones de este artículo en una lista ordenada.
+extract	Apúntame el costo y la divisa de lo que vende esta tienda.
+extract	Necesito recoger todo lo que tenga la clase .oferta en una página de compras.
+extract	¿La gente está contenta con esta licuadora? Quiero la puntuación media.
+extract	Hazme una hoja con modelo y cuánto vale cada bici del escaparate online que te mando.
+sitemap	¿Cuántas páginas distintas tiene en total cafelamontana.co?
+sitemap	Quiero todas las direcciones que cuelgan de https://museodelrio.es sin dejarme ninguna.
+sitemap	De clinicasauce.mx necesito el inventario completo de enlaces internos.
+sitemap	Antes de migrar, hazme el recuento de cada rincón de www.panaderiatrigal.cl
+sitemap	¿Qué secciones y subsecciones existen dentro de universidadhorizonte.edu.pe/portal?
+sitemap	Me perdí navegando: enséñame el índice entero de recetasdelabuela.com.ar
+sitemap	https://ayuntamientovillaroble.es, dame la relación de todo lo que tiene publicado, URL por URL.
+sitemap	Para la auditoría de contenidos me hace falta saber qué rutas hay en logisticaveloz.com/es/.
+sitemap	Oye, ¿wikipedia.org aparte, podrías listarme cada entrada que aloja blogviajero.net?
+sitemap	Si recorres estudiopixel.io de arriba abajo, ¿con qué enlaces te encuentras? Los quiero todos.
+sitemap	En un listado, por favor, cuanta pantalla visitable haya bajo https://gimnasiotitan.mx
+sitemap	Sospecho que hay páginas viejas colgando en hotelbahiaazul.com; muéstrame absolutamente todas.
+sitemap	tiendabrisa.es ¿de cuántas URLs estamos hablando y cuáles son?
+sitemap	A mi jefa le urge un censo de las páginas de fundacionsemilla.org.
+sitemap	Quiero ver cada dirección que compone esta web.
+sitemap	¿Me enumeras todo lo que hay publicado en este dominio?
+sitemap	Necesito el catálogo completo de rutas antes del rediseño.
+sitemap	¿Hay manera de saber cuántas pantallas tiene el portal que te voy a pegar?
+sitemap	Recórrete el sitio entero y anota cada enlace propio que veas.
+sitemap	Dame la lista de absolutamente todos los rincones de mi blog.
+sitemap	Para no olvidar ninguna redirección, júntame las URLs existentes de la página de mi empresa.
+function	Tengo este trocito, document.querySelectorAll('a').length, ¿qué devuelve en cafelamontana.co?
+function	En https://noticiasdelpuerto.es corre mi código: return document.title.toUpperCase()
+function	¿Me harías el favor de meterle () => window.innerWidth a estudiopixel.io y decirme qué sale?
+function	Quiero probar mi JS (cuenta las imágenes sin alt) sobre museodelrio.es/salas, te lo pego ahora.
+function	blogviajero.net/peru + mi snippet = necesito ver el resultado; el snippet es return localStorage.length
+function	Sobre la web https://gimnasiotitan.mx/horarios, lanza esto: [...document.images].map(i => i.src)
+function	Escribí unas líneas en JavaScript que pulsan "ver más" y cuentan filas; pruébalas en logisticaveloz.com/envios.
+function	¿Qué me contesta clinicasauce.mx si le aplico document.cookie.split(';').length desde dentro?
+function	Necesito que mi rutina de JS, la que suma los totales de la tabla, corra dentro de https://fundacionsemilla.org/cuentas.
+function	Con youtube.com abierto, evalúa document.querySelectorAll('video').length
+function	Para depurar: inyecta console.log(navigator.language) en hotelbahiaazul.com y devuélveme la salida.
+function	return document.body.scrollHeight — suéltalo en recetasdelabuela.com.ar/postres y cuéntame el número.
+function	A ver si mi javascript revienta o no en la página www.panaderiatrigal.cl/pedidos
+function	El código que te paso debe actuar sobre nubeclara.io/panel-demo y quiero lo que retorne.
+function	Tengo un código en JavaScript y quiero ver qué devuelve dentro de una página.
+function	¿Puedes correr mi snippet en la web que te indique?
+function	Mete estas líneas de JS en el sitio y dime el resultado.
+function	Quisiera probar una arrow function mía directamente sobre la página cargada.
+function	Aplica mi script al documento y tráeme lo que salga por el return.
+function	Oye, ¿me evalúas una expresión de JavaScript en una web ajena?
+function	Necesito que lo que programé se ejecute en el navegador, sobre mi portada.
+none	¿Me consigues el correo del encargado que figure en clinicasauce.mx?
+none	Entra con mi usuario y clave a https://universidadhorizonte.edu.pe/campus, porfa.
+none	Avísame cuando en tiendabrisa.es/cocina/sarten bajen de 20 euros.
+none	Resérvame mesa para dos el viernes en restaurantelaparra.es
+none	Quiero dejar de existir como cliente en https://nubeclara.io, bórrame la cuenta.
+none	Mándales un mensaje por el formulario de hotelbahiaazul.com preguntando por el parqueo.
+none	zapateriaolmo.com: cómprame las botas marrones con la tarjeta de siempre.
+none	Inspirándote en el nombre de cafelamontana.co, regálame unos versos sobre el amanecer.
+none	Necesito los teléfonos de contacto que haya regados por ferreteria-nogal.mx
+none	Prográmame desde cero un bot en Python que vigile www.hogarfacil.cl cada hora.
+none	Apúntame a la newsletter de blogviajero.net con mi correo.
+none	Cada mañana, si cambia algo en https://ayuntamientovillaroble.es/empleo, quiero enterarme.
+none	Jajaja, mi primo dice que vinosdelvalle.co suena a telenovela, ¿tú qué opinas del nombre?
+none	Hazte cargo de cancelar mi suscripción en gimnasiotitan.mx/socios.
+none	Buenas noches, ¿qué tal va todo por ahí?
+none	asdfgh jjj probando probando
+none	Ayúdame a recuperar la contraseña de mi banco, que no puedo entrar.
+none	¿Me pides un taxi para las siete?
+none	Redáctame un poema para el cumpleaños de mi mamá.
+none	Gracias, crack, eso era todo por hoy.
+none	Envíale un WhatsApp a mi socio diciendo que llego tarde.

@@ -1,0 +1,240 @@
+screenshot	Take a screenshot of stripe.com
+screenshot	Show me how linear.app looks right now
+screenshot	Capture the homepage of nytimes.com as an image
+screenshot	I need a picture of vercel.com/pricing
+screenshot	Snap the landing page at notion.so
+screenshot	What does airbnb.com look like on a phone?
+screenshot	Grab a PNG of github.com/trending
+screenshot	Give me a full page image of basecamp.com
+screenshot	Send me a visual of the figma.com hero section
+screenshot	Photograph the checkout page on shop.allbirds.com
+screenshot	Let me see apple.com/iphone in dark mode
+screenshot	Make a thumbnail image of dribbble.com
+screenshot	How does spotify.com appear on a tablet?
+screenshot	Freeze the current look of bbc.com/news into a JPEG
+screenshot	Get an image of the docs at tailwindcss.com/docs
+screenshot	I want to see the top of producthunt.com without opening it
+screenshot	Capture just what's visible above the fold on framer.com
+screenshot	Screen grab resend.com for my slide deck
+screenshot	Picture of the signup form at dropbox.com/register
+screenshot	Show the current design of wikipedia.org as a still image
+pdf	Save paulgraham.com/greatwork.html as a PDF
+pdf	Turn this invoice page into a document: billing.acme.io/inv/4821
+pdf	I want a printable copy of gov.uk/visas
+pdf	Export stripe.com/legal/ssa to PDF
+pdf	Make an A4 file out of smittenkitchen.com/recipes
+pdf	Print basecamp.com/handbook to a document I can email
+pdf	Convert en.wikipedia.org/wiki/Alan_Turing into a PDF file
+pdf	Download the terms at zoom.us/terms as a document
+pdf	I need an offline paginated version of docs.docker.com/get-started
+pdf	Give me a landscape PDF of grafana.com/pricing
+pdf	Archive the article at theatlantic.com/science as a file for printing
+pdf	Can you bundle resume.janedoe.dev into a single document?
+pdf	Make a printout of allrecipes.com/recipe/23600
+pdf	Save the boarding info at ryanair.com/help as pages I can print
+pdf	Render the report on ourworldindata.org/co2-emissions as a PDF
+pdf	Put news.mit.edu/2026/quantum-chip into a letter-size document
+pdf	I'd like a paper-ready copy of rust-lang.org/learn
+pdf	Keep a document version of my order page at store.steampowered.com/account
+pdf	Turn the whole of manifesto.software into a PDF
+pdf	Send the menu at sweetgreen.com/menu to a printable file
+markdown	Summarize the article at theverge.com/tech
+markdown	What does openai.com/policies say about data retention?
+markdown	Explain this page to me like I'm five: en.wikipedia.org/wiki/Entropy
+markdown	Give me the key points from paulgraham.com/ds.html
+markdown	Read react.dev/learn and tell me where to start
+markdown	How much is the team plan on linear.app/pricing?
+markdown	TL;DR of blog.cloudflare.com/workers-ai
+markdown	Does allbirds.com/policies/returns allow exchanges?
+markdown	Get the text of nytimes.com/section/science as clean markdown
+markdown	Who is this company, according to anthropic.com/company?
+markdown	Pull the ingredients list from seriouseats.com/carbonara
+markdown	What are the main arguments in aeon.co/essays/on-boredom?
+markdown	Translate the gist of lemonde.fr/economie into English
+markdown	List the requirements mentioned on careers.shopify.com/engineering
+markdown	Is there a free tier described at supabase.com/pricing?
+markdown	Tell me what changed according to nodejs.org/en/blog
+markdown	Extract just the readable content from medium.com/@sarah/design-notes
+markdown	When does the sale end on patagonia.com/web-specials?
+markdown	I don't have time to read stratechery.com/2026/aggregators, help
+markdown	Answer this from kubernetes.io/docs/concepts: what is a pod?
+search	Search for the best noise cancelling headphones
+search	Who won the latest Formula 1 championship?
+search	Find recent news about solid state batteries
+search	Look up flights from Madrid to Tokyo
+search	What are people saying about the new iPhone?
+search	Google the current exchange rate for euros to yen
+search	Find me a sourdough recipe with high hydration
+search	Which coworking spaces in Lisbon are highly rated?
+search	Dig up alternatives to spreadsheet budgeting
+search	How tall is Mount Kilimanjaro?
+search	Top results for remote product designer jobs
+search	I need information on heat pump rebates in Colorado
+search	Find tutorials about building a mechanical keyboard
+search	What time does the next solar eclipse happen?
+search	Look around the web for vegan restaurants in Berlin
+search	Any reviews of standing desks under 300 dollars?
+search	Latest research on intermittent fasting
+search	Find out who founded the Bauhaus school
+search	Show me articles comparing electric cargo bikes
+search	Where can I learn conversational Portuguese online?
+brand	Get the logo from airbnb.com
+brand	What colors does stripe.com use?
+brand	Extract the design system of linear.app
+brand	Which fonts are on apple.com?
+brand	Pull the brand assets for spotify.com
+brand	I need the hex codes behind notion.so
+brand	Give me the typography scale used at vercel.com
+brand	Grab the favicon and wordmark of figma.com
+brand	What's the primary accent shade on duolingo.com?
+brand	Collect the visual identity of patagonia.com
+brand	Find the button and spacing styles from shopify.com
+brand	I want my deck to match the palette of slack.com
+brand	Which typeface are the headlines set in at nytimes.com?
+brand	Fetch an SVG of the mark on github.com
+brand	Show the design tokens for atlassian.com
+brand	What's the look and feel guide of mailchimp.com?
+brand	List the gradients and background tones from raycast.com
+brand	Get me the company emblem at ikea.com
+brand	Reverse engineer the style guide of loom.com
+brand	Which font pairing does medium.com rely on?
+video	Download the video from youtube.com/watch?v=dQw4w9WgXcQ
+video	Save the clip in this tweet: x.com/nasa/status/1879345012
+video	Get me the MP4 on vimeo.com/76979871
+video	I want the reel at instagram.com/reel/C4xYz12AbCd as a file
+video	Grab the footage embedded in bbc.com/news/articles/c9qk2
+video	Rip the movie file from tiktok.com/@chef/video/7301234567
+video	Pull the trailer off imdb.com/video/vi1959
+video	Can I keep a copy of the talk at ted.com/talks/brene_brown?
+video	Fetch the product demo playing on loom.com/share/8f3a2b
+video	Extract the media from reddit.com/r/aww/comments/1abc9
+video	Save that keynote on apple.com/apple-events to my laptop
+video	I need the raw file behind the player at wistia.com/medias/e4a27b971d
+video	Download what's playing on dailymotion.com/video/x7tgad0
+video	Get the lecture recording from ocw.mit.edu/courses/6-006/lecture-1
+video	Take the highlight from twitch.tv/videos/2034567890 and save it
+video	Store the animation posted at linkedin.com/posts/acme-launch-7123 as MP4
+video	Give me the movie inside facebook.com/watch/?v=1029384756
+video	Download the background loop used on runwayml.com
+video	Snag the tutorial footage from streamable.com/moo7ts
+video	I'd like to watch coursera.org/lecture/ml/intro offline, get the file
+animated	Make a GIF of stripe.com scrolling
+animated	Record a screen capture of linear.app from top to bottom
+animated	Film the homepage of apple.com/airpods
+animated	Show me vercel.com in motion as a short clip
+animated	Capture the hero animation on framer.com as a GIF
+animated	I want a moving preview of notion.so
+animated	Create a scrolling recording of myportfolio.design
+animated	Shoot a 5 second video of the gsap.com landing page
+animated	Animate a walkthrough down shopify.com/pricing
+animated	Tape the page transitions on rauno.me while it loads
+animated	Give me an MP4 of someone scrolling through basecamp.com
+animated	Turn a pan across awwwards.com into a looping GIF
+animated	Record how raycast.com comes to life as you scroll
+animated	I need footage of my site bloomandco.shop for a social teaser
+animated	Capture the spinning globe on github.com as moving images
+animated	Screencast the docs at astro.build from start to end
+animated	Make a motion demo of loom.com for my presentation
+animated	Let me see the parallax effect on firewatchgame.com recorded
+animated	GIF the carousel rotating on nike.com
+animated	Produce a smooth scroll-through of cal.com
+technologies	What is shopify.com built with?
+technologies	Which framework powers linear.app?
+technologies	Is techcrunch.com running WordPress?
+technologies	Detect the CMS behind smashingmagazine.com
+technologies	Tell me the stack of vercel.com
+technologies	Does allbirds.com use Shopify?
+technologies	What analytics tools are installed on basecamp.com?
+technologies	Find out if notion.so is made with React
+technologies	Which CDN serves medium.com?
+technologies	I'm curious what runs under the hood at airbnb.com
+technologies	List the libraries loaded by stripe.com
+technologies	Who hosts nextjs.org?
+technologies	Check whether bbc.co.uk relies on jQuery
+technologies	What payment processor does gumroad.com integrate?
+technologies	Identify the tech behind awwwards.com
+technologies	Are they using Webflow for lattice.com?
+technologies	Which tag manager appears on hubspot.com?
+technologies	What would I need to learn to build something like dribbble.com?
+technologies	Sniff out the server software for nginx.org
+technologies	Is calendly.com a Vue or Angular app?
+lighthouse	Run a Lighthouse audit on web.dev
+lighthouse	How fast is amazon.com?
+lighthouse	Check the accessibility of gov.uk
+lighthouse	Why is my shop at bloomandco.shop so slow?
+lighthouse	Audit the performance of theguardian.com
+lighthouse	What's the Core Web Vitals score for vercel.com?
+lighthouse	Does stripe.com meet contrast guidelines for screen users?
+lighthouse	Measure load times on etsy.com from a mobile device
+lighthouse	Give me the speed report for nytimes.com
+lighthouse	Test whether myclinic.health is usable with a screen reader
+lighthouse	Find what's dragging down espn.com
+lighthouse	Score target.com on best practices
+lighthouse	Is reddit.com sluggish on slow connections?
+lighthouse	What is the largest contentful paint of shopify.com?
+lighthouse	Grade the quality of astro.build out of 100
+lighthouse	Look for a11y violations on booking.com
+lighthouse	How could duolingo.com render more quickly?
+lighthouse	Benchmark the responsiveness of figma.com
+lighthouse	Check layout shift problems on cnn.com
+lighthouse	Do a health check on the performance of ikea.com
+metadata	Get the title and description of stripe.com
+metadata	Who wrote the article at wired.com/story/ai-chips?
+metadata	When was paulgraham.com/avg.html published?
+metadata	Show me the Open Graph tags on github.com
+metadata	What preview image appears when I share notion.so?
+metadata	Fetch the social card info for linear.app
+metadata	What's the page title of airbnb.com/help?
+metadata	Check the Twitter card settings on vercel.com/blog
+metadata	Give me the publish date of theverge.com/2026/3/12/review
+metadata	What blurb would Slack unfurl for figma.com?
+metadata	List the meta tags from apple.com/mac
+metadata	Find the byline on newyorker.com/magazine/the-last-library
+metadata	Which language is declared for lemonde.fr?
+metadata	Tell me the canonical link and author of dev.to/ben/hello-world
+metadata	How is basecamp.com described to search engines?
+metadata	Pull the headline, author and date from bbc.com/news/articles/c4n1
+metadata	What publisher name does technologyreview.com report?
+metadata	Preview info for youtube.com/watch?v=jNQXAC9IVRw, please
+metadata	Is there an og:image set on mybakery.cafe?
+metadata	Grab the link preview details of substack.com/@lenny
+html	Give me the HTML of example.com
+html	Show the source code of news.ycombinator.com
+html	Dump the raw markup from stripe.com/jobs
+html	I need the DOM of linear.app after it renders
+html	View source for motherfuckingwebsite.com
+html	Fetch the unprocessed page code at apple.com
+html	Download the .htm for craigslist.org
+html	What does the markup of vercel.com look like underneath?
+html	Return the full tags and elements of mozilla.org
+html	Copy the code behind the pricing table on notion.so/pricing
+html	Let me inspect the rendered source of airbnb.com/rooms/12345
+html	I want every div and span from github.com/login
+html	Get the server response body of httpbin.org/html as text
+html	Extract the head and body code of wikipedia.org
+html	Paste the markup of the newsletter at buttondown.com/archive
+html	Save the page structure of zara.com as code
+html	Show me how the form is coded on typeform.com/signup
+html	Output the serialized document for react.dev
+html	I'm debugging SEO, send the source of shop.mysite.co
+html	Grab the outer markup of basecamp.com
+sitemap	List all pages on stripe.com
+sitemap	Show me the sitemap of vercel.com
+sitemap	What URLs exist under docs.github.com?
+sitemap	Give me every blog post link on overreacted.io
+sitemap	Map out the structure of basecamp.com
+sitemap	How many pages does linear.app have?
+sitemap	Find all the product links on allbirds.com
+sitemap	Enumerate the routes of nextjs.org
+sitemap	I need an inventory of everything published on seths.blog
+sitemap	Which articles are indexed in the sitemap.xml of wired.com?
+sitemap	Collect all addresses on astro.build
+sitemap	Print the directory of pages for gov.uk/browse
+sitemap	What sections and subpages does apple.com contain?
+sitemap	Export a list of help center links from help.figma.com
+sitemap	Discover every path on tailwindcss.com
+sitemap	Show everything under the /careers folder of shopify.com
+sitemap	Audit prep: list each URL on mybakery.cafe
+sitemap	Which documentation pages are there on supabase.com?
+sitemap	Crawl-free index of links for notion.so, please
+sitemap	Get the full page listing of paulgraham.com

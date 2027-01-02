@@ -1,0 +1,16 @@
+extract	Saca el precio, la moneda y el stock de https://www.zapatosluna.es/producto/botin-cuero-negro
+extract	holaa porfa pasame cuantas estrellas y reseñas tiene esta freidora amazon.com/dp/B0C7XK29QT esq kiero ver si vale la pena
+extract	Me vendría bien tener en una tabla lo que hay dentro de .card-title y .card-price en tiendamoncayo.com/ofertas
+extract	necesito el precio y la disponibilidad de un producto de una tienda online
+sitemap	Lista todas las URLs de https://ferreteriaelroble.mx
+sitemap	wey q paginas tiene cafetalandino.co?? pasamelas todas xfa
+sitemap	Estoy por migrar panaderiatrigal.com.ar y me gustaría saber qué páginas existen en total para no dejarme ninguna
+sitemap	dame el mapa completo de un sitio con todos sus enlaces internos
+function	Ejecuta document.querySelectorAll('img').length en https://blog.rutasdelsur.cl/patagonia
+function	tengo este script () => window.scrollY + innerHeight, correlo en nubeverde.io/demo y dime q sale porfis
+function	En es.wikipedia.org/wiki/Tortilla quisiera ver qué devuelve mi función: () => [...document.links].map(a => a.href)
+function	quiero correr mi propio código javascript dentro de una página
+none	Reserva una mesa para dos el viernes en www.restaurantelabrasa.es/reservas
+none	bro metete a mi cuenta de instagram.com y borramela ya no la kiero
+none	Sería ideal que alguien me avisara cada vez que cambie algo en https://becasuniversia.pe/convocatorias
+none	buenas, qué tal va el día por ahí?

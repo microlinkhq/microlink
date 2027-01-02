@@ -1,0 +1,16 @@
+extract	Qual o preço e o estoque do tênis em https://www.passolargo.com.br/produto/tenis-corrida-azul-42?
+extract	mano puxa as avaliação e a nota desse fone aqui amazon.com/dp/B0C7XK41QT pfv
+extract	Em lojadaceramica.com.br/vasos, eu precisaria do que estiver dentro de cada .card-produto h3 e .valor
+extract	queria saber quanto tá custando o produto e se ainda tem disponível na loja
+sitemap	Liste todas as páginas do site clinicavidaboa.com.br
+sitemap	https://blog.cafezeiro.net me da tds os links q existem nesse site blz
+sitemap	Será que dá pra descobrir quantas e quais URLs existem dentro de portalserrano.org.br?
+sitemap	preciso do mapa completo com todas as urls de um site
+function	Execute document.querySelectorAll('a').length na página https://noticiasdovale.com.br/esportes
+function	roda esse js aki no mercadinhoze.com pra mim: () => window.scrollY + innerHeight
+function	Tenho uma função minha, async ({ page }) => page.title(), e gostaria que ela fosse aplicada em app.trilhafacil.io/painel
+function	da pra rodar um script meu dentro da pagina?
+none	Reserve uma mesa para quatro pessoas no sábado em cantinadonarosa.com.br/reservas
+none	entra na minha conta do instagram.com e apaga ela pfvr, n aguento mais
+none	Seria bom receber um aviso sempre que https://concursosja.com.br/editais mudar alguma coisa
+none	oii bom dia, td bem por ai?

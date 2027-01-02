@@ -1,0 +1,84 @@
+extract	Was kostet die Kaffeemaschine auf https://www.bohnenwerk-shop.de/produkte/siebtraeger-x2 gerade?
+extract	kaufland-nord.de/artikel/88213 Lagerbestand prüfen
+extract	Hol mir von amazon.com/dp/B0C7XK2M9 die Sternebewertung samt Anzahl der Rezensionen.
+extract	Preis und Währung: radhaus-velo.ch
+extract	Zieh alle Elemente mit dem Selektor .job-title aus https://stellenmarkt-fuchs.de/angebote heraus.
+extract	Ist bei www.sneakerkiste.at/herren/laufschuh-blau noch Größe 44 auf Lager?
+extract	Ich brauche aus moebel-lindgruen.de/sofas eine Tabelle mit Produktnamen und Preisen.
+extract	Von der Seite https://gartenfreund24.de/p/rasenmaeher?variante=akku bitte sämtliche Kundenbewertungen auslesen.
+extract	Produktdaten von elektro-brandt.com als JSON, bitte.
+extract	Kannst du mir sagen, wie viele Sterne der Mixer unter kuechenzauber.shop/mixer-pro hat?
+extract	https://buchladen-eule.de/isbn/9783000000017 – Verfügbarkeit und Preis
+extract	Alle h2.produktname und span.preis von teekontor-hansen.de/sortiment einsammeln
+extract	Lies bei https://www.spielzeugtruhe.de den reduzierten Preis des Holzzugs aus.
+extract	Gib mir für outdoor-gipfel.de/zelte/2-personen die Artikelnummer und den aktuellen Betrag in Euro.
+extract	Preis auslesen
+extract	Ich möchte wissen, ob der Artikel noch vorrätig ist.
+extract	Bewertungen und Sterne dieses Produkts sammeln
+extract	Bitte die Tabellenzellen per CSS-Selektor abgreifen.
+extract	Wie teuer ist das Teil in diesem Shop?
+extract	Produktinfos als strukturierte Daten, bitte
+extract	Zieh mir Name, Preis und Lieferstatus aus dem Angebot.
+sitemap	Liste alle Unterseiten von waldcafe-moosbach.de auf.
+sitemap	https://www.tischlerei-kranz.at Sitemap erstellen
+sitemap	Welche URLs gibt es eigentlich unter blog.nordlicht-reisen.de/2026/?
+sitemap	Ich hätte gern eine vollständige Übersicht sämtlicher Seiten auf yogaraum-lotus.ch.
+sitemap	Alle Links der Domain stadtwerke-auental.de, bitte.
+sitemap	Von https://docs.pixelschmiede.io/ brauche ich jede einzelne Adresse als Liste.
+sitemap	Wie viele Seiten hat imkerei-sonnental.de insgesamt, und wie lauten sie?
+sitemap	Durchsuche zahnarztpraxis-weber-beispiel.de komplett und zähl mir alle Pfade auf.
+sitemap	URL-Verzeichnis für https://museum-altstadt.org/de/ausstellungen
+sitemap	Gib mir die Seitenstruktur von www.fahrschule-blitz.de aus.
+sitemap	Kannst du sämtliche Artikeladressen auf kurier-talheim.de zusammentragen?
+sitemap	verein-seglerfreunde.de: alle Unterseiten
+sitemap	Crawle die Website https://hofladen-birkenfeld.de und notiere jede gefundene Seite.
+sitemap	Was liegt alles auf wikipedia.org/wiki/Portal:Astronomie an verlinkten Unterseiten dieser Domain?
+sitemap	Sitemap anzeigen
+sitemap	Alle Unterseiten auflisten, bitte
+sitemap	Ich brauche ein Inventar aller URLs dieser Website.
+sitemap	Welche Seiten existieren auf der Homepage überhaupt?
+sitemap	Einmal die komplette Linkliste der Domain
+sitemap	Kannst du die ganze Seite durchgehen und jede Adresse notieren?
+sitemap	Seitenverzeichnis erzeugen
+function	Führe auf https://beispiel-galerie.de/fotos dieses Skript aus: document.querySelectorAll('img').length
+function	zeitung-morgenrot.de mit meinem JavaScript bearbeiten: document.body.style.zoom = 2
+function	Lass bitte return document.title.toUpperCase() auf kletterhalle-fels.de laufen.
+function	Ich habe eine eigene Funktion, die auf shop.lampenwelt-mira.de/led ausgeführt werden soll.
+function	Auf www.rezeptkiste.net soll mein Code alle Werbebanner entfernen: document.querySelectorAll('.ad').forEach(e => e.remove())
+function	() => window.innerWidth – bitte auf https://flugschule-adler.ch evaluieren
+function	Kannst du window.scrollY nach einem scrollTo(0, 500) auf pflanzenhof-grün.de per JS ermitteln?
+function	Mein Snippet const a = [...document.links]; return a.length; gegen https://archiv.tonkunst-verein.de/liste starten
+function	Wende das folgende Script auf youtube.com an: console.log(navigator.language)
+function	Injiziere in baeckerei-krume.de meinen JS-Code, der den Cookie-Hinweis wegklickt.
+function	Bei https://quiz-arena.io/runde/5 die Funktion function(){ return localStorage.length } aufrufen
+function	Was liefert Object.keys(window).length, wenn man es auf hundeschule-pfote.de ausführt?
+function	Script ausführen auf tanzstudio-rhythmus.at: alert(document.forms.length)
+function	https://wetterstation-hügel.de/live – dort bitte mein async-Snippet mit await fetch('/daten') abarbeiten
+function	Mein JavaScript ausführen
+function	Ich will eigenen Code auf der Seite laufen lassen.
+function	Führ diese Funktion im Browser auf der Webseite aus.
+function	Skript einspielen und Rückgabewert zeigen
+function	Kannst du mein Snippet dort evaluieren?
+function	Bitte document.cookie per JS auf der Seite abfragen
+function	Eigene JS-Funktion starten
+none	Finde die E-Mail-Adresse des Vorstands auf sportverein-eichwald.de.
+none	Bestell mir bei pizzeria-vesuv-nord.de eine große Margherita.
+none	https://www.instagram.com/ – logg mich da bitte ein
+none	Sag mir Bescheid, sobald sich auf wohnungsboerse-isar.de/mieten etwas ändert.
+none	Buche auf hotel-seeblick.at ein Doppelzimmer fürs Wochenende.
+none	Schreib ein Gedicht über die Startseite von leuchtturm-cafe.de.
+none	Wie lautet die Telefonnummer, die auf klempner-rohrfrei.de steht?
+none	Mein Konto bei https://streamkiste.tv/profil soll gelöscht werden.
+none	Über das Formular auf kanzlei-musterhain.de/kontakt eine Nachricht schicken, dass ich zurückgerufen werden möchte.
+none	Programmiere mir einen Python-Crawler für boersenblick-beispiel.de.
+none	amazon.com: leg die Kopfhörer in meinen Warenkorb und kauf sie
+none	Abonniere den Newsletter von weingut-rebhang.de mit meiner Adresse.
+none	Reserviere über https://tischlein.app einen Platz für vier Personen.
+none	Sammle alle Kontaktmailadressen von messe-handwerk.de ein.
+none	Hallo zusammen!
+none	Na, wie läuft dein Tag?
+none	asdfghjkl qwertz
+none	Erzähl mir einen Witz.
+none	Bitte eine SMS an meine Schwester schicken
+none	Vielen Dank, das war's.
+none	Ich brauche ein Liebesgedicht zum Jahrestag.

@@ -1,0 +1,84 @@
+extract	amazon.com/dp/B0C7XK92 वाला हेडफ़ोन आज कितने का पड़ रहा है?
+extract	mujhe janna hai ki https://trendykart.in/shoes/runner-x mein size 9 abhi bacha hai ya khatam
+extract	लोगों ने इस मिक्सर को कितने सितारे दिए हैं, ज़रा देखो gharsaaman.co/mixer-750
+extract	bhai gadgetmandi.com/phones/nova-5 pe jo daam likha hai wo rupaye mein hai ya dollar mein?
+extract	https://www.kitabghar.shop/item/4471 — इस किताब की क़ीमत और उपलब्धता एक साथ चाहिए
+extract	is kurte ke kharidaar kya shikayat kar rahe hain rangmahal.store/kurta/blue pe, sab comments nikaal do
+extract	जो भी चीज़ें urbanchulha.com/cookware पर बिक रही हैं, उनके नाम और दाम की तालिका बना दो
+extract	.job-title aur .salary wale hisse mein jo bhi likha hai wo naukriadda.in/listings se chahiye
+extract	क्या बात है, toyduniya.com/robot-kit अब भी "sold out" दिखा रहा है या वापस आ गया?
+extract	flightbazaar.net/deals ke har card se sheher ka naam aur kiraya alag alag column mein de do
+extract	मुझे https://mobilewala.example.in/compare/a12 से RAM, बैटरी और MRP वाली जानकारी सलीके से चाहिए
+extract	agar furnishhub.com/sofa/3-seater par discount chal raha hai to asli aur ghata hua rate dono batao
+extract	h2.product-name से मेल खाने वाली हर एंट्री उठा लाओ, पता है mithaighar.in/menu
+extract	kitne logon ne review diya hai youtube.com/@cookwithtara nahi, balki shopnest.io/p/airfryer wale product pe?
+extract	इस सामान का भाव क्या चल रहा है, बता सकते हो?
+extract	stock mein hai ya nahi, bas itna check karna hai us jute ke liye
+extract	मुझे ग्राहकों की दी हुई रेटिंग और उनकी गिनती चाहिए
+extract	dukaan ke us page se saare items aur unke rate ek list mein chahiye
+extract	.price क्लास के अंदर जो लिखा है वही निकालकर दो
+extract	kya aap har laptop ka naam, keemat aur stars ek table mein bhar sakte ho?
+extract	जिस फ्रिज को मैं देख रहा हूँ उसका MRP और छूट कितनी है?
+sitemap	chaiadda.in के अंदर कुल कितने पन्ने छिपे पड़े हैं?
+sitemap	mujhe https://www.safarnama.blog ke har ek article ka address chahiye
+sitemap	ज़रा gyanpitara.org खंगालकर बताओ कि वहाँ कौन-कौन से लिंक वाले पेज मौजूद हैं
+sitemap	is site ka poora naksha samajhna hai: nimbuprint.com
+sitemap	क्या पता चल सकता है कि sehatsaathi.co.in/blog के नीचे क्या-क्या URL आते हैं?
+sitemap	pixelhaveli.design pe kahan kahan ja sakte hain, sab raaste gina do
+sitemap	वेबसाइट बदलने से पहले https://oldstore.example.com के सारे पतों की सूची बना लेनी है
+sitemap	wikipedia.org nahi, mere wiki.gaonkatha.net ke tamam pages ek list mein utaar do
+sitemap	कोई पेज छूट न जाए, schoolsetu.edu.in की हर कड़ी गिनकर दो
+sitemap	bhai ye rasoiraaz.com wale ne total kitni recipe pages bana rakhi hain, sabke link do
+sitemap	https://kalakriti.art/ — इसमें अंदर ही अंदर कितने सेक्शन और पेज बने हैं, पूरा ढाँचा दिखाओ
+sitemap	audit ke liye zaroori hai ki lawmitra.in/hi/ ke neeche ka har URL mere paas ho
+sitemap	मेरे क्लाइंट की साइट buildwell.co पर आख़िर क्या-क्या पन्ने ऑनलाइन हैं?
+sitemap	crawl karke dekho zaraa, greenbasket.farm mein kaunse kaunse address nikalte hain
+sitemap	इस वेबसाइट के सारे पन्नों की फ़ेहरिस्त चाहिए
+sitemap	is poori site mein kitne URL hain ye jaanna hai
+sitemap	मुझे हर उस पेज का लिंक दो जो इस डोमेन पर पड़ा है
+sitemap	kya tum website ke andar ke saare raaste ek jagah likh sakte ho?
+sitemap	होमपेज से जहाँ-जहाँ पहुँचा जा सकता है, वो सब पते जमा करो
+sitemap	blog ke purane naye sab posts ke links ikatthe karne hain
+sitemap	साइट का पूरा नक्शा बनाकर दे दो
+function	dashboardly.app/stats पर मेरा ये JS चलाकर बताओ क्या लौटता है: document.links.length
+function	maine kuch lines likhi hain, unhe https://quizmasti.in/play ke andar execute karke dekho
+function	क्या तुम newsnukkad.com खोलकर उसके अंदर () => document.title.toUpperCase() आज़मा सकते हो?
+function	votebox.example.org pe console wala mera jugaad lagao aur output wapas do
+function	नीचे चिपकाया हुआ कोड https://fitfauj.com/plans के पेज के भीतर चलना चाहिए
+function	window.dataLayer ki value janne ke liye mera snippet shopnest.io/cart par chalao
+function	अगर sangeetshala.net पर मेरा loop सारे बटन दबा दे तो क्या होगा, चलाकर दिखाओ
+function	rentraasta.in/flats — yahan apna likha hua querySelectorAll wala logic lagwana hai
+function	मुझे देखना है कि cricketkona.com/live के DOM पर मेरी स्क्रिप्टिंग क्या नतीजा देती है
+function	travelpotli.co khulne ke baad usme ye async () => { return localStorage.length } chala dena
+function	एक JavaScript टुकड़ा है मेरे पास, उसका टेस्ट मैदान https://demo.khelghar.dev रहेगा
+function	jo code main de raha hoon usse wikipedia.org/wiki/Chess ki saari headings gin ke return karwao
+function	ज़रा edugali.in/results पर performance.now() चलवाकर जो आए वो भेजो
+function	kaise bhi karke mera custom JS formkhana.app/signup ke upar run hona chahiye
+function	मेरा लिखा JavaScript उस पेज पर चला दो
+function	apna code dunga, tum use page ke andar execute kar dena
+function	क्या पेज के अंदर मेरा snippet चलाकर उसका return value मिल सकता है?
+function	ek arrow wala JS hai, usse webpage par aazmana hai
+function	console में जो लाइन मैं टाइप करता, वही तुम अपनी तरफ़ से चला दो
+function	mere DOM wale jugaad ka result chahiye, code abhi paste karta hoon
+function	पेज लोड होने के बाद मेरी JS लगाओ और जवाब लौटाओ
+none	aspatalsewa.in पर कल सुबह डॉक्टर से मिलने का समय पक्का करवा दो
+none	mujhe startupnagar.co/team walon ke mail address kahan se milenge, dhoondh do
+none	क्या तुम मेरी तरफ़ से https://mybank.example.com में घुस सकते हो?
+none	ticketghar.com/show/88 ki do seat mere naam pakki kar do
+none	जब भी sarkarinaukri.example.in पर नई भर्ती आए, मुझे ख़बर कर देना
+none	instagram.com wala mera khata hamesha ke liye mitana hai
+none	plumberbhai.in पर जो नंबर वाले लोग हैं, उनके फ़ोन इकट्ठे कर दो
+none	yaar foodiefleet.app se ek paneer pizza mangwa do na
+none	इस पते clubkalam.org/contact पर मेरी शिकायत पहुँचा दो
+none	kya bolte ho, codekatta.dev jaisi ek website mere liye program karke banaoge?
+none	chaiadda.in का नाम सुनकर चाय पर चार लाइन की तुकबंदी सूझी, तुम लिखो ना
+none	https://gymyaari.com ki membership band karwani hai mujhe
+none	अरे sastasaudagar.net पर दाम गिरते ही मेरे फ़ोन पर घंटी बजनी चाहिए
+none	newsletter.gaonkatha.net mein mera email jod do taaki har hafte chitthi aaye
+none	नमस्ते, कैसे हो आज?
+none	hahaha kuch bhi yaar
+none	asdf jkl qwerty hmm
+none	मेरे लिए कल की ट्रेन का टिकट कटवा दो
+none	boss ko bata do ki main aaj late aaunga
+none	मुझे एक छोटी-सी कविता चाहिए बारिश पर
+none	python mein calculator ka program likh ke de sakte ho?

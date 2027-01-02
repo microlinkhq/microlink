@@ -1,0 +1,84 @@
+extract	amazon.co.jp/dp/B0X41KQ7 これの値段いくらか抜いてｗ
+extract	ねえhttps://shop.mokumoku-zakka.jp/item/88 の在庫まだある？チェックしてほしい
+extract	レビュー件数と星の数おしえて→ kaden-yasuiyo.com/products/airfry-3
+extract	kutsuya-pon.jp の新作スニーカー、名前と価額ぜんぶ表にしてくれ
+extract	これ https://www.amazon.com/dp/B09ZZT1 ドル表示だけど値段と通貨とってきて
+extract	cssセレクタ .item-price の中身をtoriaezu-store.net/saleから引っこ抜いて
+extract	欲しいやつが売り切れかどうか知りたいんよ https://nekonote-goods.shop/p/cushion
+extract	商品じょうほう丸ごとjsonでくれ、gadget-numa.jp/items/5521 な
+extract	camp-dougu.co.jp/tent/x2って今セール価格なん？元値と両方ひろって
+extract	まじで頼む、sakaba-tsuhan.jp/beer/12 のひょうか点だけ知りたい
+extract	https://fuku-fuku.store/collections/knit の商品、ねだんと色ちがいの有無を一覧でよろ
+extract	本屋のこのページhonno-mushi.jp/book/977からisbnと税込価格ちゅうしゅつして
+extract	pcパーツのスペック表と値だん、jisaku-club.net/gpu/rx こっから取れる？
+extract	送料こみでいくらになるか商品ページ見て拾って〜 www.tsukue-ya.jp/desk140
+extract	このショップの商品の値段まとめてぬいて
+extract	レビューの点すうだけサクッと取ってほしいんだが
+extract	在こ状況みてくんない？
+extract	h2の見出しと.priceの値をセレクタ指定でぶっこぬきたい
+extract	これ何円で売ってんの、通貨も込みで抽出たのむ
+extract	商品名・価格・評価をcsvっぽく欲しいっす
+extract	割引率いくつか商品データから拾ってくれや
+sitemap	yuruyuru-blog.jp の全ページのurl出して
+sitemap	https://www.machikado-cafe.com ってどんなページが存在すんの？全部ならべて
+sitemap	サイトマップほしい！対象はhoshizora-lab.org
+sitemap	docs.pixelneko.dev/guide 配下のリンク、漏れなくリストアップしてくれ
+sitemap	まるっとurl一らんちょうだい、tabi-memo.net の
+sitemap	うちの会社hinode-koumuten.co.jpさ、ページ何個あるか全url洗い出して
+sitemap	wikipediaじゃなくてhttps://wiki.gemu-kouryaku.jp の記事urlを片っ端から列挙よろ
+sitemap	さいとまっぷ作って〜midori-clinic.jp
+sitemap	移転まえにkyu-site.example.jpの全ぺーじ把握しときたいんよ
+sitemap	recipe-oukoku.com/dessert/ より下にあるページぜんぶ教えてｍ
+sitemap	このドメインurlいくつぶら下がってる？→ band-yofukashi.tokyo
+sitemap	https://gakko-portal.ed.jp/ をクロールしてページの一覧表つくれる？
+sitemap	隠れてるページないか知りたいからsakura-ryokan.jpの全リンク集めて
+sitemap	onsen-meguri.jp、構成ざっくりじゃなくurl全件でｗ
+sitemap	このサイトの全ページ一覧ちょうだい
+sitemap	サイトマッブ出せる？
+sitemap	中にあるurlを根こそぎ集めてほしいんだわ
+sitemap	ページって全部でどんだけあんの、リストで見せて
+sitemap	ブログ記事のリンク全ぶ列きょして
+sitemap	クロールしてurlのツリーにしてくれると神
+sitemap	下層ぺーじ含めて洗いざらい頼む
+function	kazoeru-kun.jp でこのjs走らせて: document.querySelectorAll('img').length
+function	document.title.toUpperCase() ←これをhttps://neko-times.jp/news で実行して
+function	俺が書いたスクリプトをpoyo-lab.dev/testのページ上で動かしてほしい
+function	自作かんすうあるんだけどform-dojo.net/entryに流して結果ほしい
+function	https://www.youtube.com/watch?v=q8Lm2 開いて俺のjsでコメ欄の高さ測ってｗ
+function	() => window.scrollY これ評価してくれ、対象は nagai-page.com/long
+function	このこーど実行たのむ→ [...document.links].map(a=>a.host) サイトはmatome-sokuho.jp
+function	game-score.jp/rank にぼくのjavascript注入して走らせてみて
+function	hanabi-fes.jpのdom上でalert消すすくりぷと回したいんやが
+function	まずhttps://test.kobo-web.jp/cart を開く、次に俺の関数をじっこう、戻り値を返して
+function	devtools開くのだるいからlocalStorageのキー出す自前コードをmypage.usagi-app.jpで叩いて
+function	shiken-site.net/q1で走らせたいjsがある、あとで貼る
+function	よっしゃ実験、tokei-web.jp にconsole.log(Date.now())ぶちこんで
+function	kuma-forum.jp/thread/9 のテーブルを並べ替える僕のfunction、適よう頼んます
+function	自分で書いたjsをページで実行してほしい
+function	このすくりぷと走らせて
+function	関数わたすからブラウザ側で評価してくんね？
+function	document.body.innerText.lengthを叩いた返り値くれ
+function	俺のコード、ページに注にゅうして動くか見たい
+function	javascriptじっこうモードでおねしゃす、中身は今から貼る
+function	手元のスニペットをそのサイトの上で回してｗ
+none	おはよ〜https://nemui.example.jp 今日もねむいわ
+none	kaisha-abc.co.jp から担当者のメアド探してきて
+none	https://www.instagram.com/mofu_dog_acct にdm送っといて「かわいいね」って
+none	ticket-ya.jp/live/44 のチケット2まい予やくして
+none	yoyaku-sushi.jp に俺のidでろぐいんしてくれ
+none	genkaku-sneaker.com/drop 再入荷したら通知ほしいから見張ってて
+none	これ買っといて→ amazon.co.jp/dp/B0F7M2
+none	mukashi-sns.jpのアカウントもう使わんから削除たのむ
+none	pizza-maru.jpみたいなサイトのhtmlコーディング、一から書いてよ
+none	dentaku.example.com の電話ばんごう何番？
+none	asdfgh qwerty.jp ぬるぽ
+none	https://poem-heya.net って名前エモくね？これで一句詠んで
+none	oshirase.city-midori.jp の問い合わせフォームに苦情おくって
+none	なあ聞いて、推しがinstagram.comで俺の投稿にいいねしたｗｗ
+none	やっほー元気してる？
+none	パスワード忘れたから代わりに再設定して
+none	お店の予約、金曜19時でとっといて
+none	pythonでじゃんけんゲームのコード書いて
+none	ひまだからしりとりしよ
+none	ありがと、たすかったわまじで
+none	上司に送る遅刻のめーる送信しといて

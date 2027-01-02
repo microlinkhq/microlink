@@ -1,0 +1,84 @@
+extract	grab the price and stock status from https://shop.lumenkettle.com/products/gooseneck-1l
+extract	amazon.com/dp/B0C7XYZ123 how many stars does it have and from how many reviews?
+extract	For every listing on bramblebikes.co/used, pull the title and price into a table.
+extract	using the selector .product-card h2, collect all names at https://www.fernandoak.store/chairs
+extract	is the blue one still available at tidepoolgear.net/wetsuits/shorty
+extract	www.copperpantry.shop/spices/saffron currency and cost pls
+extract	I want the top ten customer reviews, with dates and ratings, off https://velvetloom.io/item/8841
+extract	price check: nordvikoutdoor.com/tents/ridge-2
+extract	From https://gadgetharbor.com/earbuds?sort=popular scrape each product's SKU.
+extract	what does mossandclay.co.uk charge for the large planter on /shop/planters/large
+extract	quillstationery.com/pens → csv of names, prices and ratings
+extract	Could you return whatever sits in #spec-table on https://voltbarn.de/produkte/akku-55 as structured data?
+extract	sizes in stock, https://hollowpine.store/boots/trail
+extract	pixelforge.gg/keyboards/tkl: is it discounted, and what was the original price?
+extract	how much is this thing
+extract	get me the product ratings
+extract	scrape all prices with a css selector
+extract	i need the stock count for an item
+extract	pull name, price and currency from a shop page
+extract	collect the review scores
+extract	extract structured data by selector
+sitemap	list every page on harborviewdental.com
+sitemap	https://docs.plinthdb.io/ give me all the URLs under it
+sitemap	how many pages does orchardlanebakery.co.uk have, and what are they?
+sitemap	I'm planning a migration, so I need a full inventory of links for www.cinderpeak.org.
+sitemap	sitemap of wikipedia.org
+sitemap	crawl quietmeadow.net and show the site structure
+sitemap	everything indexed under https://brightforge.dev/blog/ as a list of addresses
+sitemap	which subpages exist at saltandsparrow.cafe?
+sitemap	For kestrelworks.com, map out the whole website.
+sitemap	can u find all the product page urls on junipercart.shop
+sitemap	marblegate.museum: url list please
+sitemap	Starting from https://riverbendlibrary.org/events, enumerate each page you can reach on that domain.
+sitemap	is there a complete page index for lanternfish.app
+sitemap	dump all links from the entire site at nimbusyard.co
+sitemap	map this website
+sitemap	list all pages
+sitemap	i want every url the site has
+sitemap	generate a sitemap
+sitemap	what pages are on there?
+sitemap	crawl the whole domain for links
+sitemap	show me the full url tree
+function	run document.querySelectorAll('a').length on https://pebblecrate.com
+function	on thistledown.blog/archive, execute () => [...document.images].map(i => i.src)
+function	I have a JS snippet to evaluate against amberfield.io/pricing, it returns the table rows.
+function	https://www.gullwing.travel/deals <- inject my script and give me the output
+function	can you execute window.performance.now() once cobaltnest.app has loaded
+function	Use my function on youtube.com to count the thumbnails.
+function	larkspur.dev: return Object.keys(window) via javascript
+function	After opening https://oakandiron.shop/cart, call this code: return localStorage.length;
+function	evaluate `document.title.toUpperCase()` at driftwoodpress.org/news
+function	My scraper function needs to be run in the context of meridianhall.events/schedule.
+function	js to run: document.body.scrollHeight, page: fogline.studio
+function	please apply the following code to wikipedia.org/wiki/Otter: return document.links.length
+function	would my bookmarklet's javascript work if you ran it on saffronroute.in? try it
+function	async () => await fetch('/api/items').then(r => r.json()) — run that inside tallgrass.market
+function	run my javascript on a page
+function	execute this script
+function	i've got a custom function to evaluate in the browser
+function	eval some js for me
+function	call my code once the page loads
+function	can you run a snippet in the page context?
+function	inject and execute my own script
+none	find the contact email addresses on bluecedarlaw.com
+none	log me into https://portal.wrenfield.edu with my student account
+none	Book a table for two at olivebranchbistro.com for Friday night.
+none	let me know when the price on snowcapski.shop/passes drops
+none	instagram.com delete my account
+none	send a message through the form at https://hearthstoneplumbing.co/contact saying my sink leaks
+none	buy the cheapest ticket on starlingcinema.com
+none	are there any phone numbers listed at maplecourtvets.org/about?
+none	write me a poem inspired by duskharbor.art
+none	I need a Python script that downloads files from vaultline.io, just write the code.
+none	unsubscribe me from newsletters at dailyquokka.news
+none	www.ferrywharf.com lol
+none	Keep an eye on https://cityofelmsford.gov/notices and ping me if anything changes.
+none	sign up for the free trial on glasswingcrm.com
+none	hey there, how's your day going?
+none	asdfjkl qwerty
+none	thanks, that's all for now
+none	reset my password
+none	order me a pepperoni pizza
+none	write a haiku about autumn rain
+none	who are you exactly?

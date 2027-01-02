@@ -1,0 +1,84 @@
+extract	amazon.com/dp/B0C7X91 ka price aur rating nikal do yaar
+extract	इस पेज से सारे जूतों के दाम चाहिए https://joothaghar.in/men/sneakers
+extract	bhai check karna https://www.mobilemela.co/p/nova-12 pe stok h ya nhi
+extract	kitne reviews aaye h is mixer pe?? rasoimart.in/mixer-750w
+extract	टेबल बनाओ: नाम, कीमत, रेटिंग — kitabghar.org/bestsellers से
+extract	gadgetgali.com/earbuds se h2.title aur span.prise selector wala data uthao
+extract	मुझे बस ये जानना है कि https://sastasaman.in/item/4432 अभी कितने का मिल रहा h
+extract	fulwari.shop/rose-combo → price, curency, availability, sab json me
+extract	क्या https://www.khilonaworld.com/toys/robo-dog आउट ऑफ स्टोक है
+extract	yaar wo saree wale page ki detail chahiye, rangoli-store.in/silk/red , daam + discount dono
+extract	प्रोडक्ट का डाटा खींचो इस लिंक से: https://electrohub.net/tv/43inch
+extract	agar dukandaar.co/cycle/hero-x pe rating 4 se upar h to batao kitni h exactly
+extract	furniqo.in के sofa सेक्शन की हर आइटम का भाव लिस्ट करदो pls
+extract	scrap krdo https://beautybazaar.co.in/lipsticks ke saare product naam n mrp
+extract	is product ki kimat kya chal ri h
+extract	रेटिंग और रिव्यू निकाल के दो ना
+extract	bro .product-card wale sare elemnts ka data chaiye
+extract	एक काम करो, इस दुकान के पेज से currency समेत प्राइज बताओ
+extract	stock me h kya ye wala?
+extract	लैपटॉप की लिस्टिंग से नाम-दाम की शीट बना दो
+extract	specs nhi, sirf prize aur kitne star mile h wo chahiye
+sitemap	chaiadda.in ke saare pages ki list dedo
+sitemap	मुझे https://vidyapeeth.edu.in पर मौजूद हर url चाहिए
+sitemap	yr kitne pej h is website pe – safarnama.blog
+sitemap	पूरा साइटमैप निकालो www.nagarseva.org का
+sitemap	https://swadisht.co/recipes/ ke andar jitne bhi links h sab gin ke batao
+sitemap	kya tum gharsansar.com ko crawl karke uske sare addres de skte ho
+sitemap	एक बार देखो तो, pustakalay.net में कौन कौन से पन्ने छुपे पड़े हैं
+sitemap	url list: https://www.yatrimitra.in , abhi k abhi
+sitemap	wikipedia.org jaisi badi nhi, meri choti si site meradukaan.shop ka sitmap chahiye
+sitemap	माइग्रेशन से पहले sangeetshala.org/hi के सभी लिंक इकट्ठे करने हैं
+sitemap	bhai https://khelkhabar.news pe total kya kya page bane hue h
+sitemap	डॉक्स वाले सारे रास्ते दिखाओ docs.tezcode.dev के अंदर
+sitemap	map out krdo poora kalakriti.art
+sitemap	क्या https://rangmanch.live/shows के नीचे के तमाम पेजेस की सुचि मिलेगी?
+sitemap	is site ke sare urls nikal do
+sitemap	वेबसाइट का हर पेज एक लिस्ट में चाहिए
+sitemap	sitemep bana k do jaldi
+sitemap	भाई इसमें टोटल कितने लिंक्स हैं सब गिनवा दो
+sitemap	puri website crwal maro aur page list bhejo
+sitemap	मेरी साइट पर कौन से पेज लाइव हैं, सब बताओ
+sitemap	blog section ke andr jo bhi post links h wo saare chaiye
+function	https://testmandi.in pe ye js chalao: document.title
+function	इस कोड को रन करो () => document.links.length इस पेज पर kavyakunj.org
+function	dhoopchhaon.com/gallery khol ke mera scirpt execute krdo: window.scrollY
+function	मेरा फंक्शन async ({page}) => page.url() चलाना है https://jugaadlab.io पे
+function	bhai console wala snippet h mere pas, [...document.images].map(i=>i.src) , ise mitti.co.in pr run kr
+function	youtube.com पर document.querySelectorAll('a').length चला के रिजल्ट बताओ
+function	run this pls → return localStorage.length; site h https://pixelpatang.app/home
+function	क्या तुम bazaarbuddy.net/cart के अंदर मेरी जावास्क्रिप्ट एग्जीक्युट कर सकते हो
+function	niche likha funtion https://sabziwala.shop/today pe lagao aur output do: ()=>innerWidth
+function	एक छोटा js है, document.body.innerText.length, टारगेट: akhbaar.news/desh
+function	puppeteer wala apna code chalwana h mujhe gyanganga.edu/results par
+function	https://www.rangoli.design/x खोलो, फिर मेरी स्क्रिप्ट से सारे बटन क्लिक करवाओ
+function	eval kro jara Object.keys(window) , jagah: chhotu.dev
+function	जो कोड मैं दे रहा हूँ उसे http://purana-ghar.in/form पर चलाके देखना, error aaye to vo bhi batana
+function	mera js code is page pe run karo
+function	एक स्क्रिप्ट चलवानी है, पेज का लिंक बाद में दूंगा
+function	ye funtion execute krke return value btao
+function	कंसोल में जो लिखता हूँ वो तुम चला दो ना
+function	apna custom scrpt inject krke chalana h
+function	मेरे जावास्क्रिप्ट कोड का आउटपुट चाहिए इस वेबपेज पर
+function	bro ek arrow func h, browser me chala k result de
+none	namaste ji kaise ho aap
+none	https://vyapaarsetu.in se saare email id nikal do
+none	इस कंपनी का कॉन्टेक्ट नंबर ढूंढ के दो sharmatraders.co
+none	mera instagram.com wala acount delet krna h
+none	hotelnilkamal.in पर दो रात का कमरा बुक कर दो
+none	bhai https://ticketghar.com/ipl ke price girte hi mujhe alert bhejna
+none	लॉगिन करो portal.vidyalaya.edu पे मेरे पासवर्ड से
+none	amazon.com se wo wala hedphone order krdo na
+none	यार mitrmandli.chat/group में सबको हैप्पी न्यू ईयर भेज दो
+none	dekho newsnukkad.in roz check karte rehna, kuch badle to btana
+none	एक कविता लिखो chandni.blog के लिए
+none	https://codeshala.dev jaisi site ka html code likh ke do scratch se
+none	support@ wali id chahiye thi, kahi milegi kya helpkendra.org pe?
+none	क्या hahaha.fun वाला जोक सुना तुमने 😂
+none	kya haal h boss
+none	अरे कुछ नहीं, बस ऐसे ही टाइप कर रहा था
+none	asdfgh jkl test tset
+none	मेरे लिए एक रेज़िग्नेशन लेटर लिख दो
+none	kal subah 7 baje utha dena plz
+none	तुम इंसान हो या बोट?
+none	thnx yaar, mast kaam kiya

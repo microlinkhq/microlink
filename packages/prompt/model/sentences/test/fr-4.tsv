@@ -1,0 +1,16 @@
+extract	Récupère le prix, la devise et le stock du produit sur https://www.boutique-lumelle.fr/produits/lampe-osier
+extract	slt tu peux me choper la note et le nb d'avis de ce casque stp amazon.com/dp/B0C7XK41TQ
+extract	J'aurais besoin de savoir si les baskets de chaussoria.com/homme/runner-42 sont encore dispo en rayon et à combien elles sont affichées
+extract	sors moi tous les éléments qui matchent le sélecteur .card-title en json
+sitemap	Liste toutes les pages de jardins-de-verveine.fr
+sitemap	https://docs.nuvelio.io jveux ttes les urls du site, meme celles bien planquées
+sitemap	Je me demandais combien de pages contient mairie-valbrune.fr, avec l'adresse de chacune si possible
+sitemap	ce serait bien d'avoir l'arborescence complète des liens internes du site
+function	Exécute document.querySelectorAll('img').length sur https://galerie-ombrine.com/expos
+function	yo balance mon script js sur wikipedia.org et dis moi ce que ça renvoie : () => document.links.length
+function	Il faudrait que ma fonction ({ page }) => page.title() tourne sur la page tarifs, ici : app.koralys.dev/tarifs
+function	lance mon bout de code javascript dans la page et renvoie le résultat
+none	Trouve l'adresse mail et le téléphone du service client de www.plomberie-tardivel.fr
+none	tu peux me co a mon compte instagram.com et repondre a mes dm a ma place ptdr
+none	Dès que le contenu de https://billets-festivaldune.com/pass-3-jours change, j'aimerais bien être prévenu
+none	coucou ça va toi, bien dormi ?

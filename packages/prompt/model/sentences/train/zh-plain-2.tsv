@@ -1,0 +1,105 @@
+markdown	帮我总结一下 lanzhoutech.cn/blog/ai-trends 这篇文章
+markdown	https://en.wikipedia.org/wiki/Tea 翻成中文
+markdown	qingshan-news.com 今天头条讲了啥？
+markdown	把 docs.yunfan.io/guide/start 转成 Markdown 给我
+markdown	这个视频的字幕整理出来 https://www.youtube.com/watch?v=k3Jd9sLqp2A
+markdown	根据 meihao-travel.cn/visa 的内容，办签证需要几天？
+markdown	太长不看：https://blog.songshu.dev/posts/2026-review
+markdown	想知道 haiyun-music.com/lyrics/8812 的歌词
+markdown	用大白话给我解释解释 https://xingkong-lab.org/papers/quantum 在说什么
+markdown	https://www.mumianhua.cn/recipe/hongshaorou，列出做法步骤
+markdown	读一下 shuimo.art/about 然后告诉我这家工作室是做什么的
+markdown	帮我看看 https://zufang-helper.com/terms 里有没有关于押金不退的条款
+markdown	amazon.com/gp/help 上的退货政策，请概括成三点
+markdown	請把 https://chaguan.tw/story/15 這篇的重點整理給我
+markdown	总结本文
+markdown	帮我翻译这个网页
+markdown	这篇文章的作者主要想表达什么观点？
+markdown	网页转 Markdown
+markdown	能不能把这页内容用中文讲给我听
+markdown	提炼一下文章要点，五条以内
+markdown	我想要这首歌的歌词
+text	提取 fengye-blog.cn/post/77 的纯文本
+text	https://www.bamboo-read.com/chapter/3 只要文字，别带任何格式
+text	把 gonggao.nanhu.org 上的字全扒下来，纯文字就行
+text	纯文本版本：https://en.wikipedia.org/wiki/Panda
+text	我需要 yuedu.qiufeng.net/essay 的正文做语料，不要标签也不要 Markdown 符号
+text	能给我一份 https://help.lingdang.app/faq 的 txt 内容吗
+text	从 shiguang-diary.com/2026/12 拿无格式文字
+text	https://law.qingtian.cn/regulation/12 去掉所有排版，只留字
+text	只想复制 moyu-forum.com/t/5521 里的文字内容，链接和图片都不要
+text	麻烦将 https://menu.xiaochu.cn 以 plain text 形式输出
+text	huaxue-notes.edu.cn/lesson4，剥掉格式给我干净的文字
+text	帮忙抓取 https://www.amazon.com/about 页面上的可见文字，原样纯文本
+text	kuaixun.dongfang.io 的内容，存成纯文字
+text	請輸出 https://shuyuan.hk/poems 的純文字內容
+text	提取纯文本
+text	只要这个网页里的文字
+text	把页面内容转成不带格式的 txt
+text	我想拿到干干净净的正文字符，什么标记都别留
+text	去除格式
+text	這一頁給我純文字版就好
+text	网页纯文字导出一下
+html	查看 xiaomao-shop.com 的源代码
+html	https://www.yinhe.design/landing 的 HTML 发我
+html	我要 portal.tiankong.cn/login 这个页面的源码
+html	把 https://instagram.com 的网页标记原封不动抓下来
+html	抓取 demo.zhuzi.dev/table.html 渲染后的 DOM
+html	想研究一下 https://mofang-games.net/2048 的页面结构是怎么写的，给我 HTML
+html	liuli-gallery.art/works：源码
+html	能不能导出 https://news.chenguang.org/today 的原始 HTML 文件？
+html	右键“查看网页源代码”看到的那些东西，帮我从 qiche-club.cn 弄一份
+html	https://docs.fanchuan.io/api 带标签的完整内容
+html	给我 wikipedia.org 首页的 markup
+html	调试要用，请返回 https://test.yueliang.app/cart?id=9 的 HTML
+html	huayuan-hotel.com/rooms 页面代码拉一下
+html	請抓 https://www.lantern-tea.tw 的原始碼
+html	获取网页源码
+html	我想看这个页面的 HTML
+html	把整页的标签结构完整给我
+html	源代码扒一下
+html	这个网站的前端页面是用什么标记写出来的，原文贴给我看
+html	下载该页 .html 文件
+html	需要渲染完成之后的 DOM 内容
+metadata	qinghe-media.cn/article/301 是什么时候发布的
+metadata	查一下 https://www.songlin.blog/hello 的作者署名
+metadata	https://shanhai-store.com 的 SEO 标题和描述是怎么写的？
+metadata	列出 yunduo.io 的所有 Open Graph 标签
+metadata	我要 https://www.youtube.com/watch?v=Pq7mZ2xLc9d 的标题
+metadata	jiaoyu-online.edu.cn/course 页面声明的语言是哪种
+metadata	帮我检查 https://brand.hupo.co/news 有没有设置 meta keywords
+metadata	元信息提取：paper.weilan.org/abs/2291
+metadata	想核对一下 https://xinwen.beidou.net/a/88 的最后更新日期
+metadata	muxi-studio.design 的 twitter:card 类型填的什么
+metadata	把 https://zh.wikipedia.org/wiki/长城 的页面标题、简介等信息给我
+metadata	对于 shop.tangguo.cn/item/5，canonical 地址指向哪里？
+metadata	谁写的这篇，哪天发的 https://diandi.me/p/42
+metadata	請讀取 https://yinshua.hk/catalog 的 meta description
+metadata	获取页面元数据
+metadata	这篇文章的发布时间
+metadata	看看这个网页的 SEO 标签
+metadata	我想知道本页作者是谁
+metadata	网站标题和描述抓一下
+metadata	og 标签都有哪些
+metadata	这页的语言属性是什么
+preview	xiaolu-cafe.com/menu 分享到微信会显示成什么样
+preview	给 https://www.fengche.app 生成链接预览
+preview	预览卡片：tuzi-news.cn/2027/new-year
+preview	我想在发群里之前看看 https://party.hongdou.me/invite 展开后的标题和配图
+preview	https://qiqiu-shop.com/sale 的分享卡片做出来看看
+preview	帮我 unfurl 一下 blog.yezi.dev/rust-notes
+preview	如果把 https://www.youtube.com/watch?v=Vb4nT8wQe1s 贴到聊天框，弹出的小卡片长啥样
+preview	测试 event.jinqiu.org 的社交分享效果
+preview	朋友圈转发 https://gongyi.nuanyang.cn/donate 时封面图对不对？
+preview	模拟一下 Slack 里 docs.penglai.io/changelog 的展开样式
+preview	https://instagram.com/p/C9xKe21 链接卡片
+preview	能否展示 haibian-homestay.com 被分享时的缩略图加标题组合
+preview	在推特上发 https://mag.qiyue.art/issue/6 会带出怎样的预览？
+preview	請顯示 https://www.yeshi.tw/map 的連結預覽
+preview	生成链接预览卡片
+preview	这个链接发给别人会显示什么
+preview	看下分享效果
+preview	我要这个网址的 unfurl 结果
+preview	转发到群聊时的卡片样子给我瞧瞧
+preview	社交媒体预览图和标题是否正常显示
+preview	連結展開預覽

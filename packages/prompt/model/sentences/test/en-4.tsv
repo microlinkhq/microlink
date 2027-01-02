@@ -1,0 +1,36 @@
+extract	Get the price and stock status from https://www.velmorashoes.com/products/trail-runner-9
+extract	yo how much is this thing rn amazon.com/dp/B0C7XK41QZ n whats the star rating
+extract	I was wondering if the customer reviews on bramblekettle.co.uk/shop/copper-kettle could be pulled into a table
+extract	nordlampe.de/p/desk-lamp-oak price + currency pls
+extract	On https://quillandpine.store/notebooks, grab every .product-card h3 and .product-card .price as JSON
+extract	It would help to know whether the blue one at tindercroft.com/jackets/harbor is still in stock and what it costs
+extract	Extract the product name, price and rating
+extract	can u pull whatevers in the .price selector for me
+extract	I'd like to have the number of reviews and the average rating for an item in a shop
+sitemap	List all the pages on fennelworks.io
+sitemap	gimme every url u can find on https://oakandember.com plz
+sitemap	I'm trying to figure out how many pages there are under docs.plinthcloud.dev/guides and what their addresses are
+sitemap	harrowgatemuseum.org full sitemap
+sitemap	ok so we're migrating https://www.pelicanledger.com/ and i need alllll the links on the site, can u crawl it
+sitemap	Could there be a way to see which URLs exist on the blog at mosslinetravel.com/blog?
+sitemap	Crawl a website and return all its URLs
+sitemap	need a list of evry page on my site lol
+sitemap	It'd be useful to see the whole structure of a site, page by page
+function	Run document.querySelectorAll('a').length on https://copperfinch.net
+function	can u exec this js on zestybarn.com/menu real quick: () => window.scrollY
+function	I have a small script that counts the images, and I'd like it to be executed on lumenharbor.org/gallery
+function	https://en.wikipedia.org/wiki/Otter run my function ({ page }) => page.evaluate(() => document.links.length)
+function	heres my code, return [...document.forms].map(f => f.action), run it against tallowbridge.com/contact thx
+function	Would it be possible for my own puppeteer function to run once app.wrenstack.io/demo has loaded?
+function	Execute my JavaScript on a page
+function	got a lil js snippet, wanna run it inside the page n get back what it returns
+function	I wrote a function that needs to be run in the browser against a website
+none	Log in to https://portal.grovebank.example.com and pay my bill
+none	yo can u find me the email of whoever runs saltmarshcafe.com
+none	I'd love to be told whenever something changes on kestreltickets.com/events
+none	Book a table for two at oliveandthyme.restaurant on Friday night
+none	pls delete my instagram.com account im so done w it
+none	There should be a phone number somewhere on https://www.dunmoreplumbing.co/contact that I need to have
+none	Write me a poem about the sea
+none	heyyy whats up
+none	I was hoping someone could send a message to my landlord for me

@@ -1,0 +1,84 @@
+extract	chope moi le prix sur boutique-lumo.fr/produit/lampe-42
+extract	https://www.amazon.com/dp/B0XK29 il est encor en stock ou pas ??
+extract	g besoin de la note et du nombre d'avis de cette cafetiere maisonbrulot.com/cafetieres/v60
+extract	sur velocirox.shop combien il coute le casque rouge, avec la devise stp
+extract	kicks-planete.fr/baskets/ardoise → prix + tailles dispo
+extract	tu peux m'extriare tous les h2 de https://gazette-pixel.net avec un selecteur css
+extract	les avis clients de www.fromagerie-tilde.fr/comte jveux les recup
+extract	fais un tableau nom/prix des produits affichés ici : https://jardinova.com/promos?page=2
+extract	wsh le pris a baissé ? regarde zentek.store/ecran-27
+extract	recupere les elements .job-title present sur emplois-nimbus.io/offres
+extract	depuis papeterie-origami.fr, donne les references et tarifs des carnets
+extract	dispo ou rupture le pouf beige de mobilia-nuage.com/pouf-beige
+extract	scrap les données produit (titre, prix, stok) de http://gadgetorium.biz/item/881
+extract	y a combien d'etoiles https://troc-sonore.fr/enceinte-mini dis moi
+extract	sors moi le prix de cet article
+extract	jvoudrais les avis et la notte du produit
+extract	c toujours dispo ce truc ? check le stock
+extract	extraction des données avec mon selecteur css .price svp
+extract	recup la fiche produit en données structurées
+extract	combien ça coute sur cette page de boutique
+extract	liste des prixx de tout les articles affichés
+sitemap	liste moi toutes les pages de atelier-bruyere.fr
+sitemap	https://www.cosmo-recettes.com ya quoi comme urls dessus, je veux tout
+sitemap	jveux le plan du sit orbital-club.net
+sitemap	pour mon audit seo il me faut chaque lien interne existant sur mairie-valbrume.fr
+sitemap	docs.flux-nova.io/guide → toutes les sous pages stp
+sitemap	combien de pages il a en tout le site www.lapetiteforge.be ? enumere les
+sitemap	tu me sort le sitemap de https://hexagone-voyages.com/fr/ mdr
+sitemap	cartographie complete de studio-mangue.ca pls
+sitemap	sur zinc-et-zeste.fr j'aimerais l'arborescense entiere
+sitemap	g perdu une page, montre toutes les adresses de blog.kerlune.org
+sitemap	explore http://vieux-grimoire.info et rend moi la liste des URL
+sitemap	y'a moyen davoir l'index des page de nordika.shop/collections ?
+sitemap	avant la refonte, inventaire de tt ce qui est en ligne chez garage-pistache.fr svp
+sitemap	wikipedia.org non jrigole, plutot toutes les pajes de mini-wiki-rando.fr
+sitemap	faut que tu me liste toute les pages du site
+sitemap	donne le sitemap stp
+sitemap	jaimerais voir l'ensemble des urls
+sitemap	c quoi toutes les rubriques et sous pages qui existent la dedans, en liens
+sitemap	plan du sitte complet
+sitemap	recense chaque adresse du domaine
+sitemap	tu peux crawler pour trouvé toutes les pages ?
+function	execute mon script sur quiz-lagon.fr : document.querySelectorAll('img').length
+function	https://meteo-brindille.com lance ce js dessus => return document.title.toUpperCase()
+function	jai une fonction maison, fais la tourner sur annuaire-plume.net/liste
+function	sur www.youtube.com/@chaine_test balance mon code qui scroll tout en bas
+function	tu peux injecté ce javascript () => window.innerWidth dans cafe-sirocco.fr
+function	forum-ecrou.org/t/991 : run mon snippet qui compte les messages
+function	voici ma fonciton async, applique la à https://billetterie-comete.com/agenda
+function	quand la page portfolio-saule.design est chargée exécute console.log(localStorage)
+function	g codé un ptit bout de js pour virer les popups, essaye le sur actu-marmotte.fr stp
+function	eval window.__DATA__ sur http://app.rivage-demo.io
+function	avec mon scirpt perso, clique sur tous les boutons "voir plus" de recettes-basilic.fr/desserts
+function	fais moi tourner ça : [...document.links].map(a=>a.href) (page : club-echecs-tourbillon.be)
+function	le code que jte colle apres, je veux son resultat sur ludotheque-pixou.fr/jeux
+function	wesh teste mon js sur la home de velours-radio.fm
+function	execute mon code javascript sur la page
+function	jai un script a lancer dessu
+function	peux tu faire tourner ma fonction stp
+function	run ce snippet js et renvoie moi ce qu'il return
+function	injecte mon bout de code dans le navigateur
+function	applique ma fonciton sur le site
+function	c possible d'evaluer une expression js à moi la bas ?
+none	slt ça va ?
+none	trouve les adresses mail des gens sur agence-corail.fr/equipe
+none	connecte toi à mon compte sur https://www.instagram.com stp
+none	jveux que tu m'achete la veste sur friperie-lichen.com/veste-jean
+none	reserve une table pour 2 sur bistrot-capucine.fr samedi soir
+none	envoi un message au vendeur de brocante-orage.net/annonce/77
+none	previens moi dès que concerts-zephyr.com change
+none	https://reseau-papillon.io/parametres supprime mon compte la dessus
+none	il me faudrai les numeros de telephone listés par artisans-du-coin.fr
+none	écris un poeme sur les chats, inspiré du nom lune-et-miaou.fr
+none	code moi un site comme amazon.com mais en plus simple
+none	remplis le formulaire d'inscription de gym-volcan.fr à ma place
+none	azertyuiop www.blorp-zut.xyz lol jsp
+none	surveile le stock de sneakers-aurore.shop et ping moi au restock
+none	merci bcp t le meilleur
+none	mdrrr ok
+none	coucou ya quelqu'un
+none	ecrit moi un scritp python qui trie des fichiers
+none	commande moi une pizza vite
+none	je veux me desabonner de la newsletter, fais le pour moi
+none	raconte une blage

@@ -1,0 +1,84 @@
+extract	shop.lanhe-home.com/item/3321 这款电饭煲现在要多少钱啊？
+extract	想知道 https://www.amazon.com/dp/B0QK7T2M9X 还有没有货
+extract	买家们给这双鞋打几分？链接在这：xiezi-pu.cn/p/887
+extract	我在做比价表，麻烦把 https://mall.qingmu.store/list/earphones 上每个型号和它的标价对应列出来
+extract	帮我瞅瞅，tuzi-toys.com 首页那几样玩具各卖多少
+extract	https://www.nuanyang-tea.cn/goods?id=52 这个茶叶的评价条数和星级，我要填进报告里
+extract	凡是 jobs.hailan-demo.net/openings 里带 .job-title 这个 class 的元素，内容都给我单独拎出来
+extract	标价用的是人民币还是港币？hk.mingzhu-watch.com/w/09
+extract	把这页的商品名、现价、原价整理成三列：https://outlet.beifeng.shop/sale
+extract	朋友说 guozi-market.com/durian 降价了，现在到底几块钱一斤
+extract	關於 https://tw.shanlin-gear.com/tent-2p，我只關心它的售價跟庫存數量
+extract	用选择器 table.spec td 在 parts.yunqi-tech.io/gpu/7 上能捞到什么，就给我什么
+extract	網頁 books.moyun.example/b/114 那本書，讀者評分高不高，幾個人評過？
+extract	kafei-lab.com/beans 上哪几款豆子已经卖光了
+extract	这个商品现在什么价位
+extract	我想知道它还剩几件库存
+extract	帮忙看下买过的人给了几颗星
+extract	页面上所有 h2.product-name 里的字，给我列个清单
+extract	每件东西的价钱和货币单位，做成表格给我
+extract	這款到底缺不缺貨啊
+extract	要把店里这一页的型号跟报价抄进 Excel，太多了懒得手打
+sitemap	docs.xinghe-api.dev 底下到底藏着多少个网页？全列给我
+sitemap	我想摸清 https://www.qiuye-museum.org 的每一个链接地址
+sitemap	改版前得盘点一下，huayu-school.edu.cn 现有哪些页面
+sitemap	有没有办法知道 blog.chenxi.me 一共发过哪些网址
+sitemap	https://shanshui-travel.com/ 这站从头到尾都有啥页面，给个 URL 清单
+sitemap	把 help.yuntu.app 的所有子页面路径一条条摆出来
+sitemap	做301跳转要用，旧站 old.jinsong-law.cn 的全部地址麻烦理一份
+sitemap	除了首页，lvzhou-farm.net 还有别的什么页可以点进去吗，一个都别漏
+sitemap	在 https://www.wikipedia.org 这个域名下面，能找到的网址都报给我
+sitemap	我怀疑 meiwei-kitchen.com 有些孤零零的老页面，先看看它总共有哪些页
+sitemap	網站 tingyu.tw 裡面所有分頁的網址，幫我盤一盤
+sitemap	爬虫开工前我要先拿到链接总表，目标是 data.haoyang.org/archive
+sitemap	请问 portal.ruiqi-group.com/zh/ 这个目录往下有几层、各有哪些页
+sitemap	想数数 xiaoman.studio 到底做了多少页
+sitemap	这个网站里都有哪些页面啊
+sitemap	给我一份全站链接清单
+sitemap	我需要知道整个站点的网址结构
+sitemap	能不能把他们家每个页面的地址都找出来
+sitemap	迁移服务器之前，先盘一下总共有多少页
+sitemap	官网上的 URL 一个不落地给我
+sitemap	這個站到底有幾個分頁
+function	在 demo.liuxing.dev 上帮我跑一下 document.querySelectorAll('a').length
+function	我写了段 JS：() => window.scrollY，想看它在 https://www.youtube.com 里返回什么
+function	https://app.qingkong.io/dashboard 打开后，让 localStorage.length 这行代码生效，把结果告诉我
+function	能否把我这个 function(){return document.cookie.length} 丢到 test.baiyun.net 页面里试试
+function	const n = document.images.length; return n; 这几行麻烦对着 tuku.fengjing.cn/gallery 执行
+function	想用自己的脚本点开 faq.nuomi.com 上所有折叠项，代码是 document.querySelectorAll('details').forEach(d=>d.open=true)
+function	页面环境是 mubiao.example.org/x ，要验证的是我手头那段 JavaScript：return navigator.language
+function	如果在 instagram.com 的页面上下文里调用 () => innerWidth，会得到啥
+function	调试需要，shiyan.hebei-lab.cn 加载完以后执行我的代码 return performance.now()
+function	我的 userscript 逻辑很简单，就是删掉 .ad 元素再返回剩余节点数，拿 news.chaoyang-daily.com 试一下
+function	return [...document.forms].map(f=>f.id) ← 这句扔进 https://reg.anhe.edu/apply 跑跑看
+function	幫我在 lab.yuehua.tw 注入一段我自己寫的 JS，內容是 return document.title.length
+function	有个箭头函数想在真实网页上测：() => getComputedStyle(document.body).margin，网址 yangshi.design/base
+function	把下面这坨代码喂给 https://canvas.miaomiao.art/play 执行：return typeof window.game
+function	帮我在页面里跑一段我自己写的 JS
+function	我有个函数，想让它在那个网页上执行一下看返回值
+function	控制台那几行代码能替我在目标页面上敲进去吗
+function	这段 JavaScript 放到网页里会输出什么，实际跑给我看
+function	想拿自己的脚本在线上页面试一把
+function	等页面加载好，再调用我写的那个方法
+function	可以注入我的代码然后把 return 的东西发回来吗
+none	contact.hongye-design.com 这家公司老板的邮箱能帮我挖出来吗
+none	我懒得排队了，替我在 https://tickets.xingguang-show.cn 抢两张周六的票
+none	密码我给你，进 i.yunhai-club.com 帮我签个到
+none	要是 shop.qiqi-baby.com/p/12 哪天降价了，记得第一时间叫我
+none	不想再用 https://www.instagram.com 了，帮我把号彻底注销掉
+none	給 hello@muchen.studio 寫的那封信，你直接替我寄出去吧
+none	照着 moban.qingfeng.site 的感觉，给我写一套前端代码
+none	读起来 shige.lanting.org 挺有意境，你也给我作首七言绝句呗
+none	餐厅 www.yuxiang-fang.com 今晚七点还能坐四个人吗，能的话直接订下
+none	怎么联系 zhaoshang.dongfang-expo.cn 的人？我只要电话号码
+none	在吗在吗，fanfan.blog 的事先不急，陪我唠两句
+none	哈哈哈 xiaoxiao-meme.com 笑死我了
+none	帮我盯着 https://gov.example.cn/notice ，一有新公告就发短信
+none	用我的账号在 bbs.laoyou.net 发个帖子吧
+none	早上好呀，今天心情不错
+none	帮我把这个月的会员费交了
+none	能替我给客服发条消息催一下吗
+none	这家的联系电话是多少，帮我打听打听
+none	给我编个 Python 小程序算房贷
+none	嗯嗯好的，先这样
+none	你能帮我登录一下吗，我老是进不去

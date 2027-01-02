@@ -1,0 +1,84 @@
+extract	quanto tá custando esse tênis em https://www.lojavertice.com.br/produto/tenis-runner-42?
+extract	amazon.com/dp/B0C7XK2LMN me diz o preço e a avaliação
+extract	Pega nome, preço e estoque de cada item em mercadinhoaurora.com/ofertas
+extract	quero saber se https://casaluma.store/sofa-retratil ainda tem em estoque
+extract	em livrariapapiro.com.br/catalogo, extraia os textos do seletor .titulo-livro
+extract	preços de techbarato.net/notebooks
+extract	Quantas estrelas e quantos comentários tem o produto https://www.amazon.com.br/dp/B09QWERT12 hoje
+extract	da página belapele.shop/serum-vitamina-c só preciso do valor e da moeda
+extract	Você consegue puxar as notas dos clientes lá em https://petfeliz.com.br/racao-premium-15kg?
+extract	https://ferragensdotonho.pt/berbequim — preço em euros e disponibilidade, por favor
+extract	monte uma tabela com os modelos e valores listados em bicicletasserrana.com/mtb
+extract	coletar via CSS h2.nome e span.preco no site https://hortaviva.org/loja
+extract	o fone de fonemax.com.br/bt500 está esgotado ou dá pra comprar?
+extract	Dados do produto, tipo preço e nota média, deste link: modaenseada.com/vestido-linho
+extract	pega o preço desse produto
+extract	quero as avaliações e a nota do item
+extract	ainda tem no estoque dessa loja?
+extract	extrair elementos usando um seletor CSS
+extract	Me traga valor, moeda e disponibilidade do anúncio que vou colar
+extract	raspar nomes e preços dos produtos
+extract	quantas estrelas esse liquidificador recebeu
+sitemap	liste todas as páginas de padariaestrela.com.br
+sitemap	https://museudovento.org quais URLs existem aí dentro?
+sitemap	Preciso do mapa completo do site clinicaipe.com
+sitemap	me manda cada link interno que houver em https://www.escolagirassol.edu.br/
+sitemap	quantas páginas tem o blogdaserra.net no total
+sitemap	de wikipedia.org/wiki/Portal:Brasil pra baixo, enumere os endereços do site
+sitemap	sitemap de https://agenciamare.co
+sitemap	Gostaria de ver a estrutura de URLs do portalcajueiro.com.br, por gentileza
+sitemap	tudo que é endereço dentro de https://docs.nuvemclara.io/guia, em lista
+sitemap	o site oficinadorui.pt tem quais páginas?
+sitemap	Vasculhe ecotrilhas.tur.br e devolva o índice de todas as rotas
+sitemap	quero um CSV com os links de todas as páginas de https://revistaorbita.com
+sitemap	dá pra descobrir tudo que foi publicado, URL por URL, em cozinhadalia.blog?
+sitemap	mapear https://lojinhadocais.com/colecoes inteiro
+sitemap	listar todas as páginas do site
+sitemap	quero o sitemap
+sitemap	quais são as URLs desse domínio?
+sitemap	me dá um inventário de links internos
+sitemap	Descubra quantas páginas esse portal possui
+sitemap	mapa do site, por favor
+sitemap	preciso de cada endereço que existe lá
+function	rode document.querySelectorAll('a').length em https://feiralivre.app
+function	em revistaorbita.com/edicoes execute meu script que conta as imagens
+function	Quero rodar uma função JavaScript minha na página https://www.youtube.com/feed/trending
+function	salaoaurora.com.br: executa () => document.title.toUpperCase()
+function	pode injetar este código JS em https://painel.ventosul.io/demo e me devolver o resultado?
+function	aplique meu script de rolagem e clique no site cinemalumiar.com/cartaz
+function	https://jardimbotanico.example.org/plantas — rodar window.scrollY depois de descer até o fim
+function	meu código em javascript precisa ser executado dentro de tintasarcoiris.com
+function	Use a função que vou colar para somar os valores da tabela em https://contasclaras.net/relatorio
+function	na wikipedia.org/wiki/Café, roda um snippet meu que devolve os títulos h3
+function	testar [...document.images].map(i => i.alt) no endereço galeriaponte.art
+function	faz o browser abrir https://mercadonorte.com.br e processar meu JS
+function	com o script abaixo, colete o que ele retornar de academiaforja.fit/horarios
+function	Executar função personalizada: https://radiocoral.fm/programacao
+function	rodar meu javascript na página
+function	executa esse script pra mim
+function	quero testar uma função JS nesse site
+function	injetar código próprio e ver o retorno
+function	Tenho um snippet que precisa rodar no navegador dentro da página
+function	avalie window.dataLayer no console da página
+function	use minha função para filtrar o conteúdo
+none	encontre o e-mail de contato da empresa em construtorapilar.com.br
+none	faz login na minha conta em https://clubedolivro.app/entrar
+none	me avise quando o preço mudar em lojavertice.com.br/cafeteira
+none	compre dois ingressos no site teatrolampiao.com
+none	https://hotelbrisamar.com.br reserva um quarto pra sexta
+none	envie uma mensagem pelo formulário de estudioneblina.co dizendo que vou atrasar
+none	quero apagar meu perfil de instagram.com
+none	qual o telefone da oficina que aparece em mecanicazeca.net?
+none	escreva um poema inspirado no nome do domínio luarsereno.org
+none	Programe pra mim um bot em Python que acesse https://sorteiofacil.site todo dia
+none	cancela minha assinatura lá no streamingcaju.tv
+none	oi, o youtube.com tá caindo aí pra vocês também? kkk
+none	monitorar https://editalaberto.gov.example/concursos e mandar alerta quando sair novidade
+none	preencha o cadastro em feirinhadigital.com com meus dados
+none	bom dia, tudo bem?
+none	asdfgh kkkkk
+none	muito obrigado, ficou ótimo
+none	crie uma senha forte pra mim
+none	quero agendar uma consulta
+none	me conta uma piada
+none	você é um robô de verdade?

@@ -1,0 +1,16 @@
+extract	https://www.kutsuya-marche.jp/items/48213 の価格と在庫状況を取得してください
+extract	amazon.com/dp/B0C7XK29QLのレビュー件数と星いくつか抜いてほしいんだけどw
+extract	できれば hanamaru-kagu.com/sofa から、.product-name と .price のセレクタに当たる部分だけ拾ってもらえると助かります
+extract	この商品、いくらで通貨は何かと在庫あるかだけデータでちょーだい
+sitemap	aozora-clinic.jp の全ページのURLを一覧にする
+sitemap	ねえねえ https://tabi-neko.net ってどんなページあんの、URLぜんぶ出してー
+sitemap	サイトをリニューアル予定でして、docs.mikan-cloud.io/guide 以下に存在するページをすべて把握しておきたいのですが
+sitemap	サイト内のリンク先URLを漏れなくリストアップ
+function	https://yamabiko-news.com/archive を開いて document.querySelectorAll('h2').length を実行して
+function	このJS動かしてみてくんない？ () => window.scrollY ってやつ、ページは komorebi-cafe.jp/menu ね
+function	自作のスクリプトがあるんですが、sakura-denki.co.jp 上で走らせた結果を返していただくことは可能でしょうか
+function	俺が書いた関数をページ上でじっこうして戻り値おしえて
+none	https://www.midori-fudosan.jp/contact に載っている電話番号とメールアドレスを探す
+none	instagram.comのアカウントもう消したいんだけど代わりにやっといてくれん？笑
+none	もし hoshizora-hotel.com/reserve で来週土曜の部屋を二名分予約しておいてもらえたらありがたいです
+none	おつかれ〜、今日めっちゃ寒くない？
