@@ -593,6 +593,7 @@ describe('a custom action written with an accent', () => {
     ['la grabación de x.com', 'grab'],
     ['busqueda web gatos', 'find'],
     ['averiguá gatos', 'find'],
+    ['la grabacion de x.com', 'other'],
     ['la canción de x.com', 'song'],
     ['letra de canción x.com', 'lyrics']
   ])('"%s" is %s', (text, action) => expect(custom(text).action).toBe(action))
@@ -608,8 +609,8 @@ describe('a custom action written with an accent', () => {
   })
 
   test('a verb typed without its accent is highlighted too', () => {
-    expect(custom('busqueda grabacion x.com').segments[0].text).toBe(
-      'busqueda grabacion'
+    expect(custom('busqueda gatos x.com').segments[0].text).toBe(
+      'busqueda gatos'
     )
   })
 

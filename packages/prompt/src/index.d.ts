@@ -2,7 +2,7 @@ export interface PromptAction {
   id: string
   /** The sentence an app writes for the action. It always means the action. */
   phrase: string
-  /** Matched against the lowercase sentence without its URL, with its accents and without them. The first action to match wins. */
+  /** Matched against the lowercase sentence without its URL, without its accents and as typed. The first action to match wins. */
   rule: RegExp
   /** A sentence whose lowercase words before the URL start like this is the action. */
   opens?: RegExp
