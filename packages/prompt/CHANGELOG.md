@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.1.1](https://github.com/microlinkhq/microlink/compare/%40microlink%2Fprompt%400.1.0...%40microlink%2Fprompt%400.1.1) (2027-01-02)
+
+### Bug Fixes
+
+* **prompt:** read a keyword the same with or without an accent ([#211](https://github.com/microlinkhq/microlink/issues/211)) ([b30eb40](https://github.com/microlinkhq/microlink/commit/b30eb40fb7a687039043227568035c717cda4dce))
+
 ## 0.1.0 (2026-12-25)
 
 ### Features
