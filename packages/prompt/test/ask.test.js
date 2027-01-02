@@ -75,7 +75,7 @@ describe('asking local Claude', () => {
     return { child, output, pid: Number(readFileSync(pidFile, 'utf8')) }
   }
 
-  test.each(['SIGINT', 'SIGTERM'])(
+  test.each(['SIGHUP', 'SIGINT', 'SIGQUIT', 'SIGTERM'])(
     'stopping the script with %s stops every process Claude started',
     { timeout: WAIT_MS * 2 },
     async signal => {

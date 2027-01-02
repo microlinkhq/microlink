@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
 
 const TIMEOUT_MS = 300_000
-const STOP_SIGNALS = ['SIGINT', 'SIGTERM']
+const STOP_SIGNALS = ['SIGHUP', 'SIGINT', 'SIGQUIT', 'SIGTERM']
 
 const running = new Set()
 
@@ -12,12 +12,8 @@ const killGroup = child => {
   } catch {}
 }
 
-const stopAll = () => {
-  running.forEach(killGroup)
-  process.exit(1)
-}
-
-STOP_SIGNALS.forEach(signal => process.once(signal, stopAll))
+process.on('exit', () => running.forEach(killGroup))
+STOP_SIGNALS.forEach(signal => process.once(signal, () => process.exit(1)))
 
 export const ask = (model, prompt, timeout = TIMEOUT_MS) =>
   new Promise((resolve, reject) => {
