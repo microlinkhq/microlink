@@ -18,7 +18,12 @@ const NOT_IN_THE_NAME = [
   'ttl'
 ]
 
-const KEPT_FOR_MS = 24 * 60 * 60 * 1000
+const HOUR_MS = 60 * 60 * 1000
+
+const UNIT_MS = { m: HOUR_MS / 60, h: HOUR_MS, d: 24 * HOUR_MS }
+
+const toMs = (ttl = '24h') =>
+  Number(ttl) || parseInt(ttl) * UNIT_MS[ttl.at(-1)]
 
 const NEVER_WITH_CRAWL = ['force', 'embed', 'stream', 'sitemap']
 
@@ -132,6 +137,8 @@ const nameOf = (params, headers) => {
  * - `listedAfter`: the checks until `total` is a number.
  * - `foundBy(checked)`: the `total` of each pending answer, which grows in a crawl
  *   with `crawl.depth`.
+ * - The `ttl` of the call that starts a crawl sets its `expiresAt`, as `7d`, `36h`,
+ *   `30m` or milliseconds.
  * - `lasts`: the milliseconds a crawl runs, even with no `checks` left.
  * - A crawl has the first `crawl.limit` of `pages`.
  * - `retryAfter`: in seconds, or a function of the checks made.
@@ -189,7 +196,7 @@ export const serveCrawl = async (
     body: { status: 'pending', data: { crawl: progress } }
   })
 
-  const ended = (kept, from, pageSize) => {
+  const ended = (kept, from, pageSize, keptFor) => {
     const next = Math.min(from + Math.min(answerSize, pageSize), kept.length)
     const failed = kept.filter(({ error }) => error).length
     const found = total ?? kept.length
@@ -213,7 +220,7 @@ export const serveCrawl = async (
             expiresAt:
               found === 0
                 ? null
-                : new Date(endedAt + KEPT_FOR_MS).toISOString()
+                : new Date(endedAt + keptFor).toISOString()
           }
         }
       }
@@ -237,7 +244,8 @@ export const serveCrawl = async (
       }
       started.push(name)
       if ((total ?? kept.length) === 0) return ended(kept, 0, Infinity)
-      crawls.set(name, { checked: 0, webhook, endsAt: Date.now() + lasts })
+      const keptFor = toMs(params.get('ttl') ?? undefined)
+      crawls.set(name, { checked: 0, webhook, keptFor, endsAt: Date.now() + lasts })
       return pending(0, progressOf(0, kept))
     }
     const crawl = crawls.get(name)
@@ -255,7 +263,8 @@ export const serveCrawl = async (
     return ended(
       kept,
       cursor ? decode(cursor) : 0,
-      Number(params.get('crawl.pageSize') ?? Infinity)
+      Number(params.get('crawl.pageSize') ?? Infinity),
+      crawl.keptFor
     )
   }
 

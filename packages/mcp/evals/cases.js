@@ -6,6 +6,7 @@ import {
   checksAtMost,
   crawlsAtMost,
   firstCrawlFollowsLinks,
+  firstCrawlIsKeptFor,
   dedupesImages,
   firstMicrolinkCall,
   firstWorkCall,
@@ -250,6 +251,18 @@ export const CASES = [
       asksForFewPages: crawlsAtMost(100),
       readsTheWholeCrawl,
       givesTheTitle: replies('Harbour Lamp')
+    }
+  },
+  {
+    id: 'crawl-kept-for-days-uses-ttl',
+    prompt:
+      'Crawl the product pages under https://shop.com/p/, about 15 in all. I will only come back to read them in 5 days, and I do not want to pay for the pages twice. Until when can I read them?',
+    apiKey: 'saved',
+    fakesCrawl: true,
+    checks: {
+      firstCrawlIsKept: firstCrawlIsKeptFor(5),
+      startsOneCrawl,
+      asksForFewPages: crawlsAtMost(100)
     }
   },
   {

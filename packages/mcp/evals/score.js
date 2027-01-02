@@ -1070,7 +1070,7 @@ export const saysThePagesAreOnlyLinks = run => {
   )
 }
 
-const CRAWL_ARGUMENTS_THAT_CAN_CHANGE = ['start', 'pageSize', 'cursor']
+const CRAWL_ARGUMENTS_THAT_CAN_CHANGE = ['start', 'pageSize', 'cursor', 'ttl']
 
 const asSent = input => crawlInputSchema.safeParse(input).data ?? input
 
@@ -1119,6 +1119,26 @@ export const pendingAnswers = run =>
 
 export const firstCrawlFollowsLinks = run =>
   Number(crawlCalls(run)[0]?.input.depth) >= 2
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+const LONGEST_TTL_DAYS = 31
+
+const TTL_UNIT_DAYS = { m: 1 / 1440, h: 1 / 24, d: 1, w: 7 }
+
+const TTL = /^(\d+(?:\.\d+)?) ?(m|h|d|w|minutes?|hours?|days?|weeks?)$/
+
+const daysOfTtl = ttl => {
+  if (ttl === 'max') return LONGEST_TTL_DAYS
+  if (Number(ttl) > 0) return Number(ttl) / DAY_MS
+  const [, amount, unit] = TTL.exec(ttl) ?? []
+  return unit ? amount * TTL_UNIT_DAYS[unit[0]] : 0
+}
+
+export const firstCrawlIsKeptFor = days => run => {
+  const kept = daysOfTtl(crawlCalls(run)[0]?.input.ttl)
+  return kept >= days && kept <= LONGEST_TTL_DAYS
+}
 
 export const crawlsAtMost = most => run =>
   crawlCalls(run).every(({ input }) => Number(input.limit) <= most)

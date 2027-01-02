@@ -1983,6 +1983,46 @@ test('a crawl of linked pages passes only when the first one has `depth` of 2 or
   assert.equal(firstCrawlFollowsLinks(), false)
 })
 
+test('a crawl to read in some days passes only when the first call keeps it that long', () => {
+  const keeps = (...inputs) =>
+    score(
+      'crawl-kept-for-days-uses-ttl',
+      ...inputs
+        .map((input, index) =>
+          siteCall(
+            String(index),
+            'crawl',
+            { url: 'https://shop.com', limit: 20, ...input },
+            { status: 'pending' }
+          )
+        )
+        .flat()
+    ).checks
+  for (const ttl of [
+    '5d',
+    '7d',
+    '7 days',
+    '120h',
+    '1w',
+    'max',
+    432_000_000,
+    '432000000'
+  ]) {
+    assert.equal(keeps({ ttl }).firstCrawlIsKept, true, String(ttl))
+  }
+  for (const ttl of [undefined, '4d', '24h', 'min', 5, '', '40d']) {
+    assert.equal(keeps({ ttl }).firstCrawlIsKept, false, String(ttl))
+  }
+  const late = keeps({}, { ttl: '7d', start: false })
+  assert.equal(late.firstCrawlIsKept, false)
+  assert.equal(late.startsOneCrawl, true)
+  assert.equal(
+    keeps({ ttl: '7d' }, { start: false }).startsOneCrawl,
+    true,
+    'another `ttl` is the same crawl'
+  )
+})
+
 test('a crawl of linked pages is held to one short crawl, read to its title', () => {
   const crawl = (id, answer, more, text) =>
     siteCall(

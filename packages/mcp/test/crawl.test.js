@@ -60,6 +60,8 @@ async function connect (t, { hints, ...api } = {}) {
   return { client, crawl, read, requests, started, holds, signals }
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000
+
 const withLongText = length => () => ({
   data: { markdown: 'a'.repeat(length) }
 })
@@ -79,7 +81,7 @@ test('microlink_crawl starts, checks and reads a crawl with one request per call
   assert.match(first.hint, /pays for every page again/)
   assert.match(
     first.hint,
-    /The pages of a crawl that this tool started can be read until 24 hours after it ends/
+    /The pages can be read until 24 hours after it ends, or for the `ttl` of the call that started it/
   )
 
   const check = await read({ start: false })
@@ -219,12 +221,34 @@ test('microlink_crawl says how long its pages can be read', async t => {
   )
   assert.match(
     description,
-    /pages of a crawl that this tool starts can be read until 24 hours after it ends/
+    /pages can be read until 24 hours after the crawl ends, or for the `ttl` of the call that starts it/
   )
   assert.match(
     JSON.stringify(outputSchema),
-    /24 hours after `endedAt` for a crawl that this tool started\. Reading them does not move it/
+    /24 hours after `endedAt`, or the `ttl` of the call that started the crawl\. Reading them does not move it/
   )
+})
+
+test('microlink_crawl keeps a crawl for the `ttl` of the call that starts it', async t => {
+  const { client, read, requests, started } = await connect(t, {
+    pages: createPages(1)
+  })
+  const daysKept = ({ endedAt, expiresAt }) =>
+    (Date.parse(expiresAt) - Date.parse(endedAt)) / DAY_MS
+  await read({ ttl: '7d' })
+  assert.equal(daysKept(await read({ ttl: '7d', start: false })), 7)
+  assert.equal(daysKept(await read({ start: false })), 7)
+  assert.equal(daysKept(await read({ ttl: '2d', start: false })), 7)
+  assert.equal(started.length, 1)
+  assert.deepEqual(
+    requests.map(({ params }) => params.ttl),
+    ['7d', '7d', undefined, '2d']
+  )
+  const { tools } = await client.listTools()
+  const { ttl } = tools.find(({ name }) => name === 'microlink_crawl')
+    .inputSchema.properties
+  assert.match(ttl.description, /call that starts the crawl/)
+  assert.match(ttl.description, /needs an API key/)
 })
 
 test('microlink_crawl describes `depth`, and refuses a wrong one without a request', async t => {
@@ -513,7 +537,7 @@ test('microlink_crawl keeps the crawl when the quota runs out', async t => {
   for (const { hints, args, says, not } of [
     {
       args: { start: false },
-      says: /that this tool started is kept until 24 hours after its end.*can expire before the quota resets.*same API key.*ask the user before you start one.*Do not add or change the key/,
+      says: /is kept until 24 hours after its end, or for the `ttl` of the call that started it.*can expire before the quota resets.*same API key.*ask the user before you start one.*Do not add or change the key/,
       not: /repeat the same call/
     },
     {
