@@ -192,6 +192,24 @@ for (const [build, client] of Object.entries(builds)) {
     t.is(error.cause.name, 'HTTPError')
   })
 
+  for (const contentType of ['application/json', 'text/html']) {
+    test(`${build} › a non-2xx JSON error sent as ${contentType} keeps its code and the request url`, async t => {
+      const body = JSON.stringify({
+        status: 'fail',
+        code: 'EAUTH',
+        url: 'https://elsewhere.test'
+      })
+      const { error, endpoint } = await requestError(t, client, {
+        statusCode: 401,
+        contentType,
+        body
+      })
+
+      t.is(error.code, 'EAUTH')
+      t.is(error.url, `${endpoint}?url=https%3A%2F%2Fexample.com`)
+    })
+  }
+
   test(`${build} › parseJson still parses the answer`, async t => {
     const endpoint = await serve(t, {
       contentType: 'application/json',

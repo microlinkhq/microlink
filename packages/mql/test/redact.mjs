@@ -66,9 +66,9 @@ test('a Headers instance is read like an object', t => {
 })
 
 test('a value is redacted as it was sent, without its padding', t => {
-  const headers = { cookie: '  secret_0001  ' }
+  const headers = { cookie: '  id_0001  ' }
 
-  t.is(redact('<secret_0001>', { headers }), '<[redacted]>')
+  t.is(redact('<id_0001>', { headers }), '<[redacted]>')
 })
 
 const SPECIAL = 'key one/two=three'
