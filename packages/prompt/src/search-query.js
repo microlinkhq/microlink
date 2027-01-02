@@ -40,14 +40,16 @@ const typeOf = word => TYPE_BY_WORD[word?.toLowerCase()]
 
 const lengthOf = (pattern, text) => pattern.exec(text)?.[0].length ?? 0
 
-const hideWord = word => {
-  if (SURFACE_ADDRESS.test(word)) return word
+const hideWord = (word, typed) => {
+  if (SURFACE_ADDRESS.test(typed)) return word
   const command = COMMAND_PREFIX.exec(word)?.[0] ?? ''
   return command + URL_MASK.repeat(word.length - command.length)
 }
 
 export const searchQuery = ({ words: plain, indexOf, slice }, action) => {
-  const words = plain.replace(ADDRESS_WORD, hideWord)
+  const words = plain.replace(ADDRESS_WORD, (word, at) =>
+    hideWord(word, slice(at, at + word.length))
+  )
   const range = action && {
     start: indexOf(action.start),
     end: indexOf(action.end)

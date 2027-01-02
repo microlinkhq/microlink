@@ -8,7 +8,10 @@ const unaccented = cluster => {
   return base === decomposed ? cluster : base
 }
 
-const composed = cluster => cluster.normalize('NFC')
+const composed = cluster => {
+  const joined = cluster.normalize('NFC')
+  return joined.length < cluster.length ? joined : cluster
+}
 
 export const withoutDiacritics = text => text.replace(CLUSTERS, unaccented)
 

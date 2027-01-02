@@ -83,7 +83,7 @@ const actionPatterns = actions => {
         plainPhrase &&
           new RegExp(`(?<!\\w)${escapePattern(plainPhrase)}(?!\\w)`, 'i'),
         withFlags(
-          `(?:\\b(?:${verbs})\\s+(?:(?:an?|the)\\s+)?)?(?:${rule.source})\\w*`,
+          `(?:(?<!\\w)(?:${verbs})\\s+(?:(?:an?|the)\\s+)?)?(?:${rule.source})\\w*`,
           rule.flags
         )
       ].filter(Boolean)

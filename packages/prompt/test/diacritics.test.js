@@ -38,11 +38,9 @@ describe('a range of the plain text is a range of the typed one', () => {
     expect(read.slice(start, end)).toBe(typed)
   )
 
-  test('when a character grows as it is composed', () => {
-    const [, grown] = readingsOf('\u0958 re\u0301cord')
-    expect(grown.slice(grown.words.indexOf('r'), grown.words.length)).toBe(
-      're\u0301cord'
-    )
+  test('a character that would grow as it is composed is left as typed', () => {
+    const [, accented] = readingsOf('\ufb2c re\u0301cord')
+    expect(accented.words).toBe('\ufb2c récord')
   })
 
   test('and back', () => {

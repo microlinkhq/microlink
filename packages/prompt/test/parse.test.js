@@ -110,6 +110,13 @@ describe('the action', () => {
     })
   })
 
+  test('only the host typed as google.com is a search surface', () => {
+    expect(parse('search góogle.com for cats').query).toBe(
+      'góogle.com for cats'
+    )
+    expect(parse('séarch google.com for cats').query).toBe('cats')
+  })
+
   test.each([
     ['se\u0301a\u0301rch the we\u0301b for cats', 'search', 'cats'],
     ['séarch google máps for ramen', 'maps', 'ramen'],
@@ -653,4 +660,23 @@ test('a letter that only looks accented is not folded', () => {
   })
   expect(custom('мой x.com').action).toBe('mine')
   expect(custom('мои x.com').matched).toBe(false)
+})
+
+test('a verb that starts with an accent is highlighted with its rule', () => {
+  const custom = createParser({
+    actions: [{ id: 'send', phrase: 'énvia correo', rule: /postal/ }]
+  })
+  expect(custom('énvia postal x.com').segments[0].text).toBe('énvia postal')
+})
+
+test('the parts join back around a character that composes longer', () => {
+  const custom = createParser({
+    actions: [{ id: 'dot', phrase: 'do custom', rule: /\u05c1/ }]
+  })
+  const text = '\ufb2c cats'
+  expect(
+    custom(text, { action: 'dot' })
+      .segments.map(part => part.text)
+      .join('')
+  ).toBe(text)
 })
