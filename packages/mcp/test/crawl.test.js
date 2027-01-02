@@ -197,7 +197,7 @@ test('microlink_crawl says that the links of a crawl with `depth` can be missing
   const withDepth = await readEnded({ depth: 2 })
   assert.match(
     withDepth.hint,
-    /`limit` or a limit of the API left links out.*the links of a page were lost, or the crawl stopped before it followed them.*Say so/
+    /`limit` or a limit of the API left pages or links out.*the links of a page were lost, or the crawl stopped before it followed them.*Say so/
   )
   assert.doesNotMatch(withDepth.hint, /only the links of `url`/)
   const withoutDepth = await readEnded({})

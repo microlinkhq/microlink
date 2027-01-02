@@ -753,7 +753,7 @@ Read many pages of a site in the background, with the same request on each one: 
 
 - A changed argument starts another crawl, which pays for every page again. Only `start`, `pageSize` and `cursor` can change.
 - A page that failed has `data: null` and its reason in `error`.
-- When no sitemap could be read, the crawl only reads the links of the `url` you send, and `truncated` is `true`, since the site may have more pages. Set `depth` to `2` or more to follow the links of those pages too.
+- Without `depth`, when no sitemap could be read, the crawl only reads the links of the `url` you send, and `truncated` is `true`, since the site may have more pages. Set `depth` to `2` or more to follow the links of those pages too.
 - With `depth`, the crawl starts from the page at `url`, which `include` and `exclude` do not leave out, and the listed pages, then follows links to pages of the same site, under the path of `url`, that robots.txt allows and that `include` and `exclude` want: `{ "url": "https://example.com", "limit": 50, "depth": 2 }` reads the page, the pages it links to, and the pages those link to, up to 50. The pages of a sitemap count like the page at `url`. A sitemap file as `url` is not a page to read, and sets no path. It ends at `limit`, at `depth`, or when no page adds a link.
 - With `depth`, `total` grows while the crawl runs, and is final only when `status` is `"ended"`. `truncated` is `true` when `limit` or a limit of the API left a page or a link out, `errors` names a part that could not be listed, the links of a page were lost, or the crawl stopped before it followed them, and never because of `depth`.
 - A site that makes endless addresses that look exactly like its own sections can take most of `limit`. `exclude` leaves them out.
