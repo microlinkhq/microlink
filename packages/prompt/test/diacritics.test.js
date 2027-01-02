@@ -35,7 +35,7 @@ describe('a range of the plain text is a range of the typed one', () => {
   )
 
   test('when a character grows as it is composed', () => {
-    const [grown] = readingsOf('\u0958 re\u0301cord')
+    const [, grown] = readingsOf('\u0958 re\u0301cord')
     expect(grown.slice(grown.words.indexOf('r'), grown.words.length)).toBe(
       're\u0301cord'
     )
