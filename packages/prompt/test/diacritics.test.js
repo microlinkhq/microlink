@@ -43,6 +43,11 @@ describe('a range of the plain text is a range of the typed one', () => {
     expect(accented.words).toBe('\ufb2c récord')
   })
 
+  test('a character with a composed form of its length takes it', () => {
+    const [, accented] = readingsOf('\u212b')
+    expect(accented.words).toBe('\u00c5')
+  })
+
   test('and back', () => {
     expect(read.indexOf(read.positionOf(8))).toBe(8)
   })

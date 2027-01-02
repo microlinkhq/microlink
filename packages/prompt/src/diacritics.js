@@ -10,7 +10,7 @@ const unaccented = cluster => {
 
 const composed = cluster => {
   const joined = cluster.normalize('NFC')
-  return joined.length < cluster.length ? joined : cluster
+  return joined.length <= cluster.length ? joined : cluster
 }
 
 export const withoutDiacritics = text => text.replace(CLUSTERS, unaccented)
