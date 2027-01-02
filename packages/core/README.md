@@ -532,7 +532,7 @@ A lost connection, a busy API or a server error is tried again, with a longer pa
 
 | `code` | What happened, and what to do |
 |---|---|
-| `ERATE`, `ECREDITS` | Your quota ran out, and a check needs quota too. A crawl that started is kept until its `expiresAt`: when you have quota, make the same call with `start: false`, which never pays for the pages again. It can expire before your quota is back: a longer `ttl` in the first call avoids that, and so does a webhook for the pages that fit in its post |
+| `ERATE`, `ECREDITS` | Your quota ran out, and a check needs quota too. A crawl that started is kept until its `expiresAt`: when you have quota, make the same call with `start: false`, which never pays for the pages again. It can expire before your quota is back: a longer `ttl` in the first call, on a Pro plan, avoids that, and so does a webhook for the pages that fit in its post |
 | `EINVALTTL` | `ttl` is not valid, or is over the limit of your plan |
 | `EDETACHPENDING` | The crawl was still running after 25 hours of waiting. Make the same call later |
 | `ECRAWLNOTFOUND` | There is no crawl to read: it is not kept anymore, or with `start: false` it never started. A call without `start: false` starts one, and pays for every page |

@@ -1050,5 +1050,5 @@ test('crawl help lists its flags and says how to go on', async t => {
     t.regex(stdout, new RegExp(`^ *${flag} {2,}\\S`, 'm'))
   }
   t.true(stdout.includes('run the same command again'))
-  t.true(stdout.includes('for `--ttl` after it ends, 24 hours without one'))
+  t.true(stdout.includes('for the `--ttl` of the run that started it, counted from its end, or 24 hours without one, and never past 30 days and 1 hour after its start'))
 })
