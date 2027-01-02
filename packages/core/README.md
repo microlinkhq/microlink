@@ -494,7 +494,7 @@ You can stop this program at any moment and run it again. The crawl runs in the 
 
 That works while the call is the same: the same URL, options, `x-api-header-*` headers and API key. A change to an option that changes what a page answers starts another crawl. A change in the site does not: the pages are the ones the crawl read, until it expires. `start`, `pageSize`, `detach`, `timeout`, `retry`, `ttl` and `staleTtl` never do.
 
-It also works until `expiresAt`. A crawl is kept for its `ttl`, like any other response, counted from its end, or 24 hours without one. To keep it for longer, pass `ttl` in the call that starts it, which needs a Pro plan:
+It also works until `expiresAt`. A crawl is kept for its `ttl`, like any other response, counted from its end, or 24 hours without one. To keep it for longer, pass `ttl` in the call that starts it, which needs an `apiKey`:
 
 ```mjs
 const { pages, expiresAt } = await microlink.crawl('https://shop.com', {
@@ -524,7 +524,7 @@ The call that starts a crawl is one request, each call that checks it or reads i
 
 The API says when to check again, and the method never checks sooner: after a tenth of the time the crawl has taken, from 30 seconds to 15 minutes, and never more than half the `ttl`. A crawl of one minute takes about 2 checks, one of an hour about 36, and one of 24 hours about 130. A crawl of 10 pages or fewer is checked every 5 seconds for its first 30 seconds, so a short one ends sooner for you.
 
-To pay for no checks, use a webhook: with `detach: { webhook }`, the call resolves `undefined` once the crawl is queued, and the API posts the result when it ends, with a `cursor` when the pages do not fit in one post. To read all of them, make the same call without `detach` and with `start: false`. The post does not move `expiresAt`. `for await` has no pages to give for a queued crawl, so it throws `EDETACHED`. If the crawl already ended, the call reads its pages as usual and nothing is posted. A crawl that is running keeps the webhook it started with: adding one, or changing it, rejects with `EINVALQUERY`.
+To pay for no checks, use a webhook: with `detach: { webhook }` and an `apiKey`, the call resolves `undefined` once the crawl is queued, and the API posts the result when it ends, with a `cursor` when the pages do not fit in one post. To read all of them, make the same call without `detach` and with `start: false`. The post does not move `expiresAt`. `for await` has no pages to give for a queued crawl, so it throws `EDETACHED`. If the crawl already ended, the call reads its pages as usual and nothing is posted. A crawl that is running keeps the webhook it started with: adding one, or changing it, rejects with `EINVALQUERY`.
 
 #### When something fails
 
@@ -532,15 +532,13 @@ A lost connection, a busy API or a server error is tried again, with a longer pa
 
 | `code` | What happened, and what to do |
 |---|---|
-| `ERATE`, `ECREDITS` | Your quota ran out, and a check needs quota too. A crawl that started is kept until its `expiresAt`: when you have quota, make the same call with `start: false`, which never pays for the pages again. It can expire before your quota is back: a longer `ttl` in the first call, on a Pro plan, avoids that, and so does a webhook for the pages that fit in its post |
+| `ERATE`, `ECREDITS` | Your quota ran out, and a check needs quota too. A crawl that started is kept until its `expiresAt`: when you have quota, make the same call with `start: false`, which never pays for the pages again. It can expire before your quota is back, and then its pages are lost: a call without `start: false` starts the crawl again and pays for it. A `ttl` in the first call that outlasts the wait avoids that, and so does a webhook for the pages that fit in its post, which you need no quota to read. Both need an `apiKey` |
 | `EINVALTTL` | `ttl` is not valid, or is over the limit of your plan |
 | `EDETACHPENDING` | The crawl was still running after 25 hours of waiting. Make the same call later |
 | `ECRAWLNOTFOUND` | There is no crawl to read: it is not kept anymore, or with `start: false` it never started. A call without `start: false` starts one, and pays for every page |
 | `EINVALQUERY` | An option is not valid, or `limit` is missing |
 
 When the crawl is known to be kept, the message of the error says so.
-
-A crawl that used up your quota can expire before the quota resets. Then its pages are lost, and the same call without `start: false` starts the crawl again and pays for it. A webhook avoids that for the pages that fit in its post: the API sends them when the crawl ends, and you need no quota to read them.
 
 To stop waiting sooner, pass a `signal`. The call rejects with its reason at once, and the crawl goes on in the API:
 
