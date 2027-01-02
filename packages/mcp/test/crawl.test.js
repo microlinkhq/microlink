@@ -221,6 +221,10 @@ test('microlink_crawl describes `depth`, and refuses a wrong one without a reque
   assert.match(depth.description, /A sitemap file as `url` .* sets no path/)
   assert.match(
     depth.description,
+    /`include` and `exclude` do not leave out the page at `url`/
+  )
+  assert.match(
+    depth.description,
     /With no sitemap, 1 only adds the page at `url`/
   )
   assert.match(

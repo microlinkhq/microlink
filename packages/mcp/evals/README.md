@@ -21,7 +21,7 @@ Each case runs a prompt through local Claude Code (`claude -p`) against this che
 
 The tool calls and the final reply are scored in code (`score.js`), never by a model.
 
-Requirements: `claude` installed and signed in. Each run is one agent session, so a full pass (230 runs) uses Claude Code quota as well as API requests.
+Requirements: `claude` installed and signed in. Each run is one agent session, so a full pass (240 runs) uses Claude Code quota as well as API requests.
 
 | Case | Key | Passes when |
 |---|---|---|
