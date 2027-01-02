@@ -92,10 +92,17 @@ describe('the action', () => {
     ).toBe(text)
   })
 
-  test('separate marks before a URL do not move what is hidden', () => {
-    const text = `${'e\u0301'.repeat(6)} pdf.io pdf`
-    const { segments } = parse(text)
-    expect(segments.at(-1)).toEqual({ type: 'action', text: 'pdf' })
+  describe('separate marks before a URL', () => {
+    const marks = 'e\u0301'.repeat(6)
+
+    test('do not move what is hidden', () => {
+      const { segments } = parse(`${marks} vercel.com re\u0301cord`)
+      expect(segments.at(-1)).toEqual({ type: 'action', text: 're\u0301cord' })
+    })
+
+    test('do not let the URL ask for anything', () => {
+      expect(parse(`${marks} pdf.io`).matched).toBe(false)
+    })
   })
 
   test.each([
@@ -593,6 +600,7 @@ describe('a custom action written with an accent', () => {
     ['la grabación de x.com', 'grab'],
     ['busqueda web gatos', 'find'],
     ['averiguá gatos', 'find'],
+    ['averiguá perros', 'find'],
     ['la grabacion de x.com', 'other'],
     ['la canción de x.com', 'song'],
     ['letra de canción x.com', 'lyrics']
